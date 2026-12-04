@@ -16,6 +16,7 @@ import {
 import { campaignFeatures, setFeature } from "./features";
 import { pauseCampaign, resumeCampaign } from "./pause";
 import { campaignRecordType, playerRecordType } from "./records";
+import { setReferenceDir } from "./reference";
 
 export const campaignManagement: Feature = {
   name: "campaign-management",
@@ -27,6 +28,8 @@ export const campaignManagement: Feature = {
     r.command(activateCampaign);
     r.command(addPlayer);
     r.command(renamePlayer);
+    // FR-CAMP-53: the reference folder (REST, DM only; never on a sync record).
+    r.command(setReferenceDir);
     // Sprint 5: the one WS intent (FR-CAMP-25).
     r.command(setColor, { intent: true });
     // Sprint 7 (ADR-0058, FR-CAMP-39): feature switches.

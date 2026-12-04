@@ -160,6 +160,33 @@ describe("agent-api read tools on a real server", () => {
     await m.close();
   });
 
+  test("FR-CAMP-56 campaigns_list carries the reference folder and whether it is found", async () => {
+    const m = await mcp();
+    const active = eq(campaign.active, true);
+    try {
+      const unset = await m.call("campaigns_list");
+      const row = unset.json.campaigns.find((c: { active: boolean }) => c.active);
+      expect(row).not.toHaveProperty("referenceDir");
+      expect(row).not.toHaveProperty("referenceFound");
+
+      db.update(campaign).set({ referenceDir: lockDir }).where(active).run();
+      const found = await m.call("campaigns_list");
+      expect(found.json.campaigns).toContainEqual(
+        expect.objectContaining({ active: true, referenceDir: lockDir, referenceFound: true }),
+      );
+
+      const gone = path.join(lockDir, "no-such-folder");
+      db.update(campaign).set({ referenceDir: gone }).where(active).run();
+      const missing = await m.call("campaigns_list");
+      expect(missing.json.campaigns).toContainEqual(
+        expect.objectContaining({ active: true, referenceDir: gone, referenceFound: false }),
+      );
+    } finally {
+      db.update(campaign).set({ referenceDir: null }).where(active).run();
+      await m.close();
+    }
+  });
+
   test("FR-AGENT-12 lists: summaries, q via the shared matcher, records in wire shapes", async () => {
     const m = await mcp();
     const chars = await m.call("characters_list");

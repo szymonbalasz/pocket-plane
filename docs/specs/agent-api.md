@@ -157,7 +157,7 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 
 | Tool | Input (zod source) | Route / intent | Visibility |
 |---|---|---|---|
-| `campaigns_list` | — | `GET /api/campaigns` | DM only |
+| `campaigns_list` | — | `GET /api/campaigns` | DM only; rows carry the reference folder `referenceDir` / `referenceFound` when set ([FR-CAMP-56](campaign-management.md#6-functional-requirements)) |
 | `players_list` | — | snapshot `player`, `presence` | no tokens |
 | `characters_list`, `character_get` | `{q?, cursor?}`, `{id}` | snapshot `entity` + `creature-sheet` | DM view |
 | `creatures_list`, `creature_get` | `{q?, cursor?}`, `{id}` | snapshot (customs, pets); imported → `sync.load {type: "imported-entity"}` | DM only |

@@ -1,4 +1,6 @@
 // REST for campaign-management (CAMP §9; paths per OQ-CAMP-15, proposed). Mounted at /api.
+
+import { type CampaignListItem, SetReferenceDirBody } from "@shared/campaign-management/reference";
 import {
   AddPlayerBody,
   type CampaignSummary,
@@ -23,6 +25,7 @@ import {
   renameCampaign,
   renamePlayer,
 } from "./commands";
+import { setReferenceDir, toCampaignListItem } from "./reference";
 
 const DM: Actor = { role: "dm", playerId: null, campaignId: null };
 
@@ -38,12 +41,19 @@ export function campaignRoutes(s: Services) {
 
   return new Hono()
     .post("/dm/login", dm, (c) => c.body(null, 204))
-    .get("/campaigns", dm, (c) => {
-      const campaigns: CampaignSummary[] = s.db
-        .select({ id: campaign.id, name: campaign.name, active: campaign.active })
+    .get("/campaigns", dm, async (c) => {
+      // FR-CAMP-54: with each set reference folder and whether the server sees it now.
+      const rows = s.db
+        .select({
+          id: campaign.id,
+          name: campaign.name,
+          active: campaign.active,
+          referenceDir: campaign.referenceDir,
+        })
         .from(campaign)
         .orderBy(asc(campaign.createdAt), asc(sql`rowid`))
         .all();
+      const campaigns: CampaignListItem[] = await Promise.all(rows.map(toCampaignListItem));
       return c.json({ campaigns }, 200);
     })
     .post("/campaigns", dm, jsonBody(CreateCampaignBody), (c) => {
@@ -56,6 +66,13 @@ export function campaignRoutes(s: Services) {
       const r = run(c, () => s.commands.run(renameCampaign, input, { actor: DM }));
       if (!r.ok) return r.response;
       return c.json({ campaign: r.value satisfies CampaignSummary }, 200);
+    })
+    .put("/campaigns/:id/reference-dir", dm, jsonBody(SetReferenceDirBody), async (c) => {
+      const input = { id: c.req.param("id"), ...c.req.valid("json") };
+      const r = run(c, () => s.commands.run(setReferenceDir, input, { actor: DM }));
+      if (!r.ok) return r.response;
+      const campaign: CampaignListItem = await toCampaignListItem(r.value);
+      return c.json({ campaign }, 200);
     })
     .post("/campaigns/:id/activate", dm, (c) => {
       const input = { id: c.req.param("id") };

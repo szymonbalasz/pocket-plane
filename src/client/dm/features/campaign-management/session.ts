@@ -1,13 +1,14 @@
 // DM session: secret in localStorage (FR-CAMP-04), REST client, campaign list.
 
-import type { CampaignSummary } from "@shared/campaign-management/schemas";
+import type { CampaignListItem } from "@shared/campaign-management/reference";
 import { type Api, ApiError, call, createApi } from "@ui/api";
 import { readDmSecret, writeDmSecret } from "@ui/session";
 import { create } from "zustand";
 
 interface DmSession {
   secret: string | null;
-  campaigns: CampaignSummary[] | null;
+  /** FR-CAMP-54: list rows carry the reference folder, if set. */
+  campaigns: CampaignListItem[] | null;
   setSecret(s: string | null): void;
   loadCampaigns(): Promise<void>;
 }
@@ -20,7 +21,7 @@ export const useDmSession = create<DmSession>((set) => ({
     set({ secret: s, campaigns: null });
   },
   async loadCampaigns() {
-    const r = await dmCall<{ campaigns: CampaignSummary[] }>(api.api.campaigns.$get());
+    const r = await dmCall<{ campaigns: CampaignListItem[] }>(api.api.campaigns.$get());
     if (r) set({ campaigns: r.campaigns });
   },
 }));

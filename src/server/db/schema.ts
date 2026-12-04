@@ -94,6 +94,11 @@ export const campaign = sqliteTable(
     pause: text("pause", { mode: "json" }).$type<CampaignPause>(),
     /** FR-CAMP-48 (sprint 8): alert-sound picks, JSON leaf; `{}` = every alert at its default. */
     alertSounds: text("alert_sounds", { mode: "json" }).$type<AlertSounds>().notNull().default({}),
+    /**
+     * FR-CAMP-52: the DM's reference folder, an absolute path on the server's machine; null = none.
+     * DM REST only: never on the `campaign` record (players get it in full) nor in an event payload.
+     */
+    referenceDir: text("reference_dir"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },

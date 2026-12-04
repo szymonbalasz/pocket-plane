@@ -3036,3 +3036,15 @@ From [scene-tools](../specs/scene-tools.md) FR-SCN-64–73 (#466). Added nullabl
 - **Wire** (`aoe-template`): `look`, `tint`, `cellOpacity`, each only when set (as `footprint`).
 - **Derived** (never stored): `cellOpacityOf(t)` (`@shared/scene-tools/schemas`); the drawn tint `tint ?? look's colour` (client `template-looks.ts`).
 - **Snapshot size** (CON-44): 0 B for rows without a look; ≤ ≈ 45 B per template with all three set (≤ 900 B per scene at the 20-template cap).
+
+## 161. Campaign reference folder (build/campaign-reference)
+
+From [campaign-management](../specs/campaign-management.md) FR-CAMP-52–56. One nullable column (drizzle push, no index); `upgrade:check` has nothing to move. No new record type.
+
+| Table / field | Change | Rule | Visibility | Source |
+|---|---|---|---|---|
+| `campaign.reference_dir` | + text, nullable | an absolute path on the server's machine (Windows, UNC or POSIX), trimmed, one pair of surrounding quotes dropped, ≤ 1024 chars; null = none; written only by `campaign.setReferenceDir` | **DM only, REST only**: never on the `campaign` record (players get that in full), never in an event payload | FR-CAMP-52, -53 |
+
+- **Wire**: none. The DM's `GET /api/campaigns` rows carry `referenceDir` and `referenceFound`, only when set.
+- **Derived** (never stored): `referenceFound` = the path is a folder the server can stat, checked on every list read, async with a 1.5 s cap (FR-CAMP-54).
+- **Snapshot size** (CON-44): 0 B (on no record).

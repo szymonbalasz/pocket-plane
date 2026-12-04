@@ -28,6 +28,7 @@ describe("route table", () => {
       "POST /api/campaigns",
       "PATCH /api/campaigns/:id",
       "POST /api/campaigns/:id/activate",
+      "PUT /api/campaigns/:id/reference-dir",
       "GET /api/players",
       "POST /api/players",
       "PATCH /api/players/:id",

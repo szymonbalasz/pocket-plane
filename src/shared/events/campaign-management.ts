@@ -95,3 +95,15 @@ export const AlertSoundSet = defineEvent({
   logged: true,
   undoable: false,
 });
+
+/**
+ * FR-CAMP-53: the DM set or cleared the campaign's reference folder. No record change: the path
+ * is on no sync record (DM REST only), and the payload leaves it out so no log, recap or share
+ * can carry it. Logged, not undoable.
+ */
+export const CampaignReferenceSet = defineEvent({
+  type: "CampaignReferenceSet",
+  payload: z.object({ campaignId: z.string() }).strict(),
+  logged: true,
+  undoable: false,
+});

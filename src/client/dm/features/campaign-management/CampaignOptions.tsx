@@ -3,7 +3,8 @@
 // Switch). Turning a feature on sends `camp.setFeature` at once; turning it off asks once in the
 // row (`offConfirm` replaces the description, "Turn off" / "Cancel"). DM only; disabled unless
 // `live`. The server's resync after a switch keeps this Dialog open (FR-CAMP-40). *(Sprint 8)* The
-// "Alert sounds" section sits under the features (FR-CAMP-49, `AlertSoundsSection`).
+// "Alert sounds" section sits under the features (FR-CAMP-49, `AlertSoundsSection`); the
+// "Reference folder" section under it (FR-CAMP-55, REST, `ReferenceFolderSection`).
 import { FEATURES, type FeatureDef, hasFeature } from "@shared/campaign-management/features";
 import type { CampaignRecord } from "@shared/campaign-management/schemas";
 import { Button } from "@ui/components/ui/button";
@@ -21,6 +22,7 @@ import { useSync } from "@ui/sync/store";
 import { Settings2Icon } from "lucide-react";
 import { useState } from "react";
 import { AlertSoundsSection } from "./AlertSoundsSection";
+import { ReferenceFolderSection } from "./ReferenceFolderSection";
 
 export const SET_FEATURE_INTENT = "camp.setFeature";
 
@@ -164,6 +166,7 @@ export function CampaignOptions() {
         </DialogHeader>
         <FeatureRows />
         <AlertSoundsSection picks={campaign?.alertSounds} />
+        <ReferenceFolderSection />
       </DialogContent>
     </Dialog>
   );

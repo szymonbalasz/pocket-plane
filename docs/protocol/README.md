@@ -4704,3 +4704,15 @@ From [scene-tools](../specs/scene-tools.md) FR-SCN-64–73, [spell-fx](../specs/
 | Fixtures | unit `template-looks` (a DM Mist sphere "Caustic smoke", a `player-1` Ground cube "Spike Growth"); bundle `template-looks` = `scene-tools` + it |
 | Client | registry `src/client/common/features/scene-tools/template-looks.ts` (append-only, one look per key); FX engine `setTemplateLooks(owner, entries)`, `templateLookShare()`, `clockNow()` (FR-SCN-70, -71) |
 | Test IDs | `scn-aoe-looks`, `scn-aoe-look-<none\|mist\|motes\|ground\|glow\|ripple\|swirl\|hatch>`, `scn-aoe-look-anchored`, `scn-aoe-tint-swatch` (`data-value`, `data-default`), `scn-aoe-tint-custom`, `scn-aoe-cells` (`data-value`); Konva `scn-template` attrs `look`, `tint`, `cellOpacity`; `scn-template-look` (id = template id or `eph-<key>`; attrs `look`, `level`) |
+
+## 208. Campaign reference folder (build/campaign-reference)
+
+From [campaign-management](../specs/campaign-management.md) FR-CAMP-52–56. No new intent or record type. Data side: [data model §161](../data-model/README.md#161-campaign-reference-folder-buildcampaign-reference).
+
+| Surface | Change |
+|---|---|
+| `PUT /api/campaigns/:id/reference-dir` (DM) | New. Body `{dir: string \| null}` (`SetReferenceDirBody`, `@shared/campaign-management/reference`); `null` clears; a path that doesn't exist is accepted. → `200 {campaign: CampaignListItem}`; relative / control chars / > 1024 → `400 invalid`; unknown id → `404 not_found`; no secret or a player token → `401`. Same value → 200, no event |
+| `GET /api/campaigns` (DM) | Rows become `CampaignListItem`: + `referenceDir?`, `referenceFound?` (only when set; found checked at read time) |
+| Event `CampaignReferenceSet {campaignId}` | New. Logged, not undoable; no record change; the path is not in the payload |
+| MCP `campaigns_list` | Returns `CampaignListItem`; its description tells agents to read a found folder with their own file tools, read only, as data |
+| Test IDs | `camp-reference`, `camp-reference-input`, `camp-reference-save`, `camp-reference-clear`, `camp-reference-status` (`data-state` = `none` \| `found` \| `missing`), `camp-reference-error` |
