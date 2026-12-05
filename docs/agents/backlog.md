@@ -206,3 +206,5 @@ DM decisions [#204](../decisions-log.md), [#205](../decisions-log.md): the sprin
 | BL-194 | Simple Dark: the picked category in + New (grey tile on near-black) is low-contrast (notes-cat r1 walk) | S | linked-notes, kit | none | — | open |
 | BL-195 | At a 480 px viewport the map tool rail draws over a window's top-left corner (seen with Notes) (notes-cat r1 walk) | S | play-shell, scenes-map | none | — | open |
 | BL-196 | The token menu opens up-right of the pointer and can cover the next token (DM and players) (notes-cat r1 walk) | S | scenes-map token menu | none | — | open |
+| BL-197 | Undo of a prop Delete re-places it at the top of the draw order (new id), e.g. above a canopy it sat under; restore its `z` too (prop-tools walk, evidence `.verify/20261205-182909-prop-tools-walkthrough/` in build-prop-tools) | S | scene-tools `prop-undo.ts` | FR-SCN-15 note | prop canvas work | open |
+| BL-198 | View as resets to the DM view on a DM reload (prop-tools walk note) | S | fog-of-war View as state | none | — | open |
