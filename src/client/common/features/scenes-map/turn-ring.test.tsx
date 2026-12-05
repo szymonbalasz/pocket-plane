@@ -199,16 +199,17 @@ describe("FR-MAP-108 turn mark", () => {
       const list = tags(render(turnStore(), { token: { ...t, size } }));
       expect(list[1]?.[0]).toBe("Rect");
       expect(attr(list[1]?.[1] ?? "", "width")).toBe("70"); // the whole cell stays the hit area
-      expect(list[2]?.[0]).toBe("Group");
-      expect(attr(list[2]?.[1] ?? "", "x")).toBe(String(offset));
-      expect(attr(list[2]?.[1] ?? "", "y")).toBe(String(offset));
+      // The ring stays the group's first mark (FR-MAP-108), sized to the art and shifted by its offset.
       const ring = list.findIndex(([, a]) => attr(a, "name") === "cbt-token-turn");
-      expect(ring).toBe(3); // inside the art box
+      expect(ring).toBe(2);
       const g = turnRingGeometry({ side, shape: "round", hidden: false, scale: 1, cellPx: 70 });
       expect(attr(list[ring]?.[1] ?? "", "width")).toBe(String(g.width));
-      // The initials backdrop: a disc of the drawn side.
-      const disc = list[ring + 1]?.[1] ?? "";
-      expect(attr(disc, "radius")).toBe(String((side / 2) * TOKEN_INSET));
+      expect(attr(list[ring]?.[1] ?? "", "x")).toBe(String(g.x + offset));
+      // Then the art box, centred, with the initials backdrop: a disc of the drawn side.
+      expect(list[ring + 1]?.[0]).toBe("Group");
+      expect(attr(list[ring + 1]?.[1] ?? "", "x")).toBe(String(offset));
+      expect(attr(list[ring + 1]?.[1] ?? "", "y")).toBe(String(offset));
+      expect(attr(list[ring + 2]?.[1] ?? "", "radius")).toBe(String((side / 2) * TOKEN_INSET));
     }
   });
 

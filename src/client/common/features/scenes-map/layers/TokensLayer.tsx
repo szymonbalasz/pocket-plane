@@ -220,6 +220,8 @@ export const TurnRingMark = memo(function TurnRingMark(p: {
   cellPx: number;
   /** `accent.success` (the canvas reads `--success` as the player accent). */
   color: string;
+  /** FR-MAP-14: the drawn art's offset in the footprint (tiny / small); the ring stays a direct child. */
+  offset?: number;
 }) {
   const hidden = p.turn.hidden === true;
   const g = turnRingGeometry({
@@ -248,8 +250,8 @@ export const TurnRingMark = memo(function TurnRingMark(p: {
       name={p.turn.id}
       id={p.tokenId}
       hidden={hidden ? "true" : "false"}
-      x={g.x}
-      y={g.y}
+      x={g.x + (p.offset ?? 0)}
+      y={g.y + (p.offset ?? 0)}
       width={g.width}
       height={g.height}
       stroke={p.color}
@@ -594,18 +596,19 @@ export function TokenNode({ t }: { t: TokenView }) {
     >
       {/* Hit area: the whole footprint, whatever the art's alpha. */}
       <Rect width={side} height={side} fill="transparent" />
+      {deco.turn && (
+        <TurnRingMark
+          tokenId={t.id}
+          turn={deco.turn}
+          side={art.side}
+          offset={art.offset}
+          shape={t.shape}
+          scale={cam.scale}
+          cellPx={grid.gridCellSize * cam.scale}
+          color={colors.playerAccent}
+        />
+      )}
       <ArtBox {...artBoxProps}>
-        {deco.turn && (
-          <TurnRingMark
-            tokenId={t.id}
-            turn={deco.turn}
-            side={art.side}
-            shape={t.shape}
-            scale={cam.scale}
-            cellPx={grid.gridCellSize * cam.scale}
-            color={colors.playerAccent}
-          />
-        )}
         <TokenBody t={t} side={art.side} image={video ?? img.image} />
         {deco.cross && <TokenCrossMark t={t} side={art.side} cross={deco.cross} />}
         <TokenOutline t={t} side={art.side} state={ring} />
