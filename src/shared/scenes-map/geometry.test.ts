@@ -6,6 +6,8 @@ import {
   copyName,
   distanceFt,
   distanceLabel,
+  drawnBox,
+  drawScale,
   dropCell,
   duplicateCell,
   footprint,
@@ -46,6 +48,17 @@ describe("scenes-map geometry", () => {
     expect(dropCell(map, 5 * 70 + 36, 5 * 70 - 36)).toEqual({ col: 6, row: 4 });
     expect(dropCell(cellar, 25 + 50 * 3 + 10, 10 - 20)).toEqual({ col: 3, row: 0 });
     expect(Object.is(dropCell(map, -10, -10).col, 0)).toBe(true);
+  });
+
+  test("FR-MAP-14 drawn art: tiny half, small three quarters, the rest whole, centred", () => {
+    expect(
+      ["tiny", "small", "medium", "large", "huge", "gargantuan"].map((s) => drawScale(s as never)),
+    ).toEqual([0.5, 0.75, 1, 1, 1, 1]);
+    expect(drawnBox("tiny", 70)).toEqual({ offset: 17.5, side: 35 });
+    expect(drawnBox("small", 80)).toEqual({ offset: 10, side: 60 });
+    expect(drawnBox("large", 140)).toEqual({ offset: 0, side: 140 });
+    // Drawing only: the footprint stays one cell.
+    expect(footprint("tiny")).toBe(1);
   });
 
   test("FR-MAP-14 valid iff the footprint overlaps the map", () => {

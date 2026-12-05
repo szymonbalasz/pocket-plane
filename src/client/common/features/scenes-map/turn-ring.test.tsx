@@ -82,7 +82,7 @@ function turnStore(hidden = false): RecordStore {
 /** The token group as markup, with a stub canvas (cell 70 px, camera `scale`). */
 function render(
   store: RecordStore,
-  o: { scale?: number; preview?: { x: number; y: number } } = {},
+  o: { scale?: number; preview?: { x: number; y: number }; token?: TokenView } = {},
 ) {
   // Server rendering reads a store's initial state, so the preview goes in at creation.
   const previews = o.preview
@@ -115,7 +115,7 @@ function render(
   return renderToStaticMarkup(
     <SyncContext.Provider value={sync}>
       <CanvasContext.Provider value={c}>
-        <TokenNode t={t} />
+        <TokenNode t={o.token ?? t} />
       </CanvasContext.Provider>
     </SyncContext.Provider>,
   );
@@ -188,6 +188,28 @@ describe("FR-MAP-108 turn mark", () => {
     expect(list.slice(ring + 1).map(([e]) => e)).toEqual(["Circle", "Text", "Circle"]);
     // Exactly one node per ringed token (FR-MAP-111).
     expect(list.filter(([, a]) => attr(a, "name") === "cbt-token-turn")).toHaveLength(1);
+  });
+
+  test("FR-MAP-14 tiny / small art drawn smaller, centred; hit area and turn ring follow", () => {
+    // Medium: no inner box; the ring and body sit straight in the token group (above).
+    for (const [size, side, offset] of [
+      ["tiny", 35, 17.5],
+      ["small", 52.5, 8.75],
+    ] as const) {
+      const list = tags(render(turnStore(), { token: { ...t, size } }));
+      expect(list[1]?.[0]).toBe("Rect");
+      expect(attr(list[1]?.[1] ?? "", "width")).toBe("70"); // the whole cell stays the hit area
+      expect(list[2]?.[0]).toBe("Group");
+      expect(attr(list[2]?.[1] ?? "", "x")).toBe(String(offset));
+      expect(attr(list[2]?.[1] ?? "", "y")).toBe(String(offset));
+      const ring = list.findIndex(([, a]) => attr(a, "name") === "cbt-token-turn");
+      expect(ring).toBe(3); // inside the art box
+      const g = turnRingGeometry({ side, shape: "round", hidden: false, scale: 1, cellPx: 70 });
+      expect(attr(list[ring]?.[1] ?? "", "width")).toBe(String(g.width));
+      // The initials backdrop: a disc of the drawn side.
+      const disc = list[ring + 1]?.[1] ?? "";
+      expect(attr(disc, "radius")).toBe(String((side / 2) * TOKEN_INSET));
+    }
   });
 
   test("FR-MAP-108 turn mark: moves with a drag preview (the group moves; the ring keeps its group offset)", () => {

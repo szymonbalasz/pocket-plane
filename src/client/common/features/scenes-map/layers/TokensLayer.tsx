@@ -11,10 +11,10 @@
 // (FR-MAP-108) named by its id, attr `hidden`, the group's first mark under the body. Drag
 // paths and combat trails (FR-MAP-52–55) are drawn first, below every token (`DragPaths`).
 import type { CreatureType } from "@shared/entities/schemas";
-import { cellToPx, footprint, initials } from "@shared/scenes-map/geometry";
+import { cellToPx, drawnBox, footprint, initials } from "@shared/scenes-map/geometry";
 import { type TokenView, tokenImageOf } from "@shared/scenes-map/schemas";
 import type Konva from "konva";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef } from "react";
 import { Circle, Group, Image, Line, Path, Rect, Shape, Text } from "react-konva";
 import { useStore } from "zustand";
 import { retryAssetImage, useAssetImage } from "../../assets-pipeline/useAssetImage";
@@ -534,6 +534,10 @@ export function TokenNode({ t }: { t: TokenView }) {
   // FR-MAP-40: another client's drag of T draws it at the previewed spot (only this group re-renders).
   const preview = useStore(c.previews, (s) => s.previews[t.id]);
   const side = footprint(t.size) * grid.gridCellSize;
+  // FR-MAP-14: tiny / small art drawn smaller, centred in the cell; bar, icons and cue keep the cell.
+  const art = drawnBox(t.size, side);
+  const ArtBox = art.offset > 0 ? Group : Fragment;
+  const artBoxProps = art.offset > 0 ? { x: art.offset, y: art.offset } : {};
   const { x, y } = preview ?? cellToPx(grid, t.col, t.row);
   const movable = c.canMove(t);
   const draggable = movable && c.live && c.tool === "select";
@@ -590,20 +594,22 @@ export function TokenNode({ t }: { t: TokenView }) {
     >
       {/* Hit area: the whole footprint, whatever the art's alpha. */}
       <Rect width={side} height={side} fill="transparent" />
-      {deco.turn && (
-        <TurnRingMark
-          tokenId={t.id}
-          turn={deco.turn}
-          side={side}
-          shape={t.shape}
-          scale={cam.scale}
-          cellPx={grid.gridCellSize * cam.scale}
-          color={colors.playerAccent}
-        />
-      )}
-      <TokenBody t={t} side={side} image={video ?? img.image} />
-      {deco.cross && <TokenCrossMark t={t} side={side} cross={deco.cross} />}
-      <TokenOutline t={t} side={side} state={ring} />
+      <ArtBox {...artBoxProps}>
+        {deco.turn && (
+          <TurnRingMark
+            tokenId={t.id}
+            turn={deco.turn}
+            side={art.side}
+            shape={t.shape}
+            scale={cam.scale}
+            cellPx={grid.gridCellSize * cam.scale}
+            color={colors.playerAccent}
+          />
+        )}
+        <TokenBody t={t} side={art.side} image={video ?? img.image} />
+        {deco.cross && <TokenCrossMark t={t} side={art.side} cross={deco.cross} />}
+        <TokenOutline t={t} side={art.side} state={ring} />
+      </ArtBox>
       {deco.bar && <TokenBarMark t={t} side={side} bar={deco.bar} />}
       {deco.icons.length > 0 && <TokenIconRow t={t} side={side} icons={deco.icons} />}
       {deco.cue && <TokenCueMark t={t} side={side} cue={deco.cue} />}

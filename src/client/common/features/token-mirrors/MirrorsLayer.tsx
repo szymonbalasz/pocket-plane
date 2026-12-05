@@ -3,7 +3,7 @@
 // label `mir-label` (attr `text`). Players' mirrors never listen: they can't be picked, dragged or
 // targeted. The DM drags one with the Select tool (FR-MIR-12) and right-clicks it (FR-MIR-16);
 // while the DM targets, a click on a mirror is a click on its token, and no mirror drags (FR-MIR-04).
-import { cellToPx, dropCell, footprint } from "@shared/scenes-map/geometry";
+import { cellToPx, drawnBox, dropCell, footprint } from "@shared/scenes-map/geometry";
 import { MIR_INTENTS, type MirrorView, TOKEN_MIRROR_TYPE } from "@shared/token-mirrors/schemas";
 import type Konva from "konva";
 import { useContext, useMemo } from "react";
@@ -100,6 +100,7 @@ function MirrorNode({
   // FR-ANIM-06, -12: a mirror of an animated token plays too (a Shadow has no art).
   const video = useTokenVideo(m.imageAssetId, m.imageAnimated);
   const side = footprint(m.size) * grid.gridCellSize;
+  const art = drawnBox(m.size, side); // FR-MAP-14: tiny / small art drawn smaller, as the token
   const { x, y } = cellToPx(grid, m.col, m.row);
   const shadow = drawsAsShadow(m);
   const label = client === "dm" ? dmLabel(m) : playerLabel(m);
@@ -139,9 +140,9 @@ function MirrorNode({
       }}
     >
       <Rect width={side} height={side} fill="transparent" />
-      <Group opacity={mirrorOpacity(m)}>
+      <Group opacity={mirrorOpacity(m)} x={art.offset} y={art.offset}>
         {shadow ? (
-          <ShadowBody m={m} side={side} />
+          <ShadowBody m={m} side={art.side} />
         ) : (
           <TokenBody
             t={{
@@ -149,7 +150,7 @@ function MirrorNode({
               creatureType: m.creatureType ?? null,
               name: m.name ?? "",
             }}
-            side={side}
+            side={art.side}
             image={video ?? img.image}
           />
         )}

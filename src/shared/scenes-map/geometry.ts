@@ -15,7 +15,7 @@ export interface MapRect extends Grid {
   mapHeight: number;
 }
 
-/** FR-MAP-14: tiny/small/medium 1, large 2, huge 3, gargantuan 4 cells per side. */
+/** FR-MAP-14: tiny/small/medium 1, large 2, huge 3, gargantuan 4 cells per side (see `drawScale`). */
 export function footprint(size: TokenSize): number {
   switch (size) {
     case "large":
@@ -27,6 +27,20 @@ export function footprint(size: TokenSize): number {
     default:
       return 1;
   }
+}
+
+/**
+ * FR-MAP-14: the drawn art's share of the footprint side: tiny ½ (2.5 ft), small ¾, else whole.
+ * Drawing only: footprint, position, hits, fog, range and labels keep the whole cell.
+ */
+export function drawScale(size: TokenSize): number {
+  return size === "tiny" ? 0.5 : size === "small" ? 0.75 : 1;
+}
+
+/** The drawn art's square inside a footprint of side `side` px: centred, `drawScale` of it. */
+export function drawnBox(size: TokenSize, side: number): { offset: number; side: number } {
+  const s = side * drawScale(size);
+  return { offset: (side - s) / 2, side: s };
 }
 
 /** Cell → px (top-left corner): `offset + index × cellSize` (display px). */
