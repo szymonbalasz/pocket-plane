@@ -37,6 +37,6 @@ export function redactMirror(r: TokenMirrorRecord): PlayerTokenMirrorRecord {
 }
 
 export function dmMirrorRecord(r: TokenMirrorRecord): TokenMirrorRecord {
-  const { seenBy: _seenBy, ...rest } = r;
+  const { seenBy: _seenBy, playersOff: _playersOff, ...rest } = r;
   return rest;
 }

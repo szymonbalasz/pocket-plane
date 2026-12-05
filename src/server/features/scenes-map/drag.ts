@@ -39,8 +39,9 @@ export function dragAudience(
   if (t.sceneId !== data.sceneId) {
     throw invalid("Token is not on that scene", [{ path: ["sceneId"], message: "Wrong scene" }]);
   }
-  // Hidden, or seen by no player (party-level, FR-FOG-14): every frame stays with the DM.
-  if (!onActive || tokenHiddenForPlayers(t)) return "dm";
+  // Hidden, or seen by no player (party-level, FR-FOG-14), or the scene's Tokens switch off
+  // (FR-MVAR-23): every frame stays with the DM.
+  if (!onActive || tokenHiddenForPlayers(t) || t.playersOff === true) return "dm";
   if (!visibilityHooks.hasDragAudience()) return "all";
   const players = visibilityHooks.dragAudience(read.db, t, previewCell(read, data)) ?? [];
   return players.length === 0 ? "dm" : { players };

@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import type { CommandEnv } from "../../commands/commands";
 import { tokenMirror } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
+import { switchCopy } from "../map-variants/switches";
 import { findScene } from "../scenes-map/rows";
 import { deriveSceneObject, type SceneRead } from "../scenes-map/visibility-hooks";
 import { mirrorsOfToken, readMirror } from "./rows";
@@ -34,14 +35,18 @@ export const isSuppressed = (
   at: At,
 ): boolean => t.hidden === true || t.invisible === true || !overlapsMap(s, at.col, at.row, at.size);
 
-/** FR-MIR-06: `visible` mode's sight copies at a cell (FR-FOG-10). */
+/**
+ * FR-MIR-06: `visible` mode's sight copies at a cell (FR-FOG-10); FR-MVAR-26: + `playersOff` from
+ * the scene's Tokens switch.
+ */
 export function mirrorSight(read: SceneRead, sceneId: string, at: At) {
   const n = footprint(at.size);
-  return deriveSceneObject(read, {
+  const copies = deriveSceneObject(read, {
     type: TOKEN_MIRROR_TYPE,
     sceneId,
     cells: { col: at.col, row: at.row, w: n, h: n },
   });
+  return { ...copies, ...switchCopy(read, TOKEN_MIRROR_TYPE, sceneId) };
 }
 
 export const mirrorChange = (

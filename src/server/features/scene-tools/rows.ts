@@ -28,17 +28,23 @@ export const toStructureRecord = (r: StructureRow): SceneStructureRecord => ({
   walls: r.walls,
   doors: r.doors,
   doorSeen: r.doorSeen,
+  // FR-MVAR-25 (ADR-0082): server-only copy, on the server record only when true.
+  ...(r.doorsOff ? { doorsOff: true as const } : {}),
 });
 
-/** DM wire: no `doorSeen`. */
+/** DM wire: no `doorSeen`, no `doorsOff` (FR-MVAR-26). */
 export const dmStructureRecord = ({
   doorSeen: _doorSeen,
+  doorsOff: _doorsOff,
   ...r
 }: SceneStructureRecord): SceneStructureRecord => r;
 
-/** DM wire for props and templates: no `seenBy`. */
-export const withoutSeenBy = <R extends { seenBy?: unknown }>({ seenBy: _seenBy, ...r }: R) =>
-  r as Omit<R, "seenBy">;
+/** DM wire for props and templates: no `seenBy`, no `playersOff` (FR-MVAR-26). */
+export const withoutSeenBy = <R extends { seenBy?: unknown; playersOff?: unknown }>({
+  seenBy: _seenBy,
+  playersOff: _playersOff,
+  ...r
+}: R) => r as Omit<R, "seenBy" | "playersOff">;
 
 export function toPropRecord(r: PropRow): ScenePropRecord {
   const rec: ScenePropRecord = {
@@ -56,7 +62,13 @@ export function toPropRecord(r: PropRow): ScenePropRecord {
     hidden: r.hidden,
     locked: r.locked,
   };
-  return { ...rec, ...(r.fogged ? { fogged: true as const } : {}), seenBy: r.seenBy };
+  return {
+    ...rec,
+    ...(r.fogged ? { fogged: true as const } : {}),
+    seenBy: r.seenBy,
+    // FR-MVAR-24 (ADR-0082): server-only copy, on the server record only when true.
+    ...(r.playersOff ? { playersOff: true as const } : {}),
+  };
 }
 
 export function toTemplateRecord(r: TemplateRow): AoeTemplateRecord {

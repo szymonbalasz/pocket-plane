@@ -10,10 +10,12 @@ type Read = Pick<Db, "select">;
 type Row = typeof tokenMirror.$inferSelect;
 
 export function toMirrorRecord(r: Row): TokenMirrorRecord {
-  // FR-MVAR-26: `playersOff` is a server-only copy, never on the record (so never on a wire).
-  const { createdAt: _c, updatedAt: _u, playersOff: _p, ...rest } = r;
+  // FR-MVAR-26: `playersOff` is a server-only copy, on the record only when true (the visibility
+  // fn reads it); `dmMirrorRecord` strips it, `redactMirror` never copies it.
+  const { createdAt: _c, updatedAt: _u, playersOff, ...rest } = r;
+  const rec = playersOff ? { ...rest, playersOff: true as const } : rest;
   // FR-ANIM-06: derived from the copied art; on the wire only when true.
-  return isAnimatedAsset(rest.imageAssetId) ? { ...rest, imageAnimated: true } : rest;
+  return isAnimatedAsset(rest.imageAssetId) ? { ...rec, imageAnimated: true } : rec;
 }
 
 export function readMirror(read: Read, id: string): TokenMirrorRecord | null {

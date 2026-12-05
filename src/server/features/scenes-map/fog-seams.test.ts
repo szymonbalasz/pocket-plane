@@ -160,6 +160,8 @@ describe("FR-FOG-24 registries (fog's server lines only)", () => {
     expect(sceneVisibilityHooks.map((h) => h.name)).toEqual([
       "fog-of-war.fogged",
       "entities.pet-presence",
+      // Player switches (FR-MVAR-26): `hides` only.
+      "map-variants.player-switches",
     ]);
     const [line] = sceneVisibilityHooks;
     expect([!!line?.derive, !!line?.hides, !!line?.dragAudience, !!line?.rederive]).toEqual([

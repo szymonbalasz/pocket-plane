@@ -52,6 +52,7 @@ export function redactToken(r: TokenRecord, v: Viewer): PlayerTokenRecord {
     invisible: _invisible,
     seenBy: _seenBy,
     sizeOverridden: _sizeOverridden,
+    playersOff: _playersOff,
     trail,
     ...rest
   } = r;

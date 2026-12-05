@@ -12,6 +12,10 @@
 // FR-FOG-50 / -51 (sprint 4): while party vision is on, subjects and darkness `seenBy` follow the
 // party's sight (`derive.ts`), every player's memory grows from the changed players' polygons,
 // and `vision` records carry `shared` (a switch lists every record with its new flag).
+// FR-MVAR-26 (ADR-0082): the scene's player switches → the server-only `playersOff` copy on each
+// token, mirror and prop and `doorsOff` on the structure row. A copy-only change moves neither
+// `updatedAt` nor `rev` (no wire carries it: players get a delete / upsert through their
+// visibility fn, the DM nothing) and runs no token-changed hooks (Initiative unchanged, §11).
 
 import {
   FOG_EXPLORED_TYPE,
@@ -47,6 +51,7 @@ import {
   tokenMirror,
 } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
+import type { PlayerSwitches } from "../map-variants/switches";
 import {
   diagonalRuleOf,
   readProp,
@@ -100,8 +105,15 @@ export interface RederiveOptions {
   partyBefore?: boolean;
 }
 
-function rederiveTokens(env: SceneHookEnv, st: SceneStatic, now: string, o: RederiveOptions) {
+function rederiveTokens(
+  env: SceneHookEnv,
+  st: SceneStatic,
+  now: string,
+  o: RederiveOptions,
+  sw: PlayerSwitches,
+) {
   const { tx } = env;
+  const playersOff = !sw.tokens;
   const changes: RecordChange[] = [];
   const hookChanges: RecordChange[] = [];
   for (const t of sceneTokens(tx, st.sceneId)) {
@@ -114,10 +126,11 @@ function rederiveTokens(env: SceneHookEnv, st: SceneStatic, now: string, o: Rede
       invisible: t.invisible === true,
     });
     const foggedFlip = c.fogged !== (t.fogged === true);
-    if (!foggedFlip && sameSeenBy(t.seenBy, c.seenBy)) continue;
+    const offSame = playersOff === (t.playersOff === true);
+    if (!foggedFlip && offSame && sameSeenBy(t.seenBy, c.seenBy)) continue;
     const set = foggedFlip && !o.migration ? { updatedAt: now } : {};
     tx.update(token)
-      .set({ fogged: c.fogged, seenBy: c.seenBy, ...set })
+      .set({ fogged: c.fogged, seenBy: c.seenBy, playersOff, ...set })
       .where(eq(token.id, t.id))
       .run();
     const next = readToken(tx, t.id);
@@ -129,8 +142,15 @@ function rederiveTokens(env: SceneHookEnv, st: SceneStatic, now: string, o: Rede
   return { changes, hookChanges };
 }
 
-function rederiveProps(env: SceneHookEnv, st: SceneStatic, now: string, o: RederiveOptions) {
+function rederiveProps(
+  env: SceneHookEnv,
+  st: SceneStatic,
+  now: string,
+  o: RederiveOptions,
+  sw: PlayerSwitches,
+) {
   const changes: RecordChange[] = [];
+  const playersOff = !sw.props;
   for (const p of sceneProps(env.tx, st.sceneId)) {
     const c = subjectCopies(st, {
       type: SCENE_PROP_TYPE,
@@ -138,11 +158,12 @@ function rederiveProps(env: SceneHookEnv, st: SceneStatic, now: string, o: Reder
       cells: propCells(p),
     });
     const foggedFlip = c.fogged !== (p.fogged === true);
-    if (!foggedFlip && sameSeenBy(p.seenBy, c.seenBy)) continue;
+    const offSame = playersOff === (p.playersOff === true);
+    if (!foggedFlip && offSame && sameSeenBy(p.seenBy, c.seenBy)) continue;
     const set = foggedFlip && !o.migration ? { updatedAt: now } : {};
     env.tx
       .update(prop)
-      .set({ fogged: c.fogged, seenBy: c.seenBy, ...set })
+      .set({ fogged: c.fogged, seenBy: c.seenBy, playersOff, ...set })
       .where(eq(prop.id, p.id))
       .run();
     changes.push({ type: SCENE_PROP_TYPE, id: p.id, before: p, after: readProp(env.tx, p.id) });
@@ -154,8 +175,15 @@ function rederiveProps(env: SceneHookEnv, st: SceneStatic, now: string, o: Reder
  * FR-MIR-06, -09: a mirror is a fog subject at its own cells, whatever its token's copies say; a
  * map change can also take it off the map.
  */
-function rederiveMirrors(env: SceneHookEnv, st: SceneStatic, now: string, o: RederiveOptions) {
+function rederiveMirrors(
+  env: SceneHookEnv,
+  st: SceneStatic,
+  now: string,
+  o: RederiveOptions,
+  sw: PlayerSwitches,
+) {
   const rows = sceneMirrors(env.tx, st.sceneId);
+  const playersOff = !sw.tokens;
   if (rows.length === 0) return [];
   const s = readScene(env.tx, st.sceneId);
   const sources = new Map(sceneTokens(env.tx, st.sceneId).map((t) => [t.id, t]));
@@ -174,11 +202,13 @@ function rederiveMirrors(env: SceneHookEnv, st: SceneStatic, now: string, o: Red
       src.invisible === true ||
       !overlapsMap(s, m.col, m.row, m.size);
     const foggedFlip = c.fogged !== m.fogged;
-    if (!foggedFlip && suppressed === m.suppressed && sameSeenBy(m.seenBy, c.seenBy)) continue;
-    const set = o.migration ? {} : { updatedAt: now };
+    const copiesSame = !foggedFlip && suppressed === m.suppressed && sameSeenBy(m.seenBy, c.seenBy);
+    const offSame = playersOff === (m.playersOff === true);
+    if (copiesSame && offSame) continue;
+    const set = o.migration || copiesSame ? {} : { updatedAt: now };
     env.tx
       .update(tokenMirror)
-      .set({ fogged: c.fogged, seenBy: c.seenBy, suppressed, ...set })
+      .set({ fogged: c.fogged, seenBy: c.seenBy, suppressed, playersOff, ...set })
       .where(eq(tokenMirror.id, m.id))
       .run();
     changes.push({
@@ -246,16 +276,24 @@ const sameDoorSeen = (
   Object.keys(a).length === Object.keys(b).length &&
   Object.entries(b).every(([n, ids]) => sameSeenBy(a[n], ids));
 
-function rederiveDoors(env: SceneHookEnv, st: SceneStatic, now: string, o: RederiveOptions) {
+function rederiveDoors(
+  env: SceneHookEnv,
+  st: SceneStatic,
+  now: string,
+  o: RederiveOptions,
+  sw: PlayerSwitches,
+) {
   const before = readStructure(env.tx, st.sceneId);
   if (!before) return [];
   const next = doorCopies(st, before.doors);
+  const doorsOff = !sw.structure;
   const flipped = next.doors.some((d, i) => d !== before.doors[i]);
-  if (!flipped && sameDoorSeen(before.doorSeen, next.doorSeen)) return [];
+  const offSame = doorsOff === (before.doorsOff === true);
+  if (!flipped && offSame && sameDoorSeen(before.doorSeen, next.doorSeen)) return [];
   const set = flipped && !o.migration ? { rev: before.rev + 1, updatedAt: now } : {};
   env.tx
     .update(sceneStructure)
-    .set({ doors: next.doors, doorSeen: next.doorSeen, ...set })
+    .set({ doors: next.doors, doorSeen: next.doorSeen, doorsOff, ...set })
     .where(eq(sceneStructure.sceneId, st.sceneId))
     .run();
   const after = readStructure(env.tx, st.sceneId);
@@ -453,16 +491,23 @@ export function rederiveScene(
   const explored = !o.migration && sc.active && row?.on === true;
   const memory = explored ? rederiveMemory(env, st, memoryOnly) : [];
   const darkness = rederiveDarkness(env, st);
-  const tokens = rederiveTokens(env, st, now, o);
+  // FR-MVAR-26: the scene's player switches (the copies' one writer, ADR-0082).
+  const sw: PlayerSwitches = {
+    fog: sc.playersFog,
+    tokens: sc.playersTokens,
+    props: sc.playersProps,
+    structure: sc.playersStructure,
+  };
+  const tokens = rederiveTokens(env, st, now, o, sw);
   return mergeChanges([
     ...(darkness ? [darkness] : []),
     ...vision,
     ...memory,
     ...tokens.changes,
-    ...rederiveProps(env, st, now, o),
-    ...rederiveMirrors(env, st, now, o),
+    ...rederiveProps(env, st, now, o, sw),
+    ...rederiveMirrors(env, st, now, o, sw),
     ...rederiveTemplates(env, st, now, o),
-    ...rederiveDoors(env, st, now, o),
+    ...rederiveDoors(env, st, now, o, sw),
     ...tokens.hookChanges,
   ]);
 }
