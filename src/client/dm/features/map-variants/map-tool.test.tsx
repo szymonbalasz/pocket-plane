@@ -3,6 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { sampleLibrary } from "@shared/assets-pipeline/sample-library";
 import { TooltipProvider } from "@ui/components/ui/overlays";
+import { Tip } from "@ui/components/ui/tip";
 import { AssetPickerDialog } from "@ui/features/assets-pipeline/AssetPicker";
 import {
   captureTree,
@@ -10,6 +11,7 @@ import {
   stubImageForFile,
 } from "@ui/features/assets-pipeline/picker-test-kit";
 import { sceneWith, withSync } from "@ui/features/map-variants/test-kit";
+import { isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EMPTY_TEXT, MapTool, MapToolBody } from "./MapTool";
 import { MAP_TOOL_SECTIONS, type MapToolSection, railMarks } from "./map-tool-sections";
@@ -43,7 +45,31 @@ const body = (
 const tags = (html: string, id: string) =>
   [...html.matchAll(new RegExp(`<[a-z]+[^>]*data-testid="${id}"[^>]*>`, "g"))].map((m) => m[0]);
 
+/** Every `Tip`'s content in an element tree, depth-first (children props only). */
+function tipContents(node: ReactNode): unknown[] {
+  if (Array.isArray(node)) return node.flatMap(tipContents);
+  if (!isValidElement(node)) return [];
+  const props = node.props as { children?: ReactNode; content?: unknown };
+  const here = node.type === Tip ? [props.content] : [];
+  return [...here, ...tipContents(props.children)];
+}
+
 describe("FR-MVAR-09 Map tool", () => {
+  test("FR-MVAR-09 the shown variant's remove is disabled with the Tooltip 'Show another variant first'", () => {
+    const scene = sceneWith([DAY, NIGHT]);
+    const tree = captureTree(
+      MapToolBody,
+      { scene, live: true, onPut: () => {}, onShow: () => {}, onPick: () => {}, sections: [] },
+      sampleLibrary(),
+    );
+    expect(tipContents(tree)).toEqual([
+      "Shown now",
+      "Show another variant first",
+      "Show Night",
+      "Remove Night",
+    ]);
+  });
+
   test("FR-MVAR-09 no variants: the empty line, Change map… and Add variant", () => {
     const html = body(sceneWith([]));
     expect(html).toContain(EMPTY_TEXT);

@@ -1,7 +1,7 @@
 // e2e-bundle: map-variants
 // Map variants (MVAR §13 E2E, variants part, thin): the DM opens the Map tool on Harbour (Day,
 // Night, Roofs off), shows Night → both players' map image changes and their tokens stay; a
-// rename commits on Enter; the palette's "Show map: Roofs off" switches again (no top-bar slot).
+// rename commits on Enter; Add variant keeps the popover open; the palette's "Show map: Roofs off" switches again (no top-bar slot).
 // Player switches: the player-switches build adds its own steps.
 import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
@@ -79,6 +79,15 @@ test("FR-MVAR-05 FR-MVAR-09 FR-MVAR-10 DM shows Night from the Map tool and Roof
   await name.fill("Dusk");
   await name.press("Enter");
   await expectNames(dm, ["Day", "Dusk", "Roofs off"]);
+
+  // Add variant from the library: back from the picker, the popover is still open.
+  await dm.getByTestId("mvar-add").click();
+  const picker = dm.getByRole("dialog", { name: "Add map variant" });
+  await picker.locator(`[data-testid="asset-picker-item"][data-record-id="${night}"]`).click();
+  await picker.getByTestId("asset-picker-select").click();
+  await expect(picker).toHaveCount(0);
+  await expect(dm.getByTestId("mvar-list")).toBeVisible();
+  await expectNames(dm, ["Day", "Dusk", "Roofs off", "harbour-night"]);
   await dm.keyboard.press("Escape");
 
   // Palette: Show map: Roofs off.

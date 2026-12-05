@@ -92,7 +92,10 @@ export function MapTool({ scene }: { scene: SceneRecord }) {
       <AssetPickerDialog
         open={picking !== null}
         onOpenChange={(o) => {
-          if (!o) setPicking(null);
+          if (o) return;
+          setPicking(null);
+          // Back from the picker (picked or cancelled): the popover it was opened from comes back.
+          setOpen(true);
         }}
         title={picking === "change" ? "Change map" : "Add map variant"}
         context="map"
