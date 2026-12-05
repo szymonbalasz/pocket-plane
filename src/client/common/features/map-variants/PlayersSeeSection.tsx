@@ -1,9 +1,9 @@
 // FR-MVAR-29 (as built, integrator ruling): the four player switches live in a "Players see"
-// section of the Map tool popover (DM tool rail), not in the top bar (no room at 1280). The
-// section is for the viewed scene (the map-variants bridge): the label ("Players see: all" /
-// "Players see: 2 / 4") and four Switches (Fog, Tokens, Props, Structure); each change sends one
-// `map.setPlayerSwitches`, disabled while not live. `usePlayersSeeOff` drives the rail button's
-// tint while any switch is off. Nothing on the player client; nothing while an overview is viewed.
+// section of the Map tool popover (DM tool rail; `MAP_TOOL_SECTIONS` entry `players-see`), not in
+// the top bar (no room at 1280). For the viewed scene the Map tool passes: the label ("Players
+// see: all" / "Players see: 2 / 4") and four Switches (Fog, Tokens, Props, Structure); each change
+// sends one `map.setPlayerSwitches`, disabled while not live. `playersSeeMark` marks the Map rail
+// button (dot + Tooltip) while any switch is off. Nothing on the player client.
 import {
   MAP_INTENTS,
   PLAYER_SWITCHES,
@@ -12,23 +12,18 @@ import {
 } from "@shared/scenes-map/schemas";
 import { Switch } from "../../components/ui/menus";
 import { Label } from "../../components/ui/primitives";
-import { toastReject, useLive, useMapIntent } from "../scenes-map/intents";
-import { useViewedSceneBridge } from "./logic";
+import { toastReject, useMapIntent } from "../scenes-map/intents";
 import { anyOff, playersSeeLabel, SWITCH_LABELS, switchInput, switchOn } from "./player-switches";
 
 type SetSwitch = (sceneId: string, k: PlayerSwitch, on: boolean) => void;
 
-/** True while the viewed scene has a player switch off (the Map rail button's tint / badge). */
-export function usePlayersSeeOff(): boolean {
-  return useViewedSceneBridge((s) => (s.scene ? anyOff(s.scene) : false));
-}
+/** The Map rail button's mark: the label while any switch is off, else none. */
+export const playersSeeMark = (scene: SceneRecord): string | null =>
+  anyOff(scene) ? playersSeeLabel(scene) : null;
 
-/** The section, wired to the viewed scene, the connection and the intent sender. */
-export function PlayersSeeSection() {
-  const scene = useViewedSceneBridge((s) => s.scene);
-  const live = useLive();
+/** The section (the Map tool gives the viewed scene and the connection state). */
+export function PlayersSeeSection({ scene, live }: { scene: SceneRecord; live: boolean }) {
   const send = useMapIntent();
-  if (!scene) return null;
   return (
     <PlayersSeeSwitches
       scene={scene}
@@ -52,14 +47,13 @@ export function PlayersSeeSwitches({
 }) {
   const label = playersSeeLabel(scene);
   return (
-    <section
+    <fieldset
       data-testid="mvar-switches"
       data-label={label}
       data-off={anyOff(scene) ? "true" : "false"}
-      aria-label={label}
-      className="flex flex-col gap-2"
+      className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0"
     >
-      <p className="text-sm font-medium">{label}</p>
+      <legend className="mb-2 p-0 text-sm font-medium">{label}</legend>
       {PLAYER_SWITCHES.map((k) => {
         const id = `mvar-switch-${k}`;
         return (
@@ -81,6 +75,6 @@ export function PlayersSeeSwitches({
       <p className="text-xs text-muted-foreground">
         Off hides that category from every player. Your view never changes.
       </p>
-    </section>
+    </fieldset>
   );
 }

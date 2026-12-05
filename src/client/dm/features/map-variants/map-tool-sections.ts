@@ -4,6 +4,7 @@
 // marks the rail button (the Layers button's dot) while any section returns a label; the labels
 // join the button's Tooltip. First user: player switches ("Players see").
 import type { SceneRecord } from "@shared/scenes-map/schemas";
+import { PlayersSeeSection, playersSeeMark } from "@ui/features/map-variants/PlayersSeeSection";
 import type { ComponentType } from "react";
 
 export interface MapToolSectionProps {
@@ -22,7 +23,10 @@ export interface MapToolSection {
 }
 
 /** The sections (append yours). */
-export const MAP_TOOL_SECTIONS: readonly MapToolSection[] = [];
+export const MAP_TOOL_SECTIONS: readonly MapToolSection[] = [
+  // Player switches (FR-MVAR-29 as built): "Players see", four Switches; dot while one is off.
+  { id: "players-see", order: 10, Section: PlayersSeeSection, railMark: playersSeeMark },
+];
 
 /** Sections top to bottom. */
 export const mapToolSections = (list: readonly MapToolSection[] = MAP_TOOL_SECTIONS) =>

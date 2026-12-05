@@ -81,7 +81,7 @@ phase: post-mvp
 > - **FR-MVAR-22 Invisible** (integrator ruling): Fog off doesn't reveal an unowned, unplaced **Invisible** token; it still needs a Sees-invisible polygon. Invisible is a token state, not fog.
 > - **FR-MVAR-22 copies:** the fog row's `playersOff` drives the server `vision` / `fog-explored` records (an `off` flag, stripped from every wire), so they delete live and return on re-derive.
 > - **FR-MVAR-28 View as:** follows Fog and Tokens only. Props / Structure off don't dim props or doors in View as (there was no View-as prop dimming before). With Fog off an unowned Invisible token stays dimmed in View as (no vision rows load for P).
-> - **FR-MVAR-29 placement** (integrator ruling): **no top-bar item** (the top bar has no room at 1280). The four Switches sit in a **"Players see"** section of the Map tool popover in the DM tool rail, headed by the label ("Players see: all" / "Players see: 2 / 4"); the Map rail button is tinted / badged while any switch is off. Palette commands and the Scenes row icon as specified.
+> - **FR-MVAR-29 placement** (integrator ruling): **no top-bar item** (the top bar has no room at 1280). The four Switches sit in a **"Players see"** section of the Map tool popover in the DM tool rail (below the variants), headed by the label ("Players see: all" / "Players see: 2 / 4"); while any switch is off the Map rail button carries a dot and its Tooltip adds "Players see: 2 / 4". Palette commands and the Scenes row icon as specified.
 > - **§13 E2E:** the Goblin starts in fog, so the walkthrough (from the Map tool's Players see section) turns Fog off first (Goblin shows for both players), then Tokens off (Mira and the Goblin vanish), Tokens on (back), Fog on (Goblin gone).
 
 ### 6.3 Agent (MCP) tools

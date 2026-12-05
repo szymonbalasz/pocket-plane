@@ -162,13 +162,16 @@ function SceneRow({
       flag={
         anyOff(scene) ? (
           // FR-MVAR-29: some player switch is off on this scene.
-          <span title={playersSeeLabel(scene)} className="inline-flex shrink-0">
-            <EyeOffIcon
-              data-testid="mvar-scene-off-icon"
-              aria-label={playersSeeLabel(scene)}
-              className="size-3.5 text-muted-foreground"
-            />
-          </span>
+          <Tip content={playersSeeLabel(scene)}>
+            <span className="inline-flex shrink-0">
+              <EyeOffIcon
+                data-testid="mvar-scene-off-icon"
+                role="img"
+                aria-label={playersSeeLabel(scene)}
+                className="size-3.5 text-muted-foreground"
+              />
+            </span>
+          </Tip>
         ) : undefined
       }
       actions={entryActions(api, {

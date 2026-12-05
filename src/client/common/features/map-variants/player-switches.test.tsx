@@ -56,7 +56,7 @@ describe("FR-MVAR-29 Players see (DM)", () => {
       <PlayersSeeSwitches scene={scene({ playersTokens: false })} live onSet={() => {}} />,
     );
     expect(off).toContain('data-testid="mvar-switches"');
-    expect(off).toContain('aria-label="Players see: 3 / 4"');
+    expect(off).toContain('data-label="Players see: 3 / 4"');
     expect(off).toContain('data-off="true"');
     expect(tip(<PlayersSeeSwitches scene={scene()} live onSet={() => {}} />)).toContain(
       'data-off="false"',

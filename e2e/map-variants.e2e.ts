@@ -2,7 +2,10 @@
 // Map variants (MVAR §13 E2E, variants part, thin): the DM opens the Map tool on Harbour (Day,
 // Night, Roofs off), shows Night → both players' map image changes and their tokens stay; a
 // rename commits on Enter; the palette's "Show map: Roofs off" switches again (no top-bar slot).
-// Player switches: the player-switches build adds its own steps.
+// Player switches (FR-MVAR-22, -23, -29 as built): from the Map tool's Players see section, Fog off
+// → the fogged Goblin shows for both players; Tokens off → Mira's and the Goblin's nodes vanish for
+// both and the Map rail button is marked; the palette's "Players: show tokens" → back; Fog back on
+// → Goblin gone.
 import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { konvaNodes } from "./support/konva";
@@ -94,4 +97,73 @@ test("FR-MVAR-05 FR-MVAR-09 FR-MVAR-10 DM shows Night from the Map tool and Roof
   await expect(items.nth(2)).toHaveAttribute("data-shown", "true");
   // Players never get the list (FR-MVAR-06): no Map tool.
   for (const p of players) await expect(p.getByTestId("mvar-tool")).toHaveCount(0);
+});
+
+test("FR-MVAR-22 FR-MVAR-23 FR-MVAR-29 Players see: Fog off shows the Goblin, Tokens off hides Mira and the Goblin from both players; on → back", async ({
+  browser,
+}) => {
+  const { secret, link, recordId } = e2eEnv();
+  const mira = recordId("harbour", "token", 0);
+  const goblin = recordId("harbour", "token", 1);
+
+  const dm = await rolePage(browser);
+  await dm.setViewportSize({ width: 1440, height: 900 });
+  await loginDm(dm, secret);
+  await live(dm);
+  const players: Page[] = [];
+  for (const name of ["Player 1", "Player 2"]) {
+    const p = await rolePage(browser);
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await p.goto(link(name));
+    await live(p);
+    players.push(p);
+  }
+  const count = (p: Page, id: string) => async () => (await konvaNodes(p, "map-token", id)).length;
+  const expectTokens = async (miraN: number, goblinN: number) => {
+    for (const p of players) {
+      await expect.poll(count(p, mira), { timeout: 15_000 }).toBe(miraN);
+      await expect.poll(count(p, goblin), { timeout: 15_000 }).toBe(goblinN);
+    }
+  };
+  await expectTokens(1, 0); // the Goblin is in fog
+
+  const tool = dm.getByTestId("mvar-tool");
+  await expect(tool).toHaveAttribute("data-marked", "false");
+  await tool.click();
+  const section = dm.getByTestId("mvar-switches");
+  await expect(section).toHaveAttribute("data-label", "Players see: all");
+  const sw = (k: string) => dm.locator(`[data-testid="mvar-switch"][data-value="${k}"]`);
+  const flip = async (k: string, state: "checked" | "unchecked") => {
+    await sw(k).click();
+    await expect(sw(k)).toHaveAttribute("data-state", state);
+  };
+
+  await flip("fog", "unchecked");
+  await expect(section).toHaveAttribute("data-label", "Players see: 3 / 4");
+  await expectTokens(1, 1);
+  await flip("tokens", "unchecked");
+  await expect(section).toHaveAttribute("data-label", "Players see: 2 / 4");
+  await expectTokens(0, 0);
+  // The DM still sees both; the rail button is marked.
+  await expect.poll(count(dm, mira)).toBe(1);
+  await expect.poll(count(dm, goblin)).toBe(1);
+  await dm.keyboard.press("Escape");
+  await expect(tool).toHaveAttribute("data-marked", "true");
+
+  // Palette: Players: show tokens.
+  await dm.getByTestId("map-canvas").focus();
+  await dm.keyboard.press("Control+k");
+  await dm.keyboard.type("players show tokens");
+  await expect(
+    dm.locator('[data-testid="ui-palette-item"][data-record-id="mvar.players.tokens"]'),
+  ).toBeVisible();
+  await dm.keyboard.press("Enter");
+  await expectTokens(1, 1);
+
+  await tool.click();
+  await flip("fog", "checked");
+  await expect(section).toHaveAttribute("data-label", "Players see: all");
+  await expectTokens(1, 0);
+  await dm.keyboard.press("Escape");
+  await expect(tool).toHaveAttribute("data-marked", "false");
 });
