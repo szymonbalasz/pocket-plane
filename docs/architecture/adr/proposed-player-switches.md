@@ -1,6 +1,6 @@
 # Proposed — Player switches: scene-level hiding as server-written copies
 
-- Status: proposed (spec-map-variants, 2026-12-05)
+- Status: accepted (DM, 2026-12-05); numbered at merge
 - Date: 2026-12-05
 - Consistent with: [ADR-0021](0021-sync-protocol-conventions.md) (visibility fns read only the record and the connection; flags live on the record), [ADR-0039](0039-fog-visibility.md) / [ADR-0042](0042-dynamic-vision.md) (`seenBy` copies, `rederiveScene`), [ADR-0047](0047-party-vision.md) (a scene-wide switch applied by re-deriving copies)
 - Affects: [map-variants](../../specs/map-variants.md), [fog-of-war](../../specs/fog-of-war.md), [scenes-map](../../specs/scenes-map.md), [scene-tools](../../specs/scene-tools.md), [token-mirrors](../../specs/token-mirrors.md); protocol, data model
@@ -21,7 +21,7 @@
 
 ## Decision
 
-**A** (proposed).
+**A.**
 
 - The switches live on the scene row (four bools, default on).
 - **One writer**: `rederiveScene` reads them and writes the copies; `map.setPlayerSwitches` calls it in its transaction, as `fog.setPartyVision` does. Prep scenes are written too (`seenBy` only, as today), so activation shows no flash.

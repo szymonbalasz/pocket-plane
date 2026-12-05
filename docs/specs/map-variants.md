@@ -1,7 +1,7 @@
 ---
 title: Map variants and player switches
 prefix: MVAR
-status: draft
+status: in-review
 owner: spec-map-variants
 phase: post-mvp
 ---
@@ -54,7 +54,7 @@ phase: post-mvp
 | FR-MVAR-01 | **Variants list.** A scene holds `mapVariants`: 0–**8** `{id, name 1–24 (trimmed, unique per scene, case-insensitive), assetId}`, in list order. Each asset through `assets.require` (same campaign, image, else `not_found` / `invalid`). Empty list = today's single-map scene. | OQ-MVAR-02 |
 | FR-MVAR-02 | **Shown variant.** `shownVariantId` names one of the list, or null (no variants). The scene's existing `mapAssetId`, `mapWidth`, `mapHeight` stay the **shown map** and are what every client draws, so nothing downstream changes. Invariant: while the list is non-empty, `shownVariantId` is set and `mapAssetId` = its asset. | |
 | FR-MVAR-03 | **`map.putVariants {sceneId, variants}`** (DM): whole replace. A variant sent with `id` keeps it (unknown id → `invalid`); without → `ctx.ids`. First save of a scene with no variants: if the list doesn't already hold the current map, the server prepends it as a variant named "Map" (made unique). Removing the shown variant is refused (`conflict` "Show another variant first"). Emptying the list → `shownVariantId` null, the shown map stays. `SceneUpdated`. | |
-| FR-MVAR-04 | **Size warning, never a refusal.** A variant whose asset's display size differs from the shown map's: saved, and the DM client shows a Toast "Night is 4096 × 4096; this map is 2048 × 2048. The grid won't line up." | DM 2026-12-05 |
+| FR-MVAR-04 | **Size warning, never a refusal.** "Size" = the **`display` copy's** size, the pixel space the grid is calibrated in ([FR-ASSET-05](assets-pipeline.md#6-functional-requirements), [OQ-ASSET-07](assets-pipeline.md#15-open-questions)), never the stored original's. Since #467 originals are kept as uploaded (up to 250 MP) and the display copy's long edge is capped at 8192 px, two exports of the same map at different resolutions match once both are ≥ 8192 px on the long edge. Display sizes differing by more than **1 px** on either side: saved, and the DM client shows a Toast "Night shows at 8192 × 4096; this map at 6000 × 3000. The grid won't line up." (1 px: same-aspect images can round the short edge differently.) | DM 2026-12-05; #467 |
 | FR-MVAR-05 | **`map.showVariant {sceneId, variantId}`** (DM): sets `shownVariantId` and writes the shown map exactly as `map.setSceneMap` does (`mapAssetId`, display width / height; tokens keep their cells; `mapChanged` hook only if the map rectangle moved). Same variant → success, no event. Allowed on a **locked** scene (OQ-MVAR-01). `SceneUpdated`. | Amends FR-MAP-09, -11 |
 | FR-MVAR-06 | **Visibility.** `mapVariants` and `shownVariantId` ride the DM's scene record only; **not** in the player scene record. Players get the shown `mapAssetId` as today, so a variant's image is never fetchable before it's shown. | |
 | FR-MVAR-07 | **Asset in use.** Each variant's `assetId` joins the "in use" holders and the backfill ([FR-ASSET-64](assets-pipeline.md#6-functional-requirements)): it can't be deleted while listed. | Amends assets-pipeline |
@@ -142,7 +142,8 @@ Columns only; no rename, no drop (`upgrade:check`).
 - **Tokens off during combat:** Initiative rows are unchanged (party rows stay; monsters follow fog as today). Switching tokens off mid-fight is the DM's call.
 - **Fog off + Tokens on:** every token the DM hasn't hidden shows to every player, wherever it stands. Expected.
 - **Prep scene with switches off, then Show to players:** activation re-derives (existing), so players never see a flash of tokens.
-- **Variant of a different size:** FR-MVAR-04 warns; showing it rewrites the map size and re-derives fog (existing `mapChanged`), tokens keep their cells.
+- **Variant of a different size:** FR-MVAR-04 warns; showing it rewrites the map size and re-derives fog (existing `mapChanged`), tokens keep their cells. A 1 px rounding difference also re-derives (harmless; the grid stays aligned to the eye).
+- **Very large originals** (up to 250 MP, #467): Add variant uploads through the normal picker, ~20 s processing near the limit; players only ever download the ≤ 8192 px display copy, so a switch costs them one display-sized image.
 - **Variant image deleted elsewhere:** refused while listed (FR-MVAR-07).
 - **Invalid / malicious input:** strict zod; a player sending any of the three intents → `forbidden`; another campaign's asset → `not_found`; a variant id of another scene → `invalid`.
 
@@ -184,7 +185,7 @@ Columns only; no rename, no drop (`upgrade:check`).
 |---|---|---|---|---|
 | OQ-MVAR-01 | May the DM switch variants on a **locked** scene? | **A. Yes** (lock guards grid and map setup; day / night is play) / B. No, unlock first | no | FR-MVAR-05 |
 | OQ-MVAR-02 | Cap on variants per scene | **A. 8** / B. 4 / C. 16 | no | FR-MVAR-01 |
-| OQ-MVAR-03 | How switches are enforced | **A. Server-written copies via `rederiveScene`** (fits ADR-0021, DM badges stay honest) / B. Scene cache read by the visibility fns + player resync on change (fewer columns, breaks "flags live on the record") | yes (proposed ADR) | FR-MVAR-26 |
+| OQ-MVAR-03 | How switches are enforced | **Decided (DM 2026-12-05): A. Server-written copies via `rederiveScene`** (fits ADR-0021, DM badges stay honest). Options were: A / B. Scene cache read by the visibility fns + player resync on change | no (decided) | FR-MVAR-26 |
 | OQ-MVAR-04 | Where the switches live | **A. Top-bar "Players see" + palette** / B. Tool rail popover / C. Both | no | FR-MVAR-29 |
 | OQ-MVAR-05 | Tokens off hides players' own tokens too? | **Decided (DM 2026-12-05): A. Yes, every token** ("everything will be off"). Options were: A / B. Own and party tokens stay | no (decided) | FR-MVAR-23 |
 | OQ-MVAR-06 | Which switches | **Decided (DM 2026-12-05): Fog, Tokens, Props, Structure**; templates always on; walls keep blocking | no (decided) | §6.2 |
