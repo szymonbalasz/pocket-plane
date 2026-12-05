@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@ui/components/ui/menus";
 import { setViewAsOff } from "@ui/features/fog-of-war/view-as";
+import { setViewedScene } from "@ui/features/map-variants/logic";
 import { LazyOverviewCanvas } from "@ui/features/overview-scenes/LazyOverviewCanvas";
 import { OverviewToolRail } from "@ui/features/overview-scenes/OverviewToolRail";
 import { TOP_BAR_H } from "@ui/features/play-shell/geometry";
@@ -24,6 +25,7 @@ import { ToolRail } from "@ui/features/scenes-map/ToolRail";
 import { useRecords } from "@ui/sync/store";
 import { EyeOffIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { MapTool } from "../map-variants/MapTool";
 import { DiagonalRulePanel } from "../scene-tools/diagonal-rule-panel";
 import { ScnLayersPopover } from "../scene-tools/layers-popover";
 import { ScnPropsDmHost } from "../scene-tools/props-host";
@@ -110,6 +112,10 @@ export function DmMapBase() {
     setViewAsOff(overviewViewed);
     return () => setViewAsOff(false);
   }, [overviewViewed]);
+  // FR-MVAR-10: the top bar's Map select and the palette read the viewed scene from this bridge.
+  const bridged = overviewViewed ? null : viewed;
+  useEffect(() => setViewedScene(bridged), [bridged]);
+  useEffect(() => () => setViewedScene(null), []);
   useEffect(() => {
     dispatchSelection({ type: "prune", present: new Set(onScene.map((t) => t.id)) });
   }, [onScene]);
@@ -270,6 +276,7 @@ export function DmMapToolRail() {
       {viewed && (
         <div className="flex flex-col gap-1 border-t pt-1">
           <GridTool scene={viewed} />
+          <MapTool scene={viewed} />
           <LockTool scene={viewed} />
         </div>
       )}

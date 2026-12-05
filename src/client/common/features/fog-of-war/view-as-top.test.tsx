@@ -40,7 +40,8 @@ const trigger = (html: string) =>
 
 test("FR-FOG-60 top-bar View as: DM only, 40-px icon slot right of Pause, disabled while not live, spinner while loading", () => {
   const dm = topBarItemsFor("dm", TOP_BAR_ITEMS);
-  expect(dm.map((t) => t.id)).toEqual(["pause", "view-as", "palette"]);
+  // FR-MVAR-10: the Map select sits right of View as.
+  expect(dm.map((t) => t.id)).toEqual(["pause", "view-as", "mvar-map", "palette"]);
   const item = dm.find((t) => t.id === "view-as");
   expect([1600, 1280].map((w) => (item ? topBarItemWidth(item, { w, h: 720 }) : 0))).toEqual([
     VIEW_AS_TOP_W,
