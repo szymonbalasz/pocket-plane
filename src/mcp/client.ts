@@ -38,6 +38,9 @@ export const ALLOWED_INTENTS = [
   "mod.putPreset",
   "mod.putTrigger",
   "mod.toggle",
+  // map-variants §6.3 (FR-MVAR-44)
+  "map.putVariants",
+  "map.showVariant",
 ] as const;
 export type AllowedIntent = (typeof ALLOWED_INTENTS)[number];
 

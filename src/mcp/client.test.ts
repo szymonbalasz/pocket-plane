@@ -240,6 +240,8 @@ describe("FR-AGENT-14 allow-list", () => {
     expect([...ALLOWED_INTENTS].sort()).toEqual([
       "char.edit",
       "char.putRow",
+      "map.putVariants",
+      "map.showVariant",
       "mod.putPreset",
       "mod.putTrigger",
       "mod.toggle",

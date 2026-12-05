@@ -17,6 +17,7 @@ import { gems } from "./gems";
 import { linkedNotes } from "./linked-notes";
 import { liveSync } from "./live-sync";
 import { logShare } from "./log-share";
+import { mapVariants } from "./map-variants";
 import { playerSwitches } from "./map-variants/switches-feature";
 import { notifications } from "./notifications";
 import { overviewScenes } from "./overview-scenes";
@@ -72,6 +73,8 @@ export const features: readonly Feature[] = [
   linkedNotes,
   // Token forms (build/token-forms, ADR-0081)
   tokenForms,
+  // Map variants (build/map-variants)
+  mapVariants,
   // Player switches (build/player-switches, ADR-0082)
   playerSwitches,
 ];

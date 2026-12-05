@@ -18,6 +18,7 @@ import {
 } from "@shared/entities/schemas";
 import type { SheetRowList } from "@shared/events/character-sheet";
 import type { Issue } from "@shared/protocol/codes";
+import { SCENE_TYPE, SceneRecord } from "@shared/scenes-map/schemas";
 import { z } from "zod";
 import type { Caller, WsSession } from "./client";
 import { defineTool, type ToolDef } from "./tools/registry";
@@ -52,6 +53,8 @@ export interface PlanWorld {
   sheets: CreatureSheetRecord[];
   presets: EffectPresetRecord[];
   effects: EffectRecord[];
+  /** The campaign's battle-map scenes, DM view (map-variants §6.3). */
+  scenes: SceneRecord[];
   /** Every `rule-trigger` of the campaign (a lazy type: `sync.load`, cached). */
   triggers(): Promise<RuleTriggerRecord[]>;
   /** An imported definition by id (`sync.load`, cached); null = none. */
@@ -181,6 +184,7 @@ export function worldOf(s: WsSession): PlanWorld {
     sheets: s.records(CREATURE_SHEET_TYPE, CreatureSheetRecord),
     presets: s.records(EFFECT_PRESET_TYPE, EffectPresetRecord),
     effects: s.records(EFFECT_TYPE, EffectRecord),
+    scenes: s.records(SCENE_TYPE, SceneRecord),
     async triggers() {
       triggers ??= await s.load(RULE_TRIGGER_TYPE, RuleTriggerRecord);
       return triggers;

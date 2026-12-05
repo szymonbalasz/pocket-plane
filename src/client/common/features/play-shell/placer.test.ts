@@ -631,7 +631,7 @@ describe("one placer (FR-SHELL-95–113)", () => {
       OVERLAYS.map((o) => o.id),
       TOP_BAR_ITEMS.map((t) => t.id),
       CHROME_KEEP_OUTS.length,
-    ]).toEqual([["pause", "palette"], ["pause", "view-as", "palette"], 0]);
+    ]).toEqual([["pause", "palette"], ["pause", "view-as", "mvar-map", "palette"], 0]);
     const entries: OverlayEntry[] = [
       { id: "b", clients: ["player"], layer: 20, Component: Body },
       { id: "a", clients: ["player", "dm"], layer: 10, Component: Body, blocksInput: () => true },

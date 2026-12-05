@@ -27,6 +27,7 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 | Characters / players | `characters_list {q}`, `character_get {id}`, `players_list` |
 | A character's toggles, triggers, active effects | `character_effects {id}` |
 | Existing art (portraits, tokens, items) | `assets_list {q?, tag?}` (library only; item attachments aren't listed) |
+| Scenes, their map variants and player switches | `scenes_list {q?}` |
 
 - Names are unique per kind, case-insensitive (creatures; homebrew per kind). Pick a new name if taken.
 - Lists return ≤ 50; pass `nextCursor` back as `cursor`.
@@ -55,6 +56,8 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 | A rule trigger on a sheet (Divine Fury) | `character_put_trigger` | `{characterId, id?, name, enabled?, public?, requiresPreset?, rule}` (§6.1) |
 | Switch a toggle on or off | `character_toggle_preset` | `{characterId, presetId \| presetName, on}` |
 | An image (item art, portrait, token) | `asset_upload` | `{path \| svg, name?, context?}` → `assetId` (§4.1) |
+| A scene's map variants (Day, Night, Roofs off) | `scene_variants_put` | `{sceneId, variants: [{id?, name, assetId}]}`: the whole list (§4.2) |
+| Switch the shown map variant | `scene_show_variant` | `{sceneId, variantId \| name}` |
 
 **Stat block → rows** (`rows: [{list, row}]`):
 
@@ -106,6 +109,13 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 - **`context`:** item → `"compendium-item"` (an attachment: tagged Items, not in the library); spell / feature / rule → `"compendium"`; portrait → `"portrait"`; token → `"token"`. Portraits and tokens: try `assets_list` first.
 - **Where the id goes:** `homebrew_create` / `homebrew_edit` `imageAssetIds` (≤ 4, the first is the main image), `creature_edit` / `character_edit` `set.portraitAssetId`.
 - **Order:** uploads come first, once the DM said yes to the image; then `plan_check` the rest with the real ids (§5). The same image again returns the same id, so a rerun is free.
+
+## 4.2 Scene map variants
+
+- `scenes_list` first: the scene's `id`, its `variants` (with ids) and the shown one.
+- `scene_variants_put` replaces the **whole** list: send every variant to keep with its `id`, new ones without. Up to 8, names unique. Removing the shown variant is refused: `scene_show_variant` another first.
+- Images: `asset_upload {path, context: "map"}`. Variants of one scene should be the same size (the grid is calibrated once); a different size is allowed, but tell the DM the grid won't line up.
+- Players only ever see the shown map; switching is `scene_show_variant` (works on a locked scene).
 
 ## 5. The plan flow
 

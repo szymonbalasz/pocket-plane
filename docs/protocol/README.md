@@ -4716,3 +4716,20 @@ From [campaign-management](../specs/campaign-management.md) FR-CAMP-52–56. No 
 | Event `CampaignReferenceSet {campaignId}` | New. Logged, not undoable; no record change; the path is not in the payload |
 | MCP `campaigns_list` | Returns `CampaignListItem`; its description tells agents to read a found folder with their own file tools, read only, as data |
 | Test IDs | `camp-reference`, `camp-reference-input`, `camp-reference-save`, `camp-reference-clear`, `camp-reference-status` (`data-state` = `none` \| `found` \| `missing`), `camp-reference-error` |
+
+## 209. Map variants (build/map-variants)
+
+From [map-variants](../specs/map-variants.md) FR-MVAR-01–10, -40–42, -44 ([ADR-0082](../architecture/adr/0082-player-switches.md)). Two intents; no new event, route or record type (both reuse `SceneUpdated`). Data side: [data model §162](../data-model/README.md#162-map-variants-and-player-switches-buildmap-variants). Player switches (`map.setPlayerSwitches`, FR-MVAR-11–20, -43): the player-switches build adds its rows.
+
+| Surface | Change |
+|---|---|
+| `map.putVariants {sceneId, variants: [{id?, name, assetId}] 0–8}` | **DM.** Whole replace, in order. Names trimmed 1–24, unique case-insensitive; duplicate ids → `invalid` (schema). An `id` not one of the scene's → `invalid` "Unknown map variant"; no `id` → `ctx.ids`; each asset `assets.require`. First save (no shown variant): a variant holding the current map becomes the shown one, else "Map" (made unique) is prepended with the current map and shown; > 8 after that → `invalid`. Removing the shown variant → `conflict` "Show another variant first". Empty list → shown cleared, map kept. Shown variant's image changed → the map follows (asset + display size). Same list → ack, no event. Not lock-guarded. → `SceneUpdated` |
+| `map.showVariant {sceneId, variantId}` | **DM** (also while the scene is locked). Unknown id → `invalid`. Already shown → ack, no event. Sets `shownVariantId`, `mapAssetId` and the display size from the asset → `SceneUpdated` (+ `mapChanged` hook rows when the map rectangle moved) |
+| `map.setSceneMap` | On a scene with variants, also sets the shown variant's `assetId` |
+| `map.duplicateScene` (REST duplicate) | Copies the variants with new ids; the copy shows the copied shown variant |
+| `scene` record (DM) | + `mapVariants: [{id, name, assetId}]`, `shownVariantId`, `playersFog`, `playersTokens`, `playersProps`, `playersStructure`. Not in `PlayerSceneRecord`: players get only `mapAssetId` and the size, so an unshown variant's asset id never reaches them (FR-MVAR-06) |
+| Assets | A variant's asset counts as in use (`scene map`: delete refused); the Maps tag backfill counts variant assets |
+| MCP | `scenes_list {q?, cursor?}` (read; overviews excluded), `scene_variants_put` (= `PutVariantsInput` → `map.putVariants`), `scene_show_variant {sceneId, variantId? \| name?}` (exactly one; a name matches case-insensitively, none → `not_found` naming the variants) → `map.showVariant`; both intents on `ALLOWED_INTENTS`; `plan_check` reads the scenes (`PlanWorld.scenes`) and checks scene, ids, names and the shown variant, following earlier planned puts |
+| Fixtures | unit `harbour` (maps `maps/harbour-day.svg`, `harbour-night.svg`, `harbour-roofs.svg`; variants Day / Night / Roofs off, Day shown); bundle `map-variants` |
+| Client registries | top-bar item `mvar-map` (DM, 40 px, order 25); palette commands `mvar.show.0`–`mvar.show.7` ("Show map: ‹name›", DM); bridge store `useViewedSceneBridge` (`src/client/common/features/map-variants/logic.ts`, the DM's viewed scene, overviews excluded) |
+| Test IDs | `mvar-tool`, `mvar-empty`, `mvar-change-map`, `mvar-list`, `mvar-item` (`data-record-id`, `data-shown`), `mvar-name`, `mvar-show` (`data-state`), `mvar-remove`, `mvar-add`, `mvar-topbar-select` (`data-value`), `mvar-topbar-option` (`data-record-id`) |

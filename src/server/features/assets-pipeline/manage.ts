@@ -64,7 +64,13 @@ export function assetUses(tx: Pick<Tx, "select">, assetId: string): AssetUse[] {
   const scenes = tx
     .select({ name: scene.name })
     .from(scene)
-    .where(eq(scene.mapAssetId, assetId))
+    .where(
+      or(
+        eq(scene.mapAssetId, assetId),
+        // FR-MVAR-07: any of the scene's map variants holds the image too.
+        sql`exists (select 1 from json_each(${scene.mapVariants}) where json_extract(value, '$.assetId') = ${assetId})`,
+      ),
+    )
     .orderBy(asc(scene.name))
     .all();
   const props = tx

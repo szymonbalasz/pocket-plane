@@ -53,12 +53,20 @@ describe("map-variants fixtures (MVAR §13)", () => {
       mapAssetId: maps["harbour-day"]?.id,
       mapWidth: 1400,
       mapHeight: 980,
-      // FR-MVAR-20: switches default on; no variants until the DM adds them (later slice).
+      // FR-MVAR-20: switches default on.
       playersFog: true,
       playersTokens: true,
       playersProps: true,
       playersStructure: true,
     });
+
+    // FR-MVAR-01 / -02: Day (shown, the current map), Night, Roofs off.
+    expect(harbour?.mapVariants.map((v) => [v.name, v.assetId])).toEqual([
+      ["Day", maps["harbour-day"]?.id as string],
+      ["Night", maps["harbour-night"]?.id as string],
+      ["Roofs off", maps["harbour-roofs"]?.id as string],
+    ]);
+    expect(harbour?.shownVariantId).toBe(harbour?.mapVariants[0]?.id as string);
 
     const p1 = a.players.find((p) => p.name === "Player 1");
     const onHarbour = a.tokens.filter((t) => t.sceneId === harbour?.id);

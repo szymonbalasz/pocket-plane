@@ -39,6 +39,9 @@ function guessedTags(tx: Pick<Tx, "select">): Map<string, Set<BuiltIn>> {
     .where(isNotNull(scene.mapAssetId))
     .all())
     use(r.id, "Maps");
+  // FR-MVAR-07: every map variant's image is a map too.
+  for (const r of tx.select({ variants: scene.mapVariants }).from(scene).all())
+    for (const v of r.variants) use(v.assetId, "Maps");
   for (const r of tx
     .select({ id: token.imageAssetId })
     .from(token)

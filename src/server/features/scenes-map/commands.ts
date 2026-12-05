@@ -206,8 +206,8 @@ export const createScene = defineCommand({
   },
 });
 
-/** Updates scene columns and emits `SceneUpdated` (CON-31). */
-function updateScene(
+/** Updates scene columns and emits `SceneUpdated` (CON-31). Map variants reuse it (MVAR §9). */
+export function updateScene(
   env: CommandEnv,
   before: SceneRecord,
   set: Partial<typeof scene.$inferInsert>,
@@ -282,9 +282,16 @@ export const duplicateScene = defineCommand({
     const id = ctx.ids.next();
     const now = ctx.clock.iso();
     const { seq: _seq, ...rest } = src;
+    // FR-MVAR-08: the variants list and the shown variant come along, with new variant ids.
+    const variantIds = new Map(src.mapVariants.map((v) => [v.id, ctx.ids.next()]));
+    const mapVariants = src.mapVariants.map((v) => ({ ...v, id: variantIds.get(v.id) as string }));
+    const shownVariantId =
+      src.shownVariantId === null ? null : (variantIds.get(src.shownVariantId) ?? null);
     tx.insert(scene)
       .values({
         ...rest,
+        mapVariants,
+        shownVariantId,
         id,
         position: nextPosition(tx, cid, src.folderId),
         seq: sceneSeqNext,
@@ -531,7 +538,10 @@ export const activateScene = defineCommand({
   },
 });
 
-/** FR-MAP-09: replaces the map and its stored size; tokens keep their cells. */
+/**
+ * FR-MAP-09: replaces the map and its stored size; tokens keep their cells. FR-MVAR-02: on a scene
+ * with variants the shown variant takes the new image too, so the shown map stays its asset.
+ */
 export const setSceneMap = defineCommand({
   name: MAP_INTENTS.setSceneMap,
   input: SetSceneMapInput,
@@ -543,6 +553,13 @@ export const setSceneMap = defineCommand({
       mapAssetId: map.id,
       mapWidth: map.displayWidth,
       mapHeight: map.displayHeight,
+      ...(before.shownVariantId !== null
+        ? {
+            mapVariants: before.mapVariants.map((v) =>
+              v.id === before.shownVariantId ? { ...v, assetId: map.id } : v,
+            ),
+          }
+        : {}),
     });
   },
 });
