@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="980" viewBox="0 0 1400 980">
+  <title>harbour-night</title>
+  <!-- Fixture "harbour" (map-variants §13): Harbour by night, CC0, made in-repo. 20 x 14 cells at 70 px,
+       same size and layout in every variant; simple shapes, no text, no external refs. -->
+  <rect width="1400" height="980" fill="#2c3524"/>
+  <path d="M0 455 H910 V525 H0 Z" fill="#4a4130"/>
+  <path d="M910 0 H1400 V980 H910 Z" fill="#0f2238"/>
+  <path d="M910 420 H1190 V560 H910 Z" fill="#3b2f20" stroke="#15100a" stroke-width="4"/>
+  <path d="M700 0 V420 M700 490 V980" fill="none" stroke="#15100a" stroke-width="10"/>
+  <g fill="#3b2a33" stroke="#1b1218" stroke-width="6">
+    <rect x="140" y="140" width="490" height="280"/>
+    <rect x="140" y="630" width="350" height="210"/>
+  </g>
+  <path d="M140 280 H630 M140 735 H490" stroke="#1b1218" stroke-width="6"/>
+  <g fill="#ffd27a" opacity="0.9"><circle cx="910" cy="420" r="14"/><circle cx="1190" cy="560" r="14"/><circle cx="665" cy="455" r="12"/></g>
+</svg>

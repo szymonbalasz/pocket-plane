@@ -89,6 +89,7 @@ import logNoteColours from "./log-note-colours";
 import logShare from "./log-share";
 import lootSubtractE2e from "./loot-subtract-e2e";
 import mapTools from "./map-tools";
+import mapVariants from "./map-variants";
 import midCombat from "./mid-combat";
 import notes from "./notes";
 import notesToken from "./notes-token";
@@ -440,4 +441,6 @@ export const bundles: readonly Bundle[] = [
   tokenForms,
   // Template looks (build/zone-looks, #466)
   templateLooks,
+  // Map variants and player switches (build/map-variants)
+  mapVariants,
 ];

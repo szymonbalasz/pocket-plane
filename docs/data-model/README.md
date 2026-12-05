@@ -3048,3 +3048,19 @@ From [campaign-management](../specs/campaign-management.md) FR-CAMP-52–56. One
 - **Wire**: none. The DM's `GET /api/campaigns` rows carry `referenceDir` and `referenceFound`, only when set.
 - **Derived** (never stored): `referenceFound` = the path is a folder the server can stat, checked on every list read, async with a 1.5 s cap (FR-CAMP-54).
 - **Snapshot size** (CON-44): 0 B (on no record).
+
+## 162. Map variants and player switches (build/map-variants)
+
+From [map-variants](../specs/map-variants.md) §8 (FR-MVAR-01, -02, -20, -26; [ADR-0082](../architecture/adr/0082-player-switches.md)). Added columns only (drizzle push, no FK, no index); `upgrade:check` has nothing to move. No new record type.
+
+| Table / field | Change | Rule | Visibility | Source |
+|---|---|---|---|---|
+| `scene.map_variants` | + **JSON leaf** `{id, name 1–24, assetId}[]` 0–8, not null default `[]` | names trimmed, unique per scene (case-insensitive); each asset via `assets.require` (no FK); written only by `map.putVariants` (and scene duplicate, new ids) | **DM only**: on `SceneRecord` as `mapVariants`, never on `PlayerSceneRecord` | FR-MVAR-01, -06 |
+| `scene.shown_variant_id` | + text, nullable | soft id into `map_variants`; null = no variants. Invariant: list non-empty ⇒ set and `map_asset_id` = its asset | DM only (`shownVariantId`) | FR-MVAR-02 |
+| `scene.players_fog` / `players_tokens` / `players_props` / `players_structure` | + bool, not null default **true** | written only by `map.setPlayerSwitches`; scene duplicate copies them | DM only (`playersFog` … `playersStructure`) | FR-MVAR-20 |
+| `token.players_off`, `token_mirror.players_off`, `prop.players_off` | + bool, not null default false | **server copy** of the scene's Tokens (token, mirror) / Props switch being off; written by `rederiveScene` and by every create / move write on the scene | **never on a wire**, DM included (row mappers drop it) | FR-MVAR-26 |
+| `scene_structure.doors_off` | + bool, not null default false | server copy: Structure off | never on a wire | FR-MVAR-26 |
+| `scene_fog.players_off` | + bool, not null default false | server copy: Fog off; `vision` and `fog-explored` follow it | never on a wire | FR-MVAR-22, -26 |
+
+- **Derived** (never stored): the shown map = the shown variant's asset, stored on the scene as `map_asset_id` / `map_width` / `map_height` (display size) as today.
+- **Snapshot size** (CON-44): DM scene record + ≈ 70 B per variant (≤ 8) + ≈ 90 B for the switches and `shownVariantId`; players 0 B.

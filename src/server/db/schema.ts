@@ -57,7 +57,7 @@ import {
   TEMPLATE_SHAPES,
   type Wall,
 } from "@shared/scene-tools/schemas";
-import type { TokenTrail } from "@shared/scenes-map/schemas";
+import type { MapVariant, TokenTrail } from "@shared/scenes-map/schemas";
 import type { FxRecord } from "@shared/spell-fx/fx";
 import type { Facility, Staff } from "@shared/strongholds/schemas";
 import type { TokenForm } from "@shared/token-forms/schemas";
@@ -395,6 +395,18 @@ export const scene = sqliteTable(
     gridOpacity: real("grid_opacity").notNull(),
     mapLocked: integer("map_locked", { mode: "boolean" }).notNull().default(false),
     active: integer("active", { mode: "boolean" }).notNull().default(false),
+    /**
+     * FR-MVAR-01 (map-variants): JSON leaf `{id, name, assetId}[]` 0–8; asset references, no FK.
+     * DM only. While non-empty, `shown_variant_id` names one and `map_asset_id` is its asset.
+     */
+    mapVariants: text("map_variants", { mode: "json" }).$type<MapVariant[]>().notNull().default([]),
+    /** FR-MVAR-02: soft id into `map_variants`; null = no variants. DM only. */
+    shownVariantId: text("shown_variant_id"),
+    /** FR-MVAR-20: player switches, default on. DM only; copies below enforce them (ADR-0082). */
+    playersFog: integer("players_fog", { mode: "boolean" }).notNull().default(true),
+    playersTokens: integer("players_tokens", { mode: "boolean" }).notNull().default(true),
+    playersProps: integer("players_props", { mode: "boolean" }).notNull().default(true),
+    playersStructure: integer("players_structure", { mode: "boolean" }).notNull().default(true),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
@@ -533,6 +545,8 @@ export const token = sqliteTable(
      * Asset reference, no FK (an added column can't carry one under push).
      */
     formImageAssetId: text("form_image_asset_id"),
+    /** Server copy (FR-MVAR-26, ADR-0082): the scene's Tokens switch is off. Never on a wire. */
+    playersOff: integer("players_off", { mode: "boolean" }).notNull().default(false),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
@@ -1383,6 +1397,11 @@ export const sceneFog = sqliteTable(
     rev: integer("rev").notNull().default(0),
     /** FR-FOG-35: re-derive on activation (senses edit / player added elsewhere). Server only. */
     visionStale: integer("vision_stale", { mode: "boolean" }).notNull().default(false),
+    /**
+     * Server copy (FR-MVAR-26, ADR-0082): the scene's Fog switch is off; `vision` and
+     * `fog-explored` follow it. Never on a wire.
+     */
+    playersOff: integer("players_off", { mode: "boolean" }).notNull().default(false),
     updatedAt: text("updated_at").notNull(),
   },
   (t) => [index("scene_fog_campaign").on(t.campaignId)],
@@ -1525,6 +1544,8 @@ export const sceneStructure = sqliteTable(
     doors: text("doors", { mode: "json" }).$type<Door[]>().notNull(),
     /** FR-SCN-36 (sprint 3): `{<n>: playerId[]}`, FOG-written; null = pre-v2. Never on a wire. */
     doorSeen: text("door_seen", { mode: "json" }).$type<DoorSeen>(),
+    /** Server copy (FR-MVAR-26, ADR-0082): the scene's Structure switch is off. Never on a wire. */
+    doorsOff: integer("doors_off", { mode: "boolean" }).notNull().default(false),
     updatedAt: text("updated_at").notNull(),
   },
   (t) => [index("scene_structure_campaign").on(t.campaignId)],
@@ -1558,6 +1579,8 @@ export const prop = sqliteTable(
     fogged: integer("fogged", { mode: "boolean" }).notNull().default(false),
     /** Server copy (FR-FOG-10): player ids who see it; null = pre-v2. Never on a wire. */
     seenBy: text("seen_by", { mode: "json" }).$type<string[]>(),
+    /** Server copy (FR-MVAR-26, ADR-0082): the scene's Props switch is off. Never on a wire. */
+    playersOff: integer("players_off", { mode: "boolean" }).notNull().default(false),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
@@ -1602,6 +1625,8 @@ export const tokenMirror = sqliteTable(
     fogged: integer("fogged", { mode: "boolean" }).notNull().default(false),
     /** Server copy (FR-FOG-10): player ids who see it; null = none yet. Never on a wire. */
     seenBy: text("seen_by", { mode: "json" }).$type<string[]>(),
+    /** Server copy (FR-MVAR-26, ADR-0082): the scene's Tokens switch is off. Never on a wire. */
+    playersOff: integer("players_off", { mode: "boolean" }).notNull().default(false),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },

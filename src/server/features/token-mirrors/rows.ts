@@ -10,7 +10,8 @@ type Read = Pick<Db, "select">;
 type Row = typeof tokenMirror.$inferSelect;
 
 export function toMirrorRecord(r: Row): TokenMirrorRecord {
-  const { createdAt: _c, updatedAt: _u, ...rest } = r;
+  // FR-MVAR-26: `playersOff` is a server-only copy, never on the record (so never on a wire).
+  const { createdAt: _c, updatedAt: _u, playersOff: _p, ...rest } = r;
   // FR-ANIM-06: derived from the copied art; on the wire only when true.
   return isAnimatedAsset(rest.imageAssetId) ? { ...rest, imageAnimated: true } : rest;
 }

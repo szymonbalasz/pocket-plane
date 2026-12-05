@@ -6,7 +6,10 @@ import {
   PatchSceneBody,
   PingData,
   PlaceTokenInput,
+  PutVariantsInput,
   SetGridInput,
+  SetPlayerSwitchesInput,
+  ShowVariantInput,
   TokenName,
   TokenRecord,
   UpdateTokenInput,
@@ -127,5 +130,53 @@ describe("scenes-map schemas", () => {
     expect(DragData.safeParse({ ...at, end: true }).success).toBe(false);
     expect(DragData.safeParse({ ...at, from: "dm" }).success).toBe(false);
     expect(DragData.safeParse({ sceneId: "s", x: 1, y: 2 }).success).toBe(false);
+  });
+});
+
+describe("map variants and player switches schemas (MVAR §6)", () => {
+  const v = (name: string, id?: string) => ({ name, assetId: "a", ...(id ? { id } : {}) });
+
+  test("FR-MVAR-01 variants: 0–8, names trimmed 1–24 and unique (case-insensitive), ids unique", () => {
+    expect(PutVariantsInput.parse({ sceneId: "s", variants: [] }).variants).toEqual([]);
+    expect(PutVariantsInput.parse({ sceneId: "s", variants: [v("  Day ")] }).variants).toEqual([
+      { name: "Day", assetId: "a" },
+    ]);
+    const eight = Array.from({ length: 8 }, (_, i) => v(`V${i}`));
+    expect(PutVariantsInput.safeParse({ sceneId: "s", variants: eight }).success).toBe(true);
+    expect(
+      PutVariantsInput.safeParse({ sceneId: "s", variants: [...eight, v("V8")] }).success,
+    ).toBe(false);
+    expect(
+      PutVariantsInput.safeParse({ sceneId: "s", variants: [v("x".repeat(24))] }).success,
+    ).toBe(true);
+    expect(
+      PutVariantsInput.safeParse({ sceneId: "s", variants: [v("x".repeat(25))] }).success,
+    ).toBe(false);
+    expect(PutVariantsInput.safeParse({ sceneId: "s", variants: [v("   ")] }).success).toBe(false);
+    expect(
+      PutVariantsInput.safeParse({ sceneId: "s", variants: [v("Day"), v(" day")] }).success,
+    ).toBe(false);
+    expect(
+      PutVariantsInput.safeParse({ sceneId: "s", variants: [v("Day", "1"), v("Night", "1")] })
+        .success,
+    ).toBe(false);
+    // Strict: no spoofed fields.
+    expect(
+      PutVariantsInput.safeParse({ sceneId: "s", variants: [{ ...v("Day"), extra: 1 }] }).success,
+    ).toBe(false);
+  });
+
+  test("FR-MVAR-05 show input names one variant", () => {
+    expect(ShowVariantInput.safeParse({ sceneId: "s", variantId: "v" }).success).toBe(true);
+    expect(ShowVariantInput.safeParse({ sceneId: "s" }).success).toBe(false);
+  });
+
+  test("FR-MVAR-21 switch input: at least one switch", () => {
+    expect(SetPlayerSwitchesInput.safeParse({ sceneId: "s" }).success).toBe(false);
+    expect(SetPlayerSwitchesInput.safeParse({ sceneId: "s", tokens: false }).success).toBe(true);
+    expect(
+      SetPlayerSwitchesInput.safeParse({ sceneId: "s", fog: true, structure: false }).success,
+    ).toBe(true);
+    expect(SetPlayerSwitchesInput.safeParse({ sceneId: "s", walls: false }).success).toBe(false);
   });
 });

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="980" viewBox="0 0 1400 980">
+  <title>harbour-roofs</title>
+  <!-- Fixture "harbour" (map-variants §13): Harbour, roofs off, CC0, made in-repo. 20 x 14 cells at 70 px,
+       same size and layout in every variant; simple shapes, no text, no external refs. -->
+  <rect width="1400" height="980" fill="#8a9a5b"/>
+  <path d="M0 455 H910 V525 H0 Z" fill="#b59a6a"/>
+  <path d="M910 0 H1400 V980 H910 Z" fill="#3f7fb8"/>
+  <path d="M910 420 H1190 V560 H910 Z" fill="#9b7a4e" stroke="#4d3b26" stroke-width="4"/>
+  <path d="M700 0 V420 M700 490 V980" fill="none" stroke="#4d3b26" stroke-width="10"/>
+  <g fill="#c9a77c" stroke="#4d2b20" stroke-width="10">
+    <rect x="140" y="140" width="490" height="280"/>
+    <rect x="140" y="630" width="350" height="210"/>
+  </g>
+  <g fill="#7a5a3a">
+    <rect x="210" y="210" width="140" height="70"/>
+    <rect x="420" y="210" width="140" height="140"/>
+    <rect x="210" y="700" width="70" height="70"/>
+  </g>
+  <g fill="#a0703c"><rect x="1050" y="430" width="50" height="50"/><rect x="1120" y="500" width="50" height="50"/></g>
+</svg>

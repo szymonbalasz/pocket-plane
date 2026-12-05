@@ -41,6 +41,7 @@ export const toSceneRecord = (r: SceneRow): SceneRecord => ({ ...r });
 /**
  * `fogged`, `invisible` and `dead` ride the wire only when true (FOG §9, #210, FR-MAP-151); `seenBy` and
  * `sizeOverridden` are server state no wire carries (`dmTokenRecord` / `redactToken` strip them).
+ * `playersOff` (FR-MVAR-26) is a server-only copy: not on the record, so no wire can carry it.
  */
 export const toTokenRecord = ({
   fogged,
@@ -49,6 +50,7 @@ export const toTokenRecord = ({
   sizeOverridden,
   dead,
   formImageAssetId,
+  playersOff: _playersOff,
   ...r
 }: TokenRow): TokenRecord => ({
   ...r,

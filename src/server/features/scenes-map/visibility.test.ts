@@ -28,6 +28,15 @@ const scene = (id: string, active: boolean): SceneRecord => ({
   gridOpacity: 0.5,
   mapLocked: true,
   active,
+  mapVariants: [
+    { id: "v1", name: "Day", assetId: "map" },
+    { id: "v2", name: "Night", assetId: "map-night" },
+  ],
+  shownVariantId: "v1",
+  playersFog: true,
+  playersTokens: false,
+  playersProps: true,
+  playersStructure: true,
   createdAt: "t",
   updatedAt: "t",
 });
@@ -140,6 +149,26 @@ test("FR-MAP-150 whether the DM set a token's size is on no wire; the size itsel
 
 test("FR-MAP-116 the list's order never reaches a player", () => {
   expect(redactScene(scene("s", true))).not.toHaveProperty("position");
+});
+
+test("FR-MVAR-06 variants and player switches ride the DM's scene record only", () => {
+  const r = registry("s1");
+  const dmView = r.view("scene", scene("s1", true), dm).data as SceneRecord;
+  expect(dmView.mapVariants).toHaveLength(2);
+  expect(dmView).toMatchObject({ shownVariantId: "v1", playersTokens: false });
+  const seen = r.view("scene", scene("s1", true), owner).data as object;
+  for (const k of [
+    "mapVariants",
+    "shownVariantId",
+    "playersFog",
+    "playersTokens",
+    "playersProps",
+    "playersStructure",
+  ]) {
+    expect(seen).not.toHaveProperty(k);
+  }
+  // An unshown variant's image id is never sent (FR-MVAR-06).
+  expect(JSON.stringify(seen)).not.toContain("map-night");
 });
 
 describe("FR-MAP-26 visibility matrix", () => {

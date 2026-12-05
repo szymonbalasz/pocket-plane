@@ -28,6 +28,12 @@ export const MAP_INTENTS = {
   deleteToken: "map.deleteToken",
   /** FR-SCN-38 (ADR-0042): read-only dry run of the move guards. */
   checkMove: "map.checkMove",
+  /** FR-MVAR-03: DM only; whole replace of a scene's map variants. */
+  putVariants: "map.putVariants",
+  /** FR-MVAR-05: DM only; show one of a scene's variants. */
+  showVariant: "map.showVariant",
+  /** FR-MVAR-21: DM only; a scene's player switches. */
+  setPlayerSwitches: "map.setPlayerSwitches",
 } as const;
 
 export const MAP_SIGNALS = {
@@ -155,6 +161,21 @@ const gridRecord = {
   gridOpacity: z.number(),
 };
 
+// ---------- map variants and player switches (MVAR §6, §8) ----------
+
+/** FR-MVAR-01 (OQ-MVAR-02): at most 8 variants per scene; names 1–24, unique per scene. */
+export const MAP_VARIANTS_MAX = 8;
+export const MAP_VARIANT_NAME_MAX = 24;
+export const MapVariantName = nameSchema(MAP_VARIANT_NAME_MAX);
+
+/** One map variant as stored (`scene.map_variants` JSON leaf) and on the DM scene record. */
+export const MapVariant = z.object({ id: z.string(), name: z.string(), assetId: z.string() });
+export type MapVariant = z.infer<typeof MapVariant>;
+
+/** FR-MVAR-20: the four player switches, keyed as `map.setPlayerSwitches` names them. */
+export const PLAYER_SWITCHES = ["fog", "tokens", "props", "structure"] as const;
+export type PlayerSwitch = (typeof PLAYER_SWITCHES)[number];
+
 /** `scene` (scope scene, `sceneOf = id`), DM full view. */
 export const SceneRecord = z.object({
   id: z.string(),
@@ -169,6 +190,15 @@ export const SceneRecord = z.object({
   ...gridRecord,
   mapLocked: z.boolean(),
   active: z.boolean(),
+  /** FR-MVAR-01, -06: DM only (never on `PlayerSceneRecord`). */
+  mapVariants: z.array(MapVariant),
+  /** FR-MVAR-02: one of `mapVariants`, or null (no variants). DM only. */
+  shownVariantId: z.string().nullable(),
+  /** FR-MVAR-20: player switches, on = today's behaviour. DM only. */
+  playersFog: z.boolean(),
+  playersTokens: z.boolean(),
+  playersProps: z.boolean(),
+  playersStructure: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -292,6 +322,51 @@ export const SetGridInput = z
   .superRefine(offsetsBelowCell);
 export type SetGridInput = z.input<typeof SetGridInput>;
 export const SetLockedInput = z.strictObject({ sceneId: Id, locked: z.boolean() });
+
+/**
+ * FR-MVAR-01, -03 `map.putVariants`: whole replace, 0–8 variants, names unique per scene
+ * (case-insensitive, after trimming). A variant without `id` gets one from `ctx.ids`.
+ */
+export const PutVariantsInput = z.strictObject({
+  sceneId: Id,
+  variants: z
+    .array(z.strictObject({ id: Id.optional(), name: MapVariantName, assetId: Id }))
+    .max(MAP_VARIANTS_MAX, { message: `A scene holds at most ${MAP_VARIANTS_MAX} map variants` })
+    .superRefine((vs, c) => {
+      const names = new Set<string>();
+      const ids = new Set<string>();
+      for (const [i, v] of vs.entries()) {
+        const key = v.name.toLowerCase();
+        if (names.has(key)) {
+          c.addIssue({ code: "custom", path: [i, "name"], message: "Variant names must differ" });
+        }
+        names.add(key);
+        if (v.id !== undefined) {
+          if (ids.has(v.id))
+            c.addIssue({ code: "custom", path: [i, "id"], message: "Duplicate id" });
+          ids.add(v.id);
+        }
+      }
+    }),
+});
+export type PutVariantsInput = z.input<typeof PutVariantsInput>;
+
+/** FR-MVAR-05 `map.showVariant`. */
+export const ShowVariantInput = z.strictObject({ sceneId: Id, variantId: Id });
+
+/** FR-MVAR-21 `map.setPlayerSwitches`: at least one switch. */
+export const SetPlayerSwitchesInput = z
+  .strictObject({
+    sceneId: Id,
+    fog: z.boolean().optional(),
+    tokens: z.boolean().optional(),
+    props: z.boolean().optional(),
+    structure: z.boolean().optional(),
+  })
+  .refine((v) => PLAYER_SWITCHES.some((k) => v[k] !== undefined), {
+    message: "Set at least one switch",
+  });
+export type SetPlayerSwitchesInput = z.input<typeof SetPlayerSwitchesInput>;
 
 /**
  * Never `size`, `speed` (#120, FR-MAP-36) or `creatureType` (FR-ENT-27). Optional fields are for

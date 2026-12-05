@@ -57,6 +57,7 @@ describe("scene-tools prop fixtures (SCN §13)", () => {
         hidden: false,
         locked: false,
         fogged: false,
+        playersOff: false,
       },
       {
         campaignId: ambush?.campaignId as string,
@@ -71,6 +72,7 @@ describe("scene-tools prop fixtures (SCN §13)", () => {
         hidden: false,
         locked: false,
         fogged: false,
+        playersOff: false,
       },
       {
         campaignId: ambush?.campaignId as string,
@@ -85,6 +87,7 @@ describe("scene-tools prop fixtures (SCN §13)", () => {
         hidden: true,
         locked: false,
         fogged: false,
+        playersOff: false,
       },
     ]);
     // FR-FIX-08 / FR-ASSET-18: a second load gives the same IDs and fields.
