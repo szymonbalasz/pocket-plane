@@ -44,6 +44,34 @@ function setup() {
 }
 
 describe("FR-MVAR map variants (server)", () => {
+  test("FR-MVAR-02 invariant: a non-empty list always has a shown variant whose asset is the scene's map; empty → null, map kept", () => {
+    const t = setup();
+    const holds = () => {
+      const s = t.read();
+      if (s.mapVariants.length === 0) return expect(s.shownVariantId).toBeNull();
+      const shown = s.mapVariants.find((v) => v.id === s.shownVariantId);
+      expect(shown?.assetId).toBe(s.mapAssetId);
+    };
+    holds();
+    t.put([{ name: "Night", assetId: "map-night" }]);
+    holds();
+    t.show(t.idOf("Night"));
+    holds();
+    t.run(I.setSceneMap, { sceneId: t.sc.id, mapAssetId: "map-roofs" });
+    holds();
+    expect(t.read().mapVariants.find((v) => v.name === "Night")?.assetId).toBe("map-roofs");
+    const night = t.idOf("Night");
+    t.put([
+      { id: night, name: "Night", assetId: "map-big" },
+      { id: t.idOf("Map"), name: "Map", assetId: "map-battle" },
+    ]);
+    holds();
+    expect([t.read().mapWidth, t.read().mapHeight]).toEqual([2800, 1960]);
+    t.put([]);
+    holds();
+    expect(t.read().mapAssetId).toBe("map-big");
+  });
+
   test("FR-MVAR-03 first save prepends the current map as the shown variant; ids kept; whole replace", () => {
     const t = setup();
     t.put([{ name: "Night", assetId: "map-night" }]);

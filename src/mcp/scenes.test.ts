@@ -218,6 +218,24 @@ describe("map-variants MCP tools on a real server", () => {
     });
     expect(ok.json).toMatchObject({ ok: true, issues: [] });
     expect(ok.json.would).toHaveLength(3);
+    // The skill's flow: show another first, then remove the formerly shown one; twice in a row.
+    const shown = before?.shownVariantId;
+    const rest = vs.filter((v) => v.id !== shown).map((v) => ({ ...v }));
+    const other = rest[0] as { id: string; name: string; assetId: string };
+    const swap = await m.call("plan_check", {
+      calls: [
+        { tool: "scene_show_variant", input: { sceneId: harbourId, variantId: other.id } },
+        { tool: "scene_variants_put", input: { sceneId: harbourId, variants: rest } },
+        { tool: "scene_variants_put", input: { sceneId: harbourId, variants: rest } },
+        { tool: "scene_variants_put", input: { sceneId: harbourId, variants: rest.slice(1) } },
+      ],
+    });
+    expect(swap.json.issues).toEqual([
+      { call: 3, path: ["input", "variants"], message: expect.stringContaining("show another") },
+    ]);
+    expect(swap.json.would[2]).toBe(
+      `scene_variants_put: Harbour → ${rest.length} variant(s): ${rest.map((v) => v.name).join(", ")}`,
+    );
     const bad = await m.call("plan_check", {
       calls: [
         { tool: "scene_show_variant", input: { sceneId: "nope", name: "Day" } },

@@ -72,15 +72,31 @@ const scenesList = defineTool({
     }),
 });
 
-/** Planned variant lists per scene (FR-AGENT-38 style): a later show checks against them. */
-const plannedKey = (sceneId: string) => `variants:${sceneId}`;
-type PlannedVariants = { names: string[]; ids: string[] | null };
-
-function planScene(ctx: PlanContext, sceneId: string): SceneRecord | null {
-  const s = ctx.world.scenes.find((x) => x.id === sceneId);
-  if (!s) ctx.issue(["sceneId"], `No scene ${sceneId}`);
-  return s ?? null;
+/**
+ * A scene's variants as earlier calls of the plan leave them (FR-AGENT-38 style). A new variant
+ * has no id yet; `shownId` undefined = shown is a planned new variant (its id is unknown).
+ */
+interface PlannedScene {
+  variants: { id?: string; name: string; assetId: string }[];
+  shownId: string | null | undefined;
 }
+const plannedKey = (sceneId: string) => `variants:${sceneId}`;
+
+function planScene(ctx: PlanContext, sceneId: string) {
+  const scene = ctx.world.scenes.find((x) => x.id === sceneId);
+  if (!scene) {
+    ctx.issue(["sceneId"], `No scene ${sceneId}`);
+    return null;
+  }
+  const history = ctx.planned<PlannedScene>(plannedKey(sceneId));
+  const now: PlannedScene = history.at(-1) ?? {
+    variants: scene.mapVariants,
+    shownId: scene.shownVariantId,
+  };
+  return { scene, now, plan: (next: PlannedScene) => history.push(next) };
+}
+
+const quoted = (names: string[]) => names.map((n) => `"${n}"`).join(", ");
 
 const sceneVariantsPut = defineTool({
   name: "scene_variants_put",
@@ -101,26 +117,32 @@ const sceneVariantsPut = defineTool({
       return { campaign: s.campaign, scene: sceneSummary(scene) };
     }),
   plan(ctx, { sceneId, variants }) {
-    const scene = planScene(ctx, sceneId);
-    if (!scene) return "scene_variants_put: nothing (no such scene)";
-    const known = new Set(scene.mapVariants.map((v) => v.id));
+    const p = planScene(ctx, sceneId);
+    if (!p) return "scene_variants_put: nothing (no such scene)";
+    const { scene, now } = p;
+    const known = new Set(now.variants.flatMap((v) => (v.id === undefined ? [] : [v.id])));
     for (const [i, v] of variants.entries()) {
       if (v.id !== undefined && !known.has(v.id)) {
         ctx.issue(["variants", i, "id"], `No variant ${v.id} in ${scene.name}`);
       }
     }
-    const ids = variants.map((v) => v.id);
-    if (scene.shownVariantId && variants.length > 0 && !ids.includes(scene.shownVariantId)) {
+    const kept = variants.some((v) => v.id !== undefined && v.id === now.shownId);
+    if (typeof now.shownId === "string" && variants.length > 0 && !kept) {
       ctx.issue(["variants"], "The shown variant can't be removed: show another first");
     }
-    const names = variants.map((v) => v.name);
-    const prepends = scene.mapVariants.length === 0 && variants.length > 0;
-    const holds = variants.some((v) => v.assetId === scene.mapAssetId);
-    if (prepends && !holds) names.unshift("Map");
-    ctx.planned<PlannedVariants>(plannedKey(sceneId)).push({
-      names,
-      ids: ids.every((x) => x !== undefined) ? (ids as string[]) : null,
-    });
+    let next: PlannedScene = { variants, shownId: variants.length === 0 ? null : now.shownId };
+    if (now.variants.length === 0 && variants.length > 0) {
+      // First save: the shown map (the scene's, unless an earlier call changed it) joins as "Map".
+      const holding = variants.find((v) => v.assetId === scene.mapAssetId);
+      next = holding
+        ? { variants, shownId: holding.id }
+        : {
+            variants: [{ name: "Map", assetId: scene.mapAssetId }, ...variants],
+            shownId: undefined,
+          };
+    }
+    p.plan(next);
+    const names = next.variants.map((v) => v.name);
     return `scene_variants_put: ${scene.name} → ${names.length} variant(s): ${names.join(", ")}`;
   },
 });
@@ -153,28 +175,28 @@ const sceneShowVariant = defineTool({
       return { campaign: s.campaign, scene: sceneSummary(scene) };
     }),
   plan(ctx, { sceneId, variantId, name }) {
-    const scene = planScene(ctx, sceneId);
-    if (!scene) return "scene_show_variant: nothing (no such scene)";
-    const planned = ctx.planned<PlannedVariants>(plannedKey(sceneId)).at(-1);
-    if (name !== undefined) {
-      const names = planned?.names ?? scene.mapVariants.map((v) => v.name);
-      if (!names.some((n) => n.toLowerCase() === name.trim().toLowerCase())) {
-        ctx.issue(
-          ["name"],
-          names.length === 0
+    const p = planScene(ctx, sceneId);
+    if (!p) return "scene_show_variant: nothing (no such scene)";
+    const { scene, now } = p;
+    const key = name?.trim().toLowerCase();
+    // A planned new variant has no id yet, so only a name can reach it.
+    const target = now.variants.find((v) =>
+      key === undefined ? v.id === variantId : v.name.toLowerCase() === key,
+    );
+    if (!target) {
+      const names = now.variants.map((v) => v.name);
+      ctx.issue(
+        name === undefined ? ["variantId"] : ["name"],
+        name === undefined
+          ? `No variant ${variantId} in ${scene.name}`
+          : names.length === 0
             ? `${scene.name} has no map variants`
-            : `No variant "${name}" in ${scene.name}: its variants are ${names.map((n) => `"${n}"`).join(", ")}`,
-        );
-      }
-      return `scene_show_variant: ${scene.name} shows "${name}"`;
+            : `No variant "${name}" in ${scene.name}: its variants are ${quoted(names)}`,
+      );
+      return `scene_show_variant: nothing (no such variant)`;
     }
-    const ids = planned ? planned.ids : scene.mapVariants.map((v) => v.id);
-    // A planned list with new variants: their ids only exist after the put.
-    if (ids && !ids.includes(variantId as string)) {
-      ctx.issue(["variantId"], `No variant ${variantId} in ${scene.name}`);
-    }
-    const shown = scene.mapVariants.find((v) => v.id === variantId)?.name ?? variantId;
-    return `scene_show_variant: ${scene.name} shows ${shown}`;
+    p.plan({ variants: now.variants, shownId: target.id });
+    return `scene_show_variant: ${scene.name} shows ${target.name}`;
   },
 });
 
