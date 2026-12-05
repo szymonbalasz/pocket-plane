@@ -41,6 +41,7 @@ describe("FR-SCN-02/03 canvas layers", () => {
       ["mirrors", 39],
       ["tokens", 40],
       ["vfx-over", 43],
+      ["scn-props-over", 44], // FR-PROPX-31 (ADR-0083)
       ["labels", 45],
       ["scn-template-labels", 47],
       ["scn-edit", 48],
@@ -63,6 +64,7 @@ describe("FR-SCN-02/03 canvas layers", () => {
       ["mirrors"],
       ["tokens"],
       ["vfx-over"],
+      ["scn-props-over"],
       ["labels"],
       ["scn-template-labels"],
       ["scn-edit"],
@@ -85,7 +87,7 @@ describe("FR-SCN-02/03 canvas layers", () => {
       ["map-layer-fog", ["fog"]],
       [
         "map-layer-objects",
-        ["scn-templates", "vfx-under", "mirrors", "tokens", "vfx-over", "labels"],
+        ["scn-templates", "vfx-under", "mirrors", "tokens", "vfx-over", "scn-props-over", "labels"],
       ],
       ["map-layer-top", ["scn-template-labels", "scn-edit", "teleport-pick", "pointers"]],
     ]);
@@ -94,7 +96,7 @@ describe("FR-SCN-02/03 canvas layers", () => {
       ["map-layer-fog", ["fog"]],
       [
         "map-layer-objects",
-        ["scn-templates", "vfx-under", "mirrors", "tokens", "vfx-over", "labels"],
+        ["scn-templates", "vfx-under", "mirrors", "tokens", "vfx-over", "scn-props-over", "labels"],
       ],
       // FR-SCN-59: the templates' label pills, over the tokens and their labels.
       ["map-layer-top", ["scn-template-labels", "pointers"]],

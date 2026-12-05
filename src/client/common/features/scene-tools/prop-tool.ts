@@ -1,7 +1,9 @@
-// Props tool state and pointer rules (DM, FR-SCN-16–18): the chosen image, the selected prop, a
-// move or resize gesture, the prop menu and the asset-picker request. The props layer publishes the
-// shown scene's props here (what the tool hits); the tool sends intents and records undo entries
-// (FR-SCN-15) on ack. No feature logic: the server decides (locked, caps, overlap). DOM-free.
+// Props tool state and pointer rules (DM, FR-SCN-16–18, PROPX §6): the chosen image, the selected
+// prop, a move or resize gesture, the prop menu and the asset-picker request. The props layer
+// publishes the shown scene's props here (every one, for the Props list and the menu) and the ones
+// the canvas hits (drawn and Me on, FR-PROPX-13); the tool sends intents and records undo entries
+// (FR-SCN-15) on ack. No feature logic: the server decides (locked, covering, caps, overlap).
+// DOM-free.
 import {
   backZ,
   frontZ,
@@ -9,7 +11,9 @@ import {
   type PropBox,
   type PropHandle,
   propAt,
+  propContains,
   resizeFromHandle,
+  sameBox,
 } from "@shared/scene-tools/props";
 import { SCN_INTENTS, type ScenePropRecord } from "@shared/scene-tools/schemas";
 import { create } from "zustand";
@@ -33,9 +37,14 @@ export type PropGesture =
 export type PickTarget = { kind: "place" } | { kind: "image"; propId: string };
 
 export interface PropToolState {
-  /** The shown scene and its props as drawn (DM: every one; DM-only items off → no hidden). */
+  /** The shown scene and every one of its props (FR-PROPX-20: the list shows them all). */
   sceneId: string | null;
   props: readonly ScenePropRecord[];
+  /**
+   * What a canvas press hits: drawn props only (Layers switches, FR-SCN-05) with Me on
+   * (FR-PROPX-13). The selected prop wins inside its footprint even when not here (FR-PROPX-22).
+   */
+  hits: readonly ScenePropRecord[];
   /** FR-SCN-16: the image the next click places. */
   imageId: string | null;
   selectedId: string | null;
@@ -47,6 +56,7 @@ export interface PropToolState {
 const initial: PropToolState = {
   sceneId: null,
   props: [],
+  hits: [],
   imageId: null,
   selectedId: null,
   gesture: null,
@@ -56,16 +66,24 @@ const initial: PropToolState = {
 
 export const usePropTool = create<PropToolState>(() => initial);
 
-/** The props layer publishes the shown scene's props; a scene switch drops selection and menu. */
-export function publishProps(sceneId: string | null, props: readonly ScenePropRecord[]): void {
+/**
+ * The props layer publishes the shown scene's props (and the ones a press hits; default all); a
+ * scene switch drops selection and menu.
+ */
+export function publishProps(
+  sceneId: string | null,
+  props: readonly ScenePropRecord[],
+  hits: readonly ScenePropRecord[] = props,
+): void {
   const s = usePropTool.getState();
   if (s.sceneId !== sceneId) {
-    usePropTool.setState({ sceneId, props, selectedId: null, gesture: null, menu: null });
+    usePropTool.setState({ sceneId, props, hits, selectedId: null, gesture: null, menu: null });
     return;
   }
   const keep = (id: string | null) => (id && props.some((p) => p.id === id) ? id : null);
   usePropTool.setState({
     props,
+    hits,
     selectedId: keep(s.selectedId),
     gesture: s.gesture && keep(s.gesture.propId) ? s.gesture : null,
     menu: s.menu && keep(s.menu.propId) ? s.menu : null,
@@ -80,8 +98,18 @@ export function shownBox(p: ScenePropRecord, g: PropGesture | null): PropBox {
   return g && g.propId === p.id ? g.box : { col: p.col, row: p.row, w: p.w, h: p.h };
 }
 
-const sameBox = (a: PropBox, b: PropBox) =>
-  a.col === b.col && a.row === b.row && a.w === b.w && a.h === b.h;
+/** FR-SCN-17 / FR-PROPX-03: a locked or covering prop doesn't move, resize or show handles. */
+export const propStaysPut = (p: ScenePropRecord): boolean => p.locked || p.coversMap === true;
+
+/** FR-PROPX-21: a list row (or canvas) click selects a prop: outline, handles, menu target. */
+export function selectProp(id: string | null): void {
+  usePropTool.setState({ selectedId: id, gesture: null, menu: null });
+}
+
+/** Opens the prop menu for `id` at page point `at` (right-click, or the list's ⋯). */
+export function openPropMenu(id: string, at: { x: number; y: number }): void {
+  usePropTool.setState({ selectedId: id, gesture: null, menu: { propId: id, at } });
+}
 
 /** Handle grab radius, in cells, around a selected prop's corner (FR-SCN-17). */
 export const HANDLE_REACH = 0.3;
@@ -139,6 +167,19 @@ export async function setHidden(send: Send, p: ScenePropRecord, hidden: boolean)
   recordUndo(p.sceneId, propUndo.hidden(p.id, p.hidden));
 }
 
+/**
+ * FR-PROPX-02 / -03 Fit to map / Stop covering map. Undo of Fit to map restores the box it had
+ * (the server writes the map's cells); undo of Stop covering fits again.
+ */
+export async function setCovering(send: Send, p: ScenePropRecord, on: boolean): Promise<void> {
+  if ((p.coversMap === true) === on) return;
+  await send(SCN_INTENTS.updateProp, { propId: p.id, coversMap: on });
+  const prev = on
+    ? { coversMap: false, col: p.col, row: p.row, w: p.w, h: p.h }
+    : { coversMap: true };
+  recordUndo(p.sceneId, propUndo.update(p.id, prev));
+}
+
 export async function duplicate(send: Send, p: ScenePropRecord): Promise<string> {
   const r = (await send(SCN_INTENTS.duplicateProp, { propId: p.id })) as { propId: string };
   recordUndo(p.sceneId, propUndo.place(r.propId));
@@ -164,6 +205,64 @@ export function zChange(
   return z === null ? null : { z };
 }
 
+/** FR-PROPX-40: the prop menu's items, in order (test IDs `scn-prop-menu-<item>`). */
+export type PropMenuItem =
+  | "rotate"
+  | "hide"
+  | "me"
+  | "over"
+  | "fit"
+  | "lock"
+  | "front"
+  | "back"
+  | "duplicate"
+  | "image"
+  | "delete";
+
+export interface PropMenuEntry {
+  item: PropMenuItem;
+  label: string;
+  disabled?: boolean;
+  /** Hover hint on a disabled item. */
+  tip?: string;
+  separatorBefore?: boolean;
+}
+
+/**
+ * FR-PROPX-40: Rotate 90° · Hide from / Show to players · Hide from / Show to me · Draw over / under
+ * tokens · Fit to map / Stop covering map · Lock / Unlock · To front · To back · Duplicate ·
+ * Image… · Delete. Rotate is disabled on a covering prop ("Covers the map"); To front / To back
+ * when already there.
+ */
+export function propMenuItems(
+  p: ScenePropRecord,
+  props: readonly ScenePropRecord[],
+): PropMenuEntry[] {
+  const covers = p.coversMap === true;
+  return [
+    {
+      item: "rotate",
+      label: "Rotate 90°",
+      ...(covers ? { disabled: true, tip: "Covers the map" } : {}),
+    },
+    { item: "hide", label: p.hidden ? "Show to players" : "Hide from players" },
+    { item: "me", label: p.dmHidden ? "Show to me" : "Hide from me" },
+    { item: "over", label: p.overhead ? "Draw under tokens" : "Draw over tokens" },
+    { item: "fit", label: covers ? "Stop covering map" : "Fit to map" },
+    { item: "lock", label: p.locked ? "Unlock" : "Lock" },
+    {
+      item: "front",
+      label: "To front",
+      disabled: zChange(props, p, "front") === null,
+      separatorBefore: true,
+    },
+    { item: "back", label: "To back", disabled: zChange(props, p, "back") === null },
+    { item: "duplicate", label: "Duplicate", separatorBefore: true },
+    { item: "image", label: "Image…" },
+    { item: "delete", label: "Delete", separatorBefore: true },
+  ];
+}
+
 // ---------- pointer (the canvas tool's handlers, FR-SCN-06) ----------
 
 /** Called with an intent's rejection (the panel shows it with `toastReject`). */
@@ -173,15 +272,17 @@ export function propPointer(onReject: OnReject) {
   const settle = (p: Promise<unknown>) => p.catch(onReject);
   return {
     /**
-     * Left press: a corner handle of the selected (unlocked) prop → resize; a prop → select it and
-     * move it unless locked ("a locked drag does nothing"); empty cell with an image chosen → place
-     * there (FR-SCN-16); else clear the selection.
+     * Left press: a corner handle of the selected (unlocked, not covering) prop → resize; inside
+     * the selected prop's footprint, if it can move → drag it even under another prop
+     * (FR-PROPX-22); else the topmost hit prop (drawn, Me on) → select it and move it unless
+     * locked or covering ("a locked drag does nothing", FR-PROPX-03); empty cell with an image
+     * chosen → place there (FR-SCN-16); else clear the selection.
      */
     down(e: ToolPointer) {
       const s = usePropTool.getState();
       const sel = s.props.find((p) => p.id === s.selectedId) ?? null;
       const from = (p: ScenePropRecord): PropBox => ({ col: p.col, row: p.row, w: p.w, h: p.h });
-      const handle = sel && !sel.locked ? handleAt(from(sel), e.grid, e.x, e.y) : null;
+      const handle = sel && !propStaysPut(sel) ? handleAt(from(sel), e.grid, e.x, e.y) : null;
       if (sel && handle) {
         usePropTool.setState({
           menu: null,
@@ -189,12 +290,13 @@ export function propPointer(onReject: OnReject) {
         });
         return;
       }
-      const hit = propAt(s.props, e.cell);
+      const mine = sel && !propStaysPut(sel) && propContains(sel, e.cell) ? sel : null;
+      const hit = mine ?? propAt(s.hits, e.cell);
       if (hit) {
         usePropTool.setState({
           selectedId: hit.id,
           menu: null,
-          gesture: hit.locked
+          gesture: propStaysPut(hit)
             ? null
             : { kind: "move", propId: hit.id, start: e.cell, from: from(hit), box: from(hit) },
         });

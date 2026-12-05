@@ -106,7 +106,7 @@ test("FR-SCN-16–19 props: reveal, lock, locked drag, move, Ctrl+Z (DM + player
   const c = await mapPoint(dm, 17, 12, { margin: 2 });
   await dm.mouse.click(c.x, c.y, { button: "right" });
   await expect(dm.getByTestId("scn-prop-menu")).toHaveAttribute("data-record-id", chest);
-  await expect(dm.getByTestId("scn-prop-menu-hide")).toHaveText(/Reveal/);
+  await expect(dm.getByTestId("scn-prop-menu-hide")).toHaveText(/Show to players/);
   await dm.getByTestId("scn-prop-menu-hide").click();
   await expect.poll(() => propIds(player)).toEqual([barrel, table, chest].sort());
   expect(frames.join("\n")).toContain(chestImage);
