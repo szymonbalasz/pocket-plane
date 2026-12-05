@@ -26,7 +26,7 @@
 - **Modes decide sight.** Visible is an ordinary fog subject at the mirror's own cells, so the common case (a yard goblin seen from the roof) needs nothing new. Transparent and Shadow ignore walls: that is how looking up works, since a mirror drawn over the inn's interior sits behind its walls. *(Amended 2026-11-05, [#443](../../decisions-log.md): every shown mode is a fog subject like Visible; the DM places the mirror where the watchers' sight reaches.)*
 - **Copies on the record.** Name, art and size are copied so visibility reads only the record, and a Shadow's are removed from the player's copy.
 - **Fail safe.** A hidden or Invisible token holds its mirrors back; a teleport sets them to Hidden, because the old distance would put them somewhere wrong.
-- **Image limits rise** to 100 MB, 100 MP and 8192 px shown: players get the `display` copy, so 4096 px would blur a sheet of floors.
+- **Image limits rise** to 100 MB, 100 MP and 8192 px shown: players get the `display` copy, so 4096 px would blur a sheet of floors. *(Amended 2026-12-05, [#467](../../decisions-log.md): raster images up to 250 MP, the original kept as uploaded; SVG stays at 100 MP, since it is rasterised at full size.)*
 
 ## Consequences
 

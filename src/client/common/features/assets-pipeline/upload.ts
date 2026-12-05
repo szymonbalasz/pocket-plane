@@ -1,6 +1,11 @@
 // DM upload over REST with progress (FR-ASSET-17, -21). XHR because fetch has no upload progress.
 // Moved to `@ui` (FR-ASSET-27): the DM's uploader context calls it with the DM secret.
-import { type AssetRecord, UploadResponse } from "@shared/assets-pipeline/schemas";
+import {
+  type AssetRecord,
+  MAX_PIXELS,
+  megapixels,
+  UploadResponse,
+} from "@shared/assets-pipeline/schemas";
 import {
   CAMPAIGN_TAGS_MAX,
   type DroppedTag,
@@ -28,7 +33,9 @@ export function uploadErrorMessage(status: number, body: unknown): string {
   // FR-ANIM-02: a video's own limit comes back in the body ("Video over 20 MB").
   if (status === 413) return parsed.success ? parsed.data.message : "File over 100 MB";
   if (status === 415) return "Unsupported file type";
-  if (status === 422) return parsed.success ? parsed.data.message : "Image over 100 megapixels";
+  if (status === 422) {
+    return parsed.success ? parsed.data.message : `Image over ${megapixels(MAX_PIXELS)}`;
+  }
   return "Upload failed, try again";
 }
 

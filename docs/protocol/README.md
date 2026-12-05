@@ -4511,7 +4511,7 @@ From [token-mirrors](../specs/token-mirrors.md) ([ADR-0077](../architecture/adr/
 - **Following:** token-changed hook `token-mirrors.follow`: a move steps each mirror by the same amount; a teleport (`env.teleport`) sets `mode: hidden` and doesn't step; delete removes them; the rows join the token's event. `fog.setInvisible` and the definition refresh call the same sync.
 - **Sight:** `rederiveScene` re-derives each mirror as a fog subject at its own cells, and `suppressed` from its token and the map rectangle.
 - **Test IDs:** `mir-token-menu-create`, `mir-pick-panel`, `mir-pick-cancel`, `mir-menu` (`data-record-id`), `mir-menu-mode-<mode>` (`data-current`), `mir-menu-delete`; canvas `mir-mirror` (id = mirror id; attrs `mode`, `off`), `mir-label` (attr `text`), `mir-outline`.
-- **Assets:** `MAX_UPLOAD_BYTES` 100 MB, `MAX_PIXELS` 100 MP, `DISPLAY_EDGE` 8192.
+- **Assets:** `MAX_UPLOAD_BYTES` 100 MB, `MAX_PIXELS` 250 MP (raster), `MAX_SVG_PIXELS` 100 MP, `DISPLAY_EDGE` 8192.
 
 ## 196. Linked notes records (build/notes-core)
 
