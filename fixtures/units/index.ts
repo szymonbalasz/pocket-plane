@@ -95,6 +95,7 @@ import enemy2 from "./entities/enemy-2";
 import enemyCustom from "./entities/enemy-custom";
 import enemyCustomSecond from "./entities/enemy-custom-second";
 import entArtTokens from "./entities/ent-art-tokens";
+import npcTagged from "./entities/npc-tagged";
 import petDrake from "./entities/pet-drake";
 import petOwlbear from "./entities/pet-owlbear";
 import fogAmbush from "./fog-of-war/fog-ambush";
@@ -386,4 +387,6 @@ export const units: readonly Fixture[] = [
   templateLooks,
   // Map variants and player switches (build/map-variants)
   harbour,
+  // Creature tags (fix/creature-tags, FR-ENT-45)
+  npcTagged,
 ];

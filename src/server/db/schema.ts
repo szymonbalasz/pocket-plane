@@ -275,6 +275,11 @@ export const entity = sqliteTable(
     tokenForms: text("token_forms", { mode: "json" }).$type<TokenForm[]>().notNull().default([]),
     /** FR-FORM-03: the hand-picked form (soft id into `tokenForms`); null = Base. No FK. */
     formId: text("form_id"),
+    /**
+     * FR-ENT-45: DM-only tags, JSON leaf of 0–8 strings (rules `@shared/entities/tags`), custom
+     * creatures only (characters and imported rows `[]`: their tag is implicit). No index.
+     */
+    tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default([]),
     source: text("source"),
     sourceKey: text("source_key"),
     licence: text("licence"),

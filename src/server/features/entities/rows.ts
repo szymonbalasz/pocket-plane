@@ -39,6 +39,8 @@ const base = (r: EntityRow) => ({
   companionOf: r.companionOf,
   turnMode: r.turnMode,
   petPresent: r.petPresent,
+  // FR-ENT-45: DM-only tags; the character / imported schemas strip them.
+  tags: r.tags,
   createdAt: r.createdAt,
   updatedAt: r.updatedAt,
 });

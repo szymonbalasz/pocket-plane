@@ -28,6 +28,7 @@ import {
   TokenShape,
   type UpdateEntityBody,
 } from "@shared/entities/schemas";
+import { CreatureTags } from "@shared/entities/tags";
 import type { SheetRowList } from "@shared/events/character-sheet";
 import type { Issue } from "@shared/protocol/codes";
 import { z } from "zod";
@@ -97,6 +98,8 @@ export const DeriveInput = z
     entryId: RecordId.optional(),
     name: EntityName,
     set: DeriveSet.optional(),
+    /** FR-ENT-45: the new creature's tags (omitted = none; the base's are not copied). */
+    tags: CreatureTags.optional(),
     ...afterCreate,
   })
   .refine((d) => (d.baseId === undefined) !== (d.entryId === undefined), {
@@ -105,10 +108,14 @@ export const DeriveInput = z
   });
 export type DeriveInput = z.output<typeof DeriveInput>;
 
-/** FR-AGENT-22: `CharEditSet` keys go to `char.edit`, `type` / `hpFormula` / `tokenShape` to `PUT`. */
-export const EditSet = CharEditSet.extend(putKeys).refine((s) => Object.keys(s).length > 0, {
-  message: "Nothing to change",
-});
+/**
+ * FR-AGENT-22: `CharEditSet` keys go to `char.edit`, `type` / `hpFormula` / `tokenShape` to `PUT`,
+ * `tags` (FR-ENT-45, whole replace) to `PUT …/tags`.
+ */
+export const EditSet = CharEditSet.extend({ ...putKeys, tags: CreatureTags.optional() }).refine(
+  (s) => Object.keys(s).length > 0,
+  { message: "Nothing to change" },
+);
 export const EditInput = z.strictObject({ id: RecordId, set: EditSet });
 export type EditInput = z.output<typeof EditInput>;
 
@@ -159,6 +166,7 @@ export function deriveBody(base: Definition, input: DeriveInput) {
       tokenShape: pick(set, "tokenShape", base.tokenShape),
       statBlock: applyBlock(base.statBlock, set),
       derivedFromId: base.id,
+      ...(input.tags !== undefined ? { tags: input.tags } : {}),
     },
     set,
   );
@@ -180,6 +188,7 @@ export function deriveEntryBody(entry: EntryResponse, input: DeriveInput) {
       ...(set.portraitAssetId !== undefined ? { portraitAssetId: set.portraitAssetId } : {}),
       ...(set.tokenShape !== undefined ? { tokenShape: set.tokenShape } : {}),
       statBlock: applyBlock(entry.definition.statBlock, set),
+      ...(input.tags !== undefined ? { tags: input.tags } : {}),
     },
     set,
   );
@@ -351,7 +360,8 @@ async function planTarget(ctx: PlanContext, id: string, path: Issue["path"]) {
 const creatureCreate = defineTool({
   name: "creature_create",
   description:
-    "Create a custom creature (monster) with its stat block, then add NPC sheet `rows` " +
+    "Create a custom creature (monster) with its stat block and optional `tags` (Named NPC, " +
+    "Generic NPC, Monster or your own; ≤ 8), then add NPC sheet `rows` " +
     "(features ≤ 600 chars, attacks, spells, items) and `notes`. Steps aren't atomic: a later " +
     "failure returns {done, failedAt, error}. Use creature_derive when a base exists.",
   input: CreateInput,
@@ -386,7 +396,8 @@ const creatureDerive = defineTool({
   description:
     "Derive a new custom creature from a base: `baseId` (a custom or imported creature id) or " +
     "`entryId` (a compendium monster entry; its traits and actions are copied as features). " +
-    "`set` changes stat-block keys of the base (null clears one); then `rows` and `notes` as " +
+    "`set` changes stat-block keys of the base (null clears one); `tags` as in creature_create " +
+    "(the base's aren't copied); then `rows` and `notes` as " +
     "in creature_create. Steps aren't atomic: a later failure returns {done, failedAt, error}.",
   input: DeriveInput,
   write: true,
@@ -474,11 +485,13 @@ const creatureDerive = defineTool({
 function splitSet(set: EditInput["set"]) {
   const edit: Record<string, unknown> = {};
   const put: PutSet = {};
+  let tags: string[] | undefined;
   for (const [k, v] of Object.entries(set)) {
-    if ((PUT_KEYS as string[]).includes(k)) Object.assign(put, { [k]: v });
+    if (k === "tags") tags = v as string[];
+    else if ((PUT_KEYS as string[]).includes(k)) Object.assign(put, { [k]: v });
     else edit[k] = v;
   }
-  return { edit, put };
+  return { edit, put, tags };
 }
 
 const creatureEdit = defineTool({
@@ -486,15 +499,16 @@ const creatureEdit = defineTool({
   description:
     "Edit a custom creature: `set` takes the sheet's keys (name, cr, size, ac, hpMax, " +
     "initBonus, speed, abilities, saveProficiencies, skills, overrides, spellcasting, senses, " +
-    "portraitAssetId, notes, …; null clears an optional one) plus type, hpFormula, tokenShape. " +
-    "Unchanged fields are kept (a pet keeps its owner). Two steps (sheet edit, then definition " +
-    "PUT) aren't atomic: a later failure returns {done, failedAt, error}.",
+    "portraitAssetId, notes, …; null clears an optional one) plus type, hpFormula, tokenShape " +
+    "and tags (replaces the whole list; built-ins Named NPC, Generic NPC, Monster, or your own; " +
+    "≤ 8). Unchanged fields are kept (a pet keeps its owner). Steps (sheet edit, definition " +
+    "PUT, tags PUT) aren't atomic: a later failure returns {done, failedAt, error}.",
   input: EditInput,
   write: true,
   run: ({ caller }, { id, set }) =>
     caller.ws({ write: true }, async (s) => {
       if (entityIn(s, id)?.kind === "character") throw new AgentError("invalid", NOT_A_CREATURE);
-      const { edit, put } = splitSet(set);
+      const { edit, put, tags } = splitSet(set);
       const steps: Step[] = [];
       if (Object.keys(edit).length > 0) {
         steps.push({
@@ -512,6 +526,19 @@ const creatureEdit = defineTool({
             // After char.edit: its changes are in the session's records (FR-AGENT-17).
             const body = putBody(await definitionIn(s, id), put);
             await caller.rest("PUT /api/entities/:id", { id, body, write: true }, EntityResponse);
+            return undefined;
+          },
+        });
+      }
+      if (tags !== undefined) {
+        steps.push({
+          label: { step: "PUT /api/entities/:id/tags", tags },
+          async run() {
+            await caller.rest(
+              "PUT /api/entities/:id/tags",
+              { id, body: { tags }, write: true },
+              EntityResponse,
+            );
             return undefined;
           },
         });

@@ -381,6 +381,29 @@ describe("custom creature tools on a real server", () => {
     });
   });
 
+  test("FR-ENT-45 FR-AGENT-22 creature_edit {tags} replaces the tags; other fields kept; creatures_list filters by tag", async () => {
+    const id = ids["Elite Goblin Warrior"] as string;
+    const before = stored(id);
+    const r = await m.call("creature_edit", { id, set: { tags: ["generic npc", "Goblins"] } });
+    expect(r.isError).toBe(false);
+    expect(r.json.done).toEqual([
+      { step: "PUT /api/entities/:id/tags", tags: ["Generic NPC", "Goblins"] },
+    ]);
+    expect(m.reaches).toEqual(["ws", "PUT /api/entities/:id/tags"]);
+    const after = stored(id);
+    expect(after.tags).toEqual(["Generic NPC", "Goblins"]);
+    expect(after.statBlock).toEqual(before.statBlock);
+    expect(after.name).toBe(before.name);
+    const listed = (await m.call("creatures_list", { tag: "goblins" })).json.creatures;
+    expect(listed.map((c: { id: string }) => c.id)).toEqual([id]);
+    expect(listed[0].tags).toEqual(["Generic NPC", "Goblins"]);
+    const untagged = (await m.call("creatures_list", { untagged: true })).json.creatures;
+    expect(untagged.some((c: { id: string }) => c.id === id)).toBe(false);
+    // A character is refused before anything is sent.
+    const mira = await m.call("creature_edit", { id: ids.Mira, set: { tags: ["Named NPC"] } });
+    expect(mira.isError).toBe(true);
+  });
+
   test("FR-AGENT-23 creature_put_row adds without an id, replaces with one", async () => {
     const id = ids["Elite Goblin Warrior"] as string;
     const add = await m.call("creature_put_row", {

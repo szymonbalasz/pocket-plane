@@ -31,6 +31,7 @@ import compendium from "./compendium";
 import compendiumFull from "./compendium-full";
 import cpPetsE2e from "./cp-pets-e2e";
 import cpTokens from "./cp-tokens";
+import creatureTags from "./creature-tags";
 import diceDisplay from "./dice-display";
 import diceExtras from "./dice-extras";
 import diceLog from "./dice-log";
@@ -443,4 +444,6 @@ export const bundles: readonly Bundle[] = [
   templateLooks,
   // Map variants and player switches (build/map-variants)
   mapVariants,
+  // Creature tags (fix/creature-tags, FR-ENT-45)
+  creatureTags,
 ];

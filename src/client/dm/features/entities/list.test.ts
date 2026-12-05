@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { actionsOf } from "./creature-actions";
-import { creatureRows, matchCreatureRows } from "./list";
+import { creatureRows, matchCreatureRows, rowsInTab, tabShowsImported } from "./list";
 
 const t = { createdAt: "t", updatedAt: "t", portraitAssetId: null, tokenShape: null };
 const monster = (cr: string) => ({
@@ -144,5 +144,66 @@ describe("Creatures list model", () => {
         { placement: "toolbar", id: "x", component: C },
       ]),
     ).toThrow();
+  });
+});
+
+describe("FR-ENT-45 creature tag tabs", () => {
+  const grek = {
+    ...elite,
+    id: "gk",
+    name: "Grek",
+    derivedFromId: null,
+    tags: ["Named NPC", "Cult"],
+  };
+  const thug = { ...elite, id: "th", name: "Thug", derivedFromId: null, tags: ["Generic NPC"] };
+  const weapon = {
+    ...elite,
+    id: "sw",
+    name: "Spiritual Weapon",
+    derivedFromId: null,
+    tags: ["Player"],
+  };
+  const pet = {
+    ...elite,
+    id: "pt",
+    name: "Drake",
+    derivedFromId: null,
+    companionOf: "m",
+    ownerPlayerId: "p1",
+    hpCurrent: 7,
+  };
+  const all = creatureRows([mira, grek, thug, weapon, pet, customGoblin], [wolf], players);
+  const names = (tab: Parameters<typeof rowsInTab>[1]) => rowsInTab(all, tab).map((r) => r.name);
+
+  test("FR-ENT-45 Players = characters, pets and creatures tagged Player", () => {
+    expect(names("player")).toEqual(["Drake", "Mira", "Spiritual Weapon"]);
+  });
+
+  test("FR-ENT-45 Named / Generic NPC by stored tag; Monsters = imported + untagged customs", () => {
+    expect(names("named-npc")).toEqual(["Grek"]);
+    expect(names("generic-npc")).toEqual(["Thug"]);
+    expect(names("monster")).toEqual(["goblin", "Wolf"]);
+    expect(names("all")).toHaveLength(7);
+    expect([
+      tabShowsImported("all"),
+      tabShowsImported("monster"),
+      tabShowsImported("player"),
+    ]).toEqual([true, true, false]);
+  });
+
+  test("FR-ENT-45 rows show only stored tags; search matches tags after names", () => {
+    expect(all.find((r) => r.id === "gk")?.ownTags).toEqual(["Named NPC", "Cult"]);
+    expect(all.find((r) => r.id === "m")?.ownTags).toEqual([]);
+    expect(all.find((r) => r.id === "w")?.ownTags).toEqual([]);
+    expect(matchCreatureRows(all, "cult").map((r) => r.name)).toEqual(["Grek"]);
+    // "gre" hits Grek's name before anything's tags.
+    expect(matchCreatureRows(all, "gre")[0]?.name).toBe("Grek");
+  });
+
+  test("FR-ENT-45 the kind filter (encounter / summon / pet pickers) is unchanged", () => {
+    expect(creatureRows([mira, grek], [], players, "monster").map((r) => r.name)).toEqual(["Grek"]);
+    expect(creatureRows([mira, grek], [], players, "character").map((r) => r.name)).toEqual([
+      "Mira",
+    ]);
   });
 });

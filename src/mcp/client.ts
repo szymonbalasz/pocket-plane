@@ -25,6 +25,8 @@ export const ALLOWED_ROUTES = [
   "GET /api/compendium/entries/:id",
   "POST /api/entities",
   "PUT /api/entities/:id",
+  // FR-ENT-45 / FR-AGENT-22: a custom creature's tags.
+  "PUT /api/entities/:id/tags",
   "POST /api/compendium/derive-monster",
   "POST /api/compendium/entries",
   "PUT /api/compendium/entries/:id",

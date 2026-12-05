@@ -4749,3 +4749,18 @@ From [map-variants](../specs/map-variants.md) FR-MVAR-20–29, -43, -44 ([ADR-00
 | MCP | `scene_player_switches` (= `SetPlayerSwitchesInput` → `map.setPlayerSwitches`, returns the scene summary); intent on `ALLOWED_INTENTS`; `plan_check` checks the scene exists |
 | Client registries | No top-bar item. Map tool section `players-see` (`MAP_TOOL_SECTIONS`, order 10: `PlayersSeeSection`, `src/client/common/features/map-variants/PlayersSeeSection.tsx`); its `railMark` = "Players see: n / 4" while a switch is off (dot on `mvar-tool`, joins its Tooltip). Palette commands `mvar.players.fog` / `.tokens` / `.props` / `.structure` ("Players: show / hide ‹category›", DM, viewed scene) |
 | Test IDs | `mvar-section` `data-record-id="players-see"` (the Map tool's wrapper), `mvar-switches` (inside it, a `fieldset` whose legend is the label; `data-label`, `data-off`), `mvar-switch` (`data-value` fog / tokens / props / structure, `data-state` checked / unchecked), `mvar-scene-off-icon` (Scenes window row) |
+
+## 211. Creature tags (fix/creature-tags)
+
+From [entities](../specs/entities.md) FR-ENT-45. One command and route; no new event, intent or record type. Column: [data model §11](../data-model/README.md#11-scenes-entity).
+
+| Surface | Change |
+|---|---|
+| `POST /api/entities` (monster), `POST /api/compendium/derive-monster` `entity` | + `tags?` (`CreatureTags`, `@shared/entities/tags`: 0–8, trimmed 1–24 chars, fold-unique, built-ins normalised to their spelling); omitted = `[]` |
+| `PUT /api/entities/:id/tags {tags}` | **DM.** `entities.setTags`: whole replace of the tag list only → `EntityUpdated {entityId}` (the `entity` change only; no definition hooks). Character → `invalid` "Characters are always tagged Player"; imported → `forbidden`; other campaign → `not_found` |
+| `PUT /api/entities/:id` | Unchanged body; the stored tags are kept |
+| `entity` record | Monster records + `tags: string[]` (DM). Not in `RedactedPet`; a pet owner's row omits it (`OWNER_PET_OMITTED`); characters and `imported-entity` carry none |
+| Derived (client, MCP) | `creatureTagsOf(def)`: character / pet → Player (+ a pet's own), imported → Monster, custom with none → Monster |
+| MCP | `PUT /api/entities/:id/tags` on `ALLOWED_ROUTES`; `creature_create` / `creature_derive` `tags?`; `creature_edit` `set.tags` → that route (a step after the definition `PUT`); `creatures_list` + `tags`, filters `tag?`, `untagged?` |
+| Fixtures | unit `npc-tagged` (Grek the Cult Leader: Named NPC, Cult; Town Guard: Generic NPC; Spiritual Weapon: Player); bundle `creature-tags` |
+| Test IDs | `ent-list-tab-all` / `-player` / `-named-npc` / `-generic-npc` / `-monster` (replace `ent-list-tab-character`), `ent-list-row-tags` |

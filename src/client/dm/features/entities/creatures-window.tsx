@@ -45,6 +45,9 @@ import {
   type CreatureTab,
   creatureRows,
   matchCreatureRows,
+  rowsInTab,
+  TAB_TAG,
+  tabShowsImported,
 } from "./list";
 
 /** The DM REST client, imported lazily (the session reads localStorage at import). */
@@ -52,10 +55,13 @@ const api = lazyApi(() => import("../campaign-management/session").then((m) => m
 
 export const CREATURES_KIND = "ent.creatures";
 
-const TAB_LABEL: Record<CreatureTab, string> = {
-  all: "All",
-  character: "Characters",
-  monster: "Monsters",
+/** FR-ENT-45: short labels fit five tabs at the 300 px min; the Tooltip / name says it in full. */
+const TAB_LABEL: Record<CreatureTab, { short: string; full: string }> = {
+  all: { short: "All", full: "All creatures" },
+  player: { short: "Players", full: "Players: characters, their pets, creatures tagged Player" },
+  "named-npc": { short: "Named", full: "Named NPCs" },
+  "generic-npc": { short: "Generic", full: "Generic NPCs" },
+  monster: { short: "Monsters", full: "Monsters" },
 };
 
 /** FR-KIT-84: a `creature.<type>` meaning colour (FR-ENT-28; not themed, FR-THEME-09). */
@@ -170,6 +176,9 @@ function Row({ row, actions }: { row: CreatureRow; actions: ReturnType<typeof ac
             {row.derivedFrom !== null && (
               <span data-testid="ent-list-row-derived"> · derived from {row.derivedFrom}</span>
             )}
+            {row.ownTags.length > 0 && (
+              <span data-testid="ent-list-row-tags"> · {row.ownTags.join(", ")}</span>
+            )}
           </span>
         </div>
       </TableCell>
@@ -222,7 +231,7 @@ export function CreaturesList({
   const [q, setQ] = useState("");
   const [customOnly, setCustomOnly] = useCustomOnly();
   const customOnlyId = useId();
-  const imported = useImportedMonsters(q, tab !== "character" && !customOnly);
+  const imported = useImportedMonsters(q, tabShowsImported(tab) && !customOnly);
   // Imported rows need their definitions (CR, portrait, actions); derived customs their base's name.
   const ids = useMemo(() => {
     const out = new Set(imported.results.flatMap((r) => (r.definitionId ? [r.definitionId] : [])));
@@ -237,7 +246,8 @@ export function CreaturesList({
     const shown = new Set(imported.results.map((r) => r.definitionId));
     const importedDefs = [...defs.values()].filter((d) => d.campaignId === null && shown.has(d.id));
     // FR-ENT-18: store and loaded imported rows alike match by the shared name tier (FR-CMP-37).
-    return matchCreatureRows(creatureRows(entities, importedDefs, players, tab), q).map((r) => {
+    const all = creatureRows(entities, importedDefs, players);
+    return matchCreatureRows(rowsInTab(all, tab), q).map((r) => {
       const base = r.definition.derivedFromId;
       return base && r.derivedFrom === "(unknown)" && defs.has(base)
         ? { ...r, derivedFrom: defs.get(base)?.name ?? r.derivedFrom }
@@ -248,22 +258,23 @@ export function CreaturesList({
 
   return (
     <section aria-label="Creatures" data-testid="ent-list" className="flex min-h-0 flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <Tabs value={tab} onValueChange={(v) => setTab(v as CreatureTab)}>
-          <TabsList>
-            {CREATURE_TABS.map((t) => (
-              <TabsTrigger key={t} value={t} data-testid={`ent-list-tab-${t}`}>
-                {TAB_LABEL[t]}
+      {/* FR-ENT-45: one tab per built-in tag, on its own row so five fit at the min width. */}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as CreatureTab)}>
+        <TabsList className="w-full">
+          {CREATURE_TABS.map((t) => (
+            <Tooltip key={t} content={TAB_LABEL[t].full}>
+              <TabsTrigger
+                value={t}
+                data-testid={`ent-list-tab-${t}`}
+                aria-label={TAB_LABEL[t].full}
+                className="min-w-0 flex-1 px-1.5"
+              >
+                {TAB_LABEL[t].short}
               </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        <div className="ml-auto flex items-center gap-1">
-          {toolbar.map((a) => (
-            <a.component key={a.id} tab={tab} />
+            </Tooltip>
           ))}
-        </div>
-      </div>
+        </TabsList>
+      </Tabs>
       <div className="flex items-center gap-2">
         <SearchInput
           data-testid="ent-list-search"
@@ -284,6 +295,13 @@ export function CreaturesList({
             <label htmlFor={customOnlyId}>Custom only</label>
           </span>
         </Tooltip>
+        {toolbar.length > 0 && (
+          <div className="flex shrink-0 items-center gap-1">
+            {toolbar.map((a) => (
+              <a.component key={a.id} tab={tab} />
+            ))}
+          </div>
+        )}
       </div>
       {!everLive ? (
         <div className="flex flex-col gap-2" data-testid="ent-list-loading">
@@ -295,9 +313,11 @@ export function CreaturesList({
         <p data-testid="ent-list-empty" className="py-6 text-center text-sm text-muted-foreground">
           {q.trim() !== ""
             ? `No creature matches ‘${q.trim()}’`
-            : customOnly
-              ? "No custom creatures yet"
-              : "No creatures yet"}
+            : tab !== "all"
+              ? `No creature tagged ${TAB_TAG[tab]}`
+              : customOnly
+                ? "No custom creatures yet"
+                : "No creatures yet"}
         </p>
       ) : (
         <Table>

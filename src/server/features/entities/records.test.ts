@@ -48,6 +48,7 @@ const elite: EntityRecord = {
   companionOf: null,
   turnMode: null,
   petPresent: false,
+  tags: ["Generic NPC"],
 };
 
 describe("entities record types", () => {

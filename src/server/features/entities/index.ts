@@ -1,5 +1,5 @@
 import type { Feature } from "../../services";
-import { createEntity, updateEntityCommand } from "./commands";
+import { createEntity, setEntityTags, updateEntityCommand } from "./commands";
 import { bindDefinitionHooks, DefinitionHooks, definitionChangedHooks } from "./definition-hooks";
 import { registerImport } from "./import-store";
 import { petAdjustHp } from "./pet-hp";
@@ -17,6 +17,7 @@ export const entities: Feature = {
     // REST + fixture steps; one WS intent, `pet.adjustHp` (sprint 6).
     r.command(createEntity);
     r.command(updateEntityCommand(hooks));
+    r.command(setEntityTags);
     // Sprint 6 (FR-ENT-32): `POST /api/pets` and fixture steps.
     r.command(createPet);
     // Sprint 6 (FR-ENT-36): a pet's kept HP out of a fight (DM, owner).

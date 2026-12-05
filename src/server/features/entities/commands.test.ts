@@ -407,6 +407,8 @@ describe("entities commands", () => {
     expect(t.s.commands.names().filter((n) => n.startsWith("entities."))).toEqual([
       "entities.create",
       "entities.update",
+      // FR-ENT-45: a custom creature's tags; it deletes nothing.
+      "entities.setTags",
       // Sprint 6 (FR-ENT-32): `POST /api/pets` creates; it deletes nothing.
       "entities.createPet",
     ]);
@@ -415,6 +417,7 @@ describe("entities commands", () => {
     expect([...new Set(routes.map((r) => `${r.method} ${r.path}`))]).toEqual([
       "POST /api/entities",
       "PUT /api/entities/:id",
+      "PUT /api/entities/:id/tags",
     ]);
   });
 

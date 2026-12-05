@@ -5,6 +5,7 @@ import { sourceRank } from "@shared/compendium/match";
 import { FORMS_MAX, TokenForm } from "@shared/token-forms/schemas";
 import { z } from "zod";
 import { HP_FORMULA_MESSAGE, normalizeHpFormula, parseHpFormula } from "./hp-formula";
+import { CreatureTags } from "./tags";
 
 export { clampRolledHp, hpAverage, hpRollSpec, parseHpFormula } from "./hp-formula";
 
@@ -590,6 +591,11 @@ export const EntityRecord = z.discriminatedUnion("kind", [
     /** FR-ENT-31: a pet's kept HP (0…hpMax); else null. */
     hpCurrent: z.number().int().nullable(),
     ...petFields,
+    /**
+     * FR-ENT-45: DM-only tags (0–8). Characters and imported rows carry none (their tag is
+     * implicit, `creatureTagsOf`). Default lets records built before them parse.
+     */
+    tags: z.array(z.string()).default([]),
   }),
   z.object({
     ...recordBase,
@@ -673,8 +679,8 @@ export const RedactedPet = z.strictObject({
 export type RedactedPet = z.infer<typeof RedactedPet>;
 export const REDACTED_PET_KEYS = Object.keys(RedactedPet.shape) as readonly (keyof RedactedPet)[];
 
-/** FR-ENT-37: the owner's pet row: full minus `derivedFromId` and the DM-only `petPresent`. */
-export const OWNER_PET_OMITTED = ["derivedFromId", "petPresent"] as const;
+/** FR-ENT-37: the owner's pet row: full minus `derivedFromId` and the DM-only `petPresent` / `tags` (FR-ENT-45). */
+export const OWNER_PET_OMITTED = ["derivedFromId", "petPresent", "tags"] as const;
 
 /** `isPet` (FR-ENT-31, derived): a campaign monster with an owner PC. */
 export const isPet = (e: { kind: string; companionOf?: string | null }): boolean =>
@@ -727,6 +733,8 @@ export const CreateEntityBody = z.discriminatedUnion("kind", [
     tokenShape,
     statBlock: MonsterStatBlock,
     derivedFromId: Id.optional(),
+    /** FR-ENT-45: omitted = none. */
+    tags: CreatureTags.optional(),
   }),
   z.strictObject({
     kind: z.literal("character"),
