@@ -4764,3 +4764,21 @@ From [entities](../specs/entities.md) FR-ENT-45. One command and route; no new e
 | MCP | `PUT /api/entities/:id/tags` on `ALLOWED_ROUTES`; `creature_create` / `creature_derive` `tags?`; `creature_edit` `set.tags` → that route (a step after the definition `PUT`); `creatures_list` + `tags`, filters `tag?`, `untagged?` |
 | Fixtures | unit `npc-tagged` (Grek the Cult Leader: Named NPC, Cult; Town Guard: Generic NPC; Spiritual Weapon: Player); bundle `creature-tags` |
 | Test IDs | `ent-list-tab-all` / `-player` / `-named-npc` / `-generic-npc` / `-monster` (replace `ent-list-tab-character`), `ent-list-row-tags` |
+
+## 212. Prop tools (build/prop-tools)
+
+From [prop-tools](../specs/prop-tools.md) §9 (FR-PROPX-01..05, -10..13, -20..24, -30..33, -40, -41; [ADR-0083](../architecture/adr/0083-overhead-props.md)). No new intent, event, route or record type. Columns: [data model §163](../data-model/README.md#163-prop-tools-buildprop-tools).
+
+| Surface | Change |
+|---|---|
+| `scn.updateProp {propId, …, dmHidden?, overhead?, coversMap?}` | **DM.** `w` / `h` 1–2,048 (2,049 → `invalid`). `coversMap: true` sets the footprint to `coveringBox(scene)` (any box fields in the same input are ignored) and re-derives fog; it is a footprint change, so a locked prop → `conflict` "Prop is locked — unlock it first". While a prop covers the map and the input doesn't send `coversMap: false`, a move, resize or rotate → `conflict` "Stop covering the map first"; `coversMap: false` keeps the footprint (with box fields in the same input: stop, then move). Same values → ack, no event. → `PropUpdated` |
+| `scn.placeProp` | `w` / `h` 1–2,048; otherwise unchanged |
+| `scn.duplicateProp` | Copies `dmHidden`, `overhead`, `coversMap`; a covering copy is placed at the source footprint |
+| `scene-prop` record | DM + `dmHidden`, `overhead`, `coversMap`, each only when true. Player (visible props) + `overhead`, `coversMap`, never `dmHidden` |
+| Scene hook `scene-tools.scene-rows` | + `mapChanged`: each covering prop whose footprint differs gets the new one + fog copies in the scene command's transaction; its row joins `SceneUpdated` (`map.setGrid`, `map.setSceneMap`, `map.showVariant` to another size). Fog's line runs first and may list the same prop on its old cells: the last change for a record is final |
+| Fog | A prop's derive (`propCopies`, `rederiveProps`) passes `points: propSamplePoints(box)` (≤ 4,096) for footprints over 4,096 cells |
+| Canvas layers | + `scn-props-over` (order 44, Konva layer `objects`, both clients): over-token props, `z` / `seq` order. No registry toggle (one key per switch): it reads the "Props" switch itself, and is the one place that publishes the scene's props to the Props tool (every prop for the list; drawn and Me-on ones for hits) |
+| Props tool (DM) | Press inside the selected prop's footprint drags it when it can move (not locked, not covering), even under another prop; else the topmost drawn Me-on prop. Covering props: no handles, no drag. Undo: Fit to map → `{coversMap: false, col, row, w, h}`; Stop covering → `{coversMap: true}`; flags restored as `false` when they were absent; Delete re-places then restores the flags |
+| Konva attrs | `scn-prop` + `overhead`, `covers`, `dmHidden` (true or absent) |
+| Fixtures | asset `props/prop-canopy.svg` (1400 × 980, CC0); unit `propx-canopy` (requires `harbour`, `scn-prop-images`: chest (6, 5), then the canopy with `coversMap` + `overhead`); bundle `prop-tools` = `map-variants` + `propx-canopy` |
+| Test IDs | `propx-list`, `propx-row` (`data-record-id`, `data-selected`), `propx-row-players` / `propx-row-me` (`data-state` on / off), `propx-row-over`, `propx-row-more`, `propx-row-delete`, `propx-empty`; menu `scn-prop-menu-me`, `-over`, `-fit` (labels: `scn-prop-menu-hide` now "Hide from players" / "Show to players") |

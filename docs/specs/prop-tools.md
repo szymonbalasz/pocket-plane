@@ -213,3 +213,11 @@ All decided (DM 2026-12-05: "go with your pick"; the rest taken as proposed).
 - Prop names, prop folders or groups in the list.
 - MCP tools for props.
 - Props that block movement or sight.
+
+> **Build note (build/prop-tools, as built):**
+> - **FR-PROPX-05 stride:** the formula ⌈√(w·h / 4,096)⌉ with the last row and column forced in gives 65 × 65 = 4,225 points at 2,048 × 2,048, over the cap. As built the stride grows by one until the count is ≤ 4,096 (2,048 × 2,048: stride 33, 64 × 64 points). Fog's `rederiveProps` uses the same points as `propCopies`.
+> - **Fit to map on a locked prop** → `conflict` "Prop is locked — unlock it first" (it moves the footprint, as a move). A `mapChanged` rewrite follows the map whatever the lock.
+> - **FR-PROPX-22:** the selected prop wins a press inside its footprint only when it can move (not locked, not covering). Otherwise the topmost drawn prop is hit as before, so a selected canopy doesn't swallow every press.
+> - **`coversMap: true`** ignores box fields sent in the same intent; `coversMap: false` with box fields stops covering, then moves (undo of Fit to map restores the old box this way).
+> - **Layer `scn-props-over`:** order 44 as a literal in its registry line (no `LAYER_ORDER` key). It has no registry toggle (one entry per key), so it reads the "Props" switch itself and is the props list's publisher.
+> - **Panel** width 288 px (was 224) to fit the list rows.

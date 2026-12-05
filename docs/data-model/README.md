@@ -1099,7 +1099,7 @@ From [scene-tools](../specs/scene-tools.md#8-data-model) (SCN, `complete`; DM ga
 |---|---|---|---|
 | id, campaignId, sceneId, seq | ID, ID → Campaign, ID → Scene (`ON DELETE CASCADE`), int | `seq` DB-assigned (`propSeqNext`, CON-20), unique | SCN §8 |
 | assetId | ID → Asset | **Asset reference** (`assets.require`) | FR-SCN-16 |
-| col, row, w, h, rotation, z | int ×4 (w, h 1–20), 0 / 90 / 180 / 270, int | Footprint = `w × h` cells (`propCells`); rotation swaps only the drawn sides | FR-SCN-17, -18 |
+| col, row, w, h, rotation, z | int ×4 (w, h ~~1–20~~ **1–2,048**, [§163](#163-prop-tools-buildprop-tools)), 0 / 90 / 180 / 270, int | Footprint = `w × h` cells (`propCells`); rotation swaps only the drawn sides | FR-SCN-17, -18 |
 | hidden, locked, fogged | bool ×3 | `fogged` = server copy via `deriveSceneObject`, never in an intent; wire only when true | FR-SCN-19, -35 |
 | createdAt, updatedAt | timestamp | | SCN §8 |
 
@@ -3065,3 +3065,19 @@ From [map-variants](../specs/map-variants.md) §8 (FR-MVAR-01, -02, -20, -26; [A
 
 - **Derived** (never stored): the shown map = the shown variant's asset, stored on the scene as `map_asset_id` / `map_width` / `map_height` (display size) as today.
 - **Snapshot size** (CON-44): DM scene record + ≈ 70 B per variant (≤ 8) + ≈ 90 B for the switches and `shownVariantId`; players 0 B.
+
+## 163. Prop tools (build/prop-tools)
+
+From [prop-tools](../specs/prop-tools.md) §8 (FR-PROPX-01, -02, -04, -05, -10, -12, -30; [ADR-0083](../architecture/adr/0083-overhead-props.md)). Added columns only (drizzle push, no index); `upgrade:check` has nothing to move. No new record type.
+
+| Table / field | Change | Rule | Visibility | Source |
+|---|---|---|---|---|
+| `prop.dm_hidden` | + bool, not null default false | the Me switch: not drawn or hit on the DM canvas (View as ignores it); `scn.updateProp {dmHidden}` | **DM only** (`dmHidden`, only when true); `redactProp` strips it, so a flip leaves every player row unchanged | FR-PROPX-10, -12, -13 |
+| `prop.overhead` | + bool, not null default false | drawn on `scn-props-over` (order 44, above tokens) | DM and players of a visible prop (`overhead`, only when true) | FR-PROPX-30, -31 |
+| `prop.covers_map` | + bool, not null default false | covering mode: drawn at the map rectangle; footprint = every cell overlapping it (`coveringBox`), rewritten by `scn.updateProp {coversMap: true}` and scenes-map's `mapChanged` hook | DM and players (`coversMap`, only when true) | FR-PROPX-02..04 |
+| `prop.w`, `prop.h` | zod cap 1–20 → **1–2,048** (no column change) | the footprint must still overlap the map (FR-SCN-16) | as before | FR-PROPX-01 |
+
+- **Copied** by `scn.duplicateProp` (a covering copy keeps the source footprint) and scene duplicate (scene-tools' `duplicated` line).
+- **Derived** (never stored): `coveringBox(scene)` (`@shared/scene-tools/props`): `col = ⌊−offsetX / cell⌋`, `right = ⌈(mapWidth − offsetX) / cell⌉`, likewise rows, sides capped at 2,048. `propSamplePoints(box)` (`@shared/scene-tools/geometry`): > 4,096 cells → cell centres on a stride grid, stride ⌈√(w·h / 4,096)⌉ cells grown by one until ≤ 4,096 points with the last row and column included (2,048 × 2,048: stride 33, 64 × 64 points); used by `propCopies` and fog's `rederiveProps`.
+- **Client only:** the Props list's scroll position; selection (existing).
+- **Snapshot size** (CON-44): + ≤ 30 B per prop row with flags set (`overhead`, `coversMap`; `dmHidden` DM only), 0 B otherwise.
