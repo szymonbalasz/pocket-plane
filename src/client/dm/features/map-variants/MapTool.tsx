@@ -186,19 +186,23 @@ export function MapToolBody({
                     if (e.key === "Enter") e.currentTarget.blur();
                   }}
                 />
-                <Button
-                  size="sm"
-                  variant={shown ? "secondary" : "outline"}
-                  className="h-7 w-16 px-2"
-                  data-testid="mvar-show"
-                  data-record-id={v.id}
-                  data-state={shown ? "shown" : "hidden"}
-                  aria-pressed={shown}
-                  disabled={!live || shown}
-                  onClick={() => show(v.id)}
-                >
-                  {shown ? <CheckIcon aria-label="Shown" /> : "Show"}
-                </Button>
+                <Tip content={shown ? "Shown now" : `Show ${v.name}`}>
+                  <span className="inline-flex">
+                    <Button
+                      size="sm"
+                      variant={shown ? "secondary" : "outline"}
+                      className="h-7 w-16 px-2"
+                      data-testid="mvar-show"
+                      data-record-id={v.id}
+                      data-state={shown ? "shown" : "hidden"}
+                      aria-pressed={shown}
+                      disabled={!live || shown}
+                      onClick={() => show(v.id)}
+                    >
+                      {shown ? <CheckIcon aria-label="Shown" /> : "Show"}
+                    </Button>
+                  </span>
+                </Tip>
                 <Tip content={shown ? "Show another variant first" : `Remove ${v.name}`}>
                   <span className="inline-flex">
                     <Button
