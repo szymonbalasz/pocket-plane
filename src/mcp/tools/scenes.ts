@@ -221,7 +221,7 @@ const scenePlayerSwitches = defineTool({
       return { campaign: s.campaign, scene: sceneSummary(scene) };
     }),
   plan(ctx, input) {
-    const scene = planScene(ctx, input.sceneId);
+    const scene = planScene(ctx, input.sceneId)?.scene;
     if (!scene) return "scene_player_switches: nothing (no such scene)";
     const set = SWITCH_NAMES.flatMap((k) =>
       input[k] === undefined ? [] : [`${k} ${input[k] ? "on" : "off"}`],
