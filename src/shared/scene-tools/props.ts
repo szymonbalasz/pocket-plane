@@ -61,7 +61,7 @@ const clampSide = (n: number) => Math.min(PROP_SIDE_MAX, Math.max(PROP_SIDE_MIN,
 
 /**
  * FR-SCN-17: dragging a corner handle to `cell` keeps the opposite corner fixed; each side snaps
- * to whole cells, 1–20.
+ * to whole cells, 1–2,048 (FR-PROPX-01).
  */
 export function resizeFromHandle(
   p: PropBox,

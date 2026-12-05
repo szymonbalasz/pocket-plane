@@ -160,6 +160,13 @@ export const updateProp = defineCommand({
     }
     if (input.z !== undefined && input.z !== before.z) set.z = input.z;
     if (input.locked !== undefined && input.locked !== before.locked) set.locked = input.locked;
+    // FR-PROPX-10 / -30: the Me and over-tokens switches (absent on the record = false).
+    if (input.dmHidden !== undefined && input.dmHidden !== (before.dmHidden === true)) {
+      set.dmHidden = input.dmHidden;
+    }
+    if (input.overhead !== undefined && input.overhead !== (before.overhead === true)) {
+      set.overhead = input.overhead;
+    }
     if (input.assetId !== undefined && input.assetId !== before.assetId) {
       set.assetId = requireAsset(env, input.assetId).id;
     }
@@ -196,8 +203,9 @@ export const setPropHidden = defineCommand({
 });
 
 /**
- * FR-SCN-17 Duplicate: same asset, size, rotation, `z`, hidden and locked flags; at `col + w` on
- * the same row if on the map, else `col − w`, else the source cell; `fogged` derived there.
+ * FR-SCN-17 Duplicate: same asset, size, rotation, `z`, hidden and locked flags (FR-PROPX-41: and
+ * `dmHidden`, `overhead`, `coversMap`); at `col + w` on the same row if on the map, else `col − w`,
+ * else the source cell (a covering prop: the source footprint); `fogged` derived there.
  */
 export const duplicateProp = defineCommand({
   name: SCN_INTENTS.duplicateProp,
@@ -207,7 +215,8 @@ export const duplicateProp = defineCommand({
     const cid = src.campaignId;
     const s = findScene(env.tx, cid, src.sceneId) as SceneRecord;
     assertCaps(env.tx, cid, s.id);
-    const at = duplicatePropCell(s, src);
+    // FR-PROPX-41: a covering copy covers the map too, so it keeps the source footprint.
+    const at = src.coversMap ? { col: src.col, row: src.row } : duplicatePropCell(s, src);
     const after = insertProp(env, cid, {
       sceneId: s.id,
       assetId: requireAsset(env, src.assetId).id,
@@ -219,6 +228,10 @@ export const duplicateProp = defineCommand({
       z: src.z,
       hidden: src.hidden,
       locked: src.locked,
+      // FR-PROPX-41: the Me, over-tokens and covering flags copy too.
+      dmHidden: src.dmHidden,
+      overhead: src.overhead,
+      coversMap: src.coversMap,
     });
     env.emit({
       type: PropDuplicated.type,

@@ -69,13 +69,13 @@ describe("FR-SCN-18 draw order and hit test", () => {
 });
 
 describe("FR-SCN-17 resize, reorder, rotate", () => {
-  test("FR-SCN-17 a corner handle snaps to cells, keeps the opposite corner, 1–20 per side", () => {
+  test("FR-SCN-17 a corner handle snaps to cells, keeps the opposite corner, 1–2,048 per side (FR-PROPX-01)", () => {
     const p = { col: 6, row: 12, w: 1, h: 1 };
     expect(resizeFromHandle(p, "se", { col: 7, row: 13 })).toEqual({ col: 6, row: 12, w: 2, h: 2 });
     expect(resizeFromHandle(p, "nw", { col: 5, row: 11 })).toEqual({ col: 5, row: 11, w: 2, h: 2 });
     expect(resizeFromHandle(p, "ne", { col: 8, row: 10 })).toEqual({ col: 6, row: 10, w: 3, h: 3 });
     expect(resizeFromHandle(p, "sw", { col: 4, row: 12 })).toEqual({ col: 4, row: 12, w: 3, h: 1 });
-    // Past the opposite corner → 1 cell; past 20 → 20.
+    // Past the opposite corner → 1 cell; past 2,048 → 2,048 (FR-PROPX-01).
     expect(resizeFromHandle(p, "se", { col: 0, row: 0 })).toEqual({ col: 6, row: 12, w: 1, h: 1 });
     expect(resizeFromHandle(p, "nw", { col: 40, row: 40 })).toEqual({
       col: 6,
@@ -83,8 +83,12 @@ describe("FR-SCN-17 resize, reorder, rotate", () => {
       w: 1,
       h: 1,
     });
-    expect(resizeFromHandle(p, "se", { col: 60, row: 12 })).toMatchObject({ col: 6, w: 20, h: 1 });
-    expect(resizeFromHandle(p, "nw", { col: -60, row: 12 })).toMatchObject({ col: -13, w: 20 });
+    expect(resizeFromHandle(p, "se", { col: 60, row: 12 })).toMatchObject({ col: 6, w: 55, h: 1 });
+    expect(resizeFromHandle(p, "se", { col: 3000, row: 12 })).toMatchObject({ col: 6, w: 2048 });
+    expect(resizeFromHandle(p, "nw", { col: -3000, row: 12 })).toMatchObject({
+      col: 7 - 2048,
+      w: 2048,
+    });
   });
 
   test("FR-SCN-17 to front / to back: one past the others' top / bottom z; already there → null", () => {

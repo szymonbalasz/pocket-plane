@@ -47,9 +47,10 @@ export const REMOVE_SEGMENTS_MAX = 500;
 /** FR-SCN-16. */
 export const PROPS_PER_SCENE_MAX = 200;
 export const PROPS_PER_CAMPAIGN_MAX = 2000;
-/** FR-SCN-17 (OQ-SCN-10): 1–20 cells per side. */
+/** FR-SCN-17 (OQ-SCN-10), FR-PROPX-01: 1–2,048 cells per side. */
 export const PROP_SIDE_MIN = 1;
-export const PROP_SIDE_MAX = 20;
+/** FR-PROPX-01: up to 2,048 cells a side (was 20), so a prop can cover any map. */
+export const PROP_SIDE_MAX = 2048;
 /** FR-SCN-25. */
 export const TEMPLATES_PER_SCENE_MAX = 20;
 export const TEMPLATES_PER_PLAYER_MAX = 3;
@@ -289,6 +290,10 @@ const propFields = {
   hidden: z.boolean(),
   /** Server copy (FR-SCN-35); on the wire only when true. */
   fogged: z.literal(true).optional(),
+  /** FR-PROPX-30 (ADR-0083): drawn above tokens (`scn-props-over`); only when true. */
+  overhead: z.literal(true).optional(),
+  /** FR-PROPX-02: covers the map rectangle exactly (footprint from the map); only when true. */
+  coversMap: z.literal(true).optional(),
 };
 
 /** `scene-prop` (scope scene, `sceneOf = sceneId`), DM view. */
@@ -296,6 +301,8 @@ export const ScenePropRecord = z.object({
   ...propFields,
   campaignId: z.string(),
   locked: z.boolean(),
+  /** FR-PROPX-10 / -12: Me off (not drawn on the DM canvas). DM wire only, only when true. */
+  dmHidden: z.literal(true).optional(),
   /** FR-FOG-10 (ADR-0042): server copy, player ids; never on a wire. */
   seenBy: z.array(z.string()).nullable().optional(),
   /** FR-MVAR-24 (ADR-0082): the scene's Props switch is off. Server only, only when true. */
@@ -303,7 +310,7 @@ export const ScenePropRecord = z.object({
 });
 export type ScenePropRecord = z.infer<typeof ScenePropRecord>;
 
-/** What a player receives of a visible prop: no campaign, no `locked` (FR-SCN-19). */
+/** What a player receives of a visible prop: no campaign, no `locked`, no `dmHidden` (FR-SCN-19, FR-PROPX-12). */
 export const PlayerScenePropRecord = z.object(propFields);
 export type PlayerScenePropRecord = z.infer<typeof PlayerScenePropRecord>;
 
@@ -437,6 +444,12 @@ export const UpdatePropInput = z.strictObject({
   z: Int.min(-COORD_MAX).max(COORD_MAX).optional(),
   locked: z.boolean().optional(),
   assetId: Id.optional(),
+  /** FR-PROPX-10: the Me switch (true = hidden from the DM's own canvas). */
+  dmHidden: z.boolean().optional(),
+  /** FR-PROPX-30: draw over tokens. */
+  overhead: z.boolean().optional(),
+  /** FR-PROPX-02 / -03: Fit to map (true) / Stop covering map (false). */
+  coversMap: z.boolean().optional(),
 });
 export type UpdatePropInput = z.input<typeof UpdatePropInput>;
 export const SetPropHiddenInput = z.strictObject({ propId: Id, hidden: z.boolean() });

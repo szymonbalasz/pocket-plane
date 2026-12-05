@@ -6,6 +6,7 @@ import {
   AoeTemplateRecord,
   ClearTemplatesInput,
   Door,
+  PlacePropInput,
   PlaceTemplateInput,
   PlayerPlaceTemplateInput,
   PlayerSceneStructureRecord,
@@ -140,9 +141,19 @@ describe("SCN §9 shapes", () => {
     ).toBe(true);
   });
 
-  test("FR-SCN-17 prop sides 1–20, rotation in 90° steps; strict", () => {
-    expect(UpdatePropInput.safeParse({ propId: "p", w: 20, rotation: 270 }).success).toBe(true);
-    expect(UpdatePropInput.safeParse({ propId: "p", w: 21 }).success).toBe(false);
+  test("FR-SCN-17 / FR-PROPX-01 prop sides 1–2,048, rotation in 90° steps; strict", () => {
+    expect(UpdatePropInput.safeParse({ propId: "p", w: 2048, rotation: 270 }).success).toBe(true);
+    expect(UpdatePropInput.safeParse({ propId: "p", w: 2049 }).success).toBe(false);
+    expect(
+      PlacePropInput.safeParse({ sceneId: "s", assetId: "a", col: 0, row: 0, h: 2048 }),
+    ).toMatchObject({ success: true });
+    expect(
+      PlacePropInput.safeParse({ sceneId: "s", assetId: "a", col: 0, row: 0, h: 2049 }),
+    ).toMatchObject({ success: false });
+    expect(
+      UpdatePropInput.safeParse({ propId: "p", dmHidden: true, overhead: false, coversMap: true })
+        .success,
+    ).toBe(true);
     expect(UpdatePropInput.safeParse({ propId: "p", rotation: 45 }).success).toBe(false);
     expect(UpdatePropInput.safeParse({ propId: "p", fogged: true }).success).toBe(false);
   });

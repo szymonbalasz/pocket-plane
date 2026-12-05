@@ -67,6 +67,10 @@ function duplicated(env: SceneHookEnv, source: SceneRecord, copy: SceneRecord): 
         z: p.z,
         hidden: p.hidden,
         locked: p.locked,
+        // FR-PROPX-41: the Me, over-tokens and covering flags copy with the prop.
+        dmHidden: p.dmHidden === true,
+        overhead: p.overhead === true,
+        coversMap: p.coversMap === true,
         fogged: p.fogged === true,
         seenBy: p.seenBy ?? null,
         createdAt: now,

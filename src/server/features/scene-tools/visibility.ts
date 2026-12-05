@@ -36,7 +36,10 @@ export function redactStructure(r: SceneStructureRecord, v: Viewer): PlayerScene
   };
 }
 
-/** FR-SCN-19: `hidden` or fog-hidden → hidden; else redacted (no `locked`, no campaign). */
+/**
+ * FR-SCN-19: `hidden` or fog-hidden → hidden; else redacted (no `locked`, no `dmHidden`
+ * (FR-PROPX-12), no campaign). `overhead` / `coversMap` reach players (FR-PROPX-30).
+ */
 export function propVisibility(r: ScenePropRecord, v: Viewer): Visibility {
   return r.hidden || hiddenByHooks(SCENE_PROP_TYPE, r, v) ? "hidden" : "redacted";
 }
@@ -45,6 +48,7 @@ export function redactProp(r: ScenePropRecord): PlayerScenePropRecord {
   const {
     campaignId: _campaignId,
     locked: _locked,
+    dmHidden: _dmHidden, // FR-PROPX-12: never to a player
     seenBy: _seenBy,
     playersOff: _playersOff,
     ...rest
