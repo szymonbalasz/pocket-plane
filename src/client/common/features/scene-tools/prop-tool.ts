@@ -274,9 +274,9 @@ export function propPointer(onReject: OnReject) {
     /**
      * Left press: a corner handle of the selected (unlocked, not covering) prop → resize; inside
      * the selected prop's footprint, if it can move → drag it even under another prop
-     * (FR-PROPX-22); else the topmost hit prop (drawn, Me on) → select it and move it unless
-     * locked or covering ("a locked drag does nothing", FR-PROPX-03); empty cell with an image
-     * chosen → place there (FR-SCN-16); else clear the selection.
+     * (FR-PROPX-22); else the topmost hit prop (drawn, Me on, not covering the map) → select it
+     * and move it unless locked ("a locked drag does nothing"); empty cell (covering props don't
+     * count) with an image chosen → place there (FR-SCN-16); else clear the selection.
      */
     down(e: ToolPointer) {
       const s = usePropTool.getState();
@@ -291,7 +291,14 @@ export function propPointer(onReject: OnReject) {
         return;
       }
       const mine = sel && !propStaysPut(sel) && propContains(sel, e.cell) ? sel : null;
-      const hit = mine ?? propAt(s.hits, e.cell);
+      // A covering prop is under every cell: a left press passes through it (select it from the
+      // list or right-click), so props under it can be picked and new ones placed.
+      const hit =
+        mine ??
+        propAt(
+          s.hits.filter((p) => p.coversMap !== true),
+          e.cell,
+        );
       if (hit) {
         usePropTool.setState({
           selectedId: hit.id,

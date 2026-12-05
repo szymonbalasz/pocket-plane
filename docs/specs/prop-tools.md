@@ -217,7 +217,9 @@ All decided (DM 2026-12-05: "go with your pick"; the rest taken as proposed).
 > **Build note (build/prop-tools, as built):**
 > - **FR-PROPX-05 stride:** the formula ⌈√(w·h / 4,096)⌉ with the last row and column forced in gives 65 × 65 = 4,225 points at 2,048 × 2,048, over the cap. As built the stride grows by one until the count is ≤ 4,096 (2,048 × 2,048: stride 33, 64 × 64 points). Fog's `rederiveProps` uses the same points as `propCopies`.
 > - **Fit to map on a locked prop** → `conflict` "Prop is locked — unlock it first" (it moves the footprint, as a move). A `mapChanged` rewrite follows the map whatever the lock.
-> - **FR-PROPX-22:** the selected prop wins a press inside its footprint only when it can move (not locked, not covering). Otherwise the topmost drawn prop is hit as before, so a selected canopy doesn't swallow every press.
+> - **FR-PROPX-22:** the selected prop wins a press inside its footprint only when it can move (not locked, not covering). Otherwise the topmost drawn prop is hit as before.
+> - **Covering props and left presses (pick):** a left press passes through a covering prop. It sits under every cell and can't move, so otherwise no prop under it could be picked and nothing placed (§13 places a second canopy while the first is Me on). Select a covering prop from the list or by right-click; its footprint still drives fog and the right-click menu.
+> - **View as (OQ-PROPX-05):** a Me-off prop is drawn when the player would receive it: Players on and not `fogged`. The DM has no per-player fog copy, so `fogged` (seen by nobody) stands in for "not seen by P".
 > - **`coversMap: true`** ignores box fields sent in the same intent; `coversMap: false` with box fields stops covering, then moves (undo of Fit to map restores the old box this way).
 > - **Layer `scn-props-over`:** order 44 as a literal in its registry line (no `LAYER_ORDER` key). It has no registry toggle (one entry per key), so it reads the "Props" switch itself and is the props list's publisher.
 > - **Panel** width 288 px (was 224) to fit the list rows.

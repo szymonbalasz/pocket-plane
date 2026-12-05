@@ -80,8 +80,11 @@ export function propsToDraw<P extends { z: number; seq: number; hidden: boolean 
 }
 
 /**
- * FR-PROPX-11 / -13 (DM canvas): a Me-off prop is neither drawn nor hit, except in View as
- * (OQ-PROPX-05: what the player would see, whatever Me says).
+ * FR-PROPX-11 / -13 (DM canvas): a Me-off prop is neither drawn nor hit, except in View as when
+ * the player would receive it (OQ-PROPX-05, whatever Me says): Players on and not fogged. The DM
+ * has no per-player fog copy, so `fogged` (seen by nobody) stands in for "not seen by P".
  */
-export const meShows = (p: { dmHidden?: boolean }, viewAs: boolean): boolean =>
-  viewAs || p.dmHidden !== true;
+export const meShows = (
+  p: { dmHidden?: boolean; hidden: boolean; fogged?: boolean },
+  viewAs: boolean,
+): boolean => p.dmHidden !== true || (viewAs && !p.hidden && p.fogged !== true);

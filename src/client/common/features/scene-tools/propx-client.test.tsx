@@ -18,9 +18,11 @@ import { stubImageForFile } from "../assets-pipeline/picker-test-kit";
 import { CanvasContext, type CanvasContextValue } from "../scenes-map/canvas-context";
 import { canvasLayers } from "../scenes-map/canvas-layers";
 import type { CanvasColors } from "../scenes-map/theme";
+import { useLayerToggles } from "../scenes-map/tool-store";
 import type { ToolPointer } from "../scenes-map/tools";
 import { ScnPropsLayer, ScnPropsOverLayer } from "./layers/PropsLayer";
 import { PropsList } from "./PropsTool";
+import { meShows } from "./prop-draw";
 import {
   PROPS_TOOL_ID,
   propMenuItems,
@@ -132,35 +134,62 @@ describe("FR-PROPX-13 / -22 Props tool presses", () => {
     expect(calls).toEqual([{ name: S.updateProp, input: { propId: "m", col: 4 } }]);
   });
 
-  test("FR-PROPX-22 press inside the selected chest under the canopy drags the chest", async () => {
+  test("FR-PROPX-22 press inside the selected chest under a rug drags the chest", async () => {
     const { send, calls } = fakeSend();
-    const all = [barrel, chest, canopy];
+    // A big rug (not covering) drawn over the chest.
+    const rug = prop("rug", { col: 2, row: 2, w: 6, h: 6, seq: 4 });
+    const all = [barrel, chest, rug];
     publishProps("s1", all, all);
     const ptr = propPointer(() => {});
-    // Elsewhere: the topmost hit (the canopy), which covers the map and doesn't move.
+    // Without a selection the topmost hit (the rug) is picked.
     ptr.down(pointer({ col: 4, row: 4 }, send));
-    expect(usePropTool.getState()).toMatchObject({ selectedId: "canopy", gesture: null });
+    expect(usePropTool.getState()).toMatchObject({ selectedId: "rug" });
+    ptr.up(pointer({ col: 4, row: 4 }, send));
     // Picked from the list, the chest wins inside its footprint.
     selectProp("chest");
     ptr.down(pointer({ col: 4, row: 4 }, send));
     expect(usePropTool.getState().gesture).toMatchObject({ kind: "move", propId: "chest" });
-    ptr.move(pointer({ col: 6, row: 4 }, send));
-    ptr.up(pointer({ col: 6, row: 4 }, send));
+    ptr.move(pointer({ col: 9, row: 4 }, send));
+    ptr.up(pointer({ col: 9, row: 4 }, send));
     await flush();
-    expect(calls).toEqual([{ name: S.updateProp, input: { propId: "chest", col: 6 } }]);
+    expect(calls).toEqual([{ name: S.updateProp, input: { propId: "chest", col: 9 } }]);
     // Outside the chest: the topmost hit again.
-    ptr.down(pointer({ col: 10, row: 10 }, send));
-    expect(usePropTool.getState().selectedId).toBe("canopy");
+    ptr.down(pointer({ col: 3, row: 3 }, send));
+    expect(usePropTool.getState().selectedId).toBe("rug");
   });
 
-  test("FR-PROPX-03 a covering prop: no handles, no drag, and a press doesn't stick to it", () => {
-    const { send } = fakeSend();
+  test("FR-PROPX-03 a covering prop: no handles, no drag; a press passes through it", async () => {
+    const { send, calls } = fakeSend();
     publishProps("s1", [chest, canopy], [chest, canopy]);
     selectProp("canopy");
     const ptr = propPointer(() => {});
-    // Its corner (0, 0) is not a handle; the press selects the canopy (topmost) without a drag.
+    // Its corner (0, 0) is not a handle; the press doesn't select or drag it.
     ptr.down({ ...pointer({ col: 0, row: 0 }, send), x: 1, y: 1 });
-    expect(usePropTool.getState()).toMatchObject({ selectedId: "canopy", gesture: null });
+    expect(usePropTool.getState()).toMatchObject({ selectedId: null, gesture: null });
+    // The chest under it is picked directly.
+    ptr.down(pointer({ col: 4, row: 4 }, send));
+    expect(usePropTool.getState().gesture).toMatchObject({ kind: "move", propId: "chest" });
+    ptr.cancel("escape");
+    ptr.cancel("escape");
+    // With an image chosen, a press on a cell under the canopy places it (walkthrough: a second
+    // canopy while the first is Me on).
+    usePropTool.setState({ imageId: "img-canopy" });
+    ptr.down(pointer({ col: 10, row: 10 }, send));
+    await flush();
+    expect(calls).toEqual([
+      { name: S.placeProp, input: { sceneId: "s1", assetId: "img-canopy", col: 10, row: 10 } },
+    ]);
+  });
+});
+
+describe("FR-PROPX-11 View as", () => {
+  test("FR-PROPX-11 / OQ-PROPX-05 View as draws a Me-off prop the player would receive, not a hidden or fogged one", () => {
+    const meOff = prop("m", { dmHidden: true });
+    expect(meShows(meOff, false)).toBe(false);
+    expect(meShows(meOff, true)).toBe(true);
+    expect(meShows({ ...meOff, hidden: true }, true)).toBe(false);
+    expect(meShows({ ...meOff, fogged: true }, true)).toBe(false);
+    expect(meShows(chest, false)).toBe(true);
   });
 });
 
@@ -350,6 +379,27 @@ describe("FR-PROPX-31 / -13 / -02 props layers", () => {
     expect(node).toContain('stroke="c-hidden"');
     expect(node).not.toContain("scn-prop-error");
     expect(node).not.toMatch(/<image|fill="c-muted"/);
+  });
+
+  test("FR-PROPX-33 the Props switch off: neither layer draws; the list still gets every prop, hits none", () => {
+    const toggles = useLayerToggles.getInitialState();
+    const saved = toggles.off;
+    Object.assign(toggles, { off: { props: true } });
+    try {
+      const html = renderLayer(ScnPropsOverLayer, [barrel, chest, canopy]);
+      expect(ids(html)).toEqual([]);
+      expect(ids(renderLayer(ScnPropsOverLayer, [canopy], { client: "player" }))).toEqual([
+        "canopy",
+      ]);
+    } finally {
+      Object.assign(toggles, { off: saved });
+    }
+    // What the over layer publishes (an effect, so not in a static render): every prop, no hits.
+    publishProps("s1", [barrel, chest, canopy], []);
+    expect(usePropTool.getState().props).toHaveLength(3);
+    const { send } = fakeSend();
+    propPointer(() => {}).down(pointer({ col: 4, row: 4 }, send));
+    expect(usePropTool.getState().selectedId).toBeNull();
   });
 
   test("FR-PROPX-02 a covering prop draws at the map rectangle; selected: no handles", () => {

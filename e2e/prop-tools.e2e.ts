@@ -1,6 +1,7 @@
 // e2e-bundle: prop-tools
 // Prop tools (PROPX §13 E2E, thin), DM + player-1 + player-2 in separate contexts on Harbour: the
-// map-covering canopy draws over the tokens (`scn-props-over`) for everyone; the DM opens Props,
+// map-covering canopy draws over the tokens (`scn-props-over`) for everyone, taking pointer events
+// only with the DM's Props tool; the DM opens Props, its ⋯ menu (Stop covering map, Rotate off),
 // the list shows canopy, chest, barrel (canopy first); the DM selects the chest from the list and
 // deletes it (gone for both players); the canopy's Players eye off → gone for both players, still on
 // the DM canvas; Me off → gone on the DM canvas too.
@@ -32,6 +33,18 @@ const propInfo = (page: Page, id: string) =>
       covers: n.getAttr("covers") === true,
       over: n.findAncestor(".scn-props-over") !== undefined,
     };
+  }, id);
+
+/** FR-PROPX-32: whether the `scn-prop` node takes pointer events. */
+const listens = (page: Page, id: string) =>
+  page.evaluate((id) => {
+    type KNode = { id(): string; listening(): boolean };
+    type KStage = { find(s: string): KNode[] };
+    const K = (window as unknown as { Konva?: { stages: KStage[] } }).Konva;
+    return K?.stages
+      .flatMap((s) => s.find(".scn-prop"))
+      .find((x) => x.id() === id)
+      ?.listening();
   }, id);
 
 test("FR-PROPX-20 FR-PROPX-23 FR-PROPX-11 FR-PROPX-31 list select + delete; canopy over tokens; Players and Me eyes (DM + 2 players)", async ({
@@ -67,14 +80,29 @@ test("FR-PROPX-20 FR-PROPX-23 FR-PROPX-11 FR-PROPX-31 list select + delete; cano
     .poll(async () => (await konvaNodes(players[0] as Page, "map-token", mira)).length)
     .toBe(1);
 
+  // FR-PROPX-32: the over-token canopy takes pointer events only with the DM's Props tool.
+  expect(await listens(players[0] as Page, canopy)).toBe(false);
+  expect(await listens(dm, canopy)).toBe(false);
+
   // Props list: top of the draw order first.
   await dm.getByTestId("map-tool-props").click();
+  await expect.poll(() => listens(dm, canopy)).toBe(true);
   const rows = dm.getByTestId("propx-row");
   await expect(rows).toHaveCount(3);
   const order = await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-record-id")));
   expect(order).toEqual([canopy, chest, barrel]);
   const row = (id: string) => dm.locator(`[data-testid="propx-row"][data-record-id="${id}"]`);
   await expect(row(canopy).getByTestId("propx-row-over")).toBeVisible();
+
+  // ⋯ opens the canopy's menu: covering, so Stop covering map and Rotate disabled (FR-PROPX-40).
+  await row(canopy).getByTestId("propx-row-more").click();
+  const menu = dm.getByTestId("scn-prop-menu");
+  await expect(menu).toHaveAttribute("data-record-id", canopy);
+  await expect(menu.getByTestId("scn-prop-menu-fit")).toHaveText(/Stop covering map/);
+  await expect(menu.getByTestId("scn-prop-menu-over")).toHaveText(/Draw under tokens/);
+  await expect(menu.getByTestId("scn-prop-menu-rotate")).toHaveAttribute("data-disabled", "");
+  await dm.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
 
   // Select the chest from the list (the canopy covers it), then delete it: gone for both players.
   await row(chest).click();
