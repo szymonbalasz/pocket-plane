@@ -88,13 +88,7 @@ const select = (scene: SceneRecord | null, live = true) =>
 describe("FR-MVAR-10 quick switch", () => {
   test("FR-MVAR-10 top-bar Map select: DM only, 40-px slot after View as; hidden under 2 variants; off while not live", () => {
     const dm = topBarItemsFor("dm", TOP_BAR_ITEMS);
-    expect(dm.map((t) => t.id)).toEqual([
-      "pause",
-      "view-as",
-      "mvar-map",
-      "mvar-players",
-      "palette",
-    ]);
+    expect(dm.map((t) => t.id)).toEqual(["pause", "view-as", "mvar-map", "palette"]);
     const item = dm.find((t) => t.id === "mvar-map");
     expect(item ? topBarItemWidth(item, { w: 1280, h: 720 }) : 0).toBe(MAP_SELECT_TOP_W);
     expect(topBarItemsFor("player", TOP_BAR_ITEMS).some((t) => t.id === "mvar-map")).toBe(false);

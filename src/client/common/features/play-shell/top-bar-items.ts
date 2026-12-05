@@ -6,7 +6,6 @@
 import type { ComponentType } from "react";
 import { VIEW_AS_TOP_W, ViewAsTopBarItem } from "../fog-of-war/ViewAsSelect";
 import { MAP_SELECT_TOP_W, MapTopBarItem } from "../map-variants/MapSelect";
-import { PLAYERS_SEE_TOP_W, PlayersSeeTopBarItem } from "../map-variants/PlayersSee";
 import { pauseSlotWidth } from "../pause/logic";
 import { PauseTopBarItem } from "../pause/top-bar";
 import type { Viewport } from "./geometry";
@@ -31,14 +30,6 @@ export const TOP_BAR_ITEMS: readonly TopBarItem[] = [
   { id: "view-as", clients: ["dm"], width: VIEW_AS_TOP_W, order: 20, Component: ViewAsTopBarItem },
   // Map variants (FR-MVAR-10): the viewed scene's Map select (≥ 2 variants), beside View as.
   { id: "mvar-map", clients: ["dm"], width: MAP_SELECT_TOP_W, order: 25, Component: MapTopBarItem },
-  // Player switches (FR-MVAR-29): the viewed scene's "Players see" button, after the Map select.
-  {
-    id: "mvar-players",
-    clients: ["dm"],
-    width: PLAYERS_SEE_TOP_W,
-    order: 27,
-    Component: PlayersSeeTopBarItem,
-  },
   // SP1 (FR-SHELL-195): the palette's search button, next to the identity chip.
   {
     id: "palette",

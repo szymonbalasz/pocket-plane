@@ -1,17 +1,17 @@
-// Player switches on the DM client (MVAR §6.2, §13 unit (client), FR-MVAR-29): the label and count,
-// the top-bar "Players see" button (static render: label, tint, nothing without a scene), its four
-// Switches (state, disabled while not live, one intent per change), the top-bar slot and the
-// palette's Players: show / hide ‹category› commands for the viewed scene.
+// Player switches on the DM client (MVAR §6.2, §13 unit (client), FR-MVAR-29 as built): the label
+// and count, the Map tool's "Players see" section (static render: four Switches with their state,
+// disabled while not live; nothing without a viewed scene), the rail tint hook, no top-bar item,
+// and the palette's Players: show / hide ‹category› commands for the viewed scene.
 import { afterEach, describe, expect, test } from "bun:test";
 import { emptyStore } from "@shared/protocol/store";
 import type { SceneRecord } from "@shared/scenes-map/schemas";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TooltipProvider } from "../../components/ui/overlays";
 import type { CommandCtx } from "../play-shell/palette/types";
-import { TOP_BAR_ITEMS, topBarItemsFor, topBarItemWidth } from "../play-shell/top-bar-items";
+import { TOP_BAR_ITEMS } from "../play-shell/top-bar-items";
 import { setViewedScene } from "./logic";
-import { PLAYERS_SEE_TOP_W, PlayersSeeSwitches, PlayersSeeView } from "./PlayersSee";
-import { anyOff, onCount, playersSeeLabel, playersSeeShort, switchInput } from "./player-switches";
+import { PlayersSeeSwitches } from "./PlayersSeeSection";
+import { anyOff, onCount, playersSeeLabel, switchInput } from "./player-switches";
 import { PLAYER_SWITCH_COMMANDS } from "./switch-commands";
 import { sceneWith } from "./test-kit";
 
@@ -24,10 +24,6 @@ const tip = (node: React.ReactNode) =>
       {node}
     </TooltipProvider>,
   );
-const button = (s: SceneRecord | null, live = true) =>
-  tip(<PlayersSeeView scene={s} live={live} onSet={() => {}} />);
-const trigger = (html: string) =>
-  html.match(/<button[^>]*data-testid="mvar-switches"[^>]*>/)?.[0] ?? "";
 const switchTag = (html: string, k: string) =>
   html.match(
     new RegExp(`<button[^>]*data-testid="mvar-switch"[^>]*data-value="${k}"[^>]*>`),
@@ -40,11 +36,9 @@ const switchTag = (html: string, k: string) =>
 describe("FR-MVAR-29 Players see (DM)", () => {
   test("FR-MVAR-29 label: all four on → 'Players see: all'; else the count of four", () => {
     expect(playersSeeLabel(scene())).toBe("Players see: all");
-    expect(playersSeeShort(scene())).toBe("all");
     const two = scene({ playersFog: false, playersProps: false });
     expect(onCount(two)).toBe(2);
     expect(playersSeeLabel(two)).toBe("Players see: 2 / 4");
-    expect(playersSeeShort(two)).toBe("2/4");
     const none = scene({
       playersFog: false,
       playersTokens: false,
@@ -57,16 +51,16 @@ describe("FR-MVAR-29 Players see (DM)", () => {
     expect(switchInput("s1", "tokens", false)).toEqual({ sceneId: "s1", tokens: false });
   });
 
-  test("FR-MVAR-29 the button: named by the label, tinted while a switch is off; nothing without a viewed scene", () => {
-    expect(button(null)).toBe("");
-    const all = trigger(button(scene()));
-    expect(all).toContain('aria-label="Players see: all"');
-    expect(all).toContain('data-off="false"');
-    expect(all).not.toContain("text-primary");
-    const off = trigger(button(scene({ playersTokens: false })));
+  test("FR-MVAR-29 the section: named by the label, data-off while a switch is off (the rail tint reads anyOff)", () => {
+    const off = tip(
+      <PlayersSeeSwitches scene={scene({ playersTokens: false })} live onSet={() => {}} />,
+    );
+    expect(off).toContain('data-testid="mvar-switches"');
     expect(off).toContain('aria-label="Players see: 3 / 4"');
     expect(off).toContain('data-off="true"');
-    expect(off).toContain("text-primary");
+    expect(tip(<PlayersSeeSwitches scene={scene()} live onSet={() => {}} />)).toContain(
+      'data-off="false"',
+    );
   });
 
   test("FR-MVAR-29 the four Switches in order with their state; disabled while not live", () => {
@@ -83,20 +77,8 @@ describe("FR-MVAR-29 Players see (DM)", () => {
     expect(switchTag(offline, "props")).toContain(' disabled=""');
   });
 
-  test("FR-MVAR-29 top-bar slot: DM only, 40 px, after the Map select", () => {
-    const dm = topBarItemsFor("dm", TOP_BAR_ITEMS);
-    expect(dm.map((t) => t.id)).toEqual([
-      "pause",
-      "view-as",
-      "mvar-map",
-      "mvar-players",
-      "palette",
-    ]);
-    const item = dm.find((t) => t.id === "mvar-players");
-    expect(item ? topBarItemWidth(item, { w: 1280, h: 720 }) : 0).toBe(PLAYERS_SEE_TOP_W);
-    expect(topBarItemsFor("player", TOP_BAR_ITEMS).some((t) => t.id === "mvar-players")).toBe(
-      false,
-    );
+  test("FR-MVAR-29 as built: no top-bar item (the switches live in the Map tool)", () => {
+    expect(TOP_BAR_ITEMS.some((t) => t.id.startsWith("mvar-players"))).toBe(false);
   });
 
   test("FR-MVAR-29 palette: Players: hide / show ‹category› for the viewed scene; one intent each; none without a scene", async () => {

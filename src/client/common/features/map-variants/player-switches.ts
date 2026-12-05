@@ -1,5 +1,5 @@
-// Player switches on the DM client (MVAR §6.2, FR-MVAR-29): the pure rules the top-bar "Players
-// see" button and the palette commands share. Each change is one `map.setPlayerSwitches`; the
+// Player switches on the DM client (MVAR §6.2, FR-MVAR-29): the pure rules the Map tool's
+// "Players see" section and the palette commands share. Each change is one `map.setPlayerSwitches`; the
 // server decides and enforces (ADR-0082). The switches ride the DM scene record only.
 import { PLAYER_SWITCHES, type PlayerSwitch, type SceneRecord } from "@shared/scenes-map/schemas";
 
@@ -30,7 +30,7 @@ export const switchOn = (s: Switches, k: PlayerSwitch): boolean => s[FIELD[k]] !
 export const onCount = (s: Switches): number =>
   PLAYER_SWITCHES.filter((k) => switchOn(s, k)).length;
 
-/** Any switch off (the Scenes row's eye-off icon, the button's tint). */
+/** Any switch off (the Scenes row's eye-off icon, the Map rail button's tint). */
 export const anyOff = (s: Switches): boolean => onCount(s) < PLAYER_SWITCHES.length;
 
 /** FR-MVAR-29: "Players see: all" or "Players see: 2 / 4". */
@@ -39,12 +39,6 @@ export function playersSeeLabel(s: Switches): string {
   return n === PLAYER_SWITCHES.length
     ? "Players see: all"
     : `Players see: ${n} / ${PLAYER_SWITCHES.length}`;
-}
-
-/** The button's short text: "all" or "2/4" (the full label is its Tooltip and name). */
-export function playersSeeShort(s: Switches): string {
-  const n = onCount(s);
-  return n === PLAYER_SWITCHES.length ? "all" : `${n}/${PLAYER_SWITCHES.length}`;
 }
 
 /** `map.setPlayerSwitches` input for one switch. */
