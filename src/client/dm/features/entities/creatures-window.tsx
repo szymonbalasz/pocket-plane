@@ -164,7 +164,14 @@ function Row({ row, actions }: { row: CreatureRow; actions: ReturnType<typeof ac
             </Badge>
           )}
           <span className="truncate tabular-nums">
-            {row.kind === "character" ? "Character" : "Monster"}
+            {/* FR-ENT-45: a custom creature's own tags stand in for the kind word. */}
+            {row.ownTags.length > 0 ? (
+              <span data-testid="ent-list-row-tags">{row.ownTags.join(", ")}</span>
+            ) : row.kind === "character" ? (
+              "Character"
+            ) : (
+              "Monster"
+            )}
             {row.cr !== null && (
               <>
                 {" · "}
@@ -175,9 +182,6 @@ function Row({ row, actions }: { row: CreatureRow; actions: ReturnType<typeof ac
             )}
             {row.derivedFrom !== null && (
               <span data-testid="ent-list-row-derived"> · derived from {row.derivedFrom}</span>
-            )}
-            {row.ownTags.length > 0 && (
-              <span data-testid="ent-list-row-tags"> · {row.ownTags.join(", ")}</span>
             )}
           </span>
         </div>
@@ -292,7 +296,8 @@ export function CreaturesList({
               checked={customOnly}
               onCheckedChange={setCustomOnly}
             />
-            <label htmlFor={customOnlyId}>Custom only</label>
+            {/* FR-ENT-45: "Custom" (was "Custom only") leaves the search its width beside New. */}
+            <label htmlFor={customOnlyId}>Custom</label>
           </span>
         </Tooltip>
         {toolbar.length > 0 && (
