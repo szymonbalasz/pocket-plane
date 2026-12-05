@@ -5,7 +5,6 @@
 // launcher-fit rule (FR-SHELL-43) keeps the bar's other content fitting at 1280 wide.
 import type { ComponentType } from "react";
 import { VIEW_AS_TOP_W, ViewAsTopBarItem } from "../fog-of-war/ViewAsSelect";
-import { MAP_SELECT_TOP_W, MapTopBarItem } from "../map-variants/MapSelect";
 import { pauseSlotWidth } from "../pause/logic";
 import { PauseTopBarItem } from "../pause/top-bar";
 import type { Viewport } from "./geometry";
@@ -28,8 +27,6 @@ export const TOP_BAR_ITEMS: readonly TopBarItem[] = [
   { id: "pause", clients: ["dm"], width: pauseSlotWidth, order: 10, Component: PauseTopBarItem },
   // #383 (FR-FOG-60): the DM's View as, a copy of the fog bar's, right of Pause.
   { id: "view-as", clients: ["dm"], width: VIEW_AS_TOP_W, order: 20, Component: ViewAsTopBarItem },
-  // Map variants (FR-MVAR-10): the viewed scene's Map select (≥ 2 variants), beside View as.
-  { id: "mvar-map", clients: ["dm"], width: MAP_SELECT_TOP_W, order: 25, Component: MapTopBarItem },
   // SP1 (FR-SHELL-195): the palette's search button, next to the identity chip.
   {
     id: "palette",

@@ -12,13 +12,18 @@ import {
 import { sceneWith, withSync } from "@ui/features/map-variants/test-kit";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EMPTY_TEXT, MapTool, MapToolBody } from "./MapTool";
+import { MAP_TOOL_SECTIONS, type MapToolSection, railMarks } from "./map-tool-sections";
 
 stubImageForFile();
 
 const DAY = { id: "v1", name: "Day", assetId: "a-day" };
 const NIGHT = { id: "v2", name: "Night", assetId: "a-night" };
 
-const body = (scene: ReturnType<typeof sceneWith>, live = true) =>
+const body = (
+  scene: ReturnType<typeof sceneWith>,
+  live = true,
+  sections: readonly MapToolSection[] = [],
+) =>
   renderToStaticMarkup(
     withSync(
       <TooltipProvider delayDuration={0} skipDelayDuration={0}>
@@ -28,6 +33,7 @@ const body = (scene: ReturnType<typeof sceneWith>, live = true) =>
           onPut={() => {}}
           onShow={() => {}}
           onPick={() => {}}
+          sections={sections}
         />
       </TooltipProvider>,
       live,
@@ -77,6 +83,33 @@ describe("FR-MVAR-09 Map tool", () => {
     for (const id of ["mvar-add", "mvar-show", "mvar-remove", "mvar-name"]) {
       for (const t of tags(html, id)) expect(t).toContain(' disabled=""');
     }
+  });
+
+  test("FR-MVAR-09 sections registry: below the variants in order, given the scene and live; rail marks from railMark", () => {
+    expect(MAP_TOOL_SECTIONS).toEqual([]);
+    const sections: MapToolSection[] = [
+      {
+        id: "second",
+        order: 20,
+        Section: ({ live }) => <p>two {String(live)}</p>,
+      },
+      {
+        id: "first",
+        order: 10,
+        Section: ({ scene }) => <p>one {scene.mapVariants.length}</p>,
+        railMark: (sc) => (sc.mapVariants.length > 1 ? "Two maps" : null),
+      },
+    ];
+    const html = body(sceneWith([DAY, NIGHT]), true, sections);
+    expect(tags(html, "mvar-section").map((t) => t.match(/data-record-id="([^"]+)"/)?.[1])).toEqual(
+      ["first", "second"],
+    );
+    expect(html.indexOf("mvar-add")).toBeLessThan(html.indexOf("mvar-section"));
+    expect(html).toContain("<p>one 2</p>");
+    expect(html).toContain("<p>two true</p>");
+    expect(railMarks(sceneWith([DAY, NIGHT]), sections)).toEqual(["Two maps"]);
+    expect(railMarks(sceneWith([DAY]), sections)).toEqual([]);
+    expect(railMarks(sceneWith([DAY, NIGHT]))).toEqual([]);
   });
 
   test("FR-MVAR-09 Add variant and Change map… pick from the map picker (context map)", () => {

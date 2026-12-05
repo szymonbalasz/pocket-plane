@@ -1,8 +1,8 @@
 // e2e-bundle: map-variants
 // Map variants (MVAR §13 E2E, variants part, thin): the DM opens the Map tool on Harbour (Day,
-// Night, Roofs off), shows Night → both players' map image changes and their tokens stay; the
-// top-bar Map select shows Roofs off; a rename commits on Enter. Player switches: the
-// player-switches build adds its own steps.
+// Night, Roofs off), shows Night → both players' map image changes and their tokens stay; a
+// rename commits on Enter; the palette's "Show map: Roofs off" switches again (no top-bar slot).
+// Player switches: the player-switches build adds its own steps.
 import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { konvaNodes } from "./support/konva";
@@ -31,7 +31,7 @@ const showsAsset = (page: Page, assetId: string) =>
     .poll(async () => (await mapSrc(page)) ?? "", { timeout: 15_000 })
     .toContain(`/api/assets/${encodeURIComponent(assetId)}/`);
 
-test("FR-MVAR-05 FR-MVAR-09 FR-MVAR-10 DM shows Night from the Map tool and Roofs off from the top bar; both players' map changes, tokens stay", async ({
+test("FR-MVAR-05 FR-MVAR-09 FR-MVAR-10 DM shows Night from the Map tool and Roofs off from the palette; both players' map changes, tokens stay", async ({
   browser,
 }) => {
   const { secret, link, recordId } = e2eEnv();
@@ -64,7 +64,6 @@ test("FR-MVAR-05 FR-MVAR-09 FR-MVAR-10 DM shows Night from the Map tool and Roof
   await expect(items.nth(0)).toHaveAttribute("data-shown", "true");
   await expect(items.nth(0).getByTestId("mvar-remove")).toBeDisabled();
   await expectNames(dm, ["Day", "Night", "Roofs off"]);
-  const roofsId = (await items.nth(2).getAttribute("data-record-id")) ?? "";
 
   // Show Night.
   await items.nth(1).getByTestId("mvar-show").click();
@@ -82,15 +81,17 @@ test("FR-MVAR-05 FR-MVAR-09 FR-MVAR-10 DM shows Night from the Map tool and Roof
   await expectNames(dm, ["Day", "Dusk", "Roofs off"]);
   await dm.keyboard.press("Escape");
 
-  // Top-bar Map select: Roofs off.
-  await dm.getByTestId("mvar-topbar-select").click();
-  await expect(dm.getByTestId("mvar-topbar-option")).toHaveCount(3);
-  await dm.getByTestId("mvar-topbar-option").nth(2).click();
+  // Palette: Show map: Roofs off.
+  await dm.getByTestId("map-canvas").focus();
+  await dm.keyboard.press("Control+k");
+  await dm.keyboard.type("show map roofs");
+  await expect(
+    dm.locator('[data-testid="ui-palette-item"][data-record-id="mvar.show.2"]'),
+  ).toBeVisible();
+  await dm.keyboard.press("Enter");
   for (const p of players) await showsAsset(p, roofs);
-  await expect(dm.getByTestId("mvar-topbar-select")).toHaveAttribute("data-value", roofsId);
-  // Players never get the list (FR-MVAR-06): no Map select, no variant names.
-  for (const p of players) {
-    await expect(p.getByTestId("mvar-topbar-select")).toHaveCount(0);
-    await expect(p.getByTestId("mvar-tool")).toHaveCount(0);
-  }
+  await dm.getByTestId("mvar-tool").click();
+  await expect(items.nth(2)).toHaveAttribute("data-shown", "true");
+  // Players never get the list (FR-MVAR-06): no Map tool.
+  for (const p of players) await expect(p.getByTestId("mvar-tool")).toHaveCount(0);
 });
