@@ -31,6 +31,7 @@ import {
   doorCells,
   doorSamplePoints,
   propCells,
+  propSamplePoints,
   templateCells,
 } from "@shared/scene-tools/geometry";
 import {
@@ -170,6 +171,7 @@ function rederiveProps(
       type: SCENE_PROP_TYPE,
       sceneId: st.sceneId,
       cells: propCells(p),
+      points: propSamplePoints(p), // FR-PROPX-05: big props on a stride grid
     });
     const foggedFlip = c.fogged !== (p.fogged === true);
     const offSame = playersOff === (p.playersOff === true);

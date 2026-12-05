@@ -310,6 +310,40 @@ export function propCells(p: { col: number; row: number; w: number; h: number })
   return { col: p.col, row: p.row, w: p.w, h: p.h };
 }
 
+/** FR-PROPX-05: a prop's fog derive samples at most this many points. */
+export const PROP_FOG_POINTS_MAX = 4096;
+
+/** Offsets 0, s, 2s, … along a side of `n` cells, the last cell always included. */
+function strideAxis(n: number, s: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < n; i += s) out.push(i);
+  if (out.at(-1) !== n - 1) out.push(n - 1);
+  return out;
+}
+
+/**
+ * FR-PROPX-05: a footprint over 4,096 cells samples cell centres on a stride grid instead of every
+ * cell (undefined = every cell centre, as before). Stride ⌈√(w·h / 4,096)⌉ cells, the last row and
+ * column always included; the stride grows by one until that stays ≤ 4,096 points (2,048 × 2,048:
+ * stride 33, 64 × 64 points). Points in cell units, as `cellCentres`.
+ */
+export function propSamplePoints(p: {
+  col: number;
+  row: number;
+  w: number;
+  h: number;
+}): [number, number][] | undefined {
+  if (p.w * p.h <= PROP_FOG_POINTS_MAX) return undefined;
+  let s = Math.ceil(Math.sqrt((p.w * p.h) / PROP_FOG_POINTS_MAX));
+  while (strideAxis(p.w, s).length * strideAxis(p.h, s).length > PROP_FOG_POINTS_MAX) s++;
+  const cols = strideAxis(p.w, s);
+  const out: [number, number][] = [];
+  for (const r of strideAxis(p.h, s)) {
+    for (const c of cols) out.push([p.col + c + 0.5, p.row + r + 0.5]);
+  }
+  return out;
+}
+
 /** FR-SCN-18: the drawn image sides of a `w × h` footprint at `rotation` (90° / 270° swap). */
 export function propDrawnSides(p: { w: number; h: number; rotation: number }): {
   w: number;
