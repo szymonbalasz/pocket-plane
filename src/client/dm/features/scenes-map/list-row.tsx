@@ -178,6 +178,7 @@ export function ListRow({
   active,
   viewed,
   mark,
+  flag,
   rowRef,
   onView,
   actions,
@@ -191,6 +192,8 @@ export function ListRow({
   active: boolean;
   viewed: boolean;
   mark: ReactNode;
+  /** A small state icon after the name (FR-MVAR-29: a scene with a player switch off). */
+  flag?: ReactNode;
   /** The row's button: FR-MAP-51's focus lands here. */
   rowRef: Ref<HTMLButtonElement>;
   onView(): void;
@@ -227,6 +230,7 @@ export function ListRow({
               <span className="truncate" title={name} data-testid={`${p}-row-name`}>
                 {name}
               </span>
+              {flag}
               {active && (
                 <Badge data-testid={`${p}-live`} className="ml-auto shrink-0">
                   Live

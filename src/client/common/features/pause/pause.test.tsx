@@ -205,7 +205,13 @@ describe("registration (FR-SHELL-128, -129, -135)", () => {
     const items = topBarItemsFor("dm", TOP_BAR_ITEMS);
     // #383's View as (FR-FOG-60) and SP1's search button (FR-SHELL-195) sit after it.
     // FR-MVAR-10 appended the Map select after View as.
-    expect(items.map((t) => t.id)).toEqual(["pause", "view-as", "mvar-map", "palette"]);
+    expect(items.map((t) => t.id)).toEqual([
+      "pause",
+      "view-as",
+      "mvar-map",
+      "mvar-players",
+      "palette",
+    ]);
     const [item] = items;
     expect(
       [1600, 1280, 1279].map((w) => (item ? topBarItemWidth(item, { w, h: 720 }) : 0)),
