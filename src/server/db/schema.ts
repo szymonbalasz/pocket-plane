@@ -1586,6 +1586,12 @@ export const prop = sqliteTable(
     seenBy: text("seen_by", { mode: "json" }).$type<string[]>(),
     /** Server copy (FR-MVAR-26, ADR-0082): the scene's Props switch is off. Never on a wire. */
     playersOff: integer("players_off", { mode: "boolean" }).notNull().default(false),
+    /** FR-PROPX-10 / -12: Me off (not drawn on the DM canvas). DM only, never to players. */
+    dmHidden: integer("dm_hidden", { mode: "boolean" }).notNull().default(false),
+    /** FR-PROPX-30 (ADR-0083): drawn above tokens. */
+    overhead: integer("overhead", { mode: "boolean" }).notNull().default(false),
+    /** FR-PROPX-02: covers the map rectangle; footprint follows the map (FR-PROPX-04). */
+    coversMap: integer("covers_map", { mode: "boolean" }).notNull().default(false),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },

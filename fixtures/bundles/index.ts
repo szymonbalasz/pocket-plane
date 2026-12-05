@@ -108,6 +108,7 @@ import pmMemory from "./pm-memory";
 import pmMemoryE2e from "./pm-memory-e2e";
 import prefsS6 from "./prefs-s6";
 import prefsS6E2e from "./prefs-s6-e2e";
+import propTools from "./prop-tools";
 import remUiE2e from "./rem-ui-e2e";
 import remindersStrongholds from "./reminders-strongholds";
 import restE2e from "./rest-e2e";
@@ -446,4 +447,6 @@ export const bundles: readonly Bundle[] = [
   mapVariants,
   // Creature tags (fix/creature-tags, FR-ENT-45)
   creatureTags,
+  // Prop tools (build/prop-tools)
+  propTools,
 ];

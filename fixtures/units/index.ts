@@ -133,6 +133,7 @@ import loot1 from "./party-loot/loot-1";
 import lootSecond from "./party-loot/loot-second";
 import lootWallets from "./party-loot/loot-wallets";
 import winLayout from "./play-shell/win-layout";
+import propxCanopy from "./prop-tools/canopy";
 import remMiraCharm from "./reminders/rem-mira-charm";
 import remParty from "./reminders/rem-party";
 import remThornOwn from "./reminders/rem-thorn-own";
@@ -389,4 +390,6 @@ export const units: readonly Fixture[] = [
   harbour,
   // Creature tags (fix/creature-tags, FR-ENT-45)
   npcTagged,
+  // Prop tools (build/prop-tools)
+  propxCanopy,
 ];

@@ -1,5 +1,6 @@
 // FR-SCN-18 prop drawing math: the `display` image cover-fitted to the drawn sides (90° / 270°
-// swap them) and rotated about the footprint centre. Pure, map px.
+// swap them) and rotated about the footprint centre; FR-PROPX-02: a covering prop at the exact map
+// rectangle, rotation ignored. Which props the DM canvas draws (FR-PROPX-11, -13). Pure, map px.
 
 import { propDrawnSides } from "@shared/scene-tools/geometry";
 import { type PropBox, propDrawOrder } from "@shared/scene-tools/props";
@@ -39,6 +40,21 @@ export function propFrame(box: PropBox, rotation: number, g: ToolGrid): PropFram
   };
 }
 
+/** FR-PROPX-02: a covering prop draws at the map rectangle (0, 0, mapWidth, mapHeight). */
+export function coverFrame(m: { mapWidth: number; mapHeight: number }): PropFrame {
+  return {
+    x: 0,
+    y: 0,
+    width: m.mapWidth,
+    height: m.mapHeight,
+    cx: m.mapWidth / 2,
+    cy: m.mapHeight / 2,
+    drawW: m.mapWidth,
+    drawH: m.mapHeight,
+    rotation: 0,
+  };
+}
+
 /** The image crop that covers a `boxW × boxH` box without distortion (centred). */
 export function coverCrop(
   imgW: number,
@@ -62,3 +78,13 @@ export function propsToDraw<P extends { z: number; seq: number; hidden: boolean 
 ): P[] {
   return props.filter((p) => !(dmOnlyOff && p.hidden)).sort(propDrawOrder);
 }
+
+/**
+ * FR-PROPX-11 / -13 (DM canvas): a Me-off prop is neither drawn nor hit, except in View as when
+ * the player would receive it (OQ-PROPX-05, whatever Me says): Players on and not fogged. The DM
+ * has no per-player fog copy, so `fogged` (seen by nobody) stands in for "not seen by P".
+ */
+export const meShows = (
+  p: { dmHidden?: boolean; hidden: boolean; fogged?: boolean },
+  viewAs: boolean,
+): boolean => p.dmHidden !== true || (viewAs && !p.hidden && p.fogged !== true);

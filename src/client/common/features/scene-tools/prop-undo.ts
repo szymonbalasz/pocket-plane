@@ -57,7 +57,10 @@ export const propUndo = {
   hidden: (propId: string, prev: boolean): PropUndo => ({
     steps: [{ name: SCN_INTENTS.setPropHidden, input: { propId, hidden: prev } }],
   }),
-  /** A deleted prop: undo places it again (new id), then restores rotation, z and lock if set. */
+  /**
+   * A deleted prop: undo places it again (new id), then restores rotation, z, lock and the
+   * PROPX flags if set.
+   */
   delete: (p: ScenePropRecord): PropUndo => {
     const steps: UndoStep[] = [
       {
@@ -74,15 +77,24 @@ export const propUndo = {
         recreates: { propId: p.id },
       },
     ];
-    if (p.rotation !== 0 || p.z !== 0 || p.locked) {
+    // FR-PROPX-23: the Me, over-tokens and covering flags come back too (only when set).
+    const flags = {
+      ...(p.dmHidden ? { dmHidden: true } : {}),
+      ...(p.overhead ? { overhead: true } : {}),
+      ...(p.coversMap ? { coversMap: true } : {}),
+    };
+    if (p.rotation !== 0 || p.z !== 0 || p.locked || Object.keys(flags).length > 0) {
       steps.push({
         name: SCN_INTENTS.updateProp,
-        input: { propId: p.id, rotation: p.rotation, z: p.z, locked: p.locked },
+        input: { propId: p.id, rotation: p.rotation, z: p.z, locked: p.locked, ...flags },
       });
     }
     return { steps };
   },
 };
+
+/** Prop flags on the wire only when true (FR-PROPX-10, -30, -02). */
+const FLAGS = new Set(["dmHidden", "overhead", "coversMap"]);
 
 /** The fields an update changes, with their values before it (the inverse's input). */
 export function prevFields(
@@ -92,7 +104,9 @@ export function prevFields(
   const prev: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(change)) {
     if (v === undefined) continue;
-    const old = before[k as keyof ScenePropRecord];
+    const raw = before[k as keyof ScenePropRecord];
+    // PROPX §12: the flags travel only when true; absent = false.
+    const old = FLAGS.has(k) ? raw === true : raw;
     if (old !== v) prev[k] = old;
   }
   return Object.keys(prev).length > 0 ? (prev as PropFieldsBefore) : null;

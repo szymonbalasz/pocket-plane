@@ -104,7 +104,7 @@ describe("FR-SCN-16 scn.placeProp", () => {
     expect(off).toMatchObject({ code: "invalid", message: PROP_OFF_MAP });
     expect(t.err(() => t.place({ row: -3, h: 3 })).code).toBe("invalid");
     expect(t.place({ col: -1, row: -1, w: 2, h: 2 })).toBeString();
-    for (const bad of [{ w: 0 }, { h: 21 }, { w: 1.5 }, { fogged: true }, { locked: true }]) {
+    for (const bad of [{ w: 0 }, { h: 2049 }, { w: 1.5 }, { fogged: true }, { locked: true }]) {
       expect(t.err(() => t.place(bad)).code).toBe("invalid");
     }
     expect(t.count("prop")).toBe(1);
@@ -165,7 +165,7 @@ describe("FR-SCN-17 edit", () => {
     expect(t.events.length).toBe(events);
     expect(readEventLog(t.s.db).length).toBe(log);
     // Bad values.
-    for (const bad of [{ rotation: 45 }, { w: 21 }, { hidden: true }, { fogged: true }]) {
+    for (const bad of [{ rotation: 45 }, { w: 2049 }, { hidden: true }, { fogged: true }]) {
       expect(t.err(() => t.run(S.updateProp, { propId: id, ...bad })).code).toBe("invalid");
     }
     expect(t.err(() => t.run(S.updateProp, { propId: id, col: 40 })).message).toBe(PROP_OFF_MAP);

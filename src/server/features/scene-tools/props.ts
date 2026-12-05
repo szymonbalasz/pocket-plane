@@ -11,7 +11,13 @@ import {
   PropRevealed,
   PropUpdated,
 } from "@shared/events/scene-tools";
-import { duplicatePropCell, type PropBox, propOverlapsMap } from "@shared/scene-tools/props";
+import {
+  coveringBox,
+  duplicatePropCell,
+  type PropBox,
+  propOverlapsMap,
+  sameBox,
+} from "@shared/scene-tools/props";
 import {
   PlacePropInput,
   PROPS_PER_CAMPAIGN_MAX,
@@ -38,6 +44,8 @@ import { readProp } from "./rows";
 /** FR-SCN-17: a locked prop keeps its footprint (the menu still works). */
 export const PROP_LOCKED = "Prop is locked — unlock it first";
 export const PROP_OFF_MAP = "Prop must overlap the map";
+/** FR-PROPX-03: a covering prop stays put. */
+export const PROP_COVERING = "Stop covering the map first";
 
 const propChange = (
   before: ScenePropRecord | null,
@@ -134,6 +142,10 @@ export const placeProp = defineCommand({
 /**
  * FR-SCN-17: move, resize, rotate, reorder, lock / unlock, change the image. Moving or resizing a
  * locked prop → `conflict`; a new footprint must overlap the map and re-derives `fogged`.
+ * FR-PROPX-02 / -03: `coversMap: true` sets the footprint to the map's cells (a footprint change,
+ * so a locked prop refuses it); while a prop covers the map (and the input doesn't stop it), a
+ * move, resize or rotate → `conflict`; `coversMap: false` keeps the footprint. FR-PROPX-10 / -30:
+ * the Me (`dmHidden`) and over-tokens (`overhead`) switches.
  */
 export const updateProp = defineCommand({
   name: SCN_INTENTS.updateProp,
@@ -141,28 +153,42 @@ export const updateProp = defineCommand({
   execute(input, env): void {
     const { tx, ctx } = env;
     const before = getProp(env, input.propId);
-    const box = {
+    const wasCovering = before.coversMap === true;
+    const covering = input.coversMap ?? wasCovering;
+    const scene = () => findScene(tx, before.campaignId, before.sceneId) as SceneRecord;
+    const asked = {
       col: input.col ?? before.col,
       row: input.row ?? before.row,
       w: input.w ?? before.w,
       h: input.h ?? before.h,
     };
-    const moved =
-      box.col !== before.col || box.row !== before.row || box.w !== before.w || box.h !== before.h;
+    const rotates = input.rotation !== undefined && input.rotation !== before.rotation;
+    if (wasCovering && covering && (!sameBox(asked, before) || rotates)) {
+      throw conflict(PROP_COVERING);
+    }
+    // Turning covering on: the map's cells, whatever box the input names.
+    const box = covering && !wasCovering ? coveringBox(scene()) : asked;
+    const moved = !sameBox(box, before);
     if (moved && before.locked) throw conflict(PROP_LOCKED);
     const set: Partial<typeof prop.$inferInsert> = {};
     if (moved) {
-      assertOnMap(findScene(tx, before.campaignId, before.sceneId) as SceneRecord, box);
+      assertOnMap(scene(), box);
       Object.assign(set, box, propCopies(tx, before.sceneId, box));
     }
-    if (input.rotation !== undefined && input.rotation !== before.rotation) {
-      set.rotation = input.rotation;
-    }
+    if (rotates) set.rotation = input.rotation;
     if (input.z !== undefined && input.z !== before.z) set.z = input.z;
     if (input.locked !== undefined && input.locked !== before.locked) set.locked = input.locked;
     if (input.assetId !== undefined && input.assetId !== before.assetId) {
       set.assetId = requireAsset(env, input.assetId).id;
     }
+    // FR-PROPX-10 / -30 / -02: the flags (absent on the record = false).
+    if (input.dmHidden !== undefined && input.dmHidden !== (before.dmHidden === true)) {
+      set.dmHidden = input.dmHidden;
+    }
+    if (input.overhead !== undefined && input.overhead !== (before.overhead === true)) {
+      set.overhead = input.overhead;
+    }
+    if (covering !== wasCovering) set.coversMap = covering;
     if (Object.keys(set).length === 0) return;
     tx.update(prop)
       .set({ ...set, updatedAt: ctx.clock.iso() })
@@ -196,8 +222,9 @@ export const setPropHidden = defineCommand({
 });
 
 /**
- * FR-SCN-17 Duplicate: same asset, size, rotation, `z`, hidden and locked flags; at `col + w` on
- * the same row if on the map, else `col − w`, else the source cell; `fogged` derived there.
+ * FR-SCN-17 Duplicate: same asset, size, rotation, `z`, hidden and locked flags (FR-PROPX-41: and
+ * `dmHidden`, `overhead`, `coversMap`); at `col + w` on the same row if on the map, else `col − w`,
+ * else the source cell (a covering prop: the source footprint); `fogged` derived there.
  */
 export const duplicateProp = defineCommand({
   name: SCN_INTENTS.duplicateProp,
@@ -207,7 +234,8 @@ export const duplicateProp = defineCommand({
     const cid = src.campaignId;
     const s = findScene(env.tx, cid, src.sceneId) as SceneRecord;
     assertCaps(env.tx, cid, s.id);
-    const at = duplicatePropCell(s, src);
+    // FR-PROPX-41: a covering copy covers the map too, so it keeps the source footprint.
+    const at = src.coversMap ? { col: src.col, row: src.row } : duplicatePropCell(s, src);
     const after = insertProp(env, cid, {
       sceneId: s.id,
       assetId: requireAsset(env, src.assetId).id,
@@ -219,6 +247,10 @@ export const duplicateProp = defineCommand({
       z: src.z,
       hidden: src.hidden,
       locked: src.locked,
+      // FR-PROPX-41: the Me, over-tokens and covering flags copy too.
+      dmHidden: src.dmHidden,
+      overhead: src.overhead,
+      coversMap: src.coversMap,
     });
     env.emit({
       type: PropDuplicated.type,

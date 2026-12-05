@@ -3,7 +3,10 @@
 // IDs from `ctx`, same fields); kept templates are not copied. `fogged` / `f` and the per-player
 // `seenBy` / `doorSeen` are copied, not re-derived: fog's own `duplicated` line copies the fog row
 // unchanged (FR-FOG-24), so the copies stay exact whatever the hook order. `deleting`: every SCN row of the scene as a delete, before
-// the FK cascade removes them. Writes through `env.tx` only; never emits.
+// the FK cascade removes them. `mapChanged` (FR-PROPX-04): covering props follow the map.
+// Writes through `env.tx` only; never emits.
+
+import { coveringBox, sameBox } from "@shared/scene-tools/props";
 import {
   AOE_TEMPLATE_TYPE,
   PROPS_PER_CAMPAIGN_MAX,
@@ -16,6 +19,7 @@ import { conflict } from "../../commands/errors";
 import { prop, propSeqNext, sceneStructure } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
 import type { SceneHook, SceneHookEnv } from "../scenes-map/scene-hooks";
+import { propCopies } from "./copies";
 import { readProp, readStructure, sceneProps, sceneTemplates } from "./rows";
 
 function duplicated(env: SceneHookEnv, source: SceneRecord, copy: SceneRecord): RecordChange[] {
@@ -67,6 +71,10 @@ function duplicated(env: SceneHookEnv, source: SceneRecord, copy: SceneRecord): 
         z: p.z,
         hidden: p.hidden,
         locked: p.locked,
+        // FR-PROPX-41: the Me, over-tokens and covering flags copy with the prop.
+        dmHidden: p.dmHidden === true,
+        overhead: p.overhead === true,
+        coversMap: p.coversMap === true,
         fogged: p.fogged === true,
         seenBy: p.seenBy ?? null,
         createdAt: now,
@@ -94,8 +102,29 @@ function deleting(env: SceneHookEnv, scene: SceneRecord): RecordChange[] {
   return changes;
 }
 
+/**
+ * FR-PROPX-04: the map rectangle moved (grid recalibration, Change map, a variant of another
+ * size): each covering prop's footprint follows it, with its fog copies derived on the new cells
+ * (fog's own line has already re-derived the scene's sight). Unchanged footprints → no row.
+ */
+function mapChanged(env: SceneHookEnv, scene: SceneRecord): RecordChange[] {
+  const { tx, ctx } = env;
+  const box = coveringBox(scene);
+  const changes: RecordChange[] = [];
+  for (const p of sceneProps(tx, scene.id)) {
+    if (p.coversMap !== true || sameBox(p, box)) continue;
+    tx.update(prop)
+      .set({ ...box, ...propCopies(tx, scene.id, box), updatedAt: ctx.clock.iso() })
+      .where(eq(prop.id, p.id))
+      .run();
+    changes.push({ type: SCENE_PROP_TYPE, id: p.id, before: p, after: readProp(tx, p.id) });
+  }
+  return changes;
+}
+
 export const scnSceneHook: SceneHook = {
   name: "scene-tools.scene-rows",
   duplicated,
   deleting,
+  mapChanged,
 };

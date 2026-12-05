@@ -8,6 +8,7 @@ import {
   doorCells,
   doorSamplePoints,
   propCells,
+  propSamplePoints,
   templateCells,
 } from "@shared/scene-tools/geometry";
 import {
@@ -29,7 +30,7 @@ import { diagonalRuleOf } from "./rows";
 
 /**
  * FR-SCN-35: a prop's copies at `w × h` cells from `(col, row)`; FR-MVAR-26: + `playersOff` from
- * the scene's Props switch.
+ * the scene's Props switch. FR-PROPX-05: over 4,096 cells, sampled on a stride grid.
  */
 export function propCopies(
   read: SceneRead,
@@ -37,7 +38,12 @@ export function propCopies(
   p: { col: number; row: number; w: number; h: number },
 ): SceneObjectCopies & { playersOff?: boolean } {
   return {
-    ...deriveSceneObject(read, { type: SCENE_PROP_TYPE, sceneId, cells: propCells(p) }),
+    ...deriveSceneObject(read, {
+      type: SCENE_PROP_TYPE,
+      sceneId,
+      cells: propCells(p),
+      points: propSamplePoints(p),
+    }),
     ...switchCopy(read, SCENE_PROP_TYPE, sceneId),
   };
 }

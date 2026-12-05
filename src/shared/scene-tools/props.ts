@@ -61,7 +61,7 @@ const clampSide = (n: number) => Math.min(PROP_SIDE_MAX, Math.max(PROP_SIDE_MIN,
 
 /**
  * FR-SCN-17: dragging a corner handle to `cell` keeps the opposite corner fixed; each side snaps
- * to whole cells, 1–20.
+ * to whole cells, 1–2,048 (FR-PROPX-01).
  */
 export function resizeFromHandle(
   p: PropBox,
@@ -95,6 +95,22 @@ export function backZ(props: readonly { id: string; z: number }[], id: string): 
   if (self.z < bottom) return null;
   return Math.max(-COORD_MAX, bottom - 1);
 }
+
+/**
+ * FR-PROPX-02 / -04: a covering prop's footprint, every cell that overlaps the map rectangle
+ * (from the grid offset and cell size), sides capped at 2,048.
+ */
+export function coveringBox(m: MapRect): PropBox {
+  const cs = m.gridCellSize;
+  const col = Math.floor(-m.gridOffsetX / cs) + 0; // + 0: no -0 on the wire
+  const row = Math.floor(-m.gridOffsetY / cs) + 0;
+  const right = Math.ceil((m.mapWidth - m.gridOffsetX) / cs); // exclusive
+  const bottom = Math.ceil((m.mapHeight - m.gridOffsetY) / cs);
+  return { col, row, w: clampSide(right - col), h: clampSide(bottom - row) };
+}
+
+export const sameBox = (a: PropBox, b: PropBox): boolean =>
+  a.col === b.col && a.row === b.row && a.w === b.w && a.h === b.h;
 
 /** FR-SCN-17 Rotate 90°: clockwise, 270 → 0. */
 export const nextRotation = (r: number): PropRotation => ((r + 90) % 360) as PropRotation;

@@ -65,6 +65,10 @@ export function toPropRecord(r: PropRow): ScenePropRecord {
   return {
     ...rec,
     ...(r.fogged ? { fogged: true as const } : {}),
+    // FR-PROPX-10 / -30 / -02 (PROPX §12): compact, each only when true.
+    ...(r.dmHidden ? { dmHidden: true as const } : {}),
+    ...(r.overhead ? { overhead: true as const } : {}),
+    ...(r.coversMap ? { coversMap: true as const } : {}),
     seenBy: r.seenBy,
     // FR-MVAR-24 (ADR-0082): server-only copy, on the server record only when true.
     ...(r.playersOff ? { playersOff: true as const } : {}),

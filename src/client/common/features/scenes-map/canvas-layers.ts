@@ -7,7 +7,7 @@ import { FogLayer } from "../fog-of-war/FogLayer";
 import { FOG_LAYER_SWITCH } from "../fog-of-war/plain-map";
 import { templateContextMenu } from "../scene-tools/aoe-store";
 import { ScnEditLayer } from "../scene-tools/layers/EditLayer";
-import { ScnPropsLayer } from "../scene-tools/layers/PropsLayer";
+import { ScnPropsLayer, ScnPropsOverLayer } from "../scene-tools/layers/PropsLayer";
 import { ScnStructureLayer } from "../scene-tools/layers/StructureLayer";
 import { ScnTemplateLabelsLayer } from "../scene-tools/layers/TemplateLabelsLayer";
 import { ScnTemplatesLayer } from "../scene-tools/layers/TemplatesLayer";
@@ -111,4 +111,7 @@ export const canvasLayers: readonly LayerDef<object>[] = orderLayers<object>([
     component: VfxOverLayer,
     toggle: VFX_LAYER_SWITCH,
   },
+  // prop-tools (FR-PROPX-31, ADR-0083): over-token props above tokens and the vfx over pass, below
+  // labels; reads the "Props" switch itself (FR-PROPX-33).
+  { id: "scn-props-over", order: 44, layer: "objects", component: ScnPropsOverLayer },
 ]);

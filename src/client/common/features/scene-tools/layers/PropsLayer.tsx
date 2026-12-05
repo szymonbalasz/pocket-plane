@@ -1,9 +1,13 @@
 // `scn-props` canvas layer (order 20, FR-SCN-02, -18): a Konva Group in the shared `scn-objects`
-// layer, below structure. Each prop draws its `display` image cover-fitted to the footprint and
-// rotated about its centre, ordered by `z`, then `seq`. DM: hidden props in `visibility.hidden`
-// styling (DM-only items off → not drawn), the selected prop's outline and corner handles, the
-// move / resize preview. Props take pointer events only while the DM's Props tool is active (right
-// click → the prop menu); otherwise a drag on one pans (FR-SCN-18). Players: visible props only.
+// layer, below structure; `scn-props-over` (order 44, FR-PROPX-31, ADR-0083): over-token props, in
+// the tokens' `objects` Konva layer. Each prop draws its `display` image cover-fitted to the
+// footprint and rotated about its centre (a covering prop: the map rectangle, FR-PROPX-02), ordered
+// by `z`, then `seq`. DM: hidden props in `visibility.hidden` styling (DM-only items off → not
+// drawn), Me-off props not drawn or hit (FR-PROPX-13; selected: outline + handles only), the
+// selected prop's outline and corner handles, the move / resize preview. Props take pointer events
+// only while the DM's Props tool is active (right click → the prop menu); otherwise a drag on one
+// pans or reaches the token below (FR-SCN-18, FR-PROPX-32). The Layers "Props" switch covers both
+// layers (FR-PROPX-33). Players: visible props only.
 
 import { PROP_HANDLES } from "@shared/scene-tools/props";
 import { SCENE_PROP_TYPE, type ScenePropRecord } from "@shared/scene-tools/schemas";
@@ -11,39 +15,54 @@ import { useEffect, useMemo } from "react";
 import { Group, Image, Line, Rect } from "react-konva";
 import { useSync } from "../../../sync/store";
 import { retryAssetImage, useAssetImage } from "../../assets-pipeline/useAssetImage";
-import { useViewAsDimmed } from "../../fog-of-war/view-as";
+import { useViewAs, useViewAsDimmed } from "../../fog-of-war/view-as";
 import { useCanvas } from "../../scenes-map/canvas-context";
 import { useLayerToggles } from "../../scenes-map/tool-store";
-import { coverCrop, propFrame, propsToDraw } from "../prop-draw";
-import { PROPS_TOOL_ID, publishProps, shownBox, usePropTool } from "../prop-tool";
+import { coverCrop, coverFrame, meShows, propFrame, propsToDraw } from "../prop-draw";
+import {
+  openPropMenu,
+  PROPS_TOOL_ID,
+  propStaysPut,
+  publishProps,
+  shownBox,
+  usePropTool,
+} from "../prop-tool";
 
 /** FR-SCN-05: the "DM-only items" switch (build/scene-tools-settings writes it). */
 const DM_ONLY_KEY = "dm-only";
+/** FR-SCN-05 / FR-PROPX-33: the Layers "Props" switch (the `scn-props` entry's toggle key). */
+const PROPS_KEY = "props";
 
 function PropNode({
   p,
   interactive,
   dimmed,
+  meOff,
 }: {
   p: ScenePropRecord;
   interactive: boolean;
   /** FR-MVAR-28: View as with Props off (players get no prop). */
   dimmed: boolean;
+  /** FR-PROPX-13: Me off on the DM canvas: no image, no hit; selected → outline + handles. */
+  meOff: boolean;
 }) {
-  const { grid, colors, cam, client } = useCanvas();
+  const { grid, colors, cam, client, scene } = useCanvas();
   const img = useAssetImage(p.assetId, "display");
   useEffect(() => {
     retryAssetImage(p.assetId, "display");
   }, [p]);
   const gesture = usePropTool((s) => (s.gesture?.propId === p.id ? s.gesture : null));
   const selected = usePropTool((s) => s.selectedId === p.id) && interactive;
-  const f = propFrame(shownBox(p, gesture), p.rotation, grid);
+  const covers = p.coversMap === true;
+  const f = covers ? coverFrame(scene) : propFrame(shownBox(p, gesture), p.rotation, grid);
   const image = img.image;
   const crop = image
     ? coverCrop(image.naturalWidth || f.drawW, image.naturalHeight || f.drawH, f.drawW, f.drawH)
     : null;
   const px = 1 / cam.scale;
   const handle = 8 * px;
+  if (meOff && !selected) return null;
+  const outline = meOff ? colors.hidden : colors.primary;
 
   return (
     <Group
@@ -53,7 +72,10 @@ function PropNode({
       dimmed={dimmed || undefined}
       locked={client === "dm" ? p.locked : undefined}
       selected={selected || undefined}
-      listening={interactive}
+      overhead={p.overhead === true || undefined}
+      covers={covers || undefined}
+      dmHidden={meOff || undefined}
+      listening={interactive && !meOff}
       onMouseDown={(e) => {
         // Right press opens the menu, never the laser (the stage's handler).
         if (e.evt.button === 2) e.cancelBubble = true;
@@ -61,55 +83,55 @@ function PropNode({
       onContextMenu={(e) => {
         e.evt.preventDefault();
         e.cancelBubble = true;
-        usePropTool.setState({
-          selectedId: p.id,
-          gesture: null,
-          menu: { propId: p.id, at: { x: e.evt.clientX, y: e.evt.clientY } },
-        });
+        openPropMenu(p.id, { x: e.evt.clientX, y: e.evt.clientY });
       }}
     >
-      <Group
-        x={f.cx}
-        y={f.cy}
-        rotation={f.rotation}
-        opacity={(p.hidden ? 0.45 : 1) * (dimmed ? 0.5 : 1)}
-      >
-        {image && crop ? (
-          <Image
-            image={image}
-            crop={crop}
-            x={-f.drawW / 2}
-            y={-f.drawH / 2}
-            width={f.drawW}
-            height={f.drawH}
-          />
-        ) : (
-          // Loading, or the broken-image placeholder (assets-pipeline §7).
+      {!meOff && (
+        <>
           <Group
-            x={-f.drawW / 2}
-            y={-f.drawH / 2}
-            name={img.state === "error" ? "scn-prop-error" : undefined}
+            x={f.cx}
+            y={f.cy}
+            rotation={f.rotation}
+            opacity={(p.hidden ? 0.45 : 1) * (dimmed ? 0.5 : 1)}
           >
-            <Rect
-              width={f.drawW}
-              height={f.drawH}
-              fill={colors.muted}
-              stroke={colors.border}
-              strokeWidth={px}
-            />
-            {img.state === "error" && (
-              <Line
-                points={[0, 0, f.drawW, f.drawH, f.drawW, 0, 0, f.drawH]}
-                stroke={colors.mutedForeground}
-                strokeWidth={1.5 * px}
+            {image && crop ? (
+              <Image
+                image={image}
+                crop={crop}
+                x={-f.drawW / 2}
+                y={-f.drawH / 2}
+                width={f.drawW}
+                height={f.drawH}
               />
+            ) : (
+              // Loading, or the broken-image placeholder (assets-pipeline §7).
+              <Group
+                x={-f.drawW / 2}
+                y={-f.drawH / 2}
+                name={img.state === "error" ? "scn-prop-error" : undefined}
+              >
+                <Rect
+                  width={f.drawW}
+                  height={f.drawH}
+                  fill={colors.muted}
+                  stroke={colors.border}
+                  strokeWidth={px}
+                />
+                {img.state === "error" && (
+                  <Line
+                    points={[0, 0, f.drawW, f.drawH, f.drawW, 0, 0, f.drawH]}
+                    stroke={colors.mutedForeground}
+                    strokeWidth={1.5 * px}
+                  />
+                )}
+              </Group>
             )}
           </Group>
-        )}
-      </Group>
-      {/* Hit area: the whole footprint, whatever the art's alpha. */}
-      <Rect x={f.x} y={f.y} width={f.width} height={f.height} fill="transparent" />
-      {p.hidden && (
+          {/* Hit area: the whole footprint, whatever the art's alpha. */}
+          <Rect x={f.x} y={f.y} width={f.width} height={f.height} fill="transparent" />
+        </>
+      )}
+      {p.hidden && !meOff && (
         // Eye-off mark and outline in `visibility.hidden` (only the DM receives hidden props).
         <Group listening={false} name="scn-prop-hidden">
           <Rect
@@ -147,11 +169,11 @@ function PropNode({
             y={f.y}
             width={f.width}
             height={f.height}
-            stroke={colors.primary}
+            stroke={outline}
             strokeWidth={2 * px}
-            dash={p.locked ? [6 * px, 4 * px] : undefined}
+            dash={p.locked || meOff ? [6 * px, 4 * px] : undefined}
           />
-          {!p.locked &&
+          {!propStaysPut(p) &&
             PROP_HANDLES.map((h) => (
               <Rect
                 key={h}
@@ -162,7 +184,7 @@ function PropNode({
                 width={handle}
                 height={handle}
                 fill={colors.background}
-                stroke={colors.primary}
+                stroke={outline}
                 strokeWidth={1.5 * px}
               />
             ))}
@@ -172,29 +194,64 @@ function PropNode({
   );
 }
 
-export function ScnPropsLayer() {
-  const { scene, client, activeTool, live } = useCanvas();
+/** The shown scene's props: every one (the list), those drawn, those a press hits (DM). */
+function useSceneProps() {
+  const { scene, client } = useCanvas();
   const byId = useSync((s) => s.store.records[SCENE_PROP_TYPE]);
-  const dmOnlyOff = useLayerToggles((s) => s.off[DM_ONLY_KEY] === true) && client === "dm";
-  const drawn = useMemo(() => {
-    const all = Object.values(byId ?? {}) as ScenePropRecord[];
-    return propsToDraw(
-      all.filter((p) => p.sceneId === scene.id),
-      dmOnlyOff,
+  const dm = client === "dm";
+  const dmOnlyOff = useLayerToggles((s) => s.off[DM_ONLY_KEY] === true) && dm;
+  const propsOff = useLayerToggles((s) => s.off[PROPS_KEY] === true) && dm;
+  // OQ-PROPX-05: View as draws what the player would see, whatever Me says.
+  const viewAs = useViewAs((s) => s.loaded?.sceneId === scene.id) && dm;
+  return useMemo(() => {
+    const all = propsToDraw(
+      (Object.values(byId ?? {}) as ScenePropRecord[]).filter((p) => p.sceneId === scene.id),
+      false,
     );
-  }, [byId, scene.id, dmOnlyOff]);
+    const drawn = propsOff ? [] : propsToDraw(all, dmOnlyOff);
+    const hits = dm ? drawn.filter((p) => meShows(p, viewAs)) : drawn;
+    return { all, drawn, hits, viewAs };
+  }, [byId, scene.id, dm, dmOnlyOff, propsOff, viewAs]);
+}
+
+function PropsGroup({ name, overhead }: { name: string; overhead: boolean }) {
+  const { scene, client, activeTool, live } = useCanvas();
+  const { drawn, viewAs } = useSceneProps();
   const interactive = client === "dm" && live && activeTool?.id === PROPS_TOOL_ID;
   const dimmed = useViewAsDimmed(scene.id, "props");
-  // The Props tool hits what is drawn here (DM only).
-  useEffect(() => {
-    if (client === "dm") publishProps(scene.id, drawn);
-  }, [client, scene.id, drawn]);
-  useEffect(() => () => publishProps(null, []), []);
   return (
-    <Group name="scn-props">
-      {drawn.map((p) => (
-        <PropNode key={p.id} p={p} interactive={interactive} dimmed={dimmed} />
-      ))}
+    <Group name={name}>
+      {drawn
+        .filter((p) => (p.overhead === true) === overhead)
+        .map((p) => (
+          <PropNode
+            key={p.id}
+            p={p}
+            interactive={interactive}
+            dimmed={dimmed}
+            meOff={client === "dm" && !meShows(p, viewAs)}
+          />
+        ))}
     </Group>
   );
+}
+
+/** `scn-props` (order 20): props under tokens. Unmounted by the Layers "Props" switch. */
+export function ScnPropsLayer() {
+  return <PropsGroup name="scn-props" overhead={false} />;
+}
+
+/**
+ * `scn-props-over` (order 44, FR-PROPX-31): over-token props. Always mounted (the registry allows
+ * one toggle per key), so it reads the "Props" switch itself (FR-PROPX-33) and is the one place
+ * that publishes the scene's props to the Props tool, whatever the switches say (FR-PROPX-20).
+ */
+export function ScnPropsOverLayer() {
+  const { scene, client } = useCanvas();
+  const { all, hits } = useSceneProps();
+  useEffect(() => {
+    if (client === "dm") publishProps(scene.id, all, hits);
+  }, [client, scene.id, all, hits]);
+  useEffect(() => () => publishProps(null, []), []);
+  return <PropsGroup name="scn-props-over" overhead={true} />;
 }
