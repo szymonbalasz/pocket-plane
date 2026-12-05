@@ -16,6 +16,7 @@ import * as notifications from "./notifications";
 import * as overviewScenes from "./overview-scenes";
 import * as partyBoard from "./party-board";
 import * as partyLoot from "./party-loot";
+import * as playerSwitches from "./player-switches";
 import * as reminders from "./reminders";
 import * as sceneTools from "./scene-tools";
 import * as scenesMap from "./scenes-map";
@@ -67,6 +68,8 @@ export const domainEvents: readonly DomainEventDef[] = [
   ...Object.values<unknown>(overviewScenes).filter(isDomainEventDef),
   // token forms (build/token-forms, ADR-0081).
   ...Object.values<unknown>(tokenForms).filter(isDomainEventDef),
+  // player switches (build/player-switches, ADR-0082).
+  ...Object.values<unknown>(playerSwitches).filter(isDomainEventDef),
 ];
 
 /** `cause.name` of presence changes (not a domain event, CON-07). */

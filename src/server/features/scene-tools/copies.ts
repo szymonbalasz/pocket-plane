@@ -19,6 +19,7 @@ import {
   type TemplateGeometry,
 } from "@shared/scene-tools/schemas";
 import type { MapRect } from "@shared/scenes-map/geometry";
+import { switchCopy } from "../map-variants/switches";
 import {
   deriveSceneObject,
   type SceneObjectCopies,
@@ -26,13 +27,19 @@ import {
 } from "../scenes-map/visibility-hooks";
 import { diagonalRuleOf } from "./rows";
 
-/** FR-SCN-35: a prop's copies at `w × h` cells from `(col, row)`. */
+/**
+ * FR-SCN-35: a prop's copies at `w × h` cells from `(col, row)`; FR-MVAR-26: + `playersOff` from
+ * the scene's Props switch.
+ */
 export function propCopies(
   read: SceneRead,
   sceneId: string,
   p: { col: number; row: number; w: number; h: number },
-): SceneObjectCopies {
-  return deriveSceneObject(read, { type: SCENE_PROP_TYPE, sceneId, cells: propCells(p) });
+): SceneObjectCopies & { playersOff?: boolean } {
+  return {
+    ...deriveSceneObject(read, { type: SCENE_PROP_TYPE, sceneId, cells: propCells(p) }),
+    ...switchCopy(read, SCENE_PROP_TYPE, sceneId),
+  };
 }
 
 /**

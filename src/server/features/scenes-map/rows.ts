@@ -41,7 +41,8 @@ export const toSceneRecord = (r: SceneRow): SceneRecord => ({ ...r });
 /**
  * `fogged`, `invisible` and `dead` ride the wire only when true (FOG §9, #210, FR-MAP-151); `seenBy` and
  * `sizeOverridden` are server state no wire carries (`dmTokenRecord` / `redactToken` strip them).
- * `playersOff` (FR-MVAR-26) is a server-only copy: not on the record, so no wire can carry it.
+ * `playersOff` (FR-MVAR-26) is a server-only copy, on the record only when true (the visibility
+ * fns read it); `dmTokenRecord` / `redactToken` strip it.
  */
 export const toTokenRecord = ({
   fogged,
@@ -50,7 +51,7 @@ export const toTokenRecord = ({
   sizeOverridden,
   dead,
   formImageAssetId,
-  playersOff: _playersOff,
+  playersOff,
   ...r
 }: TokenRow): TokenRecord => ({
   ...r,
@@ -62,13 +63,18 @@ export const toTokenRecord = ({
   ...(dead ? { dead: true as const } : {}),
   ...(invisible ? { invisible: true as const } : {}),
   ...(sizeOverridden ? { sizeOverridden: true as const } : {}),
+  ...(playersOff ? { playersOff: true as const } : {}),
   seenBy,
 });
 
-/** The DM's wire token: no `seenBy` (ADR-0042), no `sizeOverridden` (FR-MAP-150). */
+/**
+ * The DM's wire token: no `seenBy` (ADR-0042), no `sizeOverridden` (FR-MAP-150), no `playersOff`
+ * (FR-MVAR-26).
+ */
 export const dmTokenRecord = ({
   seenBy: _seenBy,
   sizeOverridden: _sizeOverridden,
+  playersOff: _playersOff,
   ...r
 }: TokenRecord): TokenRecord => r;
 export const toFolderRecord = (r: FolderRow): SceneFolderRecord => ({ ...r });

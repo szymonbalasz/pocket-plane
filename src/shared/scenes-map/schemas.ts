@@ -294,6 +294,8 @@ export const TokenRecord = z.object({
   seenBy: z.array(z.string()).nullable().optional(),
   /** FR-MAP-150 (#429): `size` is the DM's, not the definition's. Server only, only when true. */
   sizeOverridden: z.literal(true).optional(),
+  /** FR-MVAR-26 (ADR-0082): the scene's Tokens switch is off. Server only, only when true. */
+  playersOff: z.literal(true).optional(),
 });
 export type TokenRecord = z.infer<typeof TokenRecord>;
 

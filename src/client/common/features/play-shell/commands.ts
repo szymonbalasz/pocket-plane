@@ -8,6 +8,7 @@ import { SP2_COMMANDS, SP2_PROVIDERS } from "../compendium/rules/palette";
 import { K7_COMMANDS } from "../entities/statblock-palette";
 import { NOTES_COMMANDS } from "../linked-notes/commands";
 import { MVAR_COMMANDS } from "../map-variants/commands";
+import { PLAYER_SWITCH_COMMANDS } from "../map-variants/switch-commands";
 import { PM2_COMMANDS } from "../party-board/commands";
 import { SP3_COMMANDS } from "../session-recap/commands";
 import { SP1_COMMANDS } from "./palette/launch";
@@ -32,6 +33,8 @@ export const COMMANDS: readonly PaletteCommand[] = [
   ...NOTES_COMMANDS,
   // Map variants (build/map-variants): Show map: ‹name› for the viewed scene (FR-MVAR-10)
   ...MVAR_COMMANDS,
+  // Player switches (build/player-switches): Players: show / hide ‹category› (FR-MVAR-29)
+  ...PLAYER_SWITCH_COMMANDS,
 ];
 
 /** The search providers, one group each or more (append yours; no strongholds yet, seams S9). */

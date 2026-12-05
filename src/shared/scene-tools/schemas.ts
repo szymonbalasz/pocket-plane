@@ -262,6 +262,8 @@ export const SceneStructureRecord = z.object({
   doors: z.array(Door),
   /** FR-SCN-36 (sprint 3): FOG-written `{<n>: playerId[]}`; server only, never on a wire. */
   doorSeen: z.record(z.string(), z.array(z.string())).nullable().optional(),
+  /** FR-MVAR-25 (ADR-0082): the scene's Structure switch is off. Server only, only when true. */
+  doorsOff: z.literal(true).optional(),
 });
 export type SceneStructureRecord = z.infer<typeof SceneStructureRecord>;
 
@@ -296,6 +298,8 @@ export const ScenePropRecord = z.object({
   locked: z.boolean(),
   /** FR-FOG-10 (ADR-0042): server copy, player ids; never on a wire. */
   seenBy: z.array(z.string()).nullable().optional(),
+  /** FR-MVAR-24 (ADR-0082): the scene's Props switch is off. Server only, only when true. */
+  playersOff: z.literal(true).optional(),
 });
 export type ScenePropRecord = z.infer<typeof ScenePropRecord>;
 

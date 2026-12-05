@@ -177,6 +177,7 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 | `scenes_list` | `{q?, cursor?}` | snapshot `scene` (overviews excluded) | DM only; summaries `{id, name, active, mapLocked, mapAssetId, variants, shownVariantId, players}` ([FR-MVAR-40](map-variants.md#63-agent-mcp-tools)) |
 | `scene_variants_put` | `PutVariantsInput` (`@shared/scenes-map/schemas`) | `map.putVariants` | the list: DM only; players get the shown map only ([FR-MVAR-41](map-variants.md#63-agent-mcp-tools), FR-MVAR-06) |
 | `scene_show_variant` | `{sceneId, variantId? \| name?}` (exactly one) | `map.showVariant` | players: the new shown map ([FR-MVAR-42](map-variants.md#63-agent-mcp-tools)) |
+| `scene_player_switches` | `SetPlayerSwitchesInput` `{sceneId, fog?, tokens?, props?, structure?}` (≥ 1) | `map.setPlayerSwitches` | the switches: DM only; players get deletes / upserts of the category ([FR-MVAR-43](map-variants.md#63-agent-mcp-tools), ADR-0082) |
 
 **No route / intent for:** per-field `type` / `hpFormula` / `tokenShape` (→ `PUT`, OQ-AGENT-03); per-field homebrew edit or `If-Match` (→ GET + `PUT`, OQ-AGENT-04); validate-only (→ `plan_check`, OQ-AGENT-07); entity links (ADR-0011 open → notes text).
 

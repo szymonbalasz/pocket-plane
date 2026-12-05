@@ -8,6 +8,7 @@ import type { CommandEnv } from "../../commands/commands";
 import type { Tx } from "../../db/client";
 import { token } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
+import { switchCopy } from "../map-variants/switches";
 import { readToken } from "./rows";
 import { runTokenChangedHooks } from "./token-hooks";
 import { deriveSceneObject, rederiveDependants } from "./visibility-hooks";
@@ -32,17 +33,19 @@ export interface TokenPlace {
 /**
  * FR-FOG-10 (ADR-0039 / ADR-0042): a token's server copies (`fogged`, `seenBy`) at a scene, cell
  * and size for its owner, derived in the writing command's transaction before its single write.
- * No `derive` hook → not fogged, `seenBy` null.
+ * No `derive` hook → not fogged, `seenBy` null. FR-MVAR-26: + `playersOff` from the scene's
+ * Tokens switch.
  */
 export function tokenCopies(tx: Tx, t: TokenPlace) {
   const n = footprint(t.size);
-  return deriveSceneObject(tx, {
+  const copies = deriveSceneObject(tx, {
     type: TOKEN_TYPE,
     sceneId: t.sceneId,
     cells: { col: t.col, row: t.row, w: n, h: n },
     ownerPlayerId: t.ownerPlayerId,
     invisible: t.invisible === true,
   });
+  return { ...copies, ...switchCopy(tx, TOKEN_TYPE, t.sceneId) };
 }
 
 /**

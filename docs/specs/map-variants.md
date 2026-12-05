@@ -77,6 +77,13 @@ phase: post-mvp
 | FR-MVAR-28 | **View as** shows the switches' effect (it runs the player visibility fns), Party included. | FR-FOG-43 |
 | FR-MVAR-29 | **Players see** (DM top bar, DM client only): a compact button showing "Players see: all" or the count "Players see: 2 / 4", opening four Switches (Fog, Tokens, Props, Structure) for the **viewed** scene. A switch that's off also tints the button (`accent.primary`). Palette commands "Players: show / hide ‹category›". The Scenes window row shows a small eye-off icon on any scene with a switch off. | |
 
+> **Build note (`build/player-switches`, 2026-12-05).** Where the build differs from or details the rows above, as built:
+> - **FR-MVAR-22 Invisible** (integrator ruling): Fog off doesn't reveal an unowned, unplaced **Invisible** token; it still needs a Sees-invisible polygon. Invisible is a token state, not fog.
+> - **FR-MVAR-22 copies:** the fog row's `playersOff` drives the server `vision` / `fog-explored` records (an `off` flag, stripped from every wire), so they delete live and return on re-derive.
+> - **FR-MVAR-28 View as** (P and Party), from the DM scene record: Tokens off dims every token; Fog off = every point clear, no fog shape; Props off dims every prop and Structure off every door (×0.5, as a token P can't see; Konva attr `dimmed`). With Fog off an unowned Invisible token stays dimmed (the Invisible ruling above).
+> - **FR-MVAR-29 placement** (integrator ruling): **no top-bar item** (the top bar has no room at 1280). The four Switches sit in a **"Players see"** section of the Map tool popover in the DM tool rail (below the variants), headed by the label ("Players see: all" / "Players see: 2 / 4"); while any switch is off the Map rail button carries a dot and its Tooltip adds "Players see: 2 / 4". Palette commands and the Scenes row icon as specified.
+> - **§13 E2E:** the Goblin starts in fog, so the walkthrough (from the Map tool's Players see section) turns Fog off first (Goblin shows for both players), then Tokens off (Mira and the Goblin vanish), Tokens on (back), Fog on (Goblin gone).
+
 ### 6.3 Agent (MCP) tools
 
 Per [agent-api](agent-api.md) (FR-AGENT-01–19 apply: lock discovery, one WS per call, errors, allow-list, annotations, `plan_check`). Amends agent-api §9.

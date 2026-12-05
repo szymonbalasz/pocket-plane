@@ -67,6 +67,8 @@ export const fogVisibilityHook: SceneVisibilityHook = {
     if (at === null || token.ownerPlayerId !== null) return seers;
     const st = loadSceneStatic(read, token.sceneId);
     if (!st) return [];
+    // FR-MVAR-22: Fog off, a cell's fog never narrows the audience (Invisible still does).
+    if (st.fogOff === true && token.invisible !== true) return seers;
     const n = footprint(token.size);
     const pts = samplePoints(st, cellCentres({ ...at, w: n, h: n }));
     return seers.filter((p) =>

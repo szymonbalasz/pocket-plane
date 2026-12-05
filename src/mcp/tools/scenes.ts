@@ -1,5 +1,6 @@
-// Scene tools (AGENT §9, map-variants §6.3, FR-MVAR-40–42, -44): list scenes, replace a scene's map
-// variants (`map.putVariants`), show one (`map.showVariant`). DM view from the snapshot's `scene`
+// Scene tools (AGENT §9, map-variants §6.3, FR-MVAR-40–44): list scenes, replace a scene's map
+// variants (`map.putVariants`), show one (`map.showVariant`), set its player switches
+// (`map.setPlayerSwitches`). DM view from the snapshot's `scene`
 // records (overviews are another record type: never listed). Images come from `asset_upload`.
 import {
   MAP_INTENTS,
@@ -7,6 +8,7 @@ import {
   PutVariantsInput,
   SCENE_TYPE,
   SceneRecord,
+  SetPlayerSwitchesInput,
 } from "@shared/scenes-map/schemas";
 import { z } from "zod";
 import type { WsSession } from "../client";
@@ -198,4 +200,34 @@ const sceneShowVariant = defineTool({
   },
 });
 
-registerTools(scenesList, sceneVariantsPut, sceneShowVariant);
+const SWITCH_NAMES = ["fog", "tokens", "props", "structure"] as const;
+
+const scenePlayerSwitches = defineTool({
+  name: "scene_player_switches",
+  description:
+    "Set a scene's player switches (FR-MVAR-43): any of `fog`, `tokens`, `props`, `structure` " +
+    "(at least one; true = players see that category, false = hidden from every player). Off " +
+    "never touches a token's or prop's own Hide; switching back on restores exactly what was " +
+    "there. Tokens off hides players' own tokens too; Structure off hides doors (walls still " +
+    "block); Fog off shows the whole map with no fog or darkness. Works on prep and live scenes. " +
+    "Returns the scene summary.",
+  input: SetPlayerSwitchesInput,
+  write: true,
+  run: ({ caller }, input) =>
+    caller.ws({ write: true }, async (s) => {
+      await s.intent(MAP_INTENTS.setPlayerSwitches, input);
+      const scene = scenes(s).find((x) => x.id === input.sceneId);
+      if (!scene) throw noScene(input.sceneId);
+      return { campaign: s.campaign, scene: sceneSummary(scene) };
+    }),
+  plan(ctx, input) {
+    const scene = planScene(ctx, input.sceneId)?.scene;
+    if (!scene) return "scene_player_switches: nothing (no such scene)";
+    const set = SWITCH_NAMES.flatMap((k) =>
+      input[k] === undefined ? [] : [`${k} ${input[k] ? "on" : "off"}`],
+    );
+    return `scene_player_switches: ${scene.name} → ${set.join(", ")}`;
+  },
+});
+
+registerTools(scenesList, sceneVariantsPut, sceneShowVariant, scenePlayerSwitches);

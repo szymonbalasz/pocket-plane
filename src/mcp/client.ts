@@ -41,6 +41,7 @@ export const ALLOWED_INTENTS = [
   // map-variants §6.3 (FR-MVAR-44)
   "map.putVariants",
   "map.showVariant",
+  "map.setPlayerSwitches",
 ] as const;
 export type AllowedIntent = (typeof ALLOWED_INTENTS)[number];
 

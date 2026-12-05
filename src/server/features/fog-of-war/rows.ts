@@ -12,7 +12,7 @@ import {
 } from "@shared/fog-of-war/schemas";
 import type { DarknessRow } from "@shared/fog-of-war/shapes";
 import { and, asc, eq } from "drizzle-orm";
-import { fogExplored, sceneFog, sceneFogEdit } from "../../db/schema";
+import { fogExplored, scene, sceneFog, sceneFogEdit } from "../../db/schema";
 import type { SceneRead } from "../scenes-map/visibility-hooks";
 import type { FogVision } from "./sight";
 
@@ -20,8 +20,14 @@ type FogRow = typeof sceneFog.$inferSelect;
 type EditRow = Pick<typeof sceneFogEdit.$inferSelect, "id" | "sceneId" | "kind" | "undoneAt">;
 type ExploredRow = typeof fogExplored.$inferSelect;
 
-/** The server's `fog` record: darkness shapes keep their server-only `seenBy`. */
-export type ServerFogRecord = Omit<FogRecord, "darkness"> & { darkness: DarknessRow[] };
+/**
+ * The server's `fog` record: darkness shapes keep their server-only `seenBy`; `playersOff`
+ * (FR-MVAR-22, only when true) = the scene's Fog switch copy, read by the visibility fn.
+ */
+export type ServerFogRecord = Omit<FogRecord, "darkness"> & {
+  darkness: DarknessRow[];
+  playersOff?: true;
+};
 
 /** A scene's undo / redo info (FR-FOG-07 / -56). */
 interface StackInfo {
@@ -41,6 +47,7 @@ export function toFogRecord(r: FogRow, stack: StackInfo = { undo: null }): Serve
     explored: r.explored,
     undo: stack.undo,
     ...(stack.redo ? { redo: stack.redo } : {}),
+    ...(r.playersOff ? { playersOff: true as const } : {}),
   };
 }
 
@@ -52,8 +59,8 @@ export function wireDarkness({
   return d as FogRecord["darkness"][number];
 }
 
-/** FOG §9 DM wire: the record without darkness `seenBy`. */
-export function dmFogRecord(r: ServerFogRecord): FogRecord {
+/** FOG §9 DM wire: the record without darkness `seenBy` (and never `playersOff`, FR-MVAR-26). */
+export function dmFogRecord({ playersOff: _off, ...r }: ServerFogRecord): FogRecord {
   return { ...r, darkness: r.darkness.map(wireDarkness) };
 }
 
@@ -124,23 +131,34 @@ export function toExploredRecord(r: ExploredRow): FogExploredRecord {
   };
 }
 
-/** Server rows carry `campaignId` for the scope gate; the wire record doesn't. */
-export type ServerExploredRecord = FogExploredRecord & { campaignId: string };
+/**
+ * Server rows carry `campaignId` for the scope gate; the wire record doesn't. `off` (FR-MVAR-22,
+ * only when true): the scene's Fog switch is off, so no player gets the row.
+ */
+export type ServerExploredRecord = FogExploredRecord & { campaignId: string; off?: true };
 
-const serverExplored = (r: ExploredRow): ServerExploredRecord => ({
+const serverExplored = (r: ExploredRow, off = false): ServerExploredRecord => ({
   ...toExploredRecord(r),
   campaignId: r.campaignId,
+  ...(off ? { off: true as const } : {}),
 });
+
+/** FR-MVAR-22: the scene's Fog switch is off (a missing scene reads as on). */
+export function fogOffOf(read: SceneRead, sceneId: string): boolean {
+  const r = read.select({ on: scene.playersFog }).from(scene).where(eq(scene.id, sceneId)).get();
+  return r?.on === false;
+}
 
 /** Every `fog-explored` row of a scene (scene delete lists them, FR-FOG-23). */
 export function sceneExploredRecords(read: SceneRead, sceneId: string): ServerExploredRecord[] {
+  const off = fogOffOf(read, sceneId);
   return read
     .select()
     .from(fogExplored)
     .where(eq(fogExplored.sceneId, sceneId))
     .orderBy(asc(fogExplored.playerId))
     .all()
-    .map(serverExplored);
+    .map((r) => serverExplored(r, off));
 }
 
 /** Every `fog-explored` row of a campaign (snapshot provider; the scene gate filters). */
@@ -148,13 +166,21 @@ export function campaignExploredRecords(
   read: SceneRead,
   campaignId: string,
 ): ServerExploredRecord[] {
+  const off = new Set(
+    read
+      .select({ id: scene.id })
+      .from(scene)
+      .where(and(eq(scene.campaignId, campaignId), eq(scene.playersFog, false)))
+      .all()
+      .map((s) => s.id),
+  );
   return read
     .select()
     .from(fogExplored)
     .where(eq(fogExplored.campaignId, campaignId))
     .orderBy(asc(fogExplored.sceneId), asc(fogExplored.playerId))
     .all()
-    .map(serverExplored);
+    .map((r) => serverExplored(r, off.has(r.sceneId)));
 }
 
 /** One player's `fog-explored` row on a scene, or null. */
@@ -168,7 +194,7 @@ export function readExploredRecord(
     .from(fogExplored)
     .where(and(eq(fogExplored.sceneId, sceneId), eq(fogExplored.playerId, playerId)))
     .get();
-  return r ? serverExplored(r) : null;
+  return r ? serverExplored(r, fogOffOf(read, sceneId)) : null;
 }
 
 /**
@@ -181,6 +207,8 @@ export type ServerVisionRecord = VisionRecord & {
   campaignId: string;
   shared: boolean;
   secret?: true;
+  /** FR-MVAR-22 (server only, only when true): the scene's Fog switch is off; no player gets it. */
+  off?: true;
 };
 
 /**
@@ -192,6 +220,7 @@ export function toVisionRecord(
   playerId: string,
   v: FogVision,
   shared: boolean,
+  off = false,
 ): ServerVisionRecord {
   return {
     id: scenePlayerId(scene.sceneId, playerId),
@@ -206,5 +235,6 @@ export function toVisionRecord(
     src: v.src,
     ...(v.reason ? { reason: v.reason } : {}),
     ...(v.secret ? { secret: true as const } : {}),
+    ...(off ? { off: true as const } : {}),
   };
 }

@@ -4719,7 +4719,7 @@ From [campaign-management](../specs/campaign-management.md) FR-CAMP-52–56. No 
 
 ## 209. Map variants (build/map-variants)
 
-From [map-variants](../specs/map-variants.md) FR-MVAR-01–10, -40–42, -44 ([ADR-0082](../architecture/adr/0082-player-switches.md)). Two intents; no new event, route or record type (both reuse `SceneUpdated`). Data side: [data model §162](../data-model/README.md#162-map-variants-and-player-switches-buildmap-variants). Player switches (`map.setPlayerSwitches`, FR-MVAR-11–20, -43): the player-switches build adds its rows.
+From [map-variants](../specs/map-variants.md) FR-MVAR-01–10, -40–42, -44 ([ADR-0082](../architecture/adr/0082-player-switches.md)). Two intents; no new event, route or record type (both reuse `SceneUpdated`). Data side: [data model §162](../data-model/README.md#162-map-variants-and-player-switches-buildmap-variants). Player switches (`map.setPlayerSwitches`, FR-MVAR-20–29, -43): [§210](#210-player-switches-buildplayer-switches).
 
 | Surface | Change |
 |---|---|
@@ -4733,3 +4733,19 @@ From [map-variants](../specs/map-variants.md) FR-MVAR-01–10, -40–42, -44 ([A
 | Fixtures | unit `harbour` (maps `maps/harbour-day.svg`, `harbour-night.svg`, `harbour-roofs.svg`; variants Day / Night / Roofs off, Day shown); bundle `map-variants` |
 | Client registries | no top-bar item (FR-MVAR-10 as built, integrator ruling); palette commands `mvar.show.0`–`mvar.show.7` ("Show map: ‹name›", DM); Map tool sections `MAP_TOOL_SECTIONS` (`src/client/dm/features/map-variants/map-tool-sections.ts`, append-only: `{id, order, Section({scene, live}), railMark?(scene) → label \| null}`; sections render below the variants, a non-null `railMark` puts the Layers-style dot on `mvar-tool` and joins its Tooltip); bridge store `useViewedSceneBridge` (`src/client/common/features/map-variants/logic.ts`, the DM's viewed scene, overviews excluded) |
 | Test IDs | `mvar-tool` (`data-marked`), `mvar-empty`, `mvar-change-map`, `mvar-list`, `mvar-item` (`data-record-id`, `data-shown`), `mvar-name`, `mvar-show` (`data-state`), `mvar-remove`, `mvar-add`, `mvar-section` (`data-record-id` = section id) |
+
+## 210. Player switches (build/player-switches)
+
+From [map-variants](../specs/map-variants.md) FR-MVAR-20–29, -43, -44 ([ADR-0082](../architecture/adr/0082-player-switches.md): server-written copies). One intent, one event; no new route or record type. Columns: [data model §162](../data-model/README.md#162-map-variants-and-player-switches-buildmap-variants).
+
+| Surface | Change |
+|---|---|
+| `map.setPlayerSwitches {sceneId, fog?, tokens?, props?, structure?}` | **DM.** ≥ 1 switch, else `invalid` (schema); unknown scene → `not_found`. Prep, active and locked scenes. Same values → ack, no event. Writes the scene's switches, then `rederiveScene` (with the old Fog value) rewrites every copy in the same transaction → `PlayerSwitchesSet` |
+| `PlayerSwitchesSet {sceneId}` | **New event**, logged, not undoable. Changes: the DM scene record (upsert, DM only) + the re-derive's rows. A copy-only change moves neither `updatedAt` nor `rev` and runs no token-changed hooks: the DM gets only the scene upsert; players get deletes / upserts |
+| Copies (server only) | `playersOff` on token, token mirror, prop and fog row; `doorsOff` on the structure row; `off` on the server `vision` / `fog-explored` records (from the fog row). Set from the scene by every write that creates or moves one (`tokenCopies`, `mirrorSight`, `propCopies`, a new structure row). Stripped by the DM mappers (`dmTokenRecord`, `dmMirrorRecord`, `withoutSeenBy`, `dmStructureRecord`, `dmFogRecord`) and the player redacts: **never on a wire**, DM included |
+| Visibility | Scene visibility hook `map-variants.player-switches` (appended to `visibility-hooks.ts`): `hides` = `playersOff` true, for every player, ahead of fog's owner / placer exemptions (own and party tokens hide too). So `map.moveToken` / `checkMove` → `not_found`; a switched-off token's drag frames and `fog.sight` reach no player. Structure off: the player structure row is `{id, doors: []}`; walls keep blocking moves and sight. Fog off: `fog` row hidden, `vision` / `fog-explored` rows hidden (deleted live); every subject `seenBy` = all players, `fogged` false (an unowned Invisible token still needs Sees invisible, integrator ruling on FR-MVAR-22); explored memory doesn't grow; back on → re-derive, memory grows from current sight |
+| `map.duplicateScene` | Copies the switches; the copy's re-derive writes its copies |
+| View as (DM client) | Reads the switches from the DM scene record (`viewAsSwitches`): Tokens off dims every token; Fog off = every point clear, no fog-view-as shape; Props off dims every prop (`scn-prop`), Structure off every door (`scn-door`): ×0.5 and Konva attr `dimmed`, P and Party (`viewAsDimmed`) |
+| MCP | `scene_player_switches` (= `SetPlayerSwitchesInput` → `map.setPlayerSwitches`, returns the scene summary); intent on `ALLOWED_INTENTS`; `plan_check` checks the scene exists |
+| Client registries | No top-bar item. Map tool section `players-see` (`MAP_TOOL_SECTIONS`, order 10: `PlayersSeeSection`, `src/client/common/features/map-variants/PlayersSeeSection.tsx`); its `railMark` = "Players see: n / 4" while a switch is off (dot on `mvar-tool`, joins its Tooltip). Palette commands `mvar.players.fog` / `.tokens` / `.props` / `.structure` ("Players: show / hide ‹category›", DM, viewed scene) |
+| Test IDs | `mvar-section` `data-record-id="players-see"` (the Map tool's wrapper), `mvar-switches` (inside it, a `fieldset` whose legend is the label; `data-label`, `data-off`), `mvar-switch` (`data-value` fog / tokens / props / structure, `data-state` checked / unchecked), `mvar-scene-off-icon` (Scenes window row) |

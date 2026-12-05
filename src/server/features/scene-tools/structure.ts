@@ -35,6 +35,7 @@ import type { SceneRecord } from "@shared/scenes-map/schemas";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { conflict, invalid, notFound } from "../../commands/errors";
 import { sceneStructure } from "../../db/schema";
+import { doorsOffOf } from "../map-variants/switches";
 import { campaignOf, getScene } from "../scenes-map/rows";
 import { rederiveDependants } from "../scenes-map/visibility-hooks";
 import { doorCopies } from "./copies";
@@ -143,7 +144,13 @@ function commit(env: CommandEnv, st: Structure, op: Op, ns: number[]): void {
   };
   env.tx
     .insert(sceneStructure)
-    .values({ sceneId: scene.id, campaignId: scene.campaignId, ...values })
+    .values({
+      sceneId: scene.id,
+      campaignId: scene.campaignId,
+      // FR-MVAR-25: a new row takes the scene's Structure switch (an existing row keeps its copy).
+      doorsOff: doorsOffOf(env.tx, scene.id),
+      ...values,
+    })
     .onConflictDoUpdate({ target: sceneStructure.sceneId, set: values })
     .run();
   const change = {

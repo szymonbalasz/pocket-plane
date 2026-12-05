@@ -23,9 +23,11 @@ export const structureVisibility = (): Visibility => "redacted";
 /**
  * FR-SCN-14 / -36 (per player, ADR-0042): no walls; each door as `[n, x1, y1, x2, y2, open]` with
  * locked sent as closed; a door reaches the viewer iff they are in its `doorSeen` entry (null =
- * pre-v2: none). Never `doorSeen` or `f`. Pure.
+ * pre-v2: none). Never `doorSeen` or `f`. Pure. FR-MVAR-25: `doorsOff` → no doors.
  */
 export function redactStructure(r: SceneStructureRecord, v: Viewer): PlayerSceneStructureRecord {
+  // FR-MVAR-25: the scene's Structure switch off drops every door (walls never reach players).
+  if (r.doorsOff === true) return { id: r.id, doors: [] };
   return {
     id: r.id,
     doors: r.doors
@@ -40,7 +42,13 @@ export function propVisibility(r: ScenePropRecord, v: Viewer): Visibility {
 }
 
 export function redactProp(r: ScenePropRecord): PlayerScenePropRecord {
-  const { campaignId: _campaignId, locked: _locked, seenBy: _seenBy, ...rest } = r;
+  const {
+    campaignId: _campaignId,
+    locked: _locked,
+    seenBy: _seenBy,
+    playersOff: _playersOff,
+    ...rest
+  } = r;
   return rest;
 }
 

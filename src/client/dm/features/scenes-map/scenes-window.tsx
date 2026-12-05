@@ -46,6 +46,7 @@ import { Input, Label, Skeleton } from "@ui/components/ui/primitives";
 import { Tip } from "@ui/components/ui/tip";
 import { AssetImg } from "@ui/features/assets-pipeline/AssetImg";
 import { AssetPicker } from "@ui/features/assets-pipeline/AssetPicker";
+import { anyOff, playersSeeLabel } from "@ui/features/map-variants/player-switches";
 import { defineWindow } from "@ui/features/play-shell/registry";
 import { toastReject, useLive, useMapIntent } from "@ui/features/scenes-map/intents";
 import { cn } from "@ui/lib/utils";
@@ -53,6 +54,7 @@ import { useRecords, useSync } from "@ui/sync/store";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
+  EyeOffIcon,
   FolderIcon,
   FolderPlusIcon,
   GlobeIcon,
@@ -157,6 +159,21 @@ function SceneRow({
       rowRef={rowButton}
       onView={() => view(scene.id)}
       mark={<MapIcon className="size-4 shrink-0 text-muted-foreground" />}
+      flag={
+        anyOff(scene) ? (
+          // FR-MVAR-29: some player switch is off on this scene.
+          <Tip content={playersSeeLabel(scene)}>
+            <span className="inline-flex shrink-0">
+              <EyeOffIcon
+                data-testid="mvar-scene-off-icon"
+                role="img"
+                aria-label={playersSeeLabel(scene)}
+                className="size-3.5 text-muted-foreground"
+              />
+            </span>
+          </Tip>
+        ) : undefined
+      }
       actions={entryActions(api, {
         prefix: "map",
         kind: "scene",

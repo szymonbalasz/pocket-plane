@@ -4,6 +4,9 @@
 // on P's loaded `vision` polygons (the server's result) with the same shared fns as the server.
 // The `vision` record carries no per-polygon see-through flag; only a see-through source's polygon
 // reaches inside darkness (FR-FOG-33), so every polygon is treated as one that may.
+// FR-MVAR-28: View as follows the scene's player switches (the DM scene record): Tokens off dims
+// every token; Fog off = every point clear for P (no darkness, no blindness; Invisible still needs
+// a Sees-invisible polygon, and with Fog off the server loads P no `vision`, so such a token dims).
 import { maskOf } from "@shared/fog-of-war/mask";
 import {
   FOG_EXPLORED_TYPE,
@@ -27,8 +30,9 @@ import {
 import type { ViewAsPair } from "@shared/protocol/scene-window";
 import type { RecordStore } from "@shared/protocol/store";
 import { footprint } from "@shared/scenes-map/geometry";
-import type { TokenView } from "@shared/scenes-map/schemas";
+import { SCENE_TYPE, type TokenView } from "@shared/scenes-map/schemas";
 import { create } from "zustand";
+import { useSync } from "../../sync/store";
 
 interface ViewAsState {
   /** The View as Select: a player id, or null = "DM" (off). */
@@ -118,10 +122,64 @@ const CLEAR: StaticLayer = {
   darkness: [],
 };
 
+/** FR-MVAR-28: the scene's player switches View as applies (DM scene record; absent = on). */
+export interface ViewAsSwitches {
+  fog: boolean;
+  tokens: boolean;
+  props: boolean;
+  structure: boolean;
+}
+
+export const SWITCHES_ON: ViewAsSwitches = {
+  fog: true,
+  tokens: true,
+  props: true,
+  structure: true,
+};
+
+type SwitchFields = {
+  playersFog?: boolean;
+  playersTokens?: boolean;
+  playersProps?: boolean;
+  playersStructure?: boolean;
+};
+
+export function viewAsSwitches(records: Records, sceneId: string): ViewAsSwitches {
+  const s = records[SCENE_TYPE]?.[sceneId] as SwitchFields | undefined;
+  return {
+    fog: s?.playersFog !== false,
+    tokens: s?.playersTokens !== false,
+    props: s?.playersProps !== false,
+    structure: s?.playersStructure !== false,
+  };
+}
+
+/**
+ * FR-MVAR-28: what View as (P or Party) dims beyond tokens while it is loaded on `sceneId`:
+ * every prop with Props off, every door with Structure off (players get none of them). Dimmed
+ * like a token P can't see. View as off, another scene, or the switch on → nothing.
+ */
+export function viewAsDimmed(
+  records: Records,
+  sceneId: string,
+  loaded: ViewAsPair | null,
+): { props: boolean; doors: boolean } {
+  if (!loaded || loaded.sceneId !== sceneId) return { props: false, doors: false };
+  const sw = viewAsSwitches(records, sceneId);
+  return { props: !sw.props, doors: !sw.structure };
+}
+
+/** `viewAsDimmed` for a canvas layer (DM; always false on the player client). */
+export function useViewAsDimmed(sceneId: string, kind: "props" | "doors"): boolean {
+  const loaded = useViewAs((s) => s.loaded);
+  return useSync((s) => viewAsDimmed(s.store.records, sceneId, loaded)[kind]);
+}
+
 /**
  * FR-FOG-34 / -46 for View as: does player P (blind or not, polygons `v`) see token `t`? Hidden →
  * no; P's own → yes; another player's → unless P is blind (party rule); unowned → a footprint
- * cell centre visible (invisible: inside a Sees-invisible polygon only).
+ * cell centre visible (invisible: inside a Sees-invisible polygon only). FR-MVAR-28: Tokens off →
+ * no token; Fog off → every point clear, nobody blind.
  */
 export function viewAsSees(
   t: Pick<TokenView, "col" | "row" | "size" | "hidden" | "ownerPlayerId"> & {
@@ -130,16 +188,19 @@ export function viewAsSees(
   playerId: string,
   v: PlayerVision,
   fog: FogRecord | null,
+  switches: ViewAsSwitches = SWITCHES_ON,
 ): boolean {
+  if (!switches.tokens) return false;
   if (t.hidden) return false;
   if (t.ownerPlayerId === playerId) return true;
-  if (t.ownerPlayerId != null) return !v.blind;
-  const layer = fog ? staticLayerOf(fog) : CLEAR;
+  const sight = switches.fog ? v : { ...v, blind: false };
+  if (t.ownerPlayerId != null) return !sight.blind;
+  const layer = fog && switches.fog ? staticLayerOf(fog) : CLEAR;
   const n = footprint(t.size);
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < n; j++) {
       const pt = samplePoint(layer, t.col + i + 0.5, t.row + j + 0.5);
-      if (t.invisible === true ? invisibleSeen(v, pt) : pointVisible(v, pt)) return true;
+      if (t.invisible === true ? invisibleSeen(sight, pt) : pointVisible(sight, pt)) return true;
     }
   }
   return false;

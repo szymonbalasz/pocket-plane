@@ -485,8 +485,9 @@ export function FogLayer() {
               }}
             />
           )}
-          {client === "dm" && pair && (
-            // FR-FOG-20: View as P, P's render (FR-FOG-21) at 70 % over the DM view.
+          {client === "dm" && pair && scene.playersFog !== false && (
+            // FR-FOG-20: View as P, P's render (FR-FOG-21) at 70 % over the DM view; FR-MVAR-28:
+            // none while the scene's Fog switch is off (players get no fog).
             <Shape
               name="fog-view-as"
               player={pair.playerId}

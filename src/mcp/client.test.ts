@@ -241,6 +241,7 @@ describe("FR-AGENT-14 allow-list", () => {
       "char.edit",
       "char.putRow",
       "map.putVariants",
+      "map.setPlayerSwitches",
       "map.showVariant",
       "mod.putPreset",
       "mod.putTrigger",

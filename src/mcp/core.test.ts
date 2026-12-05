@@ -352,6 +352,7 @@ describe("FR-AGENT-01 list-tools", () => {
       "homebrew_create",
       "homebrew_edit",
       "homebrew_share",
+      "scene_player_switches",
       "scene_show_variant",
       "scene_variants_put",
     ];
@@ -380,6 +381,7 @@ describe("FR-AGENT-01 list-tools", () => {
       "homebrew_share",
       "plan_check",
       "players_list",
+      "scene_player_switches",
       "scene_show_variant",
       "scene_variants_put",
       "scenes_list",

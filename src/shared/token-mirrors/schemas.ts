@@ -52,6 +52,8 @@ export const TokenMirrorRecord = z.object({
   fogged: z.boolean(),
   /** Server only (never on a wire). */
   seenBy: z.array(z.string()).nullable().optional(),
+  /** FR-MVAR-23 (ADR-0082): the scene's Tokens switch is off. Server only, only when true. */
+  playersOff: z.literal(true).optional(),
 });
 export type TokenMirrorRecord = z.infer<typeof TokenMirrorRecord>;
 

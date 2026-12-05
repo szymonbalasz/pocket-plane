@@ -24,6 +24,7 @@ import type { RecordChange } from "../../events/types";
 import type { Viewer } from "../../ws/records";
 import { petPresenceVisibilityHook } from "../entities/pet-presence";
 import { fogVisibilityHook } from "../fog-of-war/hooks";
+import { playerSwitchesVisibilityHook } from "../map-variants/switches";
 
 /** Read-only DB access: a command's `tx` or a signal audience's `read.db`. */
 export type SceneRead = Pick<Db, "select">;
@@ -73,6 +74,7 @@ export interface SceneVisibilityHook {
 export const sceneVisibilityHooks: readonly SceneVisibilityHook[] = [
   fogVisibilityHook, // fog-of-war (FR-FOG-10 derive, -11 / -12 hides, -15 dragAudience, -35 rederive)
   petPresenceVisibilityHook, // entities: a pet token's write re-derives `petPresent` (FR-ENT-37)
+  playerSwitchesVisibilityHook, // map-variants: a switched-off record hides from every player (FR-MVAR-26)
 ];
 
 /** Live hook list, seeded from the registry; tests may add hooks via `register`. */

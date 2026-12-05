@@ -112,7 +112,8 @@ describe("FR-MVAR-09 Map tool", () => {
   });
 
   test("FR-MVAR-09 sections registry: below the variants in order, given the scene and live; rail marks from railMark", () => {
-    expect(MAP_TOOL_SECTIONS).toEqual([]);
+    // Registered: player switches (FR-MVAR-29 as built).
+    expect(MAP_TOOL_SECTIONS.map((x) => x.id)).toEqual(["players-see"]);
     const sections: MapToolSection[] = [
       {
         id: "second",

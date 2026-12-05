@@ -1,13 +1,23 @@
 // Map variants and player switches (MVAR §8, data model §162): drizzle push adds the scene columns
 // and the server-only copies to an old DB without data loss; defaults keep today's behaviour;
-// the copies ride no record (so no wire, DM included).
+// the copies ride the server records only, so no wire carries them (DM included).
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { SceneRecord, TokenRecord } from "@shared/scenes-map/schemas";
-import { toFogRecord } from "../features/fog-of-war/rows";
-import { toPropRecord, toStructureRecord } from "../features/scene-tools/rows";
-import { toTokenRecord } from "../features/scenes-map/rows";
+import { redactFog } from "../features/fog-of-war/records";
+import { dmFogRecord, toFogRecord } from "../features/fog-of-war/rows";
+import {
+  dmStructureRecord,
+  toPropRecord,
+  toStructureRecord,
+  withoutSeenBy,
+} from "../features/scene-tools/rows";
+import { redactProp, redactStructure } from "../features/scene-tools/visibility";
+import { dmTokenRecord, toTokenRecord } from "../features/scenes-map/rows";
+import { redactToken } from "../features/scenes-map/visibility";
 import { toMirrorRecord } from "../features/token-mirrors/rows";
+import { dmMirrorRecord, redactMirror } from "../features/token-mirrors/visibility";
+import type { Viewer } from "../ws/records";
 import { createSchema, pushSchema } from "./push";
 import { prop, scene, sceneFog, sceneStructure, token, tokenMirror } from "./schema";
 import { openTestDb } from "./testing";
@@ -134,7 +144,7 @@ describe("map variants and player switches schema (MVAR §8)", () => {
     });
   });
 
-  test("FR-MVAR-26 the server-only copies are on no record (no wire, DM included)", () => {
+  test("FR-MVAR-26 the server-only copies ride the server records only (when on): the DM wire and the player wire never carry them", () => {
     const d = openTestDb();
     seedRows(d.$client);
     d.update(token).set({ playersOff: true }).run();
@@ -144,17 +154,40 @@ describe("map variants and player switches schema (MVAR §8)", () => {
     d.update(sceneFog).set({ playersOff: true }).run();
     const tok = toTokenRecord(d.select().from(token).get() as typeof token.$inferSelect);
     expect(TokenRecord.safeParse(tok).success).toBe(true);
-    const records: object[] = [
-      tok,
-      toMirrorRecord(d.select().from(tokenMirror).get() as typeof tokenMirror.$inferSelect),
-      toPropRecord(d.select().from(prop).get() as typeof prop.$inferSelect),
-      toFogRecord(d.select().from(sceneFog).get() as typeof sceneFog.$inferSelect),
+    const mir = toMirrorRecord(
+      d.select().from(tokenMirror).get() as typeof tokenMirror.$inferSelect,
+    );
+    const pr = toPropRecord(d.select().from(prop).get() as typeof prop.$inferSelect);
+    const st = toStructureRecord(
+      d.select().from(sceneStructure).get() as typeof sceneStructure.$inferSelect,
+    );
+    // Server records: the visibility fns read the copy (ADR-0021, as `seenBy`).
+    for (const r of [tok, mir, pr]) expect(r).toHaveProperty("playersOff", true);
+    expect(st).toHaveProperty("doorsOff", true);
+    const v: Viewer = { connId: "c", campaignId: "c1", role: "player", playerId: "p1" };
+    const wires: object[] = [
+      dmTokenRecord(tok),
+      redactToken(tok, v),
+      dmMirrorRecord(mir),
+      redactMirror(mir),
+      withoutSeenBy(pr),
+      redactProp(pr),
+      dmStructureRecord(st),
+      redactStructure(st, v),
     ];
-    for (const r of records) expect(r).not.toHaveProperty("playersOff");
+    for (const w of wires) {
+      expect(w).not.toHaveProperty("playersOff");
+      expect(w).not.toHaveProperty("doorsOff");
+    }
+    // FR-MVAR-22: the fog row's copy: on the server record, on no wire.
+    const fog = toFogRecord(d.select().from(sceneFog).get() as typeof sceneFog.$inferSelect);
+    expect(fog).toHaveProperty("playersOff", true);
+    expect(dmFogRecord(fog)).not.toHaveProperty("playersOff");
+    expect(redactFog(fog, v)).not.toHaveProperty("playersOff");
+    // Off copies are absent from the server record too (only when true).
+    d.update(token).set({ playersOff: false }).run();
     expect(
-      toStructureRecord(
-        d.select().from(sceneStructure).get() as typeof sceneStructure.$inferSelect,
-      ),
-    ).not.toHaveProperty("doorsOff");
+      toTokenRecord(d.select().from(token).get() as typeof token.$inferSelect),
+    ).not.toHaveProperty("playersOff");
   });
 });
