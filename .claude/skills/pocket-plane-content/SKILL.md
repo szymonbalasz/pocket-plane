@@ -58,6 +58,7 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 | An image (item art, portrait, token) | `asset_upload` | `{path \| svg, name?, context?}` → `assetId` (§4.1) |
 | A scene's map variants (Day, Night, Roofs off) | `scene_variants_put` | `{sceneId, variants: [{id?, name, assetId}]}`: the whole list (§4.2) |
 | Switch the shown map variant | `scene_show_variant` | `{sceneId, variantId \| name}` |
+| Hide a category from players on a scene (fog, tokens, props, structure) | `scene_player_switches` | `{sceneId, fog?, tokens?, props?, structure?}` (≥ 1; false = hidden) |
 
 **Stat block → rows** (`rows: [{list, row}]`):
 
@@ -116,6 +117,7 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 - `scene_variants_put` replaces the **whole** list: send every variant to keep with its `id`, new ones without. Up to 8, names unique. Removing the shown variant is refused: `scene_show_variant` another first.
 - Images: `asset_upload {path, context: "map"}`. Variants of one scene should be the same size (the grid is calibrated once); a different size is allowed, but tell the DM the grid won't line up.
 - Players only ever see the shown map; switching is `scene_show_variant` (works on a locked scene).
+- `scene_player_switches` hides a whole category from every player (e.g. `tokens: false` while the DM sets up a reveal); `true` brings back exactly what was there. Tokens off hides the players' own tokens too; Structure off hides doors only (walls still block); Fog off shows the whole map. A token's own Hide is never touched.
 
 ## 5. The plan flow
 
