@@ -1,6 +1,7 @@
 // MVAR §13 client unit rows: View as follows the scene's player switches (FR-MVAR-28), from the DM
 // scene record: Tokens off dims every token (own, party, unowned); Fog off = every point clear and
-// nobody blind (an unowned Invisible token still needs a Sees-invisible polygon). View as Party too.
+// nobody blind (an unowned Invisible token still needs a Sees-invisible polygon); Props off dims
+// every prop, Structure off every door, while View as is loaded on the scene. View as Party too.
 import { afterEach, describe, expect, test } from "bun:test";
 import type { FogRecord, VisionRecord } from "@shared/fog-of-war/schemas";
 import { VIEW_AS_PARTY } from "@shared/protocol/scene-window";
@@ -8,7 +9,14 @@ import { emptyStore, type RecordStore } from "@shared/protocol/store";
 import type { TokenView } from "@shared/scenes-map/schemas";
 import { decorateToken } from "../scenes-map/decorations";
 import { tokenOverlays } from "../scenes-map/token-overlays";
-import { useViewAs, viewAsSees, viewAsSwitches, visionOf } from "./view-as";
+import {
+  SWITCHES_ON,
+  useViewAs,
+  viewAsDimmed,
+  viewAsSees,
+  viewAsSwitches,
+  visionOf,
+} from "./view-as";
 
 const dm = { client: "dm", selected: false, targeting: false } as const;
 const rect = (c0: number, r0: number, c1: number, r1: number) => [c0, r0, c1, r0, c1, r1, c0, r1];
@@ -44,7 +52,12 @@ const vision: VisionRecord = {
   src: ["t1"],
 };
 const storeWith = (
-  sw: { playersFog?: boolean; playersTokens?: boolean },
+  sw: {
+    playersFog?: boolean;
+    playersTokens?: boolean;
+    playersProps?: boolean;
+    playersStructure?: boolean;
+  },
   v = true,
 ): RecordStore => ({
   ...emptyStore(),
@@ -63,10 +76,10 @@ describe("FR-MVAR-28 View as follows the player switches (DM)", () => {
 
   test("FR-MVAR-28 the switches come from the DM scene record; absent = on", () => {
     expect(viewAsSwitches(storeWith({ playersTokens: false }).records, "s")).toEqual({
-      fog: true,
+      ...SWITCHES_ON,
       tokens: false,
     });
-    expect(viewAsSwitches(emptyStore().records, "s")).toEqual({ fog: true, tokens: true });
+    expect(viewAsSwitches(emptyStore().records, "s")).toEqual(SWITCHES_ON);
   });
 
   test("FR-MVAR-28 Tokens off: every token dims for P, their own and the party's included; on: as before", () => {
@@ -90,7 +103,7 @@ describe("FR-MVAR-28 View as follows the player switches (DM)", () => {
     const blind = visionOf({ ...vision, blind: true, see: [] });
     expect(viewAsSees(token({ ownerPlayerId: "p2" }), "p1", blind, fog)).toBe(false);
     expect(
-      viewAsSees(token({ ownerPlayerId: "p2" }), "p1", blind, fog, { fog: false, tokens: true }),
+      viewAsSees(token({ ownerPlayerId: "p2" }), "p1", blind, fog, { ...SWITCHES_ON, fog: false }),
     ).toBe(true);
   });
 
@@ -98,5 +111,26 @@ describe("FR-MVAR-28 View as follows the player switches (DM)", () => {
     viewAs(VIEW_AS_PARTY);
     expect(dimOf(token({ ownerPlayerId: "p1" }), storeWith({ playersTokens: false }))).toBe(true);
     expect(dimOf(token({ col: 9, row: 5 }), storeWith({ playersFog: false }))).toBe(false);
+  });
+
+  test("FR-MVAR-28 Props off dims every prop, Structure off every door, while View as (P or Party) is on that scene", () => {
+    const records = storeWith({ playersProps: false, playersStructure: false }).records;
+    const p1 = { sceneId: "s", playerId: "p1" };
+    expect(viewAsDimmed(records, "s", p1)).toEqual({ props: true, doors: true });
+    expect(viewAsDimmed(records, "s", { sceneId: "s", playerId: VIEW_AS_PARTY })).toEqual({
+      props: true,
+      doors: true,
+    });
+    // View as off, or loaded on another scene: nothing dims.
+    expect(viewAsDimmed(records, "s", null)).toEqual({ props: false, doors: false });
+    expect(viewAsDimmed(records, "s", { sceneId: "t", playerId: "p1" })).toEqual({
+      props: false,
+      doors: false,
+    });
+    expect(viewAsDimmed(storeWith({ playersProps: false }).records, "s", p1)).toEqual({
+      props: true,
+      doors: false,
+    });
+    expect(viewAsDimmed(storeWith({}).records, "s", p1)).toEqual({ props: false, doors: false });
   });
 });

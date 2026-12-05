@@ -32,6 +32,7 @@ import type { RecordStore } from "@shared/protocol/store";
 import { footprint } from "@shared/scenes-map/geometry";
 import { SCENE_TYPE, type TokenView } from "@shared/scenes-map/schemas";
 import { create } from "zustand";
+import { useSync } from "../../sync/store";
 
 interface ViewAsState {
   /** The View as Select: a player id, or null = "DM" (off). */
@@ -125,15 +126,53 @@ const CLEAR: StaticLayer = {
 export interface ViewAsSwitches {
   fog: boolean;
   tokens: boolean;
+  props: boolean;
+  structure: boolean;
 }
 
-export const SWITCHES_ON: ViewAsSwitches = { fog: true, tokens: true };
+export const SWITCHES_ON: ViewAsSwitches = {
+  fog: true,
+  tokens: true,
+  props: true,
+  structure: true,
+};
+
+type SwitchFields = {
+  playersFog?: boolean;
+  playersTokens?: boolean;
+  playersProps?: boolean;
+  playersStructure?: boolean;
+};
 
 export function viewAsSwitches(records: Records, sceneId: string): ViewAsSwitches {
-  const s = records[SCENE_TYPE]?.[sceneId] as
-    | { playersFog?: boolean; playersTokens?: boolean }
-    | undefined;
-  return { fog: s?.playersFog !== false, tokens: s?.playersTokens !== false };
+  const s = records[SCENE_TYPE]?.[sceneId] as SwitchFields | undefined;
+  return {
+    fog: s?.playersFog !== false,
+    tokens: s?.playersTokens !== false,
+    props: s?.playersProps !== false,
+    structure: s?.playersStructure !== false,
+  };
+}
+
+/**
+ * FR-MVAR-28: what View as (P or Party) dims beyond tokens while it is loaded on `sceneId`:
+ * every prop with Props off, every door with Structure off (players get none of them). Dimmed
+ * like a token P can't see. View as off, another scene, or the switch on → nothing.
+ */
+export function viewAsDimmed(
+  records: Records,
+  sceneId: string,
+  loaded: ViewAsPair | null,
+): { props: boolean; doors: boolean } {
+  if (!loaded || loaded.sceneId !== sceneId) return { props: false, doors: false };
+  const sw = viewAsSwitches(records, sceneId);
+  return { props: !sw.props, doors: !sw.structure };
+}
+
+/** `viewAsDimmed` for a canvas layer (DM; always false on the player client). */
+export function useViewAsDimmed(sceneId: string, kind: "props" | "doors"): boolean {
+  const loaded = useViewAs((s) => s.loaded);
+  return useSync((s) => viewAsDimmed(s.store.records, sceneId, loaded)[kind]);
 }
 
 /**

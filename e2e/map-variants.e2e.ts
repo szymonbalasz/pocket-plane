@@ -5,7 +5,8 @@
 // Player switches (FR-MVAR-22, -23, -29 as built): from the Map tool's Players see section, Fog off
 // → the fogged Goblin shows for both players; Tokens off → Mira's and the Goblin's nodes vanish for
 // both and the Map rail button is marked; the palette's "Players: show tokens" → back; Fog back on
-// → Goblin gone.
+// → Goblin gone. Props + Structure off: the barrel and the door leave player-1; View as Player 1
+// dims both on the DM canvas (FR-MVAR-28), View as DM doesn't.
 import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { konvaNodes } from "./support/konva";
@@ -28,6 +29,19 @@ async function expectNames(page: Page, names: string[]) {
   await expect(inputs).toHaveCount(names.length);
   for (const [i, n] of names.entries()) await expect(inputs.nth(i)).toHaveValue(n);
 }
+
+/** A Konva node attr of the first node named `name` on the map canvas, or null. */
+const attrOf = (page: Page, name: string, attr: string) =>
+  page.evaluate(
+    ([name, attr]) => {
+      type KNode = { getAttr(a: string): unknown };
+      type KStage = { find(s: string): KNode[] };
+      const K = (window as unknown as { Konva?: { stages: KStage[] } }).Konva;
+      const n = K?.stages.flatMap((st) => st.find(`.${name}`))[0];
+      return (n?.getAttr(attr) as unknown) ?? null;
+    },
+    [name, attr] as const,
+  );
 
 const showsAsset = (page: Page, assetId: string) =>
   expect
@@ -166,4 +180,48 @@ test("FR-MVAR-22 FR-MVAR-23 FR-MVAR-29 Players see: Fog off shows the Goblin, To
   await expectTokens(1, 0);
   await dm.keyboard.press("Escape");
   await expect(tool).toHaveAttribute("data-marked", "false");
+});
+
+test("FR-MVAR-24 FR-MVAR-25 FR-MVAR-28 Props and Structure off: barrel and door leave player-1; View as Player 1 dims both for the DM", async ({
+  browser,
+}) => {
+  const { secret, link, recordId } = e2eEnv();
+  const player1 = recordId("player-1", "player");
+
+  const dm = await rolePage(browser);
+  await dm.setViewportSize({ width: 1440, height: 900 });
+  await loginDm(dm, secret);
+  await live(dm);
+  const p1 = await rolePage(browser);
+  await p1.setViewportSize({ width: 1280, height: 800 });
+  await p1.goto(link("Player 1"));
+  await live(p1);
+  const count = (page: Page, name: string) => async () => (await konvaNodes(page, name)).length;
+  await expect.poll(count(p1, "scn-prop"), { timeout: 15_000 }).toBe(1);
+  await expect.poll(count(p1, "scn-door"), { timeout: 15_000 }).toBe(1);
+
+  await dm.getByTestId("mvar-tool").click();
+  for (const k of ["props", "structure"]) {
+    const sw = dm.locator(`[data-testid="mvar-switch"][data-value="${k}"]`);
+    await sw.click();
+    await expect(sw).toHaveAttribute("data-state", "unchecked");
+  }
+  await dm.keyboard.press("Escape");
+  await expect.poll(count(p1, "scn-prop"), { timeout: 15_000 }).toBe(0);
+  await expect.poll(count(p1, "scn-door"), { timeout: 15_000 }).toBe(0);
+  // The DM keeps both, undimmed until View as.
+  await expect.poll(count(dm, "scn-prop")).toBe(1);
+  expect(await attrOf(dm, "scn-prop", "dimmed")).toBeNull();
+  expect(await attrOf(dm, "scn-door", "dimmed")).toBeNull();
+
+  await dm.getByTestId("fog-view-as-top").click();
+  await dm.locator(`[data-testid="fog-view-as-option"][data-value="${player1}"]`).click();
+  await expect(dm.getByTestId("fog-view-as-top")).toHaveAttribute("data-value", player1);
+  await expect.poll(() => attrOf(dm, "scn-prop", "dimmed")).toBe(true);
+  await expect.poll(() => attrOf(dm, "scn-door", "dimmed")).toBe(true);
+
+  await dm.getByTestId("fog-view-as-top").click();
+  await dm.locator('[data-testid="fog-view-as-option"][data-value="dm"]').click();
+  await expect.poll(() => attrOf(dm, "scn-prop", "dimmed")).toBeNull();
+  await expect.poll(() => attrOf(dm, "scn-door", "dimmed")).toBeNull();
 });

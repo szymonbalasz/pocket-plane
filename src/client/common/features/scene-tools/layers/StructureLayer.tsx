@@ -23,6 +23,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Circle, Group, Label, Line, Rect, Shape, Tag, Text } from "react-konva";
 import { useStore } from "zustand";
 import { SyncContext, useSync } from "../../../sync/store";
+import { useViewAsDimmed } from "../../fog-of-war/view-as";
 import { useCanvas } from "../../scenes-map/canvas-context";
 import { toastReject, useMapIntent } from "../../scenes-map/intents";
 import { useLayerToggles } from "../../scenes-map/tool-store";
@@ -131,10 +132,13 @@ function DoorGlyph({
   d,
   sceneId,
   interactive,
+  dimmed,
 }: {
   d: DoorView;
   sceneId: string;
   interactive: boolean;
+  /** FR-MVAR-28: View as with Structure off (players get no door). */
+  dimmed: boolean;
 }) {
   const { grid, colors, tool, live } = useCanvas();
   const send = useMapIntent();
@@ -170,6 +174,8 @@ function DoorGlyph({
       name="scn-door"
       id={`door-${d.n}`}
       state={doorStateName(d.state)}
+      dimmed={dimmed || undefined}
+      opacity={dimmed ? 0.5 : 1}
       x={ax}
       y={ay}
       rotation={angle}
@@ -338,6 +344,7 @@ export function ScnStructureLayer() {
   const hint = dm && live ? dragHint(view, drag) : null;
   const flash = useBlockedFlash(!dm);
   const hintPieces = useWallHint(!dm);
+  const doorsDimmed = useViewAsDimmed(scene.id, "doors");
 
   const width = Math.max(2, grid.gridCellSize * 0.07);
   const walls = useMemo(() => wallsByKind(view.walls, grid), [view.walls, grid]);
@@ -386,7 +393,7 @@ export function ScnStructureLayer() {
         </>
       )}
       {view.doors.map((d) => (
-        <DoorGlyph key={d.n} d={d} sceneId={scene.id} interactive={dm} />
+        <DoorGlyph key={d.n} d={d} sceneId={scene.id} interactive={dm} dimmed={doorsDimmed} />
       ))}
       {hint && (
         <>

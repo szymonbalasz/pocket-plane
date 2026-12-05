@@ -11,6 +11,7 @@ import { useEffect, useMemo } from "react";
 import { Group, Image, Line, Rect } from "react-konva";
 import { useSync } from "../../../sync/store";
 import { retryAssetImage, useAssetImage } from "../../assets-pipeline/useAssetImage";
+import { useViewAsDimmed } from "../../fog-of-war/view-as";
 import { useCanvas } from "../../scenes-map/canvas-context";
 import { useLayerToggles } from "../../scenes-map/tool-store";
 import { coverCrop, propFrame, propsToDraw } from "../prop-draw";
@@ -19,7 +20,16 @@ import { PROPS_TOOL_ID, publishProps, shownBox, usePropTool } from "../prop-tool
 /** FR-SCN-05: the "DM-only items" switch (build/scene-tools-settings writes it). */
 const DM_ONLY_KEY = "dm-only";
 
-function PropNode({ p, interactive }: { p: ScenePropRecord; interactive: boolean }) {
+function PropNode({
+  p,
+  interactive,
+  dimmed,
+}: {
+  p: ScenePropRecord;
+  interactive: boolean;
+  /** FR-MVAR-28: View as with Props off (players get no prop). */
+  dimmed: boolean;
+}) {
   const { grid, colors, cam, client } = useCanvas();
   const img = useAssetImage(p.assetId, "display");
   useEffect(() => {
@@ -40,6 +50,7 @@ function PropNode({ p, interactive }: { p: ScenePropRecord; interactive: boolean
       name="scn-prop"
       id={p.id}
       hidden={p.hidden}
+      dimmed={dimmed || undefined}
       locked={client === "dm" ? p.locked : undefined}
       selected={selected || undefined}
       listening={interactive}
@@ -57,7 +68,12 @@ function PropNode({ p, interactive }: { p: ScenePropRecord; interactive: boolean
         });
       }}
     >
-      <Group x={f.cx} y={f.cy} rotation={f.rotation} opacity={p.hidden ? 0.45 : 1}>
+      <Group
+        x={f.cx}
+        y={f.cy}
+        rotation={f.rotation}
+        opacity={(p.hidden ? 0.45 : 1) * (dimmed ? 0.5 : 1)}
+      >
         {image && crop ? (
           <Image
             image={image}
@@ -168,6 +184,7 @@ export function ScnPropsLayer() {
     );
   }, [byId, scene.id, dmOnlyOff]);
   const interactive = client === "dm" && live && activeTool?.id === PROPS_TOOL_ID;
+  const dimmed = useViewAsDimmed(scene.id, "props");
   // The Props tool hits what is drawn here (DM only).
   useEffect(() => {
     if (client === "dm") publishProps(scene.id, drawn);
@@ -176,7 +193,7 @@ export function ScnPropsLayer() {
   return (
     <Group name="scn-props">
       {drawn.map((p) => (
-        <PropNode key={p.id} p={p} interactive={interactive} />
+        <PropNode key={p.id} p={p} interactive={interactive} dimmed={dimmed} />
       ))}
     </Group>
   );
