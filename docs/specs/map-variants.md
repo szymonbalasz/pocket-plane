@@ -60,7 +60,7 @@ phase: post-mvp
 | FR-MVAR-07 | **Asset in use.** Each variant's `assetId` joins the "in use" holders and the backfill ([FR-ASSET-64](assets-pipeline.md#6-functional-requirements)): it can't be deleted while listed. | Amends assets-pipeline |
 | FR-MVAR-08 | **Scene duplicate** copies the list and the shown variant (new variant ids from `ctx.ids`). | Amends FR-MAP-27 |
 | FR-MVAR-09 | **Map tool** (DM tool rail, beside Grid): popover listing variants (thumbnail, name Input, **Show**, remove ×, drag to reorder), **Add variant** (asset picker `context="map"`, name defaults to the image name, cut to 24, made unique). The shown one has a check and no remove. Each change sends one `map.putVariants` (a name commits on blur / Enter). With no variants the popover offers **Change map…** (one `setSceneMap`) and **Add variant**. | Closes OQ-MAP-60 |
-| FR-MVAR-10 | **Quick switch.** The DM top bar gets a **Map** select (only for a scene with ≥ 2 variants) listing the variants; picking one sends `map.showVariant`. Palette commands "Show map: ‹name›" for the viewed scene. | play-shell registries (append) |
+| FR-MVAR-10 | **Quick switch.** ~~The DM top bar gets a **Map** select (only for a scene with ≥ 2 variants) listing the variants; picking one sends `map.showVariant`.~~ *As built (integrator ruling 2026-12-05: no top-bar slot; the bar has no room at 1280 wide):* the Map tool popover's **Show** per variant (FR-MVAR-09) plus palette commands "Show map: ‹name›" for the viewed scene (≥ 2 variants; the shown one disabled "Shown now"), each sending `map.showVariant`. Other features add popover sections below the variants and a rail-button mark through the append-only registry `MAP_TOOL_SECTIONS` (`src/client/dm/features/map-variants/map-tool-sections.ts`). | play-shell palette registry (append) |
 
 ### 6.2 Player switches
 
@@ -94,11 +94,11 @@ Per [agent-api](agent-api.md) (FR-AGENT-01–19 apply: lock discovery, one WS pe
 Per [visual-direction](../design/visual-direction.md); shadcn parts only.
 
 - **Map tool popover:** like the Token forms row: 40 px thumbnails, name Input, Show button, ×. Empty: "One map for now. Add a variant to switch, e.g. Day and Night."
-- **Top bar:** `Map` select (≥ 2 variants) and `Players see` button sit beside View as. Neither on the player client.
+- **Top bar:** *as built (integrator ruling 2026-12-05):* no `Map` select; quick switch = Map tool + palette (FR-MVAR-10). `Players see`: see FR-MVAR-29. Neither on the player client.
 - **Map swap on screen:** a plain image swap, no animation; the camera doesn't move.
 - **States:** disconnected → selects, switches and Add disabled, as other intents. A variant image that fails to load → the map's existing fallback.
 - **DM view:** everything as today, plus the controls. **Player view:** only the result: a different map image, categories present or absent.
-- Test IDs: `mvar-tool`, `mvar-list`, `mvar-item` / `mvar-name` / `mvar-show` / `mvar-remove` (+ `data-record-id` = variant id), `mvar-add`, `mvar-change-map`, `mvar-topbar-select`, `mvar-topbar-option` (+ `data-record-id`), `mvar-switches`, `mvar-switch` (+ `data-value` = `fog` / `tokens` / `props` / `structure`, `data-state`), `mvar-scene-off-icon`.
+- Test IDs: `mvar-tool`, `mvar-list`, `mvar-item` / `mvar-name` / `mvar-show` / `mvar-remove` (+ `data-record-id` = variant id), `mvar-add`, `mvar-change-map`, `mvar-empty`, `mvar-section` (+ `data-record-id` = section id), `mvar-tool` `data-marked`, `mvar-switches`, `mvar-switch` (+ `data-value` = `fog` / `tokens` / `props` / `structure`, `data-state`), `mvar-scene-off-icon`.
 
 ## 8. Data model
 
@@ -172,7 +172,7 @@ Columns only; no rename, no drop (`upgrade:check`).
 | Unit (shared) | zod: variant caps, names, ids; switch input ≥ 1 field | in-code |
 | Integration (server) | `FR-MVAR-03` first save prepends the current map, ids kept, remove shown → `conflict`; `FR-MVAR-05` show sets the map, idempotent, allowed while locked, same size → no `mapChanged`; `FR-MVAR-06` player snapshot and live: no variants, no unshown asset ids; `FR-MVAR-07` delete refused; `FR-MVAR-08` duplicate; `FR-MVAR-22..25` each switch off / on: player-1 and player-2 deletes then upserts, owned token hidden from its owner, move → `not_found`, own `hidden` untouched (`FR-MVAR-27`), walls still block with Structure off, memory doesn't grow with Fog off and grows when back on, DM wire never carries `playersOff` / `doorsOff`; `FR-MVAR-28` View as P and Party; crash: `PP_TEST_CRASH=map.setPlayerSwitches:before-commit` → old state; `upgrade:check` clean | bundle `map-variants` |
 | Integration (MCP) | `FR-MVAR-40..44` via the server test harness: `scenes_list` summaries (no overviews), `scene_variants_put` round trip, `scene_show_variant` by id and by name (unknown name → `not_found` listing names), `scene_player_switches`, `plan_check` on a plan with all three, allow-list and list-tools snapshot | bundle `map-variants` |
-| Unit (client) | Map tool (add, rename, show, remove disabled on shown, size Toast), top-bar Map select (hidden under 2), Players see button (label, tint, switches) | jsdom |
+| Unit (client) | Map tool (add, rename, show, remove disabled on shown, size Toast, sections registry), palette Show map commands (≥ 2), Players see button (label, tint, switches) | jsdom |
 | E2E | `e2e/map-variants.e2e.ts`, bundle `map-variants`: DM shows Night → both players' map image changes; DM switches Tokens off → Mira's and the Goblin's canvas nodes vanish for both players, on → back | bundle |
 
 - **Fixtures:** `fixtures/assets/maps/harbour-day.svg`, `harbour-night.svg`, `harbour-roofs.svg` (same size, CC0, in-repo). Unit `units/map-variants/harbour.ts`: scene `harbour` with variants Day (shown), Night, Roofs off; `char-mira`'s token (owner `player-1`), a Goblin, a barrel prop, a wall with a door, partial fog. Bundle `map-variants` on `base` + `player-2`.
@@ -188,7 +188,7 @@ Columns only; no rename, no drop (`upgrade:check`).
 | [token-mirrors](token-mirrors.md) | mirror copy | Amended here |
 | [assets-pipeline](assets-pipeline.md) | in-use holders, backfill | Amended here |
 | [agent-api](agent-api.md) | four tools, allow-list, `plan_check`, §9 table | Amended here |
-| [play-shell](play-shell.md) | top-bar items and palette commands (append-only) | Exists |
+| [play-shell](play-shell.md) | palette commands (append-only); no top-bar item (FR-MVAR-10 as built) | Exists |
 | `docs/data-model/`, `docs/protocol/` | the columns, intents, event | Written at build (§9.9) |
 
 ## 15. Open questions

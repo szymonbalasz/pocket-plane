@@ -1,13 +1,9 @@
-// Map variants on the DM client (MVAR §6.1, §13 unit (client)): the shared rules, the top-bar Map
-// select (static render; hidden under 2 variants), the palette's Show map commands and the
-// top-bar slot. The Map tool's popover body: `src/client/dm/features/map-variants`.
+// Map variants on the DM client (MVAR §6.1, §13 unit (client)): the shared rules and the
+// palette's Show map commands (no top-bar slot). The Map tool's popover body: `src/client/dm/features/map-variants`.
 import { afterEach, describe, expect, test } from "bun:test";
 import { emptyStore } from "@shared/protocol/store";
-import type { SceneRecord } from "@shared/scenes-map/schemas";
-import { renderToStaticMarkup } from "react-dom/server";
-import { TooltipProvider } from "../../components/ui/overlays";
 import type { CommandCtx } from "../play-shell/palette/types";
-import { TOP_BAR_ITEMS, topBarItemsFor, topBarItemWidth } from "../play-shell/top-bar-items";
+import { TOP_BAR_ITEMS, topBarItemsFor } from "../play-shell/top-bar-items";
 import { MVAR_COMMANDS } from "./commands";
 import {
   addedName,
@@ -21,7 +17,6 @@ import {
   uniqueName,
   useViewedSceneBridge,
 } from "./logic";
-import { MAP_SELECT_TOP_W, MapSelectView } from "./MapSelect";
 import { sceneWith } from "./test-kit";
 
 const DAY = { id: "v1", name: "Day", assetId: "a-day" };
@@ -78,28 +73,13 @@ describe("FR-MVAR map variants client rules", () => {
   });
 });
 
-const select = (scene: SceneRecord | null, live = true) =>
-  renderToStaticMarkup(
-    <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-      <MapSelectView scene={scene} live={live} onShow={() => {}} />
-    </TooltipProvider>,
-  );
-
 describe("FR-MVAR-10 quick switch", () => {
-  test("FR-MVAR-10 top-bar Map select: DM only, 40-px slot after View as; hidden under 2 variants; off while not live", () => {
-    const dm = topBarItemsFor("dm", TOP_BAR_ITEMS);
-    expect(dm.map((t) => t.id)).toEqual(["pause", "view-as", "mvar-map", "palette"]);
-    const item = dm.find((t) => t.id === "mvar-map");
-    expect(item ? topBarItemWidth(item, { w: 1280, h: 720 }) : 0).toBe(MAP_SELECT_TOP_W);
-    expect(topBarItemsFor("player", TOP_BAR_ITEMS).some((t) => t.id === "mvar-map")).toBe(false);
-
-    expect(select(null)).toBe("");
-    expect(select(sceneWith([DAY]))).toBe("");
-    const html = select(sceneWith([DAY, NIGHT], "v2"));
-    const trigger = html.match(/<button[^>]*data-testid="mvar-topbar-select"[^>]*>/)?.[0];
-    expect(trigger).toContain('data-value="v2"');
-    expect(trigger).not.toContain(' disabled=""');
-    expect(select(sceneWith([DAY, NIGHT]), false)).toContain(' disabled=""');
+  test("FR-MVAR-10 no top-bar slot (integrator ruling): the bar keeps Pause, View as, palette", () => {
+    expect(topBarItemsFor("dm", TOP_BAR_ITEMS).map((t) => t.id)).toEqual([
+      "pause",
+      "view-as",
+      "palette",
+    ]);
   });
 
   test("FR-MVAR-10 palette: Show map: ‹name› per variant of the viewed scene, ≥ 2 variants; the shown one disabled", async () => {

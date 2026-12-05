@@ -3,6 +3,7 @@
 // offers Change map… (one `map.setSceneMap`) and Add variant. Every change sends one intent: the
 // whole list (`map.putVariants`, a name commits on blur / Enter) or `map.showVariant`. FR-MVAR-04:
 // an added image whose display size differs from the shown map's gets a Toast; it is still saved.
+// Other features add popover sections and a rail mark via `map-tool-sections.ts`.
 import type { AssetRecord } from "@shared/assets-pipeline/schemas";
 import { MAP_INTENTS, MAP_VARIANT_NAME_MAX, type SceneRecord } from "@shared/scenes-map/schemas";
 import { Button } from "@ui/components/ui/button";
@@ -27,6 +28,12 @@ import { useRecords } from "@ui/sync/store";
 import { CheckIcon, GripVerticalIcon, ImagesIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import {
+  MAP_TOOL_SECTIONS,
+  type MapToolSection,
+  mapToolSections,
+  railMarks,
+} from "./map-tool-sections";
 
 export const EMPTY_TEXT = "One map for now. Add a variant to switch, e.g. Day and Night.";
 
@@ -52,21 +59,29 @@ export function MapTool({ scene }: { scene: SceneRecord }) {
     if (plan.warning) toast.warning(plan.warning);
     put(plan.variants);
   };
+  const marks = railMarks(scene);
 
   return (
     <>
       <Popover open={open && live} onOpenChange={setOpen}>
-        <Tooltip content="Map">
+        <Tooltip content={["Map", ...marks].join(" · ")}>
           <PopoverTrigger asChild disabled={!live}>
             <Button
               size="icon"
               variant="ghost"
-              className={cn(RAIL_TOOL, open && "bg-accent")}
+              className={cn("relative", RAIL_TOOL, open && "bg-accent")}
               aria-label="Map"
               data-testid="mvar-tool"
+              data-marked={marks.length > 0 ? "true" : "false"}
               disabled={!live}
             >
               <ImagesIcon />
+              {marks.length > 0 && (
+                <span
+                  aria-hidden
+                  className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary"
+                />
+              )}
             </Button>
           </PopoverTrigger>
         </Tooltip>
@@ -101,12 +116,15 @@ export function MapToolBody({
   onPut: put,
   onShow: show,
   onPick: setPicking,
+  sections = MAP_TOOL_SECTIONS,
 }: {
   scene: SceneRecord;
   live: boolean;
   onPut(variants: VariantInput[]): void;
   onShow(variantId: string): void;
   onPick(p: "add" | "change"): void;
+  /** Sections below the variants (default: the registry). */
+  sections?: readonly MapToolSection[];
 }) {
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const list = scene.mapVariants;
@@ -233,6 +251,16 @@ export function MapToolBody({
       >
         Add variant
       </Button>
+      {mapToolSections(sections).map(({ id, Section }) => (
+        <section
+          key={id}
+          data-testid="mvar-section"
+          data-record-id={id}
+          className="flex flex-col gap-2 border-t pt-2"
+        >
+          <Section scene={scene} live={live} />
+        </section>
+      ))}
     </>
   );
 }
