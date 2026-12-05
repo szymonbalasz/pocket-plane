@@ -1,6 +1,7 @@
-# Proposed — Over-token props: a per-prop flag and a second props layer
+# 0083 — Over-token props: a per-prop flag and a second props layer
 
-- Status: proposed (spec-prop-tools, 2026-12-05); the integrator numbers it at merge
+- Status: accepted (DM, 2026-12-05); #470
+- Date: 2026-12-05
 - Consistent with: [ADR-0021](0021-sync-protocol-conventions.md) (flags live on the record), [ADR-0039](0039-fog-visibility.md) (props are fog subjects)
 - Affects: [prop-tools](../../specs/prop-tools.md), [scene-tools](../../specs/scene-tools.md) (FR-SCN-01, -02; §4 non-goal), [map-variants](../../specs/map-variants.md) (§4 / §16 note); protocol §26 layer registry (one line)
 
@@ -18,7 +19,7 @@
 | B. A scene-wide "props over tokens" switch | No per-prop field | Barrels would cover tokens too; not what the DM asked for |
 | C. A full "height" level per prop (ground / over tokens / roof over fog) | Covers roofs over fog later | More UI and rules than asked; roofs over fog are undecided |
 
-## Decision (proposed)
+## Decision
 
 **A.**
 

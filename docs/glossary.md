@@ -119,6 +119,9 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: â€
 | **Ephemeral template** | An AoE template sent as a live signal, gone when cleared or its placer leaves; **Keep** saves it as a record. | AoE template |
 | **Template look** | The subtle graphic an AoE template can carry: Mist, Motes, Ground, Glow, Ripple, Swirl or Hatch, with a tint and its own cell opacity; generic, not tied to a spell ([scene-tools](specs/scene-tools.md) FR-SCN-64â€“73). | Map effect (spells) |
 | **Prop** | A DM-placed image object on a scene's objects layer (barrel, table). | Token |
+| **Covering prop** | A prop fitted to the map rectangle (Fit to map); its footprint follows the map ([prop-tools](specs/prop-tools.md)). | Prop |
+| **Over-token prop** | A prop drawn above tokens (treetops, roofs) ([ADR-0083](architecture/adr/0083-overhead-props.md)). | Prop |
+| **Hide from me** | A prop's switch that stops the DM's own map drawing it; players unaffected. | DM-only (`hidden`) |
 | **Wall** | A segment between two points (grid vertices, or free with Ctrl) that blocks player token moves and sight. | Door, Window, One-way wall |
 | **Window** | A wall that blocks player token moves but not sight. | Wall |
 | **One-way wall** | A wall that blocks player token moves both ways and sight one way: its arrows show the way sight passes. Used for elevation. | Wall |

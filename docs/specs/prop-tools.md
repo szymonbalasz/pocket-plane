@@ -1,14 +1,14 @@
 ---
 title: Prop tools
 prefix: PROPX
-status: in-review
+status: complete
 owner: spec-prop-tools
 phase: post-mvp
 ---
 
 # Prop tools
 
-> Five-minute read. Asked by the DM in conversation, 2026-12-05: a treetops prop "should cover the whole map, but I can't stretch it over the whole map"; "individually select props from the props menu for removal, or to hide props"; hide "from everyone or players … a toggle for each … per prop"; treetops "over tokens". Cross-cutting part: [proposed ADR: overhead props](../architecture/adr/proposed-overhead-props.md). Amends [scene-tools](scene-tools.md) (FR-SCN-01, -02, -15, -17, -18, -19, -35; OQ-SCN-10; §4 non-goal "overhead props above tokens"), [map-variants](map-variants.md) §4 / §16 (overhead props: decided here, above tokens; over-token props over fog: OQ-PROPX-02, decided).
+> Five-minute read. Asked by the DM in conversation, 2026-12-05: a treetops prop "should cover the whole map, but I can't stretch it over the whole map"; "individually select props from the props menu for removal, or to hide props"; hide "from everyone or players … a toggle for each … per prop"; treetops "over tokens". Cross-cutting part: [ADR-0083](../architecture/adr/0083-overhead-props.md). Amends [scene-tools](scene-tools.md) (FR-SCN-01, -02, -15, -17, -18, -19, -35; OQ-SCN-10; §4 non-goal "overhead props above tokens"), [map-variants](map-variants.md) §4 / §16 (overhead props: decided here, above tokens; over-token props over fog: OQ-PROPX-02, decided).
 
 ## 1. Summary
 
@@ -195,17 +195,17 @@ Columns only; no rename, no drop (`upgrade:check`).
 
 ## 15. Open questions
 
-**Bold** = suggested pick (not decided).
+All decided (DM 2026-12-05: "go with your pick"; the rest taken as proposed).
 
 | ID | Question | Options (pick marked) | Blocking? | Affects |
 |---|---|---|---|---|
-| OQ-PROPX-01 | How does **Fit to map** fit? | **A. Covering mode: drawn at the exact map rectangle, footprint follows the map** (aligned even with a grid offset; survives recalibration and variants) / B. Just set a cell footprint over the map (simpler; can overhang the map edge by part of a cell and drifts on recalibration) | no | FR-PROPX-02..04 |
+| OQ-PROPX-01 | How does **Fit to map** fit? | **Decided (taken as proposed): A. Covering mode: drawn at the exact map rectangle, footprint follows the map** (aligned even with a grid offset; survives recalibration and variants) / B. Just set a cell footprint over the map (simpler; can overhang the map edge by part of a cell and drifts on recalibration) | no (decided) | FR-PROPX-02..04 |
 | OQ-PROPX-02 | What do players see of an **over-token prop over fogged areas**? It draws above fog. | **Decided (DM 2026-12-05, taken as proposed): A. As today: a fog subject; once a player sees any of its cells they get all of it, art over fog included** (a canopy seen from above). Options were: A / B. Never a fog subject: shown whenever Players is on / C. Clip its art to what the player sees (new canvas work) | no (decided) | FR-PROPX-11, -31; FOG |
-| OQ-PROPX-03 | Over-token layer order | **A. 44: above tokens and spell auras, below token labels and template pills** (labels stay readable) / B. Above labels too (canopy hides names; harder to find your token) / C. Below spell auras (41) | no | FR-PROPX-31 |
-| OQ-PROPX-04 | Row label | **A. The image's name** (no new field; two barrels both read "Barrel", order and size tell them apart) / B. A new optional prop name | no | FR-PROPX-20 |
-| OQ-PROPX-05 | Does **View as** draw a Me-off prop the player would see? | **A. Yes: View as shows what the player sees** / B. No: Me hides it everywhere on the DM client | no | FR-PROPX-11 |
-| OQ-PROPX-06 | Glossary: *covering prop* (a prop fitted to the map rectangle), *over-token prop* (drawn above tokens), *Hide from me* (a prop's DM-only drawing switch; distinct from DM-only = `hidden`). **Owner: integrator** | **A. Added at merge** | no | glossary |
-| OQ-PROPX-07 | Side cap | **A. 2,048 cells** (any map) / B. 200 / C. No cap but the map | no | FR-PROPX-01 |
+| OQ-PROPX-03 | Over-token layer order | **Decided (taken as proposed): A. 44: above tokens and spell auras, below token labels and template pills** (labels stay readable) / B. Above labels too (canopy hides names; harder to find your token) / C. Below spell auras (41) | no (decided) | FR-PROPX-31 |
+| OQ-PROPX-04 | Row label | **Decided (taken as proposed): A. The image's name** (no new field; two barrels both read "Barrel", order and size tell them apart) / B. A new optional prop name | no (decided) | FR-PROPX-20 |
+| OQ-PROPX-05 | Does **View as** draw a Me-off prop the player would see? | **Decided (taken as proposed): A. Yes: View as shows what the player sees** / B. No: Me hides it everywhere on the DM client | no (decided) | FR-PROPX-11 |
+| OQ-PROPX-06 | Glossary: *covering prop* (a prop fitted to the map rectangle), *over-token prop* (drawn above tokens), *Hide from me* (a prop's DM-only drawing switch; distinct from DM-only = `hidden`). **Owner: integrator** | **Decided: A. Added at merge** | no (decided) | glossary |
+| OQ-PROPX-07 | Side cap | **Decided (taken as proposed): A. 2,048 cells** (any map) / B. 200 / C. No cap but the map | no (decided) | FR-PROPX-01 |
 
 ## 16. Out of scope
 

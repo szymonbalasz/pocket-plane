@@ -87,6 +87,7 @@ One ADR per decision area. Accepted ADRs are binding; change them only via a sup
 | [0080](0080-animated-tokens.md) | Animated tokens: WebM / MP4 stored as-is as an image asset, still frame sent by the browser, `/motion` route, derived `imageAnimated` on tokens (DM, 2026-11-08) | accepted |
 | [0081](0081-token-forms.md) | Token forms: a derived `formImageAssetId` copy beside the token's own art; drawn art = form, else own; re-derived from active preset effects through `effectHooks` (DM, 2026-11-13) | accepted |
 | [0082](0082-player-switches.md) | Player switches: a scene's Fog / Tokens / Props / Structure switches hide a category from every player through server-written copies (`playersOff`, `doorsOff`) re-derived by `rederiveScene`, checked before owner exemptions (DM, 2026-12-05) | accepted |
+| [0083](0083-overhead-props.md) | Over-token props: a per-prop `overhead` flag drawn on a second props layer (`scn-props-over`, order 44) in the tokens' Konva layer; still a fog subject, art whole once received (DM, 2026-12-05) | accepted |
 | [0075](0075-overview-scenes.md) | Overview scenes: a second kind of scene on its own tables and canvas; the scene gate's resolver returns the shown overview; `sceneHooks` gains `deactivated` | accepted (#398; refines 0039, 0041) |
 
 ## Proposing a new ADR
