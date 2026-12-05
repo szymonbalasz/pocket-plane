@@ -131,10 +131,10 @@ describe("SVG size rules (FR-ASSET-02)", () => {
     expect((await rejects(processImage(svg("")))).status).toBe(422);
   });
 
-  test("FR-ASSET-02 SVG megapixels come from the attributes, before rasterising", async () => {
+  test("FR-ASSET-02 SVG megapixels come from the attributes, before rasterising; SVG stays at 100 MP", async () => {
     const r = await rejects(processImage(svg('width="20000" height="6000"')));
     expect(r.status).toBe(422);
-    expect(r.message).toBe("Image over 100 megapixels");
+    expect(r.message).toBe("SVG over 100 megapixels");
   });
 
   test("FR-ASSET-02 SVG is rasterised at intrinsic size and stored as PNG", async () => {
@@ -218,10 +218,15 @@ describe("size maths and derivatives (FR-ASSET-05)", () => {
 });
 
 describe("limits (FR-ASSET-02)", () => {
-  test("FR-ASSET-02 > 100 MP from the header is 422 before pixel decode", async () => {
-    const r = await rejects(processImage(pngHeader(20_000, 6_000)));
+  test("FR-ASSET-02 > 250 MP from the header is 422 before pixel decode", async () => {
+    const r = await rejects(processImage(pngHeader(25_001, 10_000)));
     expect(r.status).toBe(422);
-    expect(r.message).toBe("Image over 100 megapixels");
+    expect(r.message).toBe("Image over 250 megapixels");
+  });
+
+  test("FR-ASSET-02 120 MP passes the header check (a header-only PNG then fails as corrupt)", async () => {
+    const r = await rejects(processImage(pngHeader(20_000, 6_000)));
+    expect([r.status, r.message]).toEqual([422, "Image is corrupt or unreadable"]);
   });
 
   test("FR-ASSET-02 corrupt image is 422", async () => {

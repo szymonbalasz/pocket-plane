@@ -4,8 +4,15 @@ import { DroppedTag } from "./tags";
 
 /** FR-ASSET-02 (OQ-ASSET-06, proposed): request body limit. */
 export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
-/** FR-ASSET-02: pixel limit, read from the header before decoding. */
-export const MAX_PIXELS = 100_000_000;
+/**
+ * FR-ASSET-02: raster pixel limit, read from the header before decoding. Raised from 100 MP
+ * (ADR-0077, amended): the stored original is kept as uploaded; players get the `display` copy.
+ */
+export const MAX_PIXELS = 250_000_000;
+/** FR-ASSET-02: SVG limit. An SVG is rasterised at its full intrinsic size, so it stays lower. */
+export const MAX_SVG_PIXELS = 100_000_000;
+/** "250 megapixels": the limit as error text names it. */
+export const megapixels = (px: number) => `${px / 1_000_000} megapixels`;
 /** FR-ASSET-05 (OQ-ASSET-03): long-edge limits of the derivatives. */
 export const THUMB_EDGE = 512;
 export const DISPLAY_EDGE = 8192;

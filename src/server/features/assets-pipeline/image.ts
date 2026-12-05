@@ -1,7 +1,13 @@
 // Image processing for ingest (FR-ASSET-02, -03, -05). Pure: no disk, no DB, no ctx.
 // Format comes from content only; SVG is rasterised to PNG; derivatives are WebP via sharp.
 import { createHash } from "node:crypto";
-import { DISPLAY_EDGE, MAX_PIXELS, THUMB_EDGE } from "@shared/assets-pipeline/schemas";
+import {
+  DISPLAY_EDGE,
+  MAX_PIXELS,
+  MAX_SVG_PIXELS,
+  megapixels,
+  THUMB_EDGE,
+} from "@shared/assets-pipeline/schemas";
 import type { VideoMime } from "@shared/assets-pipeline/video";
 import sharp, { type Metadata } from "sharp";
 
@@ -22,7 +28,9 @@ export class IngestRejected extends Error {
 
 export const unsupported = () => new IngestRejected(415, "Unsupported file type");
 export const tooLarge = () => new IngestRejected(413, "File over 100 MB");
-export const tooManyPixels = () => new IngestRejected(422, "Image over 100 megapixels");
+export const tooManyPixels = () => new IngestRejected(422, `Image over ${megapixels(MAX_PIXELS)}`);
+export const svgTooManyPixels = () =>
+  new IngestRejected(422, `SVG over ${megapixels(MAX_SVG_PIXELS)}`);
 export const corrupt = (detail = "Image is corrupt or unreadable") =>
   new IngestRejected(422, detail);
 
@@ -150,7 +158,7 @@ function prepareSvg(bytes: Uint8Array): { input: Buffer; width: number; height: 
   if (/<!ENTITY/i.test(text)) throw corrupt("SVG entity declarations are not allowed");
   const size = svgIntrinsicSize(text);
   if (!size) throw corrupt("SVG needs width and height or a viewBox");
-  if (size.width * size.height > MAX_PIXELS) throw tooManyPixels();
+  if (size.width * size.height > MAX_SVG_PIXELS) throw svgTooManyPixels();
   let svg = neutralizeSvg(text);
   if (size.useViewBox) {
     // Drop non-px width/height so the rasteriser sizes from the viewBox.

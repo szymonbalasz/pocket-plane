@@ -28,10 +28,10 @@ describe("picker upload outcomes (FR-ASSET-17)", () => {
     expect(uploadErrorMessage(415, { code: "invalid", message: "x" })).toBe(
       "Unsupported file type",
     );
-    expect(uploadErrorMessage(422, { code: "invalid", message: "Image over 100 megapixels" })).toBe(
-      "Image over 100 megapixels",
+    expect(uploadErrorMessage(422, { code: "invalid", message: "SVG over 100 megapixels" })).toBe(
+      "SVG over 100 megapixels",
     );
-    expect(uploadErrorMessage(422, null)).toBe("Image over 100 megapixels");
+    expect(uploadErrorMessage(422, null)).toBe("Image over 250 megapixels");
     expect(uploadErrorMessage(500, null)).toBe("Upload failed, try again");
     expect(uploadErrorMessage(409, null)).toBe("Upload failed, try again");
     expect(outcomeOf(401, null)).toEqual({ kind: "unauthorized" });
