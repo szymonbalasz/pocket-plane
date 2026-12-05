@@ -14,7 +14,7 @@
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. Per-prop `overhead` bool; a second registry entry `scn-props-over` at order 44 in the `objects` Konva layer** | One flag per prop; no new Konva layer; the layer registry already supports it | Over-token props sit above fog, so the fog question has to be answered (OQ-PROPX-02) |
+| **A. Per-prop `overhead` bool; a second registry entry `scn-props-over` at order 44 in the `objects` Konva layer** | One flag per prop; no new Konva layer; the layer registry already supports it | Over-token props sit above fog, so their art can draw over fogged cells (OQ-PROPX-02, decided A) |
 | B. A scene-wide "props over tokens" switch | No per-prop field | Barrels would cover tokens too; not what the DM asked for |
 | C. A full "height" level per prop (ground / over tokens / roof over fog) | Covers roofs over fog later | More UI and rules than asked; roofs over fog are undecided |
 
@@ -24,7 +24,7 @@
 
 - `overhead` lives on the prop row and reaches players on a visible prop (they need it to draw).
 - Order 44: above tokens (40) and the spell-fx over pass (43), below labels (45) and template pills (47) (OQ-PROPX-03).
-- Fog: an over-token prop stays a fog subject as today (OQ-PROPX-02, pick A); its art may draw over fogged cells once a player receives it.
+- Fog: an over-token prop stays a fog subject as today (OQ-PROPX-02, decided by the DM 2026-12-05: A); its art may draw over fogged cells once a player receives it.
 - Supersedes FR-SCN-01's "props below fog and tokens" for props with `overhead`, and SCN §4's "overhead props above tokens" non-goal. Roof props that fade under a token stay out of scope.
 
 ## Consequences

@@ -8,7 +8,7 @@ phase: post-mvp
 
 # Prop tools
 
-> Five-minute read. Asked by the DM in conversation, 2026-12-05: a treetops prop "should cover the whole map, but I can't stretch it over the whole map"; "individually select props from the props menu for removal, or to hide props"; hide "from everyone or players … a toggle for each … per prop"; treetops "over tokens". Cross-cutting part: [proposed ADR: overhead props](../architecture/adr/proposed-overhead-props.md). Amends [scene-tools](scene-tools.md) (FR-SCN-01, -02, -15, -17, -18, -19, -35; OQ-SCN-10; §4 non-goal "overhead props above tokens"), [map-variants](map-variants.md) §4 / §16 (overhead props: decided here, above tokens; roof-over-fog stays open, OQ-PROPX-02).
+> Five-minute read. Asked by the DM in conversation, 2026-12-05: a treetops prop "should cover the whole map, but I can't stretch it over the whole map"; "individually select props from the props menu for removal, or to hide props"; hide "from everyone or players … a toggle for each … per prop"; treetops "over tokens". Cross-cutting part: [proposed ADR: overhead props](../architecture/adr/proposed-overhead-props.md). Amends [scene-tools](scene-tools.md) (FR-SCN-01, -02, -15, -17, -18, -19, -35; OQ-SCN-10; §4 non-goal "overhead props above tokens"), [map-variants](map-variants.md) §4 / §16 (overhead props: decided here, above tokens; over-token props over fog: OQ-PROPX-02, decided).
 
 ## 1. Summary
 
@@ -73,7 +73,7 @@ phase: post-mvp
 | Prop is drawn on… | when |
 |---|---|
 | **DM canvas** | Me on **and** Layers "Props" on **and** not (`hidden` **and** Layers "DM-only items" off) |
-| **Player canvas** | received: not `hidden` **and** the scene's Props switch on (FR-MVAR-24) **and** not fog-hidden (FR-SCN-35; OQ-PROPX-02 for over-token props) |
+| **Player canvas** | received: not `hidden` **and** the scene's Props switch on (FR-MVAR-24) **and** not fog-hidden (FR-SCN-35; over-token props too, art then drawn whole, OQ-PROPX-02) |
 | **View as P** (FR-FOG-43) | what P would receive, **whatever Me says** (dimming per FR-MVAR-28) (OQ-PROPX-05) |
 | **Props list** | always, every prop of the viewed scene |
 
@@ -200,7 +200,7 @@ Columns only; no rename, no drop (`upgrade:check`).
 | ID | Question | Options (pick marked) | Blocking? | Affects |
 |---|---|---|---|---|
 | OQ-PROPX-01 | How does **Fit to map** fit? | **A. Covering mode: drawn at the exact map rectangle, footprint follows the map** (aligned even with a grid offset; survives recalibration and variants) / B. Just set a cell footprint over the map (simpler; can overhang the map edge by part of a cell and drifts on recalibration) | no | FR-PROPX-02..04 |
-| OQ-PROPX-02 | What do players see of an **over-token prop over fogged areas**? It draws above fog. | **A. As today: a fog subject; once a player sees any of its cells they get all of it, art over fog included** (a canopy seen from above) / B. Never a fog subject: shown whenever Players is on / C. Clip its art to what the player sees (new canvas work) | **yes** | FR-PROPX-11, -31; FOG |
+| OQ-PROPX-02 | What do players see of an **over-token prop over fogged areas**? It draws above fog. | **Decided (DM 2026-12-05, taken as proposed): A. As today: a fog subject; once a player sees any of its cells they get all of it, art over fog included** (a canopy seen from above). Options were: A / B. Never a fog subject: shown whenever Players is on / C. Clip its art to what the player sees (new canvas work) | no (decided) | FR-PROPX-11, -31; FOG |
 | OQ-PROPX-03 | Over-token layer order | **A. 44: above tokens and spell auras, below token labels and template pills** (labels stay readable) / B. Above labels too (canopy hides names; harder to find your token) / C. Below spell auras (41) | no | FR-PROPX-31 |
 | OQ-PROPX-04 | Row label | **A. The image's name** (no new field; two barrels both read "Barrel", order and size tell them apart) / B. A new optional prop name | no | FR-PROPX-20 |
 | OQ-PROPX-05 | Does **View as** draw a Me-off prop the player would see? | **A. Yes: View as shows what the player sees** / B. No: Me hides it everywhere on the DM client | no | FR-PROPX-11 |
