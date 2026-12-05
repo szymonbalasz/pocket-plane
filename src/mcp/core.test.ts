@@ -430,7 +430,16 @@ describe("FR-AGENT-01 list-tools", () => {
         "type",
       ].sort(),
     );
-    expect(props("creature_derive")).toEqual(["baseId", "entryId", "name", "notes", "rows", "set"]);
+    // FR-ENT-45: + tags.
+    expect(props("creature_derive")).toEqual([
+      "baseId",
+      "entryId",
+      "name",
+      "notes",
+      "rows",
+      "set",
+      "tags",
+    ]);
     expect(props("creature_edit")).toEqual(["id", "set"]);
     // FR-AGENT-42 / -46: one flat object (exactly one of path / svg is a refinement).
     expect(props("asset_upload")).toEqual(["context", "listed", "name", "path", "svg"]);

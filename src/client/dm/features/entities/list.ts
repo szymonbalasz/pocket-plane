@@ -1,6 +1,7 @@
 // Creatures list model (FR-ENT-18, ENT §7): pure, from synced records. Rows that fail their
 // schema are omitted (FR-ENT-01); the server already drops them, this guards the client too.
 // Sprint 6 (FR-ENT-39): pets list with the customs, badged "Pet of ‹PC›" (the lookups too).
+// FR-ENT-45: the window's tabs filter by creature tag (Player takes characters and pets).
 
 import type { PlayerRecord } from "@shared/campaign-management/schemas";
 import {
@@ -13,11 +14,43 @@ import {
   ImportedEntityRecord,
   xpForCr,
 } from "@shared/entities/schemas";
+import {
+  type BuiltInCreatureTag,
+  CREATURE_TAGS,
+  creatureTagsOf,
+  hasTag,
+} from "@shared/entities/tags";
 import { nameTier, queryWords } from "@shared/search/match";
 import { badgeLabel } from "@ui/features/compendium/logic";
 
-export type CreatureTab = "all" | EntityKind;
-export const CREATURE_TABS: readonly CreatureTab[] = ["all", "character", "monster"];
+/** `creatureRows`' kind filter (the encounter, summon and pet pickers). */
+export type CreatureKindFilter = "all" | EntityKind;
+
+/** FR-ENT-45: the Creatures window's tabs: All, then one per built-in tag. */
+export type CreatureTab = "all" | "player" | "named-npc" | "generic-npc" | "monster";
+export const CREATURE_TABS: readonly CreatureTab[] = [
+  "all",
+  "player",
+  "named-npc",
+  "generic-npc",
+  "monster",
+];
+export const TAB_TAG: Readonly<Record<Exclude<CreatureTab, "all">, BuiltInCreatureTag>> = {
+  player: CREATURE_TAGS[0],
+  "named-npc": CREATURE_TAGS[1],
+  "generic-npc": CREATURE_TAGS[2],
+  monster: CREATURE_TAGS[3],
+};
+
+/** FR-ENT-45: rows of one tab, order kept. */
+export function rowsInTab(rows: readonly CreatureRow[], tab: CreatureTab): CreatureRow[] {
+  if (tab === "all") return [...rows];
+  const tag = TAB_TAG[tab];
+  return rows.filter((r) => hasTag(r.tags, tag));
+}
+
+/** FR-ENT-45: imported monsters (always `Monster`) can show in this tab. */
+export const tabShowsImported = (tab: CreatureTab) => tab === "all" || tab === "monster";
 
 export interface CreatureRow {
   id: string;
@@ -36,6 +69,10 @@ export interface CreatureRow {
   derivedFrom: string | null;
   /** FR-ENT-39 (sprint 6): a pet's owner PC and that PC's player; null if not a pet. */
   pet: PetOwner | null;
+  /** FR-ENT-45 (derived, `creatureTagsOf`): the tags the tabs and search use. */
+  tags: readonly string[];
+  /** FR-ENT-45: a custom creature's stored tags, shown on the row; [] otherwise. */
+  ownTags: readonly string[];
   definition: DefinitionRecord;
 }
 
@@ -53,7 +90,7 @@ export function creatureRows(
   entities: readonly unknown[],
   imported: readonly unknown[],
   players: readonly PlayerRecord[],
-  tab: CreatureTab = "all",
+  kind: CreatureKindFilter = "all",
 ): CreatureRow[] {
   const defs: DefinitionRecord[] = [];
   for (const r of entities) {
@@ -75,7 +112,7 @@ export function creatureRows(
     };
   };
   return defs
-    .filter((d) => tab === "all" || d.kind === tab)
+    .filter((d) => kind === "all" || d.kind === kind)
     .sort(definitionOrder)
     .map((d) => {
       const readOnly = d.campaignId === null;
@@ -99,20 +136,32 @@ export function creatureRows(
         xp: cr === null ? null : xpForCr(cr),
         derivedFrom: d.derivedFromId === null ? null : (names.get(d.derivedFromId) ?? "(unknown)"),
         pet,
+        tags: creatureTagsOf(d),
+        ownTags: d.campaignId !== null && d.kind === "monster" ? d.tags : [],
         definition: d,
       };
     });
 }
 
+/** FR-ENT-45: a tag match ranks after every name match. */
+const TAG_TIER_OFFSET = 4;
+
 /**
  * FR-ENT-18 search (S4, FR-CMP-37): the rows whose name matches every typed word per the shared
  * `nameTier` (0–3), by tier, then in `rows`' FR-ENT-18 order. Empty query → all rows.
+ * FR-ENT-45: a row whose name doesn't match but one of its tags does follows them ("cult").
  */
 export function matchCreatureRows(rows: readonly CreatureRow[], q: string): CreatureRow[] {
   const words = queryWords(q);
   if (words.length === 0) return [...rows];
+  const tierOf = (r: CreatureRow) => {
+    const name = nameTier(r.name, words);
+    if (name !== null) return name;
+    const tags = r.tags.flatMap((t) => nameTier(t, words) ?? []);
+    return tags.length > 0 ? TAG_TIER_OFFSET + Math.min(...tags) : null;
+  };
   return rows
-    .map((r, i) => ({ r, i, tier: nameTier(r.name, words) }))
+    .map((r, i) => ({ r, i, tier: tierOf(r) }))
     .filter(
       (x): x is { r: CreatureRow; i: number; tier: NonNullable<typeof x.tier> } => x.tier !== null,
     )

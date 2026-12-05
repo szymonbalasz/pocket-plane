@@ -75,7 +75,7 @@ test("FR-ENT-15 FR-ENT-18 Creatures list, drag yields definitionId, player-1 fra
   await expect(ogreRow.getByTestId("ent-list-row-cr")).toHaveText("CR 2 · 450 XP");
   await expect(ogreRow.getByTestId("ent-list-row-badge")).toHaveText("Custom");
   await expect(ogreRow.getByTestId("ent-list-row-lock")).toHaveCount(0);
-  await win.getByTestId("ent-list-tab-character").click();
+  await win.getByTestId("ent-list-tab-player").click();
   await expect(rows).toHaveCount(1);
   await win.getByTestId("ent-list-tab-all").click();
   await expect(rows).toHaveCount(2);

@@ -11,6 +11,7 @@ import {
   IMPORTED_ENTITY_TYPE,
   ImportedEntityRecord,
 } from "@shared/entities/schemas";
+import { CreatureTag, hasTag } from "@shared/entities/tags";
 import { PresenceRecord } from "@shared/live-sync/schemas";
 import { nameTier, queryWords } from "@shared/search/match";
 import { z } from "zod";
@@ -138,17 +139,30 @@ const characterGet = defineTool({
     }),
 });
 
+/** FR-ENT-45: `tag` keeps creatures holding that tag (fold-equal); `untagged` those with none. */
+export const CreaturesListInput = ListInput.extend({
+  tag: CreatureTag.optional(),
+  untagged: z.boolean().optional(),
+});
+
 const creaturesList = defineTool({
   name: "creatures_list",
   description:
     "List the active campaign's custom creatures, pets included (id, name, CR, type, AC, HP, " +
-    "pet owner, derived-from). SRD / imported monsters: use compendium_search (kind monster). " +
-    "`q` filters by name; pass `nextCursor` back as `cursor` for the next 50.",
-  input: ListInput,
+    "pet owner, derived-from, tags). SRD / imported monsters: use compendium_search (kind " +
+    "monster). `q` filters by name, `tag` by tag, `untagged: true` lists those with no tag; " +
+    "pass `nextCursor` back as `cursor` for the next 50.",
+  input: CreaturesListInput,
   write: false,
   run: ({ caller }, input) =>
     caller.ws({}, async (s) => {
-      const customs = entities(s).filter((e) => e.kind === "monster");
+      const customs = entities(s)
+        .filter((e) => e.kind === "monster")
+        .filter(
+          (e) =>
+            (input.tag === undefined || hasTag(e.tags, input.tag)) &&
+            (input.untagged !== true || e.tags.length === 0),
+        );
       const { items, nextCursor } = page(customs, input);
       return {
         campaign: s.campaign,
@@ -162,6 +176,7 @@ const creaturesList = defineTool({
           hpMax: c.statBlock.hpMax,
           petOf: c.companionOf,
           derivedFromId: c.derivedFromId,
+          tags: c.tags,
         })),
         nextCursor,
       };

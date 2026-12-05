@@ -45,7 +45,8 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 |---|---|---|
 | Monster / NPC with a base | `creature_derive` | `{entryId \| baseId, name, set?, rows?, notes?}`. `set` = only the stat-block keys that differ |
 | Monster / NPC, no base | `creature_create` | `{name, statBlock: {size, ac, hpMax, initBonus, cr, attacks, speed?, abilities?, type?, senses?}, tokenShape?, rows?, notes?}` |
-| Change a custom creature | `creature_edit` | `{id, set}`: sheet keys (`name`, `cr`, `ac`, `hpMax`, `speed`, `abilities`, `notes`, …) + `type`, `hpFormula`, `tokenShape` |
+| Change a custom creature | `creature_edit` | `{id, set}`: sheet keys (`name`, `cr`, `ac`, `hpMax`, `speed`, `abilities`, `notes`, …) + `type`, `hpFormula`, `tokenShape`, `tags` |
+| Tag creatures | `creature_edit {id, set: {tags}}` (whole list; `creature_create` / `creature_derive` take `tags` too) | Built-ins: `Named NPC` (a unique character), `Generic NPC` (guard, cultist, bandit), `Monster`, `Player` (a PC's summon template). Characters and pets are Player automatically; untagged customs count as Monster. ≤ 8, DM-only. Find untagged ones with `creatures_list {untagged: true}`; ask the DM when named vs generic isn't obvious |
 | One NPC sheet row | `creature_put_row` | `{creatureId, list, row}`; no `row.id` = add, with `id` = replace |
 | Spell, item, class feature, condition, house rule | `homebrew_create` | `{entry: {kind, name, facets, body}, shared?: false}` |
 | Change homebrew | `homebrew_edit` | `{id, patch: {name?, facets?, body?}}`: keys merge, `null` removes a key |

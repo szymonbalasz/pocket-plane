@@ -79,7 +79,7 @@ export function redactEntity(
 ): RedactedCharacter | RedactedPet | Omit<MonsterRecord, (typeof OWNER_PET_OMITTED)[number]> {
   if (r.kind === "character") return redactCharacter(r);
   if (r.ownerPlayerId !== null && r.ownerPlayerId === v.playerId) {
-    const { derivedFromId: _d, petPresent: _p, ...own } = r;
+    const { derivedFromId: _d, petPresent: _p, tags: _t, ...own } = r;
     return own;
   }
   const out: Record<string, unknown> = {};

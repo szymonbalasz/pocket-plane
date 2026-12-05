@@ -17,6 +17,7 @@ import {
   UpdateEntityBody,
   withClassTotals,
 } from "@shared/entities/schemas";
+import { SetEntityTagsBody } from "@shared/entities/tags";
 import { EntityCreated, EntityUpdated } from "@shared/events/entities";
 import type { Issue } from "@shared/protocol/codes";
 import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
@@ -32,6 +33,7 @@ import { getRow, toDefinitionRecord, toEntityRecord } from "./rows";
 
 export const CREATE = "entities.create";
 export const UPDATE = "entities.update";
+export const SET_TAGS = "entities.setTags";
 
 export const READ_ONLY_MESSAGE = "Imported definitions are read-only. Derive a custom one.";
 
@@ -214,6 +216,8 @@ export function createIn(
       ownerPlayerId,
       hpCurrent,
       derivedFromId,
+      // FR-ENT-45: monsters only (the character body has no `tags`).
+      tags: input.kind === "monster" ? (input.tags ?? []) : [],
       createdAt: now,
       updatedAt: now,
     })
@@ -384,3 +388,37 @@ export function updateEntityCommand(hooks: DefinitionHooks) {
     },
   });
 }
+
+export const SetEntityTagsInput = SetEntityTagsBody.extend({ id: IdSchema });
+
+export const CHARACTER_TAGS_MESSAGE = "Characters are always tagged Player";
+
+/**
+ * `entities.setTags` (FR-ENT-45): whole replace of a custom creature's tags, nothing else; not
+ * `entities.update`'s whole replace, so no other saver drops them. Imported → `forbidden`,
+ * character → `invalid`, other campaign → `not_found`. No definition hooks (instances keep no tag).
+ */
+export const setEntityTags = defineCommand({
+  name: SET_TAGS,
+  input: SetEntityTagsInput,
+  execute({ id, tags }, env): EntityRecord {
+    const { tx, ctx, actor } = env;
+    const row = getRow(tx, id);
+    if (row && row.campaignId === null) throw forbidden(READ_ONLY_MESSAGE);
+    const cid = campaignOf(actor);
+    if (!row || row.campaignId !== cid) throw notFound("Definition not found");
+    if (row.kind === "character") {
+      throw invalid(CHARACTER_TAGS_MESSAGE, [{ path: ["tags"], message: CHARACTER_TAGS_MESSAGE }]);
+    }
+    const before = toEntityRecord(row);
+    tx.update(entity).set({ tags, updatedAt: ctx.clock.iso() }).where(eq(entity.id, id)).run();
+    const record = stored(tx, id);
+    env.emit({
+      type: EntityUpdated.type,
+      campaignId: record.campaignId,
+      payload: { entityId: id },
+      changes: [{ type: ENTITY_TYPE, id, before, after: record }],
+    });
+    return record;
+  },
+});

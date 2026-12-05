@@ -78,7 +78,7 @@ phase: post-mvp
 |---|---|
 | FR-AGENT-20 | `creature_create {…CreateEntityBody monster, rows?, notes?}` → `POST /api/entities`, then `char.putRow` per row, then `char.edit {notes}`. |
 | FR-AGENT-21 | `creature_derive {baseId \| entryId, name, set?, rows?, notes?}`, exactly one id. `baseId` (custom / imported definition): read its full stat block (snapshot / `sync.load`), apply `set`, `POST /api/entities {derivedFromId}`; the server copies nothing (FR-ENT-09). `entryId` (compendium monster): `GET /api/compendium/entries/:id` → `definition.statBlock`, apply `set`, `POST /api/compendium/derive-monster {entryId, entity, copyText: true}` (FR-CMP-27). Then rows / notes as FR-AGENT-20. |
-| FR-AGENT-22 | `creature_edit {id, set}`: `CharEditSet` keys → `char.edit`; then `type`, `hpFormula`, `tokenShape` → `PUT /api/entities/:id` per FR-AGENT-17. |
+| FR-AGENT-22 | `creature_edit {id, set}`: `CharEditSet` keys → `char.edit`; then `type`, `hpFormula`, `tokenShape` → `PUT /api/entities/:id` per FR-AGENT-17; then `tags` (whole list, [FR-ENT-45](entities.md#6-functional-requirements)) → `PUT /api/entities/:id/tags`. |
 | FR-AGENT-23 | `creature_put_row`: `CharPutRowIntent` → `char.putRow` (no row `id` = add). |
 | FR-AGENT-24 | On a character → `invalid` "Not a custom creature: use character_edit". Imported → the server's `forbidden`. |
 
@@ -160,11 +160,11 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 | `campaigns_list` | — | `GET /api/campaigns` | DM only; rows carry the reference folder `referenceDir` / `referenceFound` when set ([FR-CAMP-56](campaign-management.md#6-functional-requirements)) |
 | `players_list` | — | snapshot `player`, `presence` | no tokens |
 | `characters_list`, `character_get` | `{q?, cursor?}`, `{id}` | snapshot `entity` + `creature-sheet` | DM view |
-| `creatures_list`, `creature_get` | `{q?, cursor?}`, `{id}` | snapshot (customs, pets); imported → `sync.load {type: "imported-entity"}` | DM only |
+| `creatures_list`, `creature_get` | `{q?, cursor?, tag?, untagged?}` (each row + `tags`), `{id}` | snapshot (customs, pets); imported → `sync.load {type: "imported-entity"}` | DM only |
 | `compendium_search`, `compendium_get` | `SearchQuery` (`@shared/compendium/rest`), `{id}` | `GET /api/compendium/search`, `/entries/:id` | DM view |
 | `plan_check` | `{calls}` | reads only | — |
 | `creature_create`, `creature_derive` | `CreateEntityBody` (`@shared/entities/schemas`); `DeriveMonsterBody` (`@shared/compendium/homebrew`); + `rows?`, `notes?` | `POST /api/entities` or `/api/compendium/derive-monster`; `char.putRow`; `char.edit` | DM (pet: owner) |
-| `creature_edit` | `CharEditSet` (`@shared/character-sheet/sheet`) + `type?`, `hpFormula?`, `tokenShape?` | `char.edit`; `PUT /api/entities/:id` | DM (pet: owner); instance copies |
+| `creature_edit` | `CharEditSet` (`@shared/character-sheet/sheet`) + `type?`, `hpFormula?`, `tokenShape?`, `tags?` | `char.edit`; `PUT /api/entities/:id`; `PUT /api/entities/:id/tags` | DM (pet: owner); instance copies |
 | `creature_put_row`, `character_put_row` | `CharPutRowIntent` | `char.putRow` | NPC sheet DM (pet: owner); character DM + owner |
 | `homebrew_create`, `homebrew_edit`, `homebrew_share` | `PutEntryBody` | `POST` / GET + `PUT /api/compendium/entries[/:id]` | players only if `shared`, at next search |
 | `character_edit` | `CharEditSet` minus `ownerPlayerId` | `char.edit` | owner full; others whitelist |
