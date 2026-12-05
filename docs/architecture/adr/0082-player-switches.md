@@ -1,6 +1,6 @@
-# Proposed — Player switches: scene-level hiding as server-written copies
+# 0082 — Player switches: scene-level hiding as server-written copies
 
-- Status: accepted (DM, 2026-12-05); numbered at merge
+- Status: accepted (DM, 2026-12-05); #468
 - Date: 2026-12-05
 - Consistent with: [ADR-0021](0021-sync-protocol-conventions.md) (visibility fns read only the record and the connection; flags live on the record), [ADR-0039](0039-fog-visibility.md) / [ADR-0042](0042-dynamic-vision.md) (`seenBy` copies, `rederiveScene`), [ADR-0047](0047-party-vision.md) (a scene-wide switch applied by re-deriving copies)
 - Affects: [map-variants](../../specs/map-variants.md), [fog-of-war](../../specs/fog-of-war.md), [scenes-map](../../specs/scenes-map.md), [scene-tools](../../specs/scene-tools.md), [token-mirrors](../../specs/token-mirrors.md); protocol, data model

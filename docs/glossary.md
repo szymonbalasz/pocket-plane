@@ -77,6 +77,9 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: �
 | **Active scene** | The scene currently shown to players. While an overview is shown there is none; the sync layer's active-scene resolver then returns the overview's ID ([ADR-0075](architecture/adr/0075-overview-scenes.md)). | — |
 | **Viewed scene** | The scene the DM's canvas shows: any scene, client-only; defaults to the active scene (decisions #122). | Active scene |
 | **Scene folder** | DM-only grouping of scenes in the scene list, nesting up to 5 levels. Never sent to players. | — |
+| **Map variant** | One of a scene's named map images (Day, Night, Roofs off), ≤ 8; the DM shows one at a time and players get only the shown one ([map-variants](specs/map-variants.md)). | Scene |
+| **Shown variant** | The map variant a scene currently draws; its image is the scene's map. | Active scene |
+| **Player switches** | A scene's four players-only switches, Fog · Tokens · Props · Structure: off = that category reaches no player; never changes a record's own Hide ([ADR-0082](architecture/adr/0082-player-switches.md)). | Campaign feature switch; Layers toggle |
 | **Grid calibration** | Setting cell size/offset so the grid aligns with the map image. | — |
 | **Token** | A movable piece on a scene: an instance of a creature definition, optionally bound to a combatant. | Combatant |
 | **Mirror** | A display-only copy of a token at another place on the same map, for battles on several floors. Has a mode: Hidden, Visible, Transparent or Shadow. No sight, no combat, can't be targeted. | Token, Miniature |

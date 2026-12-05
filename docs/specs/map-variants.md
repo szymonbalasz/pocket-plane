@@ -1,14 +1,14 @@
 ---
 title: Map variants and player switches
 prefix: MVAR
-status: in-review
+status: complete
 owner: spec-map-variants
 phase: post-mvp
 ---
 
 # Map variants and player switches
 
-> Five-minute read. Asked by the DM in conversation, 2026-12-05: a harbour map by day or by night ("swap them out without recreating the map with the same tokens, walls, etc"), and a rooftop opening ("everything off and players see rooftops … then I toggle on fog and tokens and switch to the map with roofs removed"). The DM picked **named variants** (option B over a bare "Change map…") and takes responsibility for variants being the same size. Cross-cutting part: [proposed ADR](../architecture/adr/proposed-player-switches.md). Amends [scenes-map](scenes-map.md), [fog-of-war](fog-of-war.md), [scene-tools](scene-tools.md), [token-mirrors](token-mirrors.md), [assets-pipeline](assets-pipeline.md), [play-shell](play-shell.md). Closes [OQ-MAP-60](scenes-map.md#15-open-questions).
+> Five-minute read. Asked by the DM in conversation, 2026-12-05: a harbour map by day or by night ("swap them out without recreating the map with the same tokens, walls, etc"), and a rooftop opening ("everything off and players see rooftops … then I toggle on fog and tokens and switch to the map with roofs removed"). The DM picked **named variants** (option B over a bare "Change map…") and takes responsibility for variants being the same size. Cross-cutting part: [ADR-0082](../architecture/adr/0082-player-switches.md). Amends [scenes-map](scenes-map.md), [fog-of-war](fog-of-war.md), [scene-tools](scene-tools.md), [token-mirrors](token-mirrors.md), [assets-pipeline](assets-pipeline.md), [play-shell](play-shell.md). Closes [OQ-MAP-60](scenes-map.md#15-open-questions).
 
 ## 1. Summary
 
@@ -20,7 +20,7 @@ phase: post-mvp
 
 - Variants on **scenes** only (not overviews). Add, rename, reorder, remove, show.
 - Switches on scenes, prep and active alike, so a scene can be set up before **Show to players**.
-- Agent (MCP) tools: OQ-MVAR-08.
+- Agent (MCP) tools: §6.3 (OQ-MVAR-08).
 
 ## 3. Goals
 
@@ -72,10 +72,22 @@ phase: post-mvp
 | FR-MVAR-23 | **Tokens off.** Every token and token mirror on the scene is hidden from every player, **their own and party tokens included**. Their token-row moves therefore get `not_found` as for any token they can't see. Initiative rows: unchanged (§11). | DM 2026-12-05; amends FR-MAP-14, FR-MIR |
 | FR-MVAR-24 | **Props off.** Every prop on the scene is hidden from every player. | Amends FR-SCN-19 |
 | FR-MVAR-25 | **Structure off.** Every door is dropped from every player's structure row. Walls keep blocking player moves and sight (FR-SCN-10, -37), and the wall hint still shows. | Amends FR-SCN-14 |
-| FR-MVAR-26 | **How it's enforced** ([proposed ADR](../architecture/adr/proposed-player-switches.md)): server-written copies, like `seenBy`. `rederiveScene` reads the scene's switches and writes a server-only `playersOff` bool on each token, mirror and prop and `doorsOff` on the structure row and `playersOff` on the fog row; `vision` / `fog-explored` take the fog row's state. The visibility fns hide a record for every player while its copy is true, before the owner and placer exemptions. Never on the wire, DM included. Every write that creates or moves one of these records on the scene sets the copy from the scene (the derive it already calls). | ADR-0021 copies |
+| FR-MVAR-26 | **How it's enforced** ([ADR-0082](../architecture/adr/0082-player-switches.md)): server-written copies, like `seenBy`. `rederiveScene` reads the scene's switches and writes a server-only `playersOff` bool on each token, mirror and prop and `doorsOff` on the structure row and `playersOff` on the fog row; `vision` / `fog-explored` take the fog row's state. The visibility fns hide a record for every player while its copy is true, before the owner and placer exemptions. Never on the wire, DM included. Every write that creates or moves one of these records on the scene sets the copy from the scene (the derive it already calls). | ADR-0021 copies |
 | FR-MVAR-27 | **Own `Hide` untouched.** A switch never writes `hidden`. Hiding or revealing a token while Tokens is off changes only what shows once it's back on. | |
 | FR-MVAR-28 | **View as** shows the switches' effect (it runs the player visibility fns), Party included. | FR-FOG-43 |
 | FR-MVAR-29 | **Players see** (DM top bar, DM client only): a compact button showing "Players see: all" or the count "Players see: 2 / 4", opening four Switches (Fog, Tokens, Props, Structure) for the **viewed** scene. A switch that's off also tints the button (`accent.primary`). Palette commands "Players: show / hide ‹category›". The Scenes window row shows a small eye-off icon on any scene with a switch off. | |
+
+### 6.3 Agent (MCP) tools
+
+Per [agent-api](agent-api.md) (FR-AGENT-01–19 apply: lock discovery, one WS per call, errors, allow-list, annotations, `plan_check`). Amends agent-api §9.
+
+| ID | Requirement | Notes |
+|---|---|---|
+| FR-MVAR-40 | **`scenes_list {q?, cursor?}`** (read, `readOnlyHint`): the active campaign's scenes from the DM snapshot, ≤ 50 summaries per FR-AGENT-12: `{id, name, active, mapLocked, mapAssetId, variants: [{id, name, assetId}], shownVariantId, players: {fog, tokens, props, structure}}`. Overviews excluded. | OQ-MVAR-08 |
+| FR-MVAR-41 | **`scene_variants_put {sceneId, variants: [{id?, name, assetId}]}`** (write) → `map.putVariants`, whole replace as FR-MVAR-03. Images come from the existing `asset_upload` (`context: "map"`). Returns the scene summary. | |
+| FR-MVAR-42 | **`scene_show_variant {sceneId, variantId? , name?}`** (write): exactly one of `variantId` / `name` (case-insensitive match in the scene's list, else `not_found` naming the variants) → `map.showVariant`. | |
+| FR-MVAR-43 | **`scene_player_switches {sceneId, fog?, tokens?, props?, structure?}`** (write) → `map.setPlayerSwitches`. | |
+| FR-MVAR-44 | The three intents join the MCP allow-list (FR-AGENT-14) and `plan_check` (zod body, scene exists in the active campaign, variant ids / names exist); the list-tools snapshot test lists the four tools. | |
 
 ## 7. UI/UX notes
 
@@ -159,6 +171,7 @@ Columns only; no rename, no drop (`upgrade:check`).
 |---|---|---|
 | Unit (shared) | zod: variant caps, names, ids; switch input ≥ 1 field | in-code |
 | Integration (server) | `FR-MVAR-03` first save prepends the current map, ids kept, remove shown → `conflict`; `FR-MVAR-05` show sets the map, idempotent, allowed while locked, same size → no `mapChanged`; `FR-MVAR-06` player snapshot and live: no variants, no unshown asset ids; `FR-MVAR-07` delete refused; `FR-MVAR-08` duplicate; `FR-MVAR-22..25` each switch off / on: player-1 and player-2 deletes then upserts, owned token hidden from its owner, move → `not_found`, own `hidden` untouched (`FR-MVAR-27`), walls still block with Structure off, memory doesn't grow with Fog off and grows when back on, DM wire never carries `playersOff` / `doorsOff`; `FR-MVAR-28` View as P and Party; crash: `PP_TEST_CRASH=map.setPlayerSwitches:before-commit` → old state; `upgrade:check` clean | bundle `map-variants` |
+| Integration (MCP) | `FR-MVAR-40..44` via the server test harness: `scenes_list` summaries (no overviews), `scene_variants_put` round trip, `scene_show_variant` by id and by name (unknown name → `not_found` listing names), `scene_player_switches`, `plan_check` on a plan with all three, allow-list and list-tools snapshot | bundle `map-variants` |
 | Unit (client) | Map tool (add, rename, show, remove disabled on shown, size Toast), top-bar Map select (hidden under 2), Players see button (label, tint, switches) | jsdom |
 | E2E | `e2e/map-variants.e2e.ts`, bundle `map-variants`: DM shows Night → both players' map image changes; DM switches Tokens off → Mira's and the Goblin's canvas nodes vanish for both players, on → back | bundle |
 
@@ -174,6 +187,7 @@ Columns only; no rename, no drop (`upgrade:check`).
 | [scene-tools](scene-tools.md) | prop and door visibility, copies on writes | Amended here |
 | [token-mirrors](token-mirrors.md) | mirror copy | Amended here |
 | [assets-pipeline](assets-pipeline.md) | in-use holders, backfill | Amended here |
+| [agent-api](agent-api.md) | four tools, allow-list, `plan_check`, §9 table | Amended here |
 | [play-shell](play-shell.md) | top-bar items and palette commands (append-only) | Exists |
 | `docs/data-model/`, `docs/protocol/` | the columns, intents, event | Written at build (§9.9) |
 
@@ -183,18 +197,17 @@ Columns only; no rename, no drop (`upgrade:check`).
 
 | ID | Question | Options (pick marked) | Blocking? | Affects |
 |---|---|---|---|---|
-| OQ-MVAR-01 | May the DM switch variants on a **locked** scene? | **A. Yes** (lock guards grid and map setup; day / night is play) / B. No, unlock first | no | FR-MVAR-05 |
-| OQ-MVAR-02 | Cap on variants per scene | **A. 8** / B. 4 / C. 16 | no | FR-MVAR-01 |
+| OQ-MVAR-01 | May the DM switch variants on a **locked** scene? | **Decided (DM 2026-12-05, taken as proposed): A. Yes** (lock guards grid and map setup; day / night is play). Options were: A / B. No, unlock first | no (decided) | FR-MVAR-05 |
+| OQ-MVAR-02 | Cap on variants per scene | **Decided (taken as proposed): A. 8.** Options were: A / B. 4 / C. 16 | no (decided) | FR-MVAR-01 |
 | OQ-MVAR-03 | How switches are enforced | **Decided (DM 2026-12-05): A. Server-written copies via `rederiveScene`** (fits ADR-0021, DM badges stay honest). Options were: A / B. Scene cache read by the visibility fns + player resync on change | no (decided) | FR-MVAR-26 |
-| OQ-MVAR-04 | Where the switches live | **A. Top-bar "Players see" + palette** / B. Tool rail popover / C. Both | no | FR-MVAR-29 |
+| OQ-MVAR-04 | Where the switches live | **Decided (taken as proposed): A. Top-bar "Players see" + palette.** Options were: A / B. Tool rail popover / C. Both | no (decided) | FR-MVAR-29 |
 | OQ-MVAR-05 | Tokens off hides players' own tokens too? | **Decided (DM 2026-12-05): A. Yes, every token** ("everything will be off"). Options were: A / B. Own and party tokens stay | no (decided) | FR-MVAR-23 |
 | OQ-MVAR-06 | Which switches | **Decided (DM 2026-12-05): Fog, Tokens, Props, Structure**; templates always on; walls keep blocking | no (decided) | §6.2 |
-| OQ-MVAR-07 | Glossary: *map variant* (one of a scene's named map images), *shown variant*, *player switches* (a scene's four players-only on / off switches; distinct from campaign feature switches and the DM's Layers toggles) | **A. Add** | no | glossary |
-| OQ-MVAR-08 | Agent API: variants and switches from the MCP tools? | **A. Later**, follow-up to [agent-api](agent-api.md) / B. In this build | no | agent-api |
+| OQ-MVAR-07 | Glossary: *map variant* (one of a scene's named map images), *shown variant*, *player switches* (a scene's four players-only on / off switches; distinct from campaign feature switches and the DM's Layers toggles) | **Decided: A. Added at merge** | no (decided) | glossary |
+| OQ-MVAR-08 | Agent API: variants and switches from the MCP tools? | **Decided (DM 2026-12-05): B. In this build** (§6.3). Options were: A. Later / B | no (decided) | agent-api |
 
 ## 16. Out of scope
 
 - Overhead (roof) props above fog; prop height levels (separate idea).
 - Per-player or per-area switches.
 - Animated cross-fade between variants.
-- MCP tools (OQ-MVAR-08).

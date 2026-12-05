@@ -171,6 +171,7 @@ DM picks #351 (ADR-0069), #355–#356 (Gilt & Stone default, Simple Dark; kit pa
 | Spec | Prefix | Status | Owner |
 |---|---|---|---|
 | [Token forms](token-forms.md) | FORM | complete, [ADR-0081](../architecture/adr/0081-token-forms.md) | spec-token-forms |
+| [Map variants and player switches](map-variants.md) | MVAR | complete, [ADR-0082](../architecture/adr/0082-player-switches.md) | spec-map-variants |
 
 ## Post-MVP
 
