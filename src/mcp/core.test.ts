@@ -218,6 +218,7 @@ describe("FR-AGENT-19 plan_check frame", () => {
     sheets: [sheet],
     presets: [],
     effects: [],
+    scenes: [],
     triggers: async () => [],
     imported: async (id) => (id === "imp-goblin" ? ({ id, name: "Goblin" } as never) : null),
   };
@@ -351,6 +352,8 @@ describe("FR-AGENT-01 list-tools", () => {
       "homebrew_create",
       "homebrew_edit",
       "homebrew_share",
+      "scene_show_variant",
+      "scene_variants_put",
     ];
     expect(tools.map((t) => t.name).sort()).toEqual([
       "asset_upload",
@@ -377,6 +380,9 @@ describe("FR-AGENT-01 list-tools", () => {
       "homebrew_share",
       "plan_check",
       "players_list",
+      "scene_show_variant",
+      "scene_variants_put",
+      "scenes_list",
     ]);
     for (const t of tools) {
       expect(t.annotations?.readOnlyHint).toBe(!writes.includes(t.name));

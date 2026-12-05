@@ -174,6 +174,9 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 | `character_toggle_preset` | `ToggleInput` minus `force`, `overspend`; `presetId` or `presetName` | `mod.toggle` | as the sheet's switch |
 | `asset_upload` | `{path \| svg, name? (AssetName), context? (ImageContext), listed?}` | `POST /api/assets` | DM only; an attachment is in no snapshot (FR-ASSET-24) |
 | `assets_list` | `{q?, tag?, cursor?}` | snapshot `asset` | DM only |
+| `scenes_list` | `{q?, cursor?}` | snapshot `scene` (overviews excluded) | DM only; summaries `{id, name, active, mapLocked, mapAssetId, variants, shownVariantId, players}` ([FR-MVAR-40](map-variants.md#63-agent-mcp-tools)) |
+| `scene_variants_put` | `PutVariantsInput` (`@shared/scenes-map/schemas`) | `map.putVariants` | the list: DM only; players get the shown map only ([FR-MVAR-41](map-variants.md#63-agent-mcp-tools), FR-MVAR-06) |
+| `scene_show_variant` | `{sceneId, variantId? \| name?}` (exactly one) | `map.showVariant` | players: the new shown map ([FR-MVAR-42](map-variants.md#63-agent-mcp-tools)) |
 
 **No route / intent for:** per-field `type` / `hpFormula` / `tokenShape` (→ `PUT`, OQ-AGENT-03); per-field homebrew edit or `If-Match` (→ GET + `PUT`, OQ-AGENT-04); validate-only (→ `plan_check`, OQ-AGENT-07); entity links (ADR-0011 open → notes text).
 
@@ -188,6 +191,7 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 | `RuleTriggerSaved` | `rule-trigger`, `trigger-state` | DM + owner; campaign preset refs redacted (FR-MOD-47) |
 | `EffectToggled` | `effect`, `effect-preset`, `creature-sheet` when a use is spent | `effect` per FR-MOD-21; preset, sheet: DM + owner |
 | `AssetIngested`, `AssetListed`, `AssetTagsSet` | `asset` (listed only) | DM only (FR-ASSET-10, -24); an id reaches a player only inside a record that player sees (FR-ASSET-25) |
+| `SceneUpdated` | `scene` (+ `mapChanged` rows when the map size moves) | scene record rule; variants DM only ([FR-MVAR-06](map-variants.md#61-map-variants)) |
 
 ## 10. Permissions
 

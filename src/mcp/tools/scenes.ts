@@ -1,0 +1,179 @@
+// Scene tools (AGENT §9, map-variants §6.3, FR-MVAR-40–42, -44): list scenes, replace a scene's map
+// variants (`map.putVariants`), show one (`map.showVariant`). DM view from the snapshot's `scene`
+// records (overviews are another record type: never listed). Images come from `asset_upload`.
+import {
+  MAP_INTENTS,
+  MAP_VARIANT_NAME_MAX,
+  PutVariantsInput,
+  SCENE_TYPE,
+  SceneRecord,
+} from "@shared/scenes-map/schemas";
+import { z } from "zod";
+import type { WsSession } from "../client";
+import { AgentError } from "../errors";
+import type { PlanContext } from "../plan";
+import { ListInput, page } from "./read";
+import { defineTool, registerTools } from "./registry";
+
+const RecordId = z.string().min(1).max(64);
+
+/** FR-MVAR-40: one scene as the tools return it. */
+export function sceneSummary(s: SceneRecord) {
+  return {
+    id: s.id,
+    name: s.name,
+    active: s.active,
+    mapLocked: s.mapLocked,
+    mapAssetId: s.mapAssetId,
+    variants: s.mapVariants.map((v) => ({ id: v.id, name: v.name, assetId: v.assetId })),
+    shownVariantId: s.shownVariantId,
+    players: {
+      fog: s.playersFog,
+      tokens: s.playersTokens,
+      props: s.playersProps,
+      structure: s.playersStructure,
+    },
+  };
+}
+
+const scenes = (s: WsSession) => s.records(SCENE_TYPE, SceneRecord);
+export const noScene = (id: string) =>
+  new AgentError("not_found", `No scene ${id}: find ids with scenes_list`);
+
+/** FR-MVAR-42: a name not in the list → `not_found` naming the scene's variants. */
+export function variantByName(scene: Pick<SceneRecord, "name" | "mapVariants">, name: string) {
+  const key = name.trim().toLowerCase();
+  const v = scene.mapVariants.find((x) => x.name.toLowerCase() === key);
+  if (v) return v;
+  const names = scene.mapVariants.map((x) => `"${x.name}"`).join(", ");
+  throw new AgentError(
+    "not_found",
+    scene.mapVariants.length === 0
+      ? `${scene.name} has no map variants: add them with scene_variants_put`
+      : `No variant "${name}" in ${scene.name}: its variants are ${names}`,
+  );
+}
+
+const scenesList = defineTool({
+  name: "scenes_list",
+  description:
+    "List the active campaign's battle-map scenes (overviews excluded): {id, name, active, " +
+    "mapLocked, mapAssetId, variants: [{id, name, assetId}], shownVariantId, players: {fog, tokens, " +
+    "props, structure}}. `players` are the scene's player switches (on = players see that " +
+    "category). `q` filters by name; pass `nextCursor` back as `cursor` for the next 50.",
+  input: ListInput,
+  write: false,
+  run: ({ caller }, input) =>
+    caller.ws({}, async (s) => {
+      const { items, nextCursor } = page(scenes(s), input);
+      return { campaign: s.campaign, scenes: items.map(sceneSummary), nextCursor };
+    }),
+});
+
+/** Planned variant lists per scene (FR-AGENT-38 style): a later show checks against them. */
+const plannedKey = (sceneId: string) => `variants:${sceneId}`;
+type PlannedVariants = { names: string[]; ids: string[] | null };
+
+function planScene(ctx: PlanContext, sceneId: string): SceneRecord | null {
+  const s = ctx.world.scenes.find((x) => x.id === sceneId);
+  if (!s) ctx.issue(["sceneId"], `No scene ${sceneId}`);
+  return s ?? null;
+}
+
+const sceneVariantsPut = defineTool({
+  name: "scene_variants_put",
+  description:
+    "Replace a scene's map variants (whole list, 0–8, in order): [{id?, name 1–24, assetId}]. " +
+    "Keep a variant by sending its `id`; a variant without `id` is new. Images: upload with " +
+    'asset_upload (context "map"); variants of one scene should be the same size so the grid ' +
+    'lines up. On a scene with no variants the current map joins the list as "Map" (unless the ' +
+    "list already holds it) and is the shown one. The shown variant can't be removed: show " +
+    "another first. Players never see the list, only the shown map. Returns the scene summary.",
+  input: PutVariantsInput,
+  write: true,
+  run: ({ caller }, input) =>
+    caller.ws({ write: true }, async (s) => {
+      await s.intent(MAP_INTENTS.putVariants, input);
+      const scene = scenes(s).find((x) => x.id === input.sceneId);
+      if (!scene) throw noScene(input.sceneId);
+      return { campaign: s.campaign, scene: sceneSummary(scene) };
+    }),
+  plan(ctx, { sceneId, variants }) {
+    const scene = planScene(ctx, sceneId);
+    if (!scene) return "scene_variants_put: nothing (no such scene)";
+    const known = new Set(scene.mapVariants.map((v) => v.id));
+    for (const [i, v] of variants.entries()) {
+      if (v.id !== undefined && !known.has(v.id)) {
+        ctx.issue(["variants", i, "id"], `No variant ${v.id} in ${scene.name}`);
+      }
+    }
+    const ids = variants.map((v) => v.id);
+    if (scene.shownVariantId && variants.length > 0 && !ids.includes(scene.shownVariantId)) {
+      ctx.issue(["variants"], "The shown variant can't be removed: show another first");
+    }
+    const names = variants.map((v) => v.name);
+    const prepends = scene.mapVariants.length === 0 && variants.length > 0;
+    const holds = variants.some((v) => v.assetId === scene.mapAssetId);
+    if (prepends && !holds) names.unshift("Map");
+    ctx.planned<PlannedVariants>(plannedKey(sceneId)).push({
+      names,
+      ids: ids.every((x) => x !== undefined) ? (ids as string[]) : null,
+    });
+    return `scene_variants_put: ${scene.name} → ${names.length} variant(s): ${names.join(", ")}`;
+  },
+});
+
+export const ShowVariantToolInput = z
+  .strictObject({
+    sceneId: RecordId,
+    variantId: RecordId.optional(),
+    name: z.string().min(1).max(MAP_VARIANT_NAME_MAX).optional(),
+  })
+  .refine((v) => (v.variantId === undefined) !== (v.name === undefined), {
+    message: "Give exactly one of variantId or name",
+  });
+
+const sceneShowVariant = defineTool({
+  name: "scene_show_variant",
+  description:
+    "Show one of a scene's map variants (e.g. Day → Night): give exactly one of `variantId` or " +
+    "`name` (case-insensitive). Tokens, walls, props and fog stay; players see the new map. Works " +
+    "on a locked scene. Already shown → no change. Returns the scene summary.",
+  input: ShowVariantToolInput,
+  write: true,
+  run: ({ caller }, input) =>
+    caller.ws({ write: true }, async (s) => {
+      const before = scenes(s).find((x) => x.id === input.sceneId);
+      if (!before) throw noScene(input.sceneId);
+      const variantId = input.variantId ?? variantByName(before, input.name as string).id;
+      await s.intent(MAP_INTENTS.showVariant, { sceneId: input.sceneId, variantId });
+      const scene = scenes(s).find((x) => x.id === input.sceneId) ?? before;
+      return { campaign: s.campaign, scene: sceneSummary(scene) };
+    }),
+  plan(ctx, { sceneId, variantId, name }) {
+    const scene = planScene(ctx, sceneId);
+    if (!scene) return "scene_show_variant: nothing (no such scene)";
+    const planned = ctx.planned<PlannedVariants>(plannedKey(sceneId)).at(-1);
+    if (name !== undefined) {
+      const names = planned?.names ?? scene.mapVariants.map((v) => v.name);
+      if (!names.some((n) => n.toLowerCase() === name.trim().toLowerCase())) {
+        ctx.issue(
+          ["name"],
+          names.length === 0
+            ? `${scene.name} has no map variants`
+            : `No variant "${name}" in ${scene.name}: its variants are ${names.map((n) => `"${n}"`).join(", ")}`,
+        );
+      }
+      return `scene_show_variant: ${scene.name} shows "${name}"`;
+    }
+    const ids = planned ? planned.ids : scene.mapVariants.map((v) => v.id);
+    // A planned list with new variants: their ids only exist after the put.
+    if (ids && !ids.includes(variantId as string)) {
+      ctx.issue(["variantId"], `No variant ${variantId} in ${scene.name}`);
+    }
+    const shown = scene.mapVariants.find((v) => v.id === variantId)?.name ?? variantId;
+    return `scene_show_variant: ${scene.name} shows ${shown}`;
+  },
+});
+
+registerTools(scenesList, sceneVariantsPut, sceneShowVariant);
