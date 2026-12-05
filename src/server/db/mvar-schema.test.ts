@@ -4,6 +4,8 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { SceneRecord, TokenRecord } from "@shared/scenes-map/schemas";
+import { redactFog } from "../features/fog-of-war/records";
+import { dmFogRecord, toFogRecord } from "../features/fog-of-war/rows";
 import {
   dmStructureRecord,
   toPropRecord,
@@ -177,6 +179,11 @@ describe("map variants and player switches schema (MVAR §8)", () => {
       expect(w).not.toHaveProperty("playersOff");
       expect(w).not.toHaveProperty("doorsOff");
     }
+    // FR-MVAR-22: the fog row's copy: on the server record, on no wire.
+    const fog = toFogRecord(d.select().from(sceneFog).get() as typeof sceneFog.$inferSelect);
+    expect(fog).toHaveProperty("playersOff", true);
+    expect(dmFogRecord(fog)).not.toHaveProperty("playersOff");
+    expect(redactFog(fog, v)).not.toHaveProperty("playersOff");
     // Off copies are absent from the server record too (only when true).
     d.update(token).set({ playersOff: false }).run();
     expect(

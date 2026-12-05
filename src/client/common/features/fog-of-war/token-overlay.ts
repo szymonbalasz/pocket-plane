@@ -5,10 +5,11 @@
 // - FR-FOG-20 / -47 View as P: tokens P can't see are dimmed (FR-FOG-34 / -46 on P's loaded
 //   `vision`; sprint 4: the drawn union while party vision is on, and for View as Party,
 //   `party-view.ts`); an invisible token P sees through a Sees-invisible polygon is not.
+//   FR-MVAR-28: the scene's player switches apply (Tokens off: every token dims).
 import { seenByNobody, TOKEN_SUBJECT } from "@shared/fog-of-war/visibility";
 import type { TokenBadge, TokenOverlay } from "../scenes-map/token-overlays";
 import { partyView } from "./party-view";
-import { dmFogOf, useViewAs, viewAsFor, viewAsSees, visionOf } from "./view-as";
+import { dmFogOf, useViewAs, viewAsFor, viewAsSees, viewAsSwitches, visionOf } from "./view-as";
 
 export const FOG_BADGE: TokenBadge = {
   id: "fog-token-fogged",
@@ -41,6 +42,7 @@ export const fogTokenOverlay: TokenOverlay = {
         pair.playerId,
         visionOf(v),
         dmFogOf(store.records, token.sceneId),
+        viewAsSwitches(store.records, token.sceneId),
       );
     }
     if (badges.length === 0 && !dim) return null;

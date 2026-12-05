@@ -30,7 +30,7 @@ export const setPlayerSwitches = defineCommand({
       .set({ ...next, updatedAt: env.ctx.clock.iso() })
       .where(eq(scene.id, sceneId))
       .run();
-    const rows = rederiveScene(env, sceneId);
+    const rows = rederiveScene(env, sceneId, { fogBefore: before.playersFog });
     env.emit({
       type: PlayerSwitchesSet.type,
       campaignId: cid,

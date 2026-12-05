@@ -34,7 +34,9 @@ import {
   wireDarkness,
 } from "./rows";
 
-export const fogVisibility = (): Visibility => "redacted";
+/** Players: redacted; hidden while the scene's Fog switch is off (FR-MVAR-22). */
+export const fogVisibility = (r: ServerFogRecord): Visibility =>
+  r.playersOff === true ? "hidden" : "redacted";
 
 export function redactFog(r: ServerFogRecord, v: Viewer): PlayerFogRecord {
   const p = v.playerId;
@@ -65,18 +67,21 @@ export const fogRecordType = defineRecordType<ServerFogRecord>({
   snapshot: ({ db }, v) => campaignFogRecords(db, v.campaignId),
 });
 
-/** A per-player row: the owner only (FR-FOG-37 / -39). */
-const ownRow = (r: { playerId: string }, v: Viewer): Visibility =>
-  v.playerId !== null && r.playerId === v.playerId ? "redacted" : "hidden";
+/** A per-player row: the owner only (FR-FOG-37 / -39); nobody while Fog is off (FR-MVAR-22). */
+const ownRow = (r: { playerId: string; off?: boolean }, v: Viewer): Visibility =>
+  v.playerId !== null && r.playerId === v.playerId && r.off !== true ? "redacted" : "hidden";
 
 /**
  * FR-FOG-51: `vision` = the owner, and every other player of the campaign while the record is
  * `shared` (party vision on at compute time); the scope gate checks the campaign.
  */
 export const visionVisibility = (r: ServerVisionRecord, v: Viewer): Visibility =>
-  v.playerId !== null && (r.playerId === v.playerId || r.shared) ? "redacted" : "hidden";
+  v.playerId !== null && r.off !== true && (r.playerId === v.playerId || r.shared)
+    ? "redacted"
+    : "hidden";
 
-const wireExplored = ({ campaignId: _c, ...r }: ServerExploredRecord): FogExploredRecord => r;
+const wireExplored = ({ campaignId: _c, off: _o, ...r }: ServerExploredRecord): FogExploredRecord =>
+  r;
 
 export const fogExploredRecordType = defineRecordType<ServerExploredRecord>({
   type: FOG_EXPLORED_TYPE,
@@ -115,13 +120,16 @@ function visionSnapshot(db: Db, v: Viewer, scope?: { sceneId: string }): ServerV
   const loaded = loadSceneSight(db, sceneId);
   if (!loaded || loaded.campaignId !== v.campaignId) return [];
   const sc = { sceneId, campaignId: loaded.campaignId };
-  return [...loaded.sight].map(([p, e]) => toVisionRecord(sc, p, e.vision, loaded.party));
+  return [...loaded.sight].map(([p, e]) =>
+    toVisionRecord(sc, p, e.vision, loaded.party, loaded.fogOff),
+  );
 }
 
 const wireVision = ({
   campaignId: _c,
   shared: _s,
   secret: _x,
+  off: _o,
   ...r
 }: ServerVisionRecord): VisionRecord => r;
 

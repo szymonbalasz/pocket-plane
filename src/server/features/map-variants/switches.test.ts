@@ -10,14 +10,26 @@ import { loadBundle } from "@fixtures/index";
 import { HARBOUR } from "@fixtures/units/map-variants/harbour";
 import { armCrashHook } from "@server/commands/crash";
 import { closeDb, type Db, openFileDb } from "@server/db/client";
-import { player, prop, scene, sceneStructure, token, tokenMirror } from "@server/db/schema";
+import {
+  fogExplored,
+  player,
+  prop,
+  scene,
+  sceneFog,
+  sceneStructure,
+  token,
+  tokenMirror,
+} from "@server/db/schema";
 import { readEventLog } from "@server/events/log";
 import type { Actor } from "@server/events/types";
 import { startTestServer, type TestClient, type TestServer } from "@server/testing/harness";
 import { TEST_SECRET } from "@server/testing/services";
 import { convergence, leakScan } from "@server/ws/testing/convergence";
+import { FOG_EXPLORED_TYPE, FOG_INTENTS, FOG_TYPE, VISION_TYPE } from "@shared/fog-of-war/schemas";
 import type { ServerFrame } from "@shared/protocol/frames";
 import {
+  DOOR_CLOSED,
+  DOOR_OPEN,
   SCENE_PROP_TYPE,
   SCENE_STRUCTURE_TYPE,
   SCN_INTENTS,
@@ -25,7 +37,7 @@ import {
 } from "@shared/scene-tools/schemas";
 import { MAP_INTENTS as I, MAP_SIGNALS, SCENE_TYPE, TOKEN_TYPE } from "@shared/scenes-map/schemas";
 import { MIR_INTENTS, TOKEN_MIRROR_TYPE } from "@shared/token-mirrors/schemas";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createScene, duplicateScene } from "../scenes-map/commands";
 import { setPlayerSwitches } from "./switches-command";
 
@@ -56,6 +68,7 @@ describe("MVAR §6.2 player switches (map-variants, player-1, player-2)", () => 
   let dm: TestClient;
   const c = {} as Record<Who, TestClient>;
   const cred = {} as Record<Who, { role: "player"; token: string }>;
+  const pid = {} as Record<Who, string>;
   let sceneId = "";
   let campaignId = "";
   let miraId = "";
@@ -84,17 +97,26 @@ describe("MVAR §6.2 player switches (map-variants, player-1, player-2)", () => 
         (f): f is Extract<ServerFrame, { type: "event" }> =>
           f.type === "event" && f.cause.name === cause,
       );
+  const doorN = () =>
+    db.select().from(sceneStructure).where(eq(sceneStructure.sceneId, sceneId)).get()
+      ?.doors[0]?.[0] as number;
   const dmActor = (): Actor => ({ role: "dm", playerId: null, campaignId });
 
   /** Every player: no leak, no copy key on any frame; a fresh connection converges. */
-  async function expectClean() {
+  async function expectClean(extra: string[] = []) {
     for (const w of WHO) {
       expect(leakScan(h.s, c[w])).toEqual([]);
       const raw = c[w].raw();
       for (const k of SECRET_KEYS) expect(raw).not.toContain(k);
       const fresh = await h.live(cred[w]);
       const conv = convergence(h.s, c[w], fresh);
-      for (const type of [TOKEN_TYPE, TOKEN_MIRROR_TYPE, SCENE_PROP_TYPE, SCENE_STRUCTURE_TYPE]) {
+      for (const type of [
+        TOKEN_TYPE,
+        TOKEN_MIRROR_TYPE,
+        SCENE_PROP_TYPE,
+        SCENE_STRUCTURE_TYPE,
+        ...extra,
+      ]) {
         expect(conv.live[type] ?? {}).toEqual(conv.fresh[type] ?? {});
       }
       fresh.close();
@@ -110,6 +132,8 @@ describe("MVAR §6.2 player switches (map-variants, player-1, player-2)", () => 
     const link = (n: string) => players.find((p) => p.name === n)?.linkToken as string;
     cred.p1 = { role: "player", token: link("Player 1") };
     cred.p2 = { role: "player", token: link("Player 2") };
+    pid.p1 = players.find((p) => p.name === "Player 1")?.id as string;
+    pid.p2 = players.find((p) => p.name === "Player 2")?.id as string;
     const harbour = db
       .select()
       .from(scene)
@@ -354,6 +378,109 @@ describe("MVAR §6.2 player switches (map-variants, player-1, player-2)", () => 
     await switches({ structure: true, tokens: true });
     for (const w of WHO) await until(() => held(c[w], TOKEN_TYPE).join() === miraId);
     await expectClean();
+  });
+
+  test("FR-MVAR-22 Fog off: both players delete the fog row, their `vision` and `fog-explored`; the Goblin (fogged) and every door now reach both; the DM's Fog badge clears", async () => {
+    const fogTypes = [FOG_TYPE, VISION_TYPE, FOG_EXPLORED_TYPE];
+    // Baseline: the fog row for both, player-1's sight (Mira) and memory.
+    for (const w of WHO) expect(held(c[w], FOG_TYPE)).toEqual([sceneId]);
+    expect(held(c.p1, VISION_TYPE)).toEqual([`${sceneId}:${pid.p1}`]);
+    expect(held(c.p1, FOG_EXPLORED_TYPE)).toEqual([`${sceneId}:${pid.p1}`]);
+    expect(held(c.p1, TOKEN_TYPE)).not.toContain(goblinId);
+    const m = mark();
+    await switches({ fog: false });
+    for (const w of WHO) {
+      for (const type of fogTypes) await until(() => held(c[w], type).length === 0);
+      await until(() => held(c[w], TOKEN_TYPE).includes(goblinId));
+      expect(doorsOf(c[w])).toHaveLength(1);
+      expect(events(c[w], m[w], "PlayerSwitchesSet")).toHaveLength(1);
+    }
+    // DM: the Goblin's `fogged` (Fog badge) clears; the DM's fog row is unchanged on its wire.
+    await until(
+      () => (dm.store.records[TOKEN_TYPE]?.[goblinId] as { fogged?: boolean })?.fogged !== true,
+    );
+    expect(dm.store.records[FOG_TYPE]?.[sceneId]).toBeDefined();
+    const goblin = db.select().from(token).where(eq(token.id, goblinId)).get();
+    expect(goblin?.seenBy?.sort()).toEqual([pid.p1, pid.p2].sort());
+    expect(db.select().from(sceneFog).where(eq(sceneFog.sceneId, sceneId)).get()?.playersOff).toBe(
+      true,
+    );
+    await expectClean([FOG_TYPE, VISION_TYPE, FOG_EXPLORED_TYPE]);
+  });
+
+  test("FR-MVAR-22 Fog off: memory doesn't grow on a move; a DM fog edit reaches no player; View as player-1 loads no rows; an unowned Invisible Goblin still hides", async () => {
+    const shape = () =>
+      JSON.stringify(
+        db
+          .select()
+          .from(fogExplored)
+          .where(and(eq(fogExplored.sceneId, sceneId), eq(fogExplored.playerId, pid.p1)))
+          .get()?.shape,
+      );
+    const before = shape();
+    // The door open and Mira beside it: her sight now crosses x = 10, yet memory stays.
+    await ok(dm, SCN_INTENTS.setDoor, { sceneId, n: doorN(), state: DOOR_OPEN });
+    await ok(c.p1, I.moveToken, { tokenId: miraId, col: 9, row: 6 });
+    expect(shape()).toBe(before);
+    const m = mark();
+    await ok(dm, FOG_INTENTS.edit, {
+      sceneId,
+      op: "reveal",
+      shape: { kind: "rect", c0: 12, r0: 0, c1: 13, r1: 2 },
+    });
+    await Bun.sleep(100);
+    for (const w of WHO) {
+      expect(held(c[w], FOG_TYPE)).toEqual([]);
+      expect(
+        c[w].frames
+          .slice(m[w])
+          .map((f) => JSON.stringify(f))
+          .join(),
+      ).not.toContain(`"${FOG_TYPE}"`);
+    }
+    // FR-MVAR-28: View as runs the player's visibility fns: no `vision`, no memory.
+    const va = await answer(dm, dm.loadViewAs(sceneId, pid.p1));
+    expect(va.type).toBe("ack");
+    expect(held(dm, VISION_TYPE)).toEqual([]);
+    expect(held(dm, FOG_EXPLORED_TYPE)).toEqual([]);
+    // Invisible is a token state, not fog (integrator ruling): nobody here sees invisible.
+    await ok(dm, FOG_INTENTS.setInvisible, { tokenId: goblinId, invisible: true });
+    for (const w of WHO) await until(() => !held(c[w], TOKEN_TYPE).includes(goblinId));
+    await ok(dm, FOG_INTENTS.setInvisible, { tokenId: goblinId, invisible: false });
+    for (const w of WHO) await until(() => held(c[w], TOKEN_TYPE).includes(goblinId));
+    await expectClean([FOG_TYPE, VISION_TYPE, FOG_EXPLORED_TYPE]);
+  });
+
+  test("FR-MVAR-22 Fog back on: the fog row, `vision` and memory return as upserts; memory grows from current sight; the Goblin follows sight again", async () => {
+    const before = db
+      .select()
+      .from(fogExplored)
+      .where(and(eq(fogExplored.sceneId, sceneId), eq(fogExplored.playerId, pid.p1)))
+      .get()?.shape;
+    await switches({ fog: true });
+    for (const w of WHO) await until(() => held(c[w], FOG_TYPE).join() === sceneId);
+    // Sight decides again: player-2 (no source) loses the Goblin in the fog; player-1 sees it
+    // through the open door from Mira's cell.
+    await until(() => !held(c.p2, TOKEN_TYPE).includes(goblinId));
+    expect(held(c.p1, TOKEN_TYPE)).toContain(goblinId);
+    await until(() => held(c.p1, VISION_TYPE).length === 1);
+    await until(() => held(c.p1, FOG_EXPLORED_TYPE).length === 1);
+    const after = db
+      .select()
+      .from(fogExplored)
+      .where(and(eq(fogExplored.sceneId, sceneId), eq(fogExplored.playerId, pid.p1)))
+      .get()?.shape;
+    // Mira at (9, 6) by the open door while off: what she sees across it now joins her memory.
+    expect(JSON.stringify(after)).not.toBe(JSON.stringify(before));
+    expect(db.select().from(sceneFog).where(eq(sceneFog.sceneId, sceneId)).get()?.playersOff).toBe(
+      false,
+    );
+    // The DM's own reveal (while off) is on the player's fog row now.
+    const fog = c.p1.store.records[FOG_TYPE]?.[sceneId] as { shapes: unknown[] };
+    expect(fog.shapes.length).toBeGreaterThan(1);
+    await ok(dm, SCN_INTENTS.setDoor, { sceneId, n: doorN(), state: DOOR_CLOSED });
+    await ok(c.p1, I.moveToken, { tokenId: miraId, col: HARBOUR.mira.col, row: HARBOUR.mira.row });
+    await expectClean([FOG_TYPE, VISION_TYPE, FOG_EXPLORED_TYPE]);
   });
 
   test("FR-MVAR-21 crash: PP_TEST_CRASH=map.setPlayerSwitches:before-commit → the switches, the copies and the log are as before", async () => {

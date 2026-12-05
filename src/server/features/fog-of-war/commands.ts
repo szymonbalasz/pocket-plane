@@ -158,8 +158,15 @@ function writeRow(env: CommandEnv, s: SceneRecord, r: FogRow, extra: RowExtra = 
   };
   env.tx
     .insert(sceneFog)
-    // A new row starts with Remember explored areas on (FR-FOG-29, #383).
-    .values({ sceneId: s.id, campaignId: s.campaignId, explored: true, ...values })
+    // A new row starts with Remember explored areas on (FR-FOG-29, #383) and the scene's Fog
+    // switch copy (FR-MVAR-22: the re-derive can't fix a row this command lists itself).
+    .values({
+      sceneId: s.id,
+      campaignId: s.campaignId,
+      explored: true,
+      playersOff: !s.playersFog,
+      ...values,
+    })
     .onConflictDoUpdate({
       target: sceneFog.sceneId,
       set: { ...values, rev: sql`${sceneFog.rev} + 1` },

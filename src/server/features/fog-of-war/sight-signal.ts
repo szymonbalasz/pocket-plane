@@ -8,7 +8,8 @@
 // - only players who hold the token (`dragAudience`'s seers: `seenBy` + its owner, FR-FOG-15);
 // - party vision off: the token's owner, when the sender isn't the owner (the DM drags Thorn);
 //   on: every such player but the sender, and nobody while the party is blind (FR-FOG-50);
-// - never the DM (players only; the hub skips DM connections anyway).
+// - never the DM (players only; the hub skips DM connections anyway);
+// - nobody while the scene's Fog switch is off or the token is switched off (FR-MVAR-22 / -23).
 import { FOG_SIGNALS, FogSightPayload } from "@shared/fog-of-war/schemas";
 import { eq } from "drizzle-orm";
 import { scene } from "../../db/schema";
@@ -32,6 +33,8 @@ export interface SightToken {
   ownerPlayerId: string | null;
   hidden: boolean;
   seenBy?: readonly string[] | null;
+  /** FR-MVAR-23: the scene's Tokens switch is off (server copy). */
+  playersOff?: boolean;
 }
 
 /** FR-FOG-53: the players who may receive `fog.sight` for `token` sent by `sender`. */
@@ -40,13 +43,14 @@ export function fogSightAudience(
   token: SightToken,
   sender: { role: "dm" | "player" | "system"; playerId: string | null },
 ): string[] {
-  if (token.hidden) return [];
+  if (token.hidden || token.playersOff === true) return [];
   const s = read
-    .select({ active: scene.active })
+    .select({ active: scene.active, playersFog: scene.playersFog })
     .from(scene)
     .where(eq(scene.id, token.sceneId))
     .get();
-  if (!s?.active) return [];
+  // FR-MVAR-22 / -23: Fog or Tokens switched off → no player draws a sight preview.
+  if (!s?.active || !s.playersFog) return [];
   const holders = [...(token.seenBy ?? [])];
   const owner = token.ownerPlayerId;
   if (owner !== null && !holders.includes(owner)) holders.push(owner);

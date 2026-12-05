@@ -16,6 +16,9 @@
 // token, mirror and prop and `doorsOff` on the structure row. A copy-only change moves neither
 // `updatedAt` nor `rev` (no wire carries it: players get a delete / upsert through their
 // visibility fn, the DM nothing) and runs no token-changed hooks (Initiative unchanged, §11).
+// FR-MVAR-22: Fog off → `playersOff` on the fog row, every `vision` and `fog-explored` row
+// carries `off` (players get deletes; back on, upserts), the derive treats every point as clear
+// (`derive.ts`) and explored memory doesn't grow; back on, memory grows from current sight.
 
 import {
   FOG_EXPLORED_TYPE,
@@ -74,7 +77,13 @@ import {
   subjectCopies,
 } from "./derive";
 import { growMemory } from "./memory-shape";
-import { readExploredRecord, readFogRecord, type ServerVisionRecord, toVisionRecord } from "./rows";
+import {
+  readExploredRecord,
+  readFogRecord,
+  type ServerVisionRecord,
+  sceneExploredRecords,
+  toVisionRecord,
+} from "./rows";
 import { type FogVision, fogLog, isSource, type SourceLike } from "./sight";
 import { type VisionEntry, visionCache } from "./vision-cache";
 
@@ -103,6 +112,11 @@ export interface RederiveOptions {
    * Every `vision` record whose `shared` flag flips is listed.
    */
   partyBefore?: boolean;
+  /**
+   * FR-MVAR-22: the scene's Fog switch before this write (`map.setPlayerSwitches`); absent =
+   * unchanged. Every `vision` and `fog-explored` row of the scene is listed when it flips.
+   */
+  fogBefore?: boolean;
 }
 
 function rederiveTokens(
@@ -318,6 +332,27 @@ export function rederiveDarkness(env: Pick<SceneHookEnv, "tx">, st: SceneStatic)
   return { type: FOG_TYPE, id: st.sceneId, before, after } satisfies RecordChange;
 }
 
+/** FR-MVAR-22: the fog row's `playersOff` copy of the scene's Fog switch (no `rev` bump). */
+function rederiveFogOff(env: Pick<SceneHookEnv, "tx">, sceneId: string, off: boolean) {
+  const before = readFogRecord(env.tx, sceneId);
+  if (!before || (before.playersOff === true) === off) return null;
+  env.tx.update(sceneFog).set({ playersOff: off }).where(eq(sceneFog.sceneId, sceneId)).run();
+  const after = readFogRecord(env.tx, sceneId);
+  return { type: FOG_TYPE, id: sceneId, before, after } satisfies RecordChange;
+}
+
+/**
+ * FR-MVAR-22: the Fog switch flipped: every `fog-explored` row of the scene, `before` with the
+ * old `off` flag (players get a delete going off, an upsert coming back).
+ */
+function exploredFlips(env: Pick<SceneHookEnv, "tx">, sceneId: string): RecordChange[] {
+  return sceneExploredRecords(env.tx, sceneId).map((after) => {
+    const { off: _off, ...on } = after;
+    const before = after.off === true ? on : { ...on, off: true as const };
+    return { type: FOG_EXPLORED_TYPE, id: after.id, before, after };
+  });
+}
+
 /** BL-13: one change per record, at its last position: the first `before`, the last `after`. */
 export function mergeChanges(list: readonly RecordChange[]): RecordChange[] {
   const key = (c: RecordChange) => `${c.type}\u0000${c.id}`;
@@ -390,8 +425,15 @@ const unknownVision = (
   sc: { sceneId: string; campaignId: string },
   p: string,
   shared: boolean,
+  off = false,
 ): ServerVisionRecord =>
-  toVisionRecord(sc, p, { blind: false, see: [[]], dark: [], inv: [], src: [], polys: [] }, shared);
+  toVisionRecord(
+    sc,
+    p,
+    { blind: false, see: [[]], dark: [], inv: [], src: [], polys: [] },
+    shared,
+    off,
+  );
 
 /** Same wire content (FR-FOG-39, -48): a sight whose inputs moved but whose polygons didn't. */
 const sameVision = (a: FogVision, b: FogVision) =>
@@ -415,6 +457,9 @@ function visionChanges(
   const sc = { sceneId: st.sceneId, campaignId: st.campaignId };
   const sharedNow = st.party === true;
   const sharedBefore = o.partyBefore ?? sharedNow;
+  // FR-MVAR-22: the Fog switch's copy on every `vision` record (a flip lists every record).
+  const offNow = st.fogOff === true;
+  const offBefore = o.fogBefore === undefined ? offNow : !o.fogBefore;
   const out: RecordChange[] = [];
   for (const p of st.players) {
     if (o.players && !o.players.includes(p)) continue;
@@ -423,13 +468,13 @@ function visionChanges(
     const pr = prior.get(p) ?? null;
     if (!now && !had) continue;
     const same = pr && now && (pr.key === now.key || sameVision(pr.vision, now.vision));
-    if (now && had && same && sharedBefore === sharedNow) continue;
+    if (now && had && same && sharedBefore === sharedNow && offBefore === offNow) continue;
     const before = had
       ? pr
-        ? toVisionRecord(sc, p, pr.vision, sharedBefore)
-        : unknownVision(sc, p, sharedBefore)
+        ? toVisionRecord(sc, p, pr.vision, sharedBefore, offBefore)
+        : unknownVision(sc, p, sharedBefore, offBefore)
       : null;
-    const after = now ? toVisionRecord(sc, p, now.vision, sharedNow) : null;
+    const after = now ? toVisionRecord(sc, p, now.vision, sharedNow, offNow) : null;
     out.push({ type: VISION_TYPE, id: scenePlayerId(st.sceneId, p), before, after });
   }
   return out;
@@ -476,7 +521,8 @@ export function rederiveScene(
     return n !== undefined && (!pr || pr.key !== n.key);
   };
   const only = o.players;
-  const vo: RederiveOptions = party ? { ...o, players: undefined } : o;
+  const fogFlip = o.fogBefore !== undefined && o.fogBefore !== sc.playersFog;
+  const vo: RederiveOptions = party || fogFlip ? { ...o, players: undefined } : o;
   const memoryOnly = party && only ? st.players.filter((p) => only.includes(p) || moved(p)) : only;
   const vision = o.migration ? [] : visionChanges(st, prior, sourcesBefore(st, sceneId, o), vo);
   const row = env.tx
@@ -488,7 +534,10 @@ export function rederiveScene(
   if (row?.stale) {
     env.tx.update(sceneFog).set({ visionStale: false }).where(eq(sceneFog.sceneId, sceneId)).run();
   }
-  const explored = !o.migration && sc.active && row?.on === true;
+  // FR-MVAR-22: memory doesn't grow while the Fog switch is off.
+  const explored = !o.migration && sc.active && row?.on === true && sc.playersFog;
+  const fogOff = rederiveFogOff(env, sceneId, !sc.playersFog);
+  const flips = fogFlip ? exploredFlips(env, sceneId) : [];
   const memory = explored ? rederiveMemory(env, st, memoryOnly) : [];
   const darkness = rederiveDarkness(env, st);
   // FR-MVAR-26: the scene's player switches (the copies' one writer, ADR-0082).
@@ -500,8 +549,10 @@ export function rederiveScene(
   };
   const tokens = rederiveTokens(env, st, now, o, sw);
   return mergeChanges([
+    ...(fogOff ? [fogOff] : []),
     ...(darkness ? [darkness] : []),
     ...vision,
+    ...flips,
     ...memory,
     ...tokens.changes,
     ...rederiveProps(env, st, now, o, sw),

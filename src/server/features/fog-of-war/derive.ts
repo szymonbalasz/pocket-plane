@@ -50,6 +50,8 @@ export interface SceneStatic {
   party?: boolean;
   /** FR-FOG-50: the party's sight while `party` (null: nobody has a source). */
   partySight?: PlayerVision | null;
+  /** FR-MVAR-22: the scene's Fog switch is off (every point clear for every player). */
+  fogOff?: boolean;
 }
 
 /** The campaign's player ids, oldest first (the `player` snapshot order). */
@@ -70,7 +72,7 @@ export function campaignPlayers(read: SceneRead, campaignId: string): string[] {
  */
 export function loadSceneStatic(read: SceneRead, sceneId: string): SceneStatic | null {
   const s = read
-    .select({ id: scene.id, campaignId: scene.campaignId })
+    .select({ id: scene.id, campaignId: scene.campaignId, playersFog: scene.playersFog })
     .from(scene)
     .where(eq(scene.id, sceneId))
     .get();
@@ -96,6 +98,7 @@ export function loadSceneStatic(read: SceneRead, sceneId: string): SceneStatic |
     players,
     sight,
     party,
+    fogOff: !s.playersFog,
   });
 }
 
@@ -106,9 +109,14 @@ export function loadSceneStatic(read: SceneRead, sceneId: string): SceneStatic |
 export function loadSceneSight(
   read: SceneRead,
   sceneId: string,
-): { campaignId: string; sight: Map<string, SightEntry>; party: boolean } | null {
+): {
+  campaignId: string;
+  sight: Map<string, SightEntry>;
+  party: boolean;
+  fogOff: boolean;
+} | null {
   const s = read
-    .select({ campaignId: scene.campaignId })
+    .select({ campaignId: scene.campaignId, playersFog: scene.playersFog })
     .from(scene)
     .where(eq(scene.id, sceneId))
     .get();
@@ -125,7 +133,7 @@ export function loadSceneSight(
     { sceneId, fogRev: r ? r.rev : -1, darkness: r?.darkness ?? [], party },
     sceneSources(read, sceneId, players, party),
   );
-  return { campaignId: s.campaignId, sight, party };
+  return { campaignId: s.campaignId, sight, party, fogOff: !s.playersFog };
 }
 
 /** A `SceneStatic` with its prepared layer (and the party's sight while party vision is on). */
@@ -201,10 +209,19 @@ export const samplePoints = (st: SceneStatic, points: readonly (readonly [number
  * a fog subject, every player; `fogged` = statically hidden (DM wire only). Unowned invisible
  * token: the players whose Sees-invisible polygon holds a sample point; `fogged` = seen by nobody
  * (also with no players). Anything else: the players who see a sample point; `fogged` = seen by
- * nobody, or statically hidden while there are no players.
+ * nobody, or statically hidden while there are no players. FR-MVAR-22: Fog off → every player,
+ * not fogged (an unowned invisible token: Sees-invisible polygons only).
  */
 export function subjectCopies(st: SceneStatic, obj: SceneObject): SubjectCopies {
   const pts = samplePoints(st, obj.points ?? cellCentres(obj.cells));
+  if (st.fogOff === true) {
+    // FR-MVAR-22: Fog off, every player sees every subject; Invisible is a token state, not fog.
+    if (obj.invisible === true && obj.ownerPlayerId == null && obj.placedByPlayerId == null) {
+      const seenBy = st.players.filter((p) => seesInvisibleAny(st, p, pts));
+      return { fogged: seenBy.length === 0, seenBy };
+    }
+    return { fogged: false, seenBy: [...st.players] };
+  }
   const visible = pts.some((pt) => pt.state === "clear" && !pt.dark);
   if (obj.placedByPlayerId != null) return { fogged: !visible, seenBy: [...st.players] };
   if (obj.ownerPlayerId != null) {
