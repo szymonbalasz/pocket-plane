@@ -1347,6 +1347,7 @@ From [compendium](../specs/compendium.md#8-data-model) (CMP, `complete`; gate 1 
 | derivedFromId | ID \| null | Informational, no FK | CMP §8 |
 | imageAssetIds *(S5, [§68](#68-sprint-5-compendium-entry-images-c5-core))* | **JSON leaf** 0–4 asset IDs, default `[]` | Homebrew only; unique; slot order, first = main | FR-CMP-45 |
 | replaces, artPath *([§149](#149-compendium-expansion-core-replaced-entries-art-path-imported-art-fixcmpx-core))* | **JSON leaf** `string[]` default `[]`, text \| null | Imported only; never sent | FR-CMPX-13, -23 |
+| origin *(#475)* | `griffons-saddlebag` \| null | Homebrew only; a pack's import script sets it, null = the DM's own (label and Source filter only) | FR-CMP-86 |
 | createdAt, updatedAt, importedAt | timestamp ×2, timestamp \| null | `importedAt` on imported rows only | CMP §8 |
 
 Indexes: unique `compendium_entry_source_key` (`source`, `source_key`); unique `compendium_entry_campaign_kind_name` (`campaign_id`, `kind`, `name_key`) where `campaign_id is not null`; `compendium_entry_kind_name`, `compendium_entry_campaign`.

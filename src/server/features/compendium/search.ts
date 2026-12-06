@@ -10,7 +10,7 @@ import {
   SEARCH_PAGE,
   type SearchQuery,
 } from "@shared/compendium/rest";
-import { LINE_MAX } from "@shared/compendium/schemas";
+import { LINE_MAX, ORIGIN_NAMES } from "@shared/compendium/schemas";
 import { CR_VALUES } from "@shared/entities/schemas";
 import {
   compileQuery,
@@ -95,9 +95,19 @@ export function matchesFilters(facets: unknown, q: SearchQuery): boolean {
   return true;
 }
 
-/** FR-CMP-85 `source` filter: homebrew rows have no imported source. */
-export const matchesSource = (source: string | null, q: SearchQuery) =>
-  q.source === undefined || (source === null) === (q.source === "homebrew");
+/**
+ * FR-CMP-85 `source` filter: imported rows have a source; homebrew rows none, and the DM's own
+ * have no origin either (FR-CMP-86: an origin's rows are their own choice).
+ */
+export function matchesSource(
+  row: { source: string | null; origin: string | null },
+  q: SearchQuery,
+) {
+  if (q.source === undefined) return true;
+  if (q.source === "imported") return row.source !== null;
+  if (row.source !== null) return false;
+  return q.source === "homebrew" ? row.origin === null : row.origin === q.source;
+}
 
 // ---------- search ----------
 
@@ -164,7 +174,7 @@ export function matchingRows(
     if (skipRules && row.kind === "rule") continue;
     // Entry-less definitions: DM only (they are global monsters, so `entryVisibleTo` agrees).
     if (row.entryless && v.role !== "dm") continue;
-    if (!matchesSource(row.source, query)) continue;
+    if (!matchesSource(row, query)) continue;
     if (!entryVisibleTo(row, v) || !matchesFilters(row.facets, query)) continue;
     const tier = tierOf(row, ruleNamesOnly && row.kind === "rule");
     if (tier === null) continue;
@@ -174,8 +184,11 @@ export function matchingRows(
 }
 
 function summaryOf(idx: SearchIndex, row: IndexRow, abbrOf: BookAbbrOf): EntrySummary {
+  const origin = row.origin === null ? undefined : ORIGIN_NAMES[row.origin];
   const sourceLabel =
-    row.source === null ? HOMEBREW_LABEL : (idx.labels.get(row.source) ?? row.source);
+    row.source === null
+      ? (origin?.name ?? HOMEBREW_LABEL)
+      : (idx.labels.get(row.source) ?? row.source);
   const s: EntrySummary = {
     id: row.id,
     kind: row.kind,
@@ -185,6 +198,10 @@ function summaryOf(idx: SearchIndex, row: IndexRow, abbrOf: BookAbbrOf): EntrySu
   };
   const abbr = row.source === null ? undefined : abbrOf(row.source, sourceLabel);
   if (abbr !== undefined) s.sourceAbbr = abbr;
+  if (origin && row.origin !== null) {
+    s.sourceAbbr = origin.abbr;
+    s.origin = row.origin;
+  }
   if (row.definitionId !== null) s.definitionId = row.definitionId;
   return s;
 }

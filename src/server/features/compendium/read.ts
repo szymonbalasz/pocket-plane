@@ -121,6 +121,7 @@ export function readEntry(
     // Informational link; a player gets none (it may name an entry they can't see).
     derivedFromId: v.role === "dm" ? row.derivedFromId : null,
     imageAssetIds,
+    ...(row.origin ? { origin: row.origin } : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     importedAt: row.importedAt,

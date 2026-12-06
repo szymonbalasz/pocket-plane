@@ -30,6 +30,7 @@ let items: RawItem[];
 interface Entry {
   id: string;
   name: string;
+  origin?: string;
   shared: boolean;
   imageAssetIds: string[];
   body: { text: string; typeLine: string };
@@ -39,11 +40,10 @@ const get = async (id: string) =>
   (await caller.call<{ entry: Entry }>("compendium_get", { id })).entry;
 const homebrewItems = async () =>
   (
-    await caller.call<{ results: { id: string; name: string; sourceLabel: string }[] }>(
-      "compendium_search",
-      { q: "Test", kind: "item" },
-    )
-  ).results.filter((r) => r.sourceLabel === "Homebrew");
+    await caller.call<{
+      results: { id: string; name: string; sourceLabel: string; origin?: string }[];
+    }>("compendium_search", { q: "Test", kind: "item" })
+  ).results.filter((r) => r.sourceLabel === "Homebrew" || r.origin === "griffons-saddlebag");
 
 async function run(
   opts: {
@@ -179,6 +179,27 @@ describe("GSB import over the MCP server", () => {
     const s = await run({ apply: true });
     expect(s.result).toMatchObject({ created: 0, updated: 0, adopted: 0, failed: 0 });
     expect((await homebrewItems()).length).toBe(3);
+  });
+
+  test("FR-CMP-86 GSB import: entries carry the origin; an earlier import's unmarked entry is marked, nothing else", async () => {
+    const before = await run();
+    const alpha = ledgerRow(before, "alpha");
+    expect((await get(alpha?.entryId as string)).origin).toBe("griffons-saddlebag");
+    // As written before the origin existed.
+    await caller.call("homebrew_edit", { id: alpha?.entryId, patch: { origin: null } });
+    const dry = await run();
+    expect(dry.counts.unmarked).toBe(1);
+    expect(dry.names.unmarked.shown).toEqual(["Test alpha"]);
+    expect(dry.work).toBe(1);
+    expect(dry.nothingChanged).toBe(false);
+    const s = await run({ apply: true });
+    expect(s.result).toMatchObject({ created: 0, updated: 0, marked: 1, failed: 0 });
+    const e = await get(alpha?.entryId as string);
+    expect(e.origin).toBe("griffons-saddlebag");
+    expect(ledgerRow(s, "alpha")?.writtenHash).toBe(alpha?.writtenHash as string);
+    const after = await run();
+    expect(after.nothingChanged).toBe(true);
+    expect(after.counts.unmarked).toBe(0);
   });
 
   test("GSB import: an item changed upstream is updated, images reused", async () => {

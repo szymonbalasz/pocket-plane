@@ -4,8 +4,10 @@ import { bookAbbr } from "@shared/compendium/match";
 import { FILTER_KEYS, type FilterKey, SOURCE_FILTERS } from "@shared/compendium/rest";
 import {
   type CompendiumKind,
+  type HomebrewOrigin,
   ITEM_CATEGORIES,
   OPTION_TYPES,
+  ORIGIN_NAMES,
   SPELL_SCHOOLS,
   SRD_CLASSES,
 } from "@shared/compendium/schemas";
@@ -99,11 +101,17 @@ export const FILTER_FIELDS: Record<CompendiumKind, readonly FilterField[]> = {
   option: [{ key: "optionType", label: "Type", options: opts(OPTION_TYPES) }],
 };
 
-/** FR-CMP-85: Source (homebrew / imported), first in the Filters popover on every tab, All too. */
+/** A Source filter value as people read it (FR-CMP-86: an origin by its name). */
+const sourceFilterLabel = (v: string) => ORIGIN_NAMES[v as HomebrewOrigin]?.name ?? cap(v);
+
+/**
+ * FR-CMP-85: Source (Homebrew = the DM's own, each homebrew origin (FR-CMP-86), Imported), first in
+ * the Filters popover on every tab, All too.
+ */
 export const SOURCE_FIELD: FilterField = {
   key: "source",
   label: "Source",
-  options: opts(SOURCE_FILTERS, cap),
+  options: opts(SOURCE_FILTERS, sourceFilterLabel),
 };
 
 /** The Filters popover's fields on a tab: Source, then the kind's own (FR-CMP-11). */
@@ -176,17 +184,20 @@ export function sourceName(source: string): string {
 
 /**
  * FR-CMP-19 footer: imported "SRD 5.1 · CC BY 4.0"; a book "Monster Manual (MM)", no licence line
- * (FR-CMPX-18); homebrew "Homebrew" (+ "Shared" / "DM only" for the DM).
+ * (FR-CMPX-18); homebrew "Homebrew", or its origin's name (FR-CMP-86, "Griffon's Saddlebag")
+ * (+ "Shared" / "DM only" for the DM).
  */
 export function footerLabel(
   source: { name: string; licence: string; abbr?: string | undefined } | null,
   shared: boolean,
   role: Role,
+  origin?: HomebrewOrigin,
 ): string {
   if (source?.abbr) return `${source.name} (${source.abbr})`;
   if (source) return `${source.name} · ${source.licence}`;
-  if (role !== "dm") return "Homebrew";
-  return `Homebrew · ${shared ? "Shared" : "DM only"}`;
+  const name = origin ? ORIGIN_NAMES[origin].name : "Homebrew";
+  if (role !== "dm") return name;
+  return `${name} · ${shared ? "Shared" : "DM only"}`;
 }
 
 /** `+2` / `−1` (U+2212, as stat blocks print it). */

@@ -2,7 +2,7 @@
 // monster, and the `cmp.addToSheet` intent. zod is the source of truth.
 import { CreateEntityBody, EntityRecord } from "@shared/entities/schemas";
 import { z } from "zod";
-import { EntryDraft, EntryImages } from "./schemas";
+import { EntryDraft, EntryImages, HomebrewOrigin } from "./schemas";
 
 const Id = z.string().min(1).max(64);
 
@@ -16,6 +16,11 @@ export const PutEntryBody = z.strictObject({
   derivedFromId: Id.nullable().default(null),
   /** FR-CMP-45 / -46: slot order, first = main; each checked with `assets.require`. */
   imageAssetIds: EntryImages.default([]),
+  /**
+   * FR-CMP-86: the entry's origin (a pack's import script); null = the DM's own. Absent: a create
+   * gets null, a `PUT` keeps the stored one (the DM's form and Clone never send it).
+   */
+  origin: HomebrewOrigin.nullable().optional(),
 });
 export type PutEntryBody = z.output<typeof PutEntryBody>;
 

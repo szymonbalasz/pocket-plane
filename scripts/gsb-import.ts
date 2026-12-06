@@ -91,7 +91,7 @@ export function formatSummary(s: Summary): string {
   } else if (s.result) {
     const r = s.result;
     out.push(
-      `created ${r.created}, updated ${r.updated}, adopted ${r.adopted}, skipped ${r.skipped}, failed ${r.failed}, removed ${r.removed}`,
+      `created ${r.created}, updated ${r.updated}, adopted ${r.adopted}, marked ${r.marked}, skipped ${r.skipped}, failed ${r.failed}, removed ${r.removed}`,
     );
     for (const f of s.failures.slice(0, 50))
       out.push(`  FAILED ${f.name} [${f.uid}] ${f.code}: ${f.message}`);

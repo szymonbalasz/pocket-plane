@@ -448,7 +448,7 @@ export function Attribution({
   viewer,
 }: {
   source: SourceAttribution | null;
-  entry: Pick<CompendiumEntry, "shared">;
+  entry: Pick<CompendiumEntry, "shared" | "origin">;
   viewer: Role;
 }) {
   return (
@@ -457,7 +457,7 @@ export function Attribution({
         {source ? (
           footerLabel(source, entry.shared, viewer)
         ) : (
-          <Badge variant="outline">{footerLabel(null, entry.shared, viewer)}</Badge>
+          <Badge variant="outline">{footerLabel(null, entry.shared, viewer, entry.origin)}</Badge>
         )}
       </span>
       {source && <About source={source} />}

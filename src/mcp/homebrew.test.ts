@@ -381,11 +381,18 @@ describe("agent-api homebrew tools on a real server", () => {
         shared: false,
         derivedFromId: "base-1",
         imageAssetIds: ["AAAAAAAAAAAAAAAAAAAAAA"],
+        origin: null,
       },
     } as never);
     expect(putBodyOf(e, { patch: { derivedFromId: null } })).toMatchObject({
       body: { derivedFromId: null, imageAssetIds: ["AAAAAAAAAAAAAAAAAAAAAA"], shared: true },
     });
+    // FR-CMP-86: the stored origin goes along (a PUT without it would keep it anyway); null clears.
+    const gsb = { ...e, origin: "griffons-saddlebag" } as CompendiumEntry;
+    expect(putBodyOf(gsb, { shared: true })).toMatchObject({
+      body: { origin: "griffons-saddlebag" },
+    });
+    expect(putBodyOf(gsb, { patch: { origin: null } })).toMatchObject({ body: { origin: null } });
   });
 
   test("FR-CMP-14 FR-AGENT-16 unshared homebrew never reaches a player frame or search; no secret anywhere", async () => {

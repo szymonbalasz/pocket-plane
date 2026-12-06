@@ -397,7 +397,13 @@ describe("FR-AGENT-01 list-tools", () => {
     expect(props("creature_get")).toEqual(["id"]);
     expect(props("plan_check")).toEqual(["calls"]);
     // FR-AGENT-25 / -26: PutEntryBody; edit / share by id.
-    expect(props("homebrew_create")).toEqual(["derivedFromId", "entry", "imageAssetIds", "shared"]);
+    expect(props("homebrew_create")).toEqual([
+      "derivedFromId",
+      "entry",
+      "imageAssetIds",
+      "origin",
+      "shared",
+    ]);
     expect(props("homebrew_edit")).toEqual(["id", "patch"]);
     expect(props("homebrew_share")).toEqual(["id", "shared"]);
     // FR-AGENT-27 / -28: no owner key; put_row lists as one flat object (no top-level oneOf).

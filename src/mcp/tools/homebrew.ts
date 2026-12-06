@@ -9,6 +9,7 @@ import {
   EntryImages,
   EntryName,
   entryNameKey,
+  HomebrewOrigin,
 } from "@shared/compendium/schemas";
 import type { Issue } from "@shared/protocol/codes";
 import { z } from "zod";
@@ -44,6 +45,8 @@ export const HomebrewPatch = z
     body: MergeKeys.optional(),
     derivedFromId: PutEntryBody.shape.derivedFromId.unwrap().optional(),
     imageAssetIds: EntryImages.optional(),
+    /** FR-CMP-86: a pack's import script marks its entries; null = the DM's own again. */
+    origin: HomebrewOrigin.nullable().optional(),
   })
   .refine((p) => Object.values(p).some((v) => v !== undefined), { message: "Nothing to change" });
 export type HomebrewPatch = z.infer<typeof HomebrewPatch>;
@@ -79,6 +82,7 @@ export function putBodyOf(
     shared: change.shared ?? e.shared,
     derivedFromId: p.derivedFromId === undefined ? e.derivedFromId : p.derivedFromId,
     imageAssetIds: p.imageAssetIds ?? e.imageAssetIds,
+    origin: p.origin === undefined ? (e.origin ?? null) : p.origin,
   });
   if (r.success) return { body: r.data };
   return {
@@ -149,7 +153,8 @@ async function homebrewNamed(
   for (const r of results.filter((x) => entryNameKey(x.name) === key)) {
     const members = r.group ? (await search({ sameAs: r.id, q: name.trim() })).results : [r];
     for (const m of members) {
-      if (m.sourceLabel === HOMEBREW_LABEL && m.id !== except && entryNameKey(m.name) === key) {
+      const homebrew = m.sourceLabel === HOMEBREW_LABEL || m.origin !== undefined;
+      if (homebrew && m.id !== except && entryNameKey(m.name) === key) {
         names.push(m.name);
       }
     }
@@ -219,7 +224,8 @@ const homebrewEdit = defineTool({
   description:
     "Edit a homebrew compendium entry by id: `patch` holds only what changes (name; facets / " +
     "body keys merged into the stored ones, a key set to null removes it; derivedFromId; " +
-    "imageAssetIds). Everything else is kept as stored. Kind can't change.",
+    "imageAssetIds; origin, a pack's import marker, null = the DM's own). Everything else is " +
+    "kept as stored. Kind can't change.",
   input: HomebrewEditInput,
   write: true,
   async run({ caller }, { id, patch }) {

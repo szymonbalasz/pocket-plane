@@ -17,7 +17,7 @@ import {
   type MoveStep,
   SIDES,
 } from "@shared/combat-tracker/schemas";
-import { COMPENDIUM_KINDS } from "@shared/compendium/schemas";
+import { COMPENDIUM_KINDS, HOMEBREW_ORIGINS } from "@shared/compendium/schemas";
 import { DICE_MATERIALS, DICE_STYLES } from "@shared/dice-extras/looks";
 import {
   REQUEST_RESULTS,
@@ -1758,6 +1758,8 @@ export const compendiumEntry = sqliteTable(
     replaces: text("replaces", { mode: "json" }).$type<string[]>().notNull().default([]),
     /** FR-CMPX-23: imported monsters' folder-relative token file; never sent. */
     artPath: text("art_path"),
+    /** FR-CMP-86: homebrew only, a pack's import script (`HomebrewOrigin`); null = the DM's own. */
+    origin: text("origin", { enum: HOMEBREW_ORIGINS }),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
     importedAt: text("imported_at"),

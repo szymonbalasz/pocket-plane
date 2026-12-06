@@ -20,6 +20,8 @@ import { FATAL_CODES, type ToolCaller, ToolFailure } from "./tools";
 export const PLAN_CHUNK = 50;
 export const NAMES_SHOWN = 20;
 const HOMEBREW = "Homebrew";
+/** FR-CMP-86: every entry this import writes carries this origin (not the DM's own homebrew). */
+export const ORIGIN = "griffons-saddlebag";
 
 interface StoredEntry {
   id: string;
@@ -29,13 +31,17 @@ interface StoredEntry {
   body: unknown;
   imageAssetIds: string[];
   source: string | null;
+  origin?: string;
 }
 interface SearchHit {
   id: string;
   name: string;
   sourceLabel: string;
+  origin?: string;
   group?: { count: number };
 }
+/** A homebrew item: the DM's own or one of this import's (an earlier run's, maybe unmarked). */
+const homebrewHit = (h: SearchHit) => h.sourceLabel === HOMEBREW || h.origin === ORIGIN;
 
 export interface ImportOptions {
   caller: ToolCaller;
@@ -73,6 +79,8 @@ export const BUCKETS = [
   "deleted",
   "adopt",
   "clash",
+  /** Entries of an earlier import without the origin yet (FR-CMP-86): marked, nothing else. */
+  "unmarked",
 ] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
@@ -99,6 +107,7 @@ export interface Summary {
     created: number;
     updated: number;
     adopted: number;
+    marked: number;
     skipped: number;
     failed: number;
     removed: number;
@@ -129,6 +138,7 @@ export function patchOf(stored: StoredEntry, entry: ItemEntry, imageAssetIds?: s
     facets: over(stored.facets, entry.facets),
     body: over(stored.body, entry.body),
     ...(imageAssetIds ? { imageAssetIds } : {}),
+    origin: ORIGIN,
   };
 }
 
@@ -155,7 +165,7 @@ export async function findImported(
   for (const r of results.filter((x) => entryNameKey(x.name) === key)) {
     const members = r.group ? (await search({ sameAs: r.id, q })).results : [r];
     for (const hit of members) {
-      if (hit.sourceLabel !== HOMEBREW || entryNameKey(hit.name) !== key) continue;
+      if (!homebrewHit(hit) || entryNameKey(hit.name) !== key) continue;
       const e = await getEntry(caller, hit.id);
       const text = (e?.body as { text?: unknown } | undefined)?.text;
       if (e && e.source === null && typeof text === "string" && text.includes(uid)) return e;
@@ -165,11 +175,14 @@ export async function findImported(
 }
 
 /**
- * Ids of the active campaign's homebrew items, from the item search's pages (duplicate groups
- * opened with `sameAs`): one cheap existence check per run instead of a read per entry.
+ * The active campaign's homebrew items (id → origin, absent = none), from the item search's pages
+ * (duplicate groups opened with `sameAs`): one cheap existence check per run instead of a read per
+ * entry.
  */
-export async function homebrewItemIds(caller: ToolCaller): Promise<Set<string>> {
-  const ids = new Set<string>();
+export async function homebrewItemIds(
+  caller: ToolCaller,
+): Promise<Map<string, string | undefined>> {
+  const ids = new Map<string, string | undefined>();
   let cursor: string | null = null;
   do {
     const page: { results: SearchHit[]; nextCursor: string | null } = await caller.call(
@@ -181,8 +194,8 @@ export async function homebrewItemIds(caller: ToolCaller): Promise<Set<string>> 
         const { results } = await caller.call<{ results: SearchHit[] }>("compendium_search", {
           sameAs: r.id,
         });
-        for (const m of results) if (m.sourceLabel === HOMEBREW) ids.add(m.id);
-      } else if (r.sourceLabel === HOMEBREW) ids.add(r.id);
+        for (const m of results) if (homebrewHit(m)) ids.set(m.id, m.origin);
+      } else if (homebrewHit(r)) ids.set(r.id, r.origin);
     }
     cursor = page.nextCursor;
   } while (cursor);
@@ -237,7 +250,7 @@ export async function runImport(o: ImportOptions): Promise<Summary> {
   for (const item of d.new) work.push({ op: "create", item, m: mapped(item) });
 
   // Entries gone from the campaign (DM delete, fixtures reset): `deleted`, changed or not.
-  let existing: Set<string> | null = null;
+  let existing: Map<string, string | undefined> | null = null;
   if (d.changed.length + d.unchanged.length > 0) {
     progress(`[gsb] listing the homebrew items of "${active.name}"`);
     existing = await homebrewItemIds(caller);
@@ -250,10 +263,20 @@ export async function runImport(o: ImportOptions): Promise<Summary> {
       work.push({ op: "create", item, m: mapped(item), row: ledger.items[item.uid] });
     }
   };
+  // FR-CMP-86: entries an earlier run wrote before the origin existed get it, nothing else.
+  const marks: { item: Item; entryId: string }[] = [];
+  const mark = (item: Item, origin: string | undefined) => {
+    if (origin === ORIGIN) return;
+    buckets.unmarked.push(item.name);
+    marks.push({ item, entryId: (ledger.items[item.uid] as LedgerRow).entryId });
+  };
   buckets.unchanged = [];
   for (const item of d.unchanged) {
     if (gone(item)) recreate(item);
-    else buckets.unchanged.push(item.name);
+    else {
+      buckets.unchanged.push(item.name);
+      mark(item, existing?.get((ledger.items[item.uid] as LedgerRow).entryId));
+    }
   }
 
   // Changed upstream: the stored entry decides edit / locallyEdited / deleted.
@@ -271,6 +294,7 @@ export async function runImport(o: ImportOptions): Promise<Summary> {
     } else if (storedHash(stored) !== row.writtenHash) {
       buckets.locallyEdited.push(item.name);
       if (o.overwrite) work.push({ op: "edit", item, m: mapped(item), row, stored });
+      else mark(item, stored.origin);
     } else {
       work.push({ op: "edit", item, m: mapped(item), row, stored });
     }
@@ -287,10 +311,11 @@ export async function runImport(o: ImportOptions): Promise<Summary> {
     filtered,
     overwrite: o.overwrite,
     nothingChanged:
-      d.new.length + d.changed.length + d.removed.length + buckets.deleted.length === 0,
+      d.new.length + d.changed.length + d.removed.length + buckets.deleted.length + marks.length ===
+      0,
     counts: emptyCounts(),
     names: {} as Summary["names"],
-    work: work.length,
+    work: work.length + marks.length,
     planIssues: [],
     warnings,
     failures: [],
@@ -308,6 +333,7 @@ export async function runImport(o: ImportOptions): Promise<Summary> {
     return finish();
   }
   await applyWork(o, work, ledger, file, progress, summary);
+  if (summary.result && !summary.stopped) await applyMarks(caller, marks, summary);
   if (summary.result && !o.overwrite) {
     summary.result.skipped += buckets.locallyEdited.length + buckets.deleted.length;
   }
@@ -347,7 +373,7 @@ async function dryRun(
     const chunk = todo.slice(from, from + PLAN_CHUNK);
     const calls = chunk.map((w) =>
       w.op === "create"
-        ? { tool: "homebrew_create", input: { entry: w.m.entry, shared: false } }
+        ? { tool: "homebrew_create", input: { entry: w.m.entry, shared: false, origin: ORIGIN } }
         : {
             tool: "homebrew_edit",
             input: { id: w.row.entryId, patch: patchOf(w.stored, w.m.entry) },
@@ -408,7 +434,15 @@ async function applyWork(
   summary: Summary,
 ) {
   const { caller } = o;
-  const res = { created: 0, updated: 0, adopted: 0, skipped: 0, failed: 0, removed: 0 };
+  const res = {
+    created: 0,
+    updated: 0,
+    adopted: 0,
+    marked: 0,
+    skipped: 0,
+    failed: 0,
+    removed: 0,
+  };
   summary.result = res;
   const every = o.progressEvery ?? 25;
   for (const [n, w] of todo.entries()) {
@@ -440,6 +474,7 @@ async function applyWork(
             entry: w.m.entry,
             shared: false,
             imageAssetIds: ids,
+            origin: ORIGIN,
           });
           entryId = r.entryId;
           res.created++;
@@ -453,7 +488,7 @@ async function applyWork(
             );
           }
           entryId = found.id;
-          if (storedHash(found) !== entryHash(want)) {
+          if (storedHash(found) !== entryHash(want) || found.origin !== ORIGIN) {
             await caller.call("homebrew_edit", {
               id: found.id,
               patch: patchOf(found, w.m.entry, ids),
@@ -493,6 +528,34 @@ async function applyWork(
       progress(
         `[gsb] ${n + 1}/${todo.length} (created ${res.created}, updated ${res.updated}, adopted ${res.adopted}, failed ${res.failed})`,
       );
+    }
+  }
+}
+
+/**
+ * FR-CMP-86: sets the origin on an earlier run's entries. `homebrew_edit` keeps everything else,
+ * and the origin isn't in `entryHash`, so the ledger's hashes (and locally edited) still hold.
+ */
+async function applyMarks(
+  caller: ToolCaller,
+  marks: readonly { item: Item; entryId: string }[],
+  summary: Summary,
+) {
+  const res = summary.result as NonNullable<Summary["result"]>;
+  for (const m of marks) {
+    try {
+      await caller.call("homebrew_edit", { id: m.entryId, patch: { origin: ORIGIN } });
+      res.marked++;
+    } catch (err) {
+      const f = err instanceof ToolFailure ? err : null;
+      const code = f?.code ?? "internal";
+      const message = f?.message ?? String(err);
+      summary.failures.push({ uid: m.item.uid, name: m.item.name, code, message });
+      res.failed++;
+      if (isFatal(code, message)) {
+        summary.stopped = { code, message };
+        break;
+      }
     }
   }
 }

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { loadBundle } from "@fixtures/index";
 import { DeriveMonsterResponse, PutEntryResponse } from "@shared/compendium/homebrew";
-import { EntryResponse } from "@shared/compendium/rest";
+import { EntryResponse, SearchResponse } from "@shared/compendium/rest";
 import { and, eq } from "drizzle-orm";
 import { closeDb, type Db, openFileDb } from "../../db/client";
 import { compendiumEntry, creatureSheet, entity, player } from "../../db/schema";
@@ -72,6 +72,45 @@ const item = (name: string, text = "A thing.") => ({
 });
 
 describe("compendium homebrew REST (C4)", () => {
+  test("FR-CMP-86 origin: set on create, kept by a PUT without it (the DM's form), cleared by null; its own label, badge and Source filter", async () => {
+    const created = await req("POST", "/entries", {
+      entry: item("Saddle Charm"),
+      origin: "griffons-saddlebag",
+    });
+    const { entryId } = PutEntryResponse.parse(created.json);
+    const read = async () =>
+      EntryResponse.parse((await req("GET", `/entries/${entryId}`)).json).entry;
+    expect((await read()).origin).toBe("griffons-saddlebag");
+    await req("PUT", `/entries/${entryId}`, {
+      entry: item("Saddle Charm", "Edited."),
+      shared: true,
+    });
+    expect(await read()).toMatchObject({ origin: "griffons-saddlebag", body: { text: "Edited." } });
+    const search = async (source?: string) =>
+      SearchResponse.parse(
+        (await req("GET", `/search?q=saddle&kind=item${source ? `&source=${source}` : ""}`)).json,
+      ).results.filter((r) => r.id === entryId);
+    expect(await search()).toEqual([
+      expect.objectContaining({
+        sourceLabel: "Griffon's Saddlebag",
+        sourceAbbr: "GSB",
+        origin: "griffons-saddlebag",
+      }),
+    ]);
+    expect(await search("homebrew")).toEqual([]);
+    expect(await search("griffons-saddlebag")).toHaveLength(1);
+    expect(await search("imported")).toEqual([]);
+    // A clone (the DM's form, no origin sent) is the DM's own.
+    const clone = await req("POST", "/entries", { entry: item("Saddle Charm (copy)") });
+    expect(byName("Saddle Charm (copy)")?.origin).toBeNull();
+    expect(clone.status).toBe(201);
+    await req("PUT", `/entries/${entryId}`, { entry: item("Saddle Charm"), origin: null });
+    expect((await read()).origin).toBeUndefined();
+    expect(await search("homebrew")).toHaveLength(1);
+    const bad = await req("POST", "/entries", { entry: item("Bad origin"), origin: "nope" });
+    expect(bad.status).toBe(400);
+  });
+
   test("FR-CMP-24 POST / PUT: create, whole replace; name conflict; imported → forbidden; kind ≠ monster; players 401", async () => {
     const created = await req("POST", "/entries", { entry: item("Lucky Coin") });
     expect(created.status).toBe(201);

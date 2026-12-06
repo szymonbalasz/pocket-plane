@@ -98,6 +98,7 @@ describe("FR-CMP-18 window logic", () => {
     expect(filterFields("item").map((f) => f.key)).toEqual(["source", "category", "rarity"]);
     expect(SOURCE_FIELD.options?.map((o) => [o.value, o.label])).toEqual([
       ["homebrew", "Homebrew"],
+      ["griffons-saddlebag", "Griffon's Saddlebag"],
       ["imported", "Imported"],
     ]);
     expect(searchParams(" gob ", "all", { source: "homebrew", level: "3" })).toEqual({

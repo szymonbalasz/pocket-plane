@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { loadBundle } from "@fixtures/index";
 import { type EntrySummary, HOMEBREW_LABEL, SearchQuery } from "@shared/compendium/rest";
+import { ORIGIN_NAMES } from "@shared/compendium/schemas";
 import {
   type FoldedName,
   foldName,
@@ -114,8 +115,11 @@ function oldFirstInOrder<T>(items: readonly T[], n: number, compare: (a: T, b: T
 const abbrOf = bookAbbrOf(null);
 
 function oldSummary(idx: SearchIndex, row: IndexRow): EntrySummary {
+  const origin = row.origin === null ? undefined : ORIGIN_NAMES[row.origin];
   const sourceLabel =
-    row.source === null ? HOMEBREW_LABEL : (idx.labels.get(row.source) ?? row.source);
+    row.source === null
+      ? (origin?.name ?? HOMEBREW_LABEL)
+      : (idx.labels.get(row.source) ?? row.source);
   const s: EntrySummary = {
     id: row.id,
     kind: row.kind,
@@ -125,6 +129,10 @@ function oldSummary(idx: SearchIndex, row: IndexRow): EntrySummary {
   };
   const abbr = row.source === null ? undefined : abbrOf(row.source, sourceLabel);
   if (abbr !== undefined) s.sourceAbbr = abbr;
+  if (origin && row.origin !== null) {
+    s.sourceAbbr = origin.abbr;
+    s.origin = row.origin;
+  }
   if (row.definitionId !== null) s.definitionId = row.definitionId;
   return s;
 }
@@ -150,7 +158,7 @@ function oldSearch(idx: SearchIndex, v: EntryViewer, query: SearchQuery, pageSiz
     if (query.kind !== undefined && row.kind !== query.kind) continue;
     if (skipRules && row.kind === "rule") continue;
     if (row.entryless && v.role !== "dm") continue;
-    if (!matchesSource(row.source, query)) continue;
+    if (!matchesSource(row, query)) continue;
     if (!entryVisibleTo(row, v) || !matchesFilters(row.facets, query)) continue;
     const tier =
       ruleNamesOnly && row.kind === "rule"
@@ -318,6 +326,22 @@ function bookLikeRows(srdKeys: readonly string[], cid: string) {
     });
   brew("hb-0", "Home Brew", true, "home brew goblin");
   brew("hb-1", "Home-Brew", false, "home brew fire");
+  // FR-CMP-86: a pack's item (homebrew with an origin), shared.
+  rows.push({
+    ...base,
+    id: "gsb-0",
+    campaignId: cid,
+    kind: "item",
+    source: null,
+    sourceKey: null,
+    origin: "griffons-saddlebag",
+    name: "Saddlebag Brew",
+    nameKey: "saddlebag brew",
+    line: "gsb-0",
+    facets: gear,
+    searchText: "saddlebag brew goblin",
+    shared: true,
+  });
   brew("hb-2", "Home Brew!", true, "home brew");
   brew("hb-3", "Élan Vital", true, "élan vital l'esprit");
   return rows;
@@ -460,6 +484,8 @@ const FILTERS: Record<string, string>[] = [
   { kind: "monster", source: "homebrew" },
   { kind: "monster", source: "imported", crMin: "1" },
   { kind: "item", source: "homebrew" },
+  { source: "griffons-saddlebag" },
+  { kind: "item", source: "griffons-saddlebag" },
 ];
 const FILTERED_QUERIES = ["", "a", "goblin", "fire", "potion heal", "the", "cover", "dup"];
 const VIEWERS: Record<string, () => EntryViewer> = {

@@ -82,7 +82,7 @@ function asHouseRule(d: EntryDraft): EntryDraft {
 export const putEntry = defineCommand({
   name: PUT_ENTRY,
   input: PutEntryInput,
-  execute({ id, entry, shared, derivedFromId, imageAssetIds }, env): { entryId: string } {
+  execute({ id, entry, shared, derivedFromId, imageAssetIds, origin }, env): { entryId: string } {
     const { tx, ctx } = env;
     const cid = campaignOf(env);
     checkDraft(entry);
@@ -121,6 +121,8 @@ export const putEntry = defineCommand({
       shared,
       derivedFromId,
       imageAssetIds,
+      // FR-CMP-86: absent keeps the stored origin (a create: none).
+      origin: origin === undefined ? (before?.origin ?? null) : origin,
       updatedAt: now,
     };
     if (before) {

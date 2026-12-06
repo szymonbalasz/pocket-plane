@@ -351,6 +351,19 @@ export const CompendiumSource = z.strictObject({
 export type CompendiumSource = z.infer<typeof CompendiumSource>;
 
 /** `compendium_entry` (imported: global; homebrew: per campaign). */
+/**
+ * FR-CMP-86: where a homebrew entry came from when the DM didn't write it: a third-party pack
+ * brought in by a script (`gsb:import`). Still campaign homebrew (editable, shared per entry);
+ * it only labels the entry and sorts it out of the Homebrew filter. One value per pack.
+ */
+export const HOMEBREW_ORIGINS = ["griffons-saddlebag"] as const;
+export const HomebrewOrigin = z.enum(HOMEBREW_ORIGINS);
+export type HomebrewOrigin = z.infer<typeof HomebrewOrigin>;
+/** Display name and badge of each origin. */
+export const ORIGIN_NAMES: Readonly<Record<HomebrewOrigin, { name: string; abbr: string }>> = {
+  "griffons-saddlebag": { name: "Griffon's Saddlebag", abbr: "GSB" },
+};
+
 export const CompendiumEntry = z
   .strictObject({
     id: Id,
@@ -367,11 +380,16 @@ export const CompendiumEntry = z
     derivedFromId: Id.nullable(),
     /** FR-CMP-45 / -47: homebrew only; as delivered (stale IDs dropped at read). */
     imageAssetIds: EntryImages,
+    /** FR-CMP-86: homebrew only, absent when the DM wrote it. */
+    origin: HomebrewOrigin.optional(),
     createdAt: Iso,
     updatedAt: Iso,
     importedAt: Iso.nullable(),
   })
   .superRefine((e, c) => {
+    if (e.source !== null && e.origin !== undefined) {
+      c.addIssue({ code: "custom", path: ["origin"], message: "Homebrew only" });
+    }
     const k = kindRegistry[e.kind];
     for (const part of ["facets", "body"] as const) {
       const r = k[part].safeParse(e[part]);

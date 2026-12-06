@@ -5,7 +5,7 @@ description: Use when the DM asks to import, refresh or sync Griffon's Saddlebag
 
 # Griffon's Saddlebag import
 
-The DM's Griffon's Saddlebag exporter writes `manifest.json`, `items.json` and images to its data folder (its `GSB_DATA_DIR`, outside the exporter repo). `bun run gsb:import` turns them into **unshared homebrew items** in the active campaign, through the stdio MCP server (one session). You drive the script; you never handle the item content yourself.
+The DM's Griffon's Saddlebag exporter writes `manifest.json`, `items.json` and images to its data folder (its `GSB_DATA_DIR`, outside the exporter repo). `bun run gsb:import` turns them into **unshared homebrew items** marked with the origin Griffon's Saddlebag (badge GSB; the compendium's Homebrew filter leaves them out) in the active campaign, through the stdio MCP server (one session). You drive the script; you never handle the item content yourself.
 
 ## Never
 
@@ -53,6 +53,7 @@ JSON fields to read: `campaign`, `counts`, `names.<bucket>.shown` / `.more`, `wo
 | `deleted` | the entry is gone from the campaign (DM deleted it, or the data was reset), changed upstream or not | skipped; `--overwrite` recreates it |
 | `adopt` | name taken by an earlier import of the same item (no ledger row, e.g. a new checkout) | linked, edited if needed |
 | `clash` | name taken by another homebrew item | fails; the DM renames one |
+| `unmarked` | imported before entries carried the Griffon's Saddlebag origin | origin set, nothing else changes |
 
 ## 3. Ask
 

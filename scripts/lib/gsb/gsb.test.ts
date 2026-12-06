@@ -261,6 +261,7 @@ describe("GSB mapper", () => {
       facets: { rarity: null, category: "magic", attunement: false },
       body: { cost: null, typeLine: entry.body.typeLine, text: entry.body.text },
       imageAssetIds: ["i1"],
+      origin: "griffons-saddlebag",
     });
   });
 });

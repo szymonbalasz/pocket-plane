@@ -8,6 +8,8 @@ import {
   CompendiumKind,
   CompendiumSource,
   EntryName,
+  HOMEBREW_ORIGINS,
+  HomebrewOrigin,
   ItemCategory,
   LINE_MAX,
   NAME_MAX,
@@ -56,10 +58,11 @@ export const ALL_FILTER_KEYS = [
 ] as const;
 export type FilterKey = (typeof ALL_FILTER_KEYS)[number];
 /**
- * FR-CMP-85: the `source` filter, on every kind and on none (the All tab): homebrew entries only,
- * or imported only (every source but homebrew, entry-less definitions included).
+ * FR-CMP-85: the `source` filter, on every kind and on none (the All tab): the DM's own homebrew
+ * only, one homebrew origin's entries only (FR-CMP-86, e.g. `griffons-saddlebag`), or imported
+ * only (every source but homebrew, entry-less definitions included).
  */
-export const SOURCE_FILTERS = ["homebrew", "imported"] as const;
+export const SOURCE_FILTERS = ["homebrew", ...HOMEBREW_ORIGINS, "imported"] as const;
 export const SourceFilter = z.enum(SOURCE_FILTERS);
 export type SourceFilter = z.infer<typeof SourceFilter>;
 
@@ -131,6 +134,8 @@ export const EntrySummary = z.strictObject({
   sourceLabel: z.string().min(1).max(NAME_MAX),
   /** FR-CMPX-16: a book's abbreviation, the row's badge. */
   sourceAbbr: z.string().min(1).max(NAME_MAX).optional(),
+  /** FR-CMP-86: a homebrew entry's origin; its `sourceLabel` / `sourceAbbr` are the origin's. */
+  origin: HomebrewOrigin.optional(),
   line: z.string().max(LINE_MAX),
   definitionId: z.string().min(1).max(64).optional(),
   group: SummaryGroup.optional(),

@@ -8,7 +8,7 @@
 // text words are an inverted index, and the FR-CMP-33 / -36 row orders and groups are integers, so
 // a search over every book compares numbers, not strings.
 import { type SourceRank, sourceRank } from "@shared/compendium/match";
-import { type CompendiumKind, monsterLine } from "@shared/compendium/schemas";
+import { type CompendiumKind, type HomebrewOrigin, monsterLine } from "@shared/compendium/schemas";
 import { MonsterStatBlock } from "@shared/entities/schemas";
 import {
   CompendiumEntryDeleted,
@@ -32,6 +32,8 @@ export interface IndexRow {
   shared: boolean;
   /** Imported source key; null = homebrew. */
   source: string | null;
+  /** FR-CMP-86: a homebrew row's origin; null = the DM's own (and every imported row). */
+  origin: HomebrewOrigin | null;
   /** Imported provenance key (e.g. `rule/cover/cover`); null = homebrew or entry-less. */
   sourceKey: string | null;
   rank: SourceRank;
@@ -159,6 +161,7 @@ export function buildSearchIndex(db: Db): SearchIndex {
       facets: compendiumEntry.facets,
       source: compendiumEntry.source,
       sourceKey: compendiumEntry.sourceKey,
+      origin: compendiumEntry.origin,
       definitionId: compendiumEntry.definitionId,
       shared: compendiumEntry.shared,
       searchText: compendiumEntry.searchText,
@@ -177,6 +180,7 @@ export function buildSearchIndex(db: Db): SearchIndex {
       campaignId: r.campaignId,
       shared: r.shared,
       source: r.source,
+      origin: r.source === null ? r.origin : null,
       sourceKey: r.sourceKey,
       rank: sourceRank(r.source),
       facets: r.facets,
@@ -214,6 +218,7 @@ export function buildSearchIndex(db: Db): SearchIndex {
       campaignId: null,
       shared: false,
       source,
+      origin: null,
       sourceKey: null,
       rank: sourceRank(source),
       // Only CR filters apply; a `type` filter never matches (entryless rows carry CR only).
