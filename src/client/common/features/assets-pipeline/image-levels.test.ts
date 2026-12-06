@@ -5,6 +5,7 @@ import {
   LEVEL_HYSTERESIS,
   levelSizes,
   scaleCrop,
+  THE_IMAGE,
   wantedLevel,
 } from "./image-levels";
 
@@ -59,14 +60,16 @@ describe("image levels (big maps and props)", () => {
     expect(wantedLevel(BIG, 0.3, 9)).toBe(1);
   });
 
-  test("while the wanted level is made: the smallest ready one at least as large", () => {
+  test("while the wanted level is made: the closest ready copy, sharper first; the image only when none", () => {
     const ready = (set: number[]) => (i: number) => set.includes(i);
-    expect(drawLevel(3, ready([3]))).toBe(3);
-    expect(drawLevel(3, ready([1, 2]))).toBe(2);
-    expect(drawLevel(3, ready([]))).toBe(0);
-    // Zooming in: smaller copies never stand in for a bigger one.
-    expect(drawLevel(1, ready([2, 3]))).toBe(0);
-    expect(drawLevel(0, ready([1, 2, 3]))).toBe(0);
+    expect(drawLevel(3, ready([3]), 4)).toBe(3);
+    expect(drawLevel(3, ready([1, 2]), 4)).toBe(2);
+    expect(drawLevel(1, ready([0, 2, 3]), 4)).toBe(0);
+    // Nothing as sharp ready: a smaller copy (brief blur) rather than decoding the image again.
+    expect(drawLevel(1, ready([2, 3]), 4)).toBe(2);
+    expect(drawLevel(0, ready([1, 2, 3]), 4)).toBe(1);
+    expect(drawLevel(0, ready([0, 1]), 4)).toBe(0);
+    expect(drawLevel(3, ready([]), 4)).toBe(THE_IMAGE);
   });
 
   test("a crop scales with the level (props crop the image to their box)", () => {

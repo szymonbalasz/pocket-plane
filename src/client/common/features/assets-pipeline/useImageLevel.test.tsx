@@ -3,6 +3,7 @@
 // Server render (one pass per call) with stubbed fetch / createImageBitmap.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
+import { THE_IMAGE } from "./image-levels";
 import {
   type DrawnLevel,
   releaseImageLevels,
@@ -26,8 +27,9 @@ const g = globalThis as unknown as Record<string, unknown>;
 const saved = { fetch: g.fetch, cib: g.createImageBitmap };
 beforeAll(() => {
   g.fetch = async () => new Response(new Blob(["x"]));
-  g.createImageBitmap = async (_src: unknown, o: ImageBitmapOptions) => {
-    const b = new FakeBitmap(o.resizeWidth ?? 0, o.resizeHeight ?? 0);
+  // No options = the full-size copy (all images here are 8192 wide).
+  g.createImageBitmap = async (_src: unknown, o?: ImageBitmapOptions) => {
+    const b = new FakeBitmap(o?.resizeWidth ?? 8192, o?.resizeHeight ?? 8192);
     made.push(b);
     return b;
   };
@@ -52,12 +54,12 @@ function levelOf(url: string, image: HTMLImageElement, need: number): DrawnLevel
 }
 
 describe("image levels in the client (big maps and props)", () => {
-  test("zoomed out: the image until the 1024 level is made, then the level; zoomed in: the image", async () => {
+  test("zoomed out: the image until the 1024 level is made, then the level; zoomed in: a full-size copy", async () => {
     const url = "/api/assets/level-a/display";
     const big = img(8192, 8192);
     const first = levelOf(url, big, 0.1);
     expect(first?.source).toBe(big);
-    expect(first?.level).toBe(0);
+    expect(first?.level).toBe(THE_IMAGE);
     await settle();
     await settle();
     const after = levelOf(url, big, 0.1);
@@ -65,12 +67,18 @@ describe("image levels in the client (big maps and props)", () => {
     expect(after?.size).toEqual({ w: 1024, h: 1024 });
     expect(after?.full).toEqual({ w: 8192, h: 8192 });
     expect(made.at(-1)).toMatchObject({ width: 1024, height: 1024 });
-    // Zoomed in past half resolution: the image itself (no copy made for level 0).
+    // Zoomed in past half resolution: the 1024 copy (blurry, never a main-thread decode of the
+    // image) until the full-size copy is made off the main thread.
     const n = made.length;
-    expect(levelOf(url, big, 0.9)?.source).toBe(big);
-    expect(made.length).toBe(n);
+    expect(levelOf(url, big, 0.9)?.level).toBe(3);
+    await settle();
+    await settle();
+    expect(made.length).toBe(n + 1);
+    const zoomed = levelOf(url, big, 0.9);
+    expect(zoomed?.level).toBe(0);
+    expect(zoomed?.size).toEqual({ w: 8192, h: 8192 });
     releaseImageLevels(url);
-    expect(made.at(-1)?.closed).toBe(true);
+    expect(made.slice(-2).every((b) => b.closed)).toBe(true);
   });
 
   test("small images draw as they are, no copies", () => {

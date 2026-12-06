@@ -1,5 +1,5 @@
 // Image levels (big maps and props): a large image draws from a halved copy no bigger than the
-// screen needs, the full image only when zoomed in far enough. Level 0 is the image itself; each
+// screen needs, full resolution only when zoomed in far enough. Level 0 is the image's size; each
 // next level halves it, down to about `LEVEL_MIN_EDGE` on the long side. Pure picking math, DOM-free
 // so it runs under `bun test`; the copies are made in `useImageLevel.ts`.
 
@@ -63,13 +63,19 @@ export function wantedLevel(
   return i;
 }
 
+/** Drawn when no copy is ready: the loaded image itself. */
+export const THE_IMAGE = -1;
+
 /**
- * While `wanted` is being made: the smallest ready level at least as large (never blurrier than
- * wanted). Level 0, the image itself, is always ready.
+ * While `wanted` is being made: the closest ready copy, sharper ones first (`wanted`, then larger),
+ * then smaller ones; `THE_IMAGE` only when no copy is ready. Level 0 is a full-size copy too, so a
+ * zoom back to full resolution never waits on the browser decoding the image again on the main
+ * thread (a brief blur instead of a freeze).
  */
-export function drawLevel(wanted: number, ready: (i: number) => boolean): number {
-  for (let i = wanted; i > 0; i--) if (ready(i)) return i;
-  return 0;
+export function drawLevel(wanted: number, ready: (i: number) => boolean, count: number): number {
+  for (let i = wanted; i >= 0; i--) if (ready(i)) return i;
+  for (let i = wanted + 1; i < count; i++) if (ready(i)) return i;
+  return THE_IMAGE;
 }
 
 export interface Crop {
