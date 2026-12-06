@@ -50,7 +50,7 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: �
 | **Import pipeline** | Fixed core: validate normalised records → upsert by (source, sourceKey) → provenance. Fed by adapters. | Adapter |
 | **Clone** | A campaign-owned copy of a compendium entry, editable without affecting the original; for monsters the clone is a derived custom definition (Derive). | — |
 | **Bundled source** | A recorded copy of an external source shipped in the repo (e.g. SRD 5.1 from Open5e, `wotc-srd` only) and imported offline. | — |
-| **Homebrew** | DM-authored content not from an external source. | — |
+| **Homebrew** | DM-authored content not from an external source. A homebrew entry with an **origin** (a pack brought in by a script, e.g. Griffon's Saddlebag, [compendium](specs/compendium.md) FR-CMP-86) is stored and edited the same way but labelled by its pack, not as Homebrew. | — |
 | **Gem** | Homebrew reward the DM awards to a character (Inspiration, Fortune, Combat, Divine Knowledge, Action); the player spends one for an effect (a public log line). An optional feature, **off by default** per campaign ([gems](specs/gems.md), #312). "Max 5" is a label, not enforced (#315). | Homebrew; D&D Inspiration |
 | **Feature switch** | A per-campaign on / off for an optional feature (gems first). While off, nothing tagged with the feature reaches any client or stats read; its rows are kept ([ADR-0058](architecture/adr/0058-feature-switches.md)). | Preference (per person) |
 | **Reroll** | An Inspiration gem spend: a new roll replaces one d20 roll from the log; the old entry stays, struck through, marked superseded ([dice-roll-log](specs/dice-roll-log.md)). | Undo |

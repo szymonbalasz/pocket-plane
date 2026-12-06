@@ -199,6 +199,12 @@ describe("FR-CMP-19 labels", () => {
     expect(footerLabel(srd, false, "player")).toBe("SRD 5.1 · CC BY 4.0");
     expect(footerLabel(srd, false, "dm")).toBe("SRD 5.1 · CC BY 4.0");
     expect(footerLabel(null, true, "player")).toBe("Homebrew");
+    // FR-CMP-86: an origin names its pack; the row badge is its abbreviation.
+    expect(footerLabel(null, false, "dm", "griffons-saddlebag")).toBe(
+      "Griffon's Saddlebag · DM only",
+    );
+    expect(footerLabel(null, true, "player", "griffons-saddlebag")).toBe("Griffon's Saddlebag");
+    expect(badgeLabel("GSB")).toBe("GSB");
     expect(footerLabel(null, true, "dm")).toBe("Homebrew · Shared");
     expect(footerLabel(null, false, "dm")).toBe("Homebrew · DM only");
   });
