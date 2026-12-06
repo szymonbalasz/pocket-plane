@@ -151,7 +151,8 @@ export function matchingRows(
   // FR-CMP-62 (amends FR-CMP-36): the All tab's empty list skips rule cards; a query finds them,
   // on All by name only (tiers 0–3), so a monster or item word ("goblin") never pulls in the rules
   // text that mentions it; `kind=rule` (the Rules window) matches their text too.
-  const skipRules = query.kind === undefined && words.length === 0;
+  // FR-CMP-85: Source Homebrew keeps the DM's own house rules (no SRD headings to bury).
+  const skipRules = query.kind === undefined && words.length === 0 && query.source !== "homebrew";
   const ruleNamesOnly = query.kind === undefined;
   const tierOf = rowMatcher(idx, words);
   const byName = words.length === 0;

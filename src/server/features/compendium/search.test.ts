@@ -18,7 +18,7 @@ interface Seed {
   id: string;
   name: string;
   text?: string;
-  kind?: "condition" | "feature";
+  kind?: "condition" | "feature" | "rule";
   /** Imported source key; absent = homebrew of "camp". */
   source?: string;
   className?: string;
@@ -235,9 +235,17 @@ describe("FR-CMP-85 source filter", () => {
       { id: "b1", name: "Bloodied", source: "book" },
       { id: "f1", name: "Brave", kind: "feature", className: "Fighter" },
       { id: "f2", name: "Bold", kind: "feature", className: "Fighter", source: "srd-5.1" },
+      { id: "r1", name: "Flanking", kind: "rule" },
+      { id: "r2", name: "Cover", kind: "rule", source: "srd-5.1" },
     ]);
     const sorted = (r: { results: { id: string }[] }) => ids(r).sort();
-    expect(sorted(searchEntries(db, DM, q({ source: "homebrew" })))).toEqual(["f1", "h1", "h2"]);
+    expect(sorted(searchEntries(db, DM, q({ source: "homebrew" })))).toEqual([
+      "f1",
+      "h1",
+      "h2",
+      "r1",
+    ]);
+    // The empty All list still skips rule cards (FR-CMP-62) unless Source is Homebrew.
     expect(sorted(searchEntries(db, DM, q({ source: "imported" })))).toEqual(["b1", "f2", "s1"]);
     expect(sorted(searchEntries(db, DM, q({ q: "bl", source: "homebrew" })))).toEqual(["h1"]);
     expect(
@@ -250,7 +258,11 @@ describe("FR-CMP-85 source filter", () => {
       "s1",
     ]);
     // A player still sees only shared homebrew (FR-CMP-14).
-    expect(sorted(searchEntries(db, PLAYER, q({ source: "homebrew" })))).toEqual(["f1", "h1"]);
+    expect(sorted(searchEntries(db, PLAYER, q({ source: "homebrew" })))).toEqual([
+      "f1",
+      "h1",
+      "r1",
+    ]);
     expect(SearchQuery.safeParse({ source: "srd" }).success).toBe(false);
   });
 });

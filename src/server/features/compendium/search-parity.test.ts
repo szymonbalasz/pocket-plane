@@ -143,7 +143,7 @@ function oldSearch(idx: SearchIndex, v: EntryViewer, query: SearchQuery, pageSiz
   const words = queryWords(query.q ?? "");
   const compare = words.length === 0 ? oldByName : oldRanked;
   const hits: OldHit[] = [];
-  const skipRules = query.kind === undefined && words.length === 0;
+  const skipRules = query.kind === undefined && words.length === 0 && query.source !== "homebrew";
   const ruleNamesOnly = query.kind === undefined;
   for (const row of idx.rows) {
     if (row.hidden && (!query.definitionId || row.definitionId !== query.definitionId)) continue;
