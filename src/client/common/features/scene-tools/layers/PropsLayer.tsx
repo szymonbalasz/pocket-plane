@@ -7,14 +7,17 @@
 // selected prop's outline and corner handles, the move / resize preview. Props take pointer events
 // only while the DM's Props tool is active (right click → the prop menu); otherwise a drag on one
 // pans or reaches the token below (FR-SCN-18, FR-PROPX-32). The Layers "Props" switch covers both
-// layers (FR-PROPX-33). Players: visible props only.
+// layers (FR-PROPX-33). Players: visible props only. A big image draws from the level the zoom
+// needs (`useImageLevel`), its crop scaled to that level.
 
 import { PROP_HANDLES } from "@shared/scene-tools/props";
 import { SCENE_PROP_TYPE, type ScenePropRecord } from "@shared/scene-tools/schemas";
 import { useEffect, useMemo } from "react";
 import { Group, Image, Line, Rect } from "react-konva";
 import { useSync } from "../../../sync/store";
+import { scaleCrop } from "../../assets-pipeline/image-levels";
 import { retryAssetImage, useAssetImage } from "../../assets-pipeline/useAssetImage";
+import { useImageLevel } from "../../assets-pipeline/useImageLevel";
 import { useViewAs, useViewAsDimmed } from "../../fog-of-war/view-as";
 import { useCanvas } from "../../scenes-map/canvas-context";
 import { useLayerToggles } from "../../scenes-map/tool-store";
@@ -55,10 +58,18 @@ function PropNode({
   const selected = usePropTool((s) => s.selectedId === p.id) && interactive;
   const covers = p.coversMap === true;
   const f = covers ? coverFrame(scene) : propFrame(shownBox(p, gesture), p.rotation, grid);
-  const image = img.image;
-  const crop = image
-    ? coverCrop(image.naturalWidth || f.drawW, image.naturalHeight || f.drawH, f.drawW, f.drawH)
+  const full = img.image;
+  // The crop in image px; a big image then draws from the level the zoom needs, crop scaled to it.
+  const fullCrop = full
+    ? coverCrop(full.naturalWidth || f.drawW, full.naturalHeight || f.drawH, f.drawW, f.drawH)
     : null;
+  const level = useImageLevel(
+    img.url,
+    meOff ? null : full,
+    fullCrop && fullCrop.width > 0 ? (f.drawW * cam.scale) / fullCrop.width : 1,
+  );
+  const image = level?.source ?? null;
+  const crop = level && fullCrop ? scaleCrop(fullCrop, level.full, level.size) : null;
   const px = 1 / cam.scale;
   const handle = 8 * px;
   if (meOff && !selected) return null;
@@ -97,6 +108,7 @@ function PropNode({
             {image && crop ? (
               <Image
                 image={image}
+                level={level?.level}
                 crop={crop}
                 x={-f.drawW / 2}
                 y={-f.drawH / 2}
