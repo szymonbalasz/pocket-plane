@@ -1,13 +1,16 @@
 // Image levels, DOM side: a big image draws as itself until the level the zoom needs is made
-// (createImageBitmap from the file's bytes), then from that level; releasing frees the copies.
+// (createImageBitmap from the file's bytes), then from that level; zoomed in past the copies it
+// is tiled (2048 px tiles cut from one decode, a small copy under them); releasing frees it all.
 // Server render (one pass per call) with stubbed fetch / createImageBitmap.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
+import { tileAt } from "./image-levels";
 import {
   type DrawnLevel,
   releaseImageLevels,
   useCappedImage,
   useImageLevel,
+  useImageTiles,
 } from "./useImageLevel";
 
 class FakeBitmap {
@@ -26,8 +29,12 @@ const g = globalThis as unknown as Record<string, unknown>;
 const saved = { fetch: g.fetch, cib: g.createImageBitmap };
 beforeAll(() => {
   g.fetch = async () => new Response(new Blob(["x"]));
-  g.createImageBitmap = async (_src: unknown, o: ImageBitmapOptions) => {
-    const b = new FakeBitmap(o.resizeWidth ?? 0, o.resizeHeight ?? 0);
+  // (blob, {resize}) → a level; (blob) → the full decode; (bitmap, sx, sy, sw, sh) → a tile.
+  g.createImageBitmap = async (_src: unknown, a?: ImageBitmapOptions | number, ...r: number[]) => {
+    const b =
+      typeof a === "number"
+        ? new FakeBitmap(r[1] ?? 0, r[2] ?? 0)
+        : new FakeBitmap(a?.resizeWidth ?? 8192, a?.resizeHeight ?? 8192);
     made.push(b);
     return b;
   };
@@ -58,6 +65,8 @@ describe("image levels in the client (big maps and props)", () => {
     const first = levelOf(url, big, 0.1);
     expect(first?.source).toBe(big);
     expect(first?.level).toBe(0);
+    // A copy is on its way: callers show a placeholder, never decode the image on the main thread.
+    expect(first?.pending).toBe(true);
     await settle();
     await settle();
     const after = levelOf(url, big, 0.1);
@@ -65,18 +74,55 @@ describe("image levels in the client (big maps and props)", () => {
     expect(after?.size).toEqual({ w: 1024, h: 1024 });
     expect(after?.full).toEqual({ w: 8192, h: 8192 });
     expect(made.at(-1)).toMatchObject({ width: 1024, height: 1024 });
-    // Zoomed in past half resolution: the image itself (no copy made for level 0).
+    // Zoomed in past half resolution: tiled, the made copy drawn under the tiles (no new copy).
     const n = made.length;
-    expect(levelOf(url, big, 0.9)?.source).toBe(big);
+    const zin = levelOf(url, big, 0.9);
+    expect(zin?.tiled).toBe(true);
+    expect(zin?.level).toBe(3);
     expect(made.length).toBe(n);
     releaseImageLevels(url);
     expect(made.at(-1)?.closed).toBe(true);
   });
 
+  test("tiles: the wanted ones cut from one full decode (closed after), then released", async () => {
+    const url = "/api/assets/level-t/display";
+    const big = img(8192, 8192);
+    const size = { w: 8192, h: 8192 };
+    const want = [tileAt(size, 1, 1), tileAt(size, 2, 1)];
+    let tiles: ReadonlyMap<string, ImageBitmap> = new Map();
+    function Probe() {
+      tiles = useImageTiles(url, big, want, ["1,1", "2,1"]);
+      return null;
+    }
+    const before = made.length;
+    renderToString(<Probe />);
+    expect(tiles.size).toBe(0);
+    for (let i = 0; i < 5; i++) await settle();
+    renderToString(<Probe />);
+    expect([...tiles.keys()]).toEqual(["1,1", "2,1"]);
+    expect(tiles.get("1,1")).toMatchObject({ width: 2050, height: 2050 });
+    const cut = made.slice(before);
+    expect(cut).toHaveLength(3);
+    expect(cut[0]?.closed).toBe(true); // the full decode
+    const kept = [...tiles.values()] as unknown as FakeBitmap[];
+    releaseImageLevels(url);
+    expect(kept.every((t) => t.closed)).toBe(true);
+  });
+
+  test("before any copy is made, a zoomed-in big image is tiled over the image itself", () => {
+    const big = img(8192, 4096);
+    const out = levelOf("/api/assets/level-u/display", big, 2);
+    expect(out?.tiled).toBe(true);
+    expect(out?.source).toBe(big);
+    releaseImageLevels("/api/assets/level-u/display");
+  });
+
   test("small images draw as they are, no copies", () => {
     const n = made.length;
     const small = img(1400, 980);
-    expect(levelOf("/api/assets/level-b/display", small, 0.1)?.source).toBe(small);
+    const out = levelOf("/api/assets/level-b/display", small, 0.1);
+    expect(out?.source).toBe(small);
+    expect(out?.pending).toBeFalsy();
     expect(made.length).toBe(n);
   });
 
