@@ -3,25 +3,40 @@
 // `filter: grayscale(1)` where the 2D context supports it, else Konva's Grayscale filter on the
 // pixels. Null where no canvas is available (tests, SSR) or the pixels can't be read; the ring
 // then keeps the plain tint. `saturation`: the HSL check the tests use (the e2e reads the same on
-// the composited stage through `canvasPixel`).
+// the composited stage through `canvasPixel`). Big maps: the source may be a smaller level of the
+// image (`useCappedImage`) and the copy is capped at `maxEdge`; the ring draws it stretched to the
+// map rectangle, so any size with the image's aspect lines up.
 import Konva from "konva";
+
+/** An image, or a copy of one (an image level). */
+export type GreySource = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
 
 const copies = new WeakMap<object, HTMLCanvasElement | null>();
 
-/** The image's greyscale copy (its natural size), cached per image; null when none can be made. */
-export function greyCopy(img: HTMLImageElement): HTMLCanvasElement | null {
+/** The copy's size: the source's, scaled down (aspect kept) to fit `maxEdge` on its long side. */
+export function greySize(w: number, h: number, maxEdge = Infinity): { w: number; h: number } {
+  const k = Math.min(1, maxEdge / Math.max(w, h, 1));
+  return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+}
+
+/**
+ * The source's greyscale copy (its natural size, capped at `maxEdge`), cached per source; null
+ * when none can be made.
+ */
+export function greyCopy(img: GreySource, maxEdge = Infinity): HTMLCanvasElement | null {
   const hit = copies.get(img);
   if (hit !== undefined) return hit;
-  const out = makeCopy(img);
+  const out = makeCopy(img, maxEdge);
   copies.set(img, out);
   return out;
 }
 
-function makeCopy(img: HTMLImageElement): HTMLCanvasElement | null {
+function makeCopy(img: GreySource, maxEdge: number): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
-  const w = img.naturalWidth || img.width;
-  const h = img.naturalHeight || img.height;
-  if (w === 0 || h === 0) return null;
+  const nw = ("naturalWidth" in img && img.naturalWidth) || img.width;
+  const nh = ("naturalHeight" in img && img.naturalHeight) || img.height;
+  if (nw === 0 || nh === 0) return null;
+  const { w, h } = greySize(nw, nh, maxEdge);
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
