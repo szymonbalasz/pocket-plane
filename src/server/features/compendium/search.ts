@@ -95,6 +95,10 @@ export function matchesFilters(facets: unknown, q: SearchQuery): boolean {
   return true;
 }
 
+/** FR-CMP-85 `source` filter: homebrew rows have no imported source. */
+export const matchesSource = (source: string | null, q: SearchQuery) =>
+  q.source === undefined || (source === null) === (q.source === "homebrew");
+
 // ---------- search ----------
 
 export interface SearchPage {
@@ -159,6 +163,7 @@ export function matchingRows(
     if (skipRules && row.kind === "rule") continue;
     // Entry-less definitions: DM only (they are global monsters, so `entryVisibleTo` agrees).
     if (row.entryless && v.role !== "dm") continue;
+    if (!matchesSource(row.source, query)) continue;
     if (!entryVisibleTo(row, v) || !matchesFilters(row.facets, query)) continue;
     const tier = tierOf(row, ruleNamesOnly && row.kind === "rule");
     if (tier === null) continue;

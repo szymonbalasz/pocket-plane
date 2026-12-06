@@ -6,6 +6,7 @@ import {
   type SourceStatus,
   sourcePanelState,
 } from "@shared/compendium/import";
+import { SearchQuery } from "@shared/compendium/rest";
 import { COMPENDIUM_KINDS } from "@shared/compendium/schemas";
 import { ImportCounts } from "@shared/events/compendium";
 import {
@@ -16,9 +17,11 @@ import {
   emptyText,
   entryForDefinition,
   FILTER_FIELDS,
+  filterFields,
   footerLabel,
   groupParams,
   isEntryless,
+  SOURCE_FIELD,
   scoreText,
   searchParams,
   sourceName,
@@ -88,6 +91,39 @@ describe("FR-CMP-18 window logic", () => {
       for (const f of FILTER_FIELDS[k])
         expect(searchParams("", k, { [f.key]: "x" })).toHaveProperty(f.key);
     }
+  });
+
+  test("FR-CMP-85 Source filter: on every tab (All too), counted, kept across tabs", () => {
+    expect(filterFields("all").map((f) => f.key)).toEqual(["source"]);
+    expect(filterFields("item").map((f) => f.key)).toEqual(["source", "category", "rarity"]);
+    expect(SOURCE_FIELD.options?.map((o) => [o.value, o.label])).toEqual([
+      ["homebrew", "Homebrew"],
+      ["imported", "Imported"],
+    ]);
+    expect(searchParams(" gob ", "all", { source: "homebrew", level: "3" })).toEqual({
+      q: "gob",
+      source: "homebrew",
+    });
+    expect(searchParams("", "item", { source: "imported", rarity: "rare" })).toEqual({
+      kind: "item",
+      source: "imported",
+      rarity: "rare",
+    });
+    expect(activeFilterCount("all", { source: "homebrew" })).toBe(1);
+    expect(activeFilterCount("item", { source: "homebrew", rarity: "rare" })).toBe(2);
+    // Every combination the window sends is a valid server query.
+    for (const tab of ["all", ...COMPENDIUM_KINDS] as const) {
+      const p = searchParams("x", tab, { source: "homebrew" });
+      expect(SearchQuery.safeParse(p).success).toBe(true);
+    }
+    resetCmpNav();
+    setTab("item");
+    setFilters({ source: "homebrew", rarity: "rare" });
+    setTab("spell");
+    expect(cmpNav.getState().filters).toEqual({ source: "homebrew" });
+    setFilters({});
+    setTab("item");
+    expect(cmpNav.getState().filters).toEqual({});
   });
 
   test("FR-CMP-18 FR-CMP-23 nav: a new tab drops filters; entry / definition views; Back refetches the list", () => {

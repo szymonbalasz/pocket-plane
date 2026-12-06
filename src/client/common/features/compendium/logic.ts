@@ -1,7 +1,7 @@
 // Compendium window logic (FR-CMP-18–22), pure: tabs per role, Filters fields, search params,
 // labels, stat block numbers, the notation category of monster text, Stat block routing.
 import { bookAbbr } from "@shared/compendium/match";
-import { FILTER_KEYS, type FilterKey } from "@shared/compendium/rest";
+import { FILTER_KEYS, type FilterKey, SOURCE_FILTERS } from "@shared/compendium/rest";
 import {
   type CompendiumKind,
   ITEM_CATEGORIES,
@@ -56,7 +56,7 @@ export const TAB_LABEL: Record<CmpTab, string> = {
 };
 
 export interface FilterField {
-  key: FilterKey;
+  key: FilterKey | "source";
   label: string;
   /** Select options (value = label unless given); absent → a text input. */
   options?: readonly { value: string; label: string }[];
@@ -99,13 +99,29 @@ export const FILTER_FIELDS: Record<CompendiumKind, readonly FilterField[]> = {
   option: [{ key: "optionType", label: "Type", options: opts(OPTION_TYPES) }],
 };
 
-export type Filters = Partial<Record<FilterKey, string>>;
+/** FR-CMP-85: Source (homebrew / imported), first in the Filters popover on every tab, All too. */
+export const SOURCE_FIELD: FilterField = {
+  key: "source",
+  label: "Source",
+  options: opts(SOURCE_FILTERS, cap),
+};
 
-/** Query of the window: trimmed `q`; kind and its own non-empty filters only (FR-CMP-11). */
+/** The Filters popover's fields on a tab: Source, then the kind's own (FR-CMP-11). */
+export const filterFields = (tab: CmpTab): readonly FilterField[] =>
+  tab === "all" ? [SOURCE_FIELD] : [SOURCE_FIELD, ...FILTER_FIELDS[tab]];
+
+export type Filters = Partial<Record<FilterKey | "source", string>>;
+
+/**
+ * Query of the window: trimmed `q`; Source on every tab (FR-CMP-85); kind and its own non-empty
+ * filters only (FR-CMP-11).
+ */
 export function searchParams(q: string, tab: CmpTab, filters: Filters): SearchParams {
   const out: SearchParams = {};
   const text = q.trim();
   if (text !== "") out.q = text;
+  const source = filters.source?.trim();
+  if (source) out.source = source;
   if (tab === "all") return out;
   out.kind = tab;
   const allowed: readonly FilterKey[] = FILTER_KEYS[tab];
@@ -139,7 +155,7 @@ export function emptyText(q: string, unfiltered: boolean, role: Role): string {
 
 /** Active filters of a tab (badge count on the Filters button). */
 export const activeFilterCount = (tab: CmpTab, filters: Filters) =>
-  tab === "all" ? 0 : Object.keys(searchParams("", tab, filters)).length - 1;
+  Object.keys(searchParams("", tab, filters)).filter((k) => k !== "kind").length;
 
 /**
  * Result Badge (CMP §7): `SRD` for SRD sources, a book's abbreviation for its source key (the

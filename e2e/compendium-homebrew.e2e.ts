@@ -1,7 +1,7 @@
 // e2e-bundle: compendium
 // Thin compendium homebrew flow (CMP §13 C4): the DM clones Potion of Healing into a shared
 // homebrew entry; player-2 opens Sneak Attack ("Preset: Sneak Attack") and adds it to Thorn
-// (Features and Triggers); player-1 finds the shared clone; the DM derives a creature from Wolf
+// (Features and Triggers); player-1 finds the shared clone (Source Homebrew: only it); the DM derives a creature from Wolf
 // with its text copied, then deletes the clone (player-1's search no longer finds it). The
 // bundle's server is shared with the other compendium specs: names here never match their
 // searches ("gob", "og", "fire") and the clone is deleted. Transactions, refusals, leak scans:
@@ -25,7 +25,7 @@ async function open(win: Locator, q: string, name: string, badge?: string) {
   await expect(win.getByTestId("cmp-entry")).toContainText(name);
 }
 
-test("FR-CMP-24 FR-CMP-25 FR-CMP-27 FR-CMP-28 FR-CMP-29 DM clones a shared potion; player-2 adds Sneak Attack to Thorn; DM derives from Wolf and deletes the clone", async ({
+test("FR-CMP-24 FR-CMP-25 FR-CMP-27 FR-CMP-28 FR-CMP-29 FR-CMP-85 DM clones a shared potion; player-2 adds Sneak Attack to Thorn; player-1 filters Source; DM derives from Wolf and deletes the clone", async ({
   browser,
 }) => {
   const { secret, link } = e2eEnv();
@@ -69,6 +69,21 @@ test("FR-CMP-24 FR-CMP-25 FR-CMP-27 FR-CMP-28 FR-CMP-29 DM clones a shared potio
   const pw1 = await openWindow(p1, "cmp.compendium");
   await pw1.getByTestId("cmp-search").fill("greater");
   await expect(pw1.getByTestId("cmp-result").filter({ hasText: CLONE })).toHaveCount(1);
+
+  // FR-CMP-85: Source on the All tab. Homebrew → the clone only; Imported → no clone.
+  const source = async (label: string) => {
+    await pw1.getByTestId("cmp-filters").click();
+    await p1.getByTestId("cmp-filter").and(p1.locator('[data-value="source"]')).click();
+    await p1.getByRole("option", { name: label, exact: true }).click();
+    await p1.keyboard.press("Escape");
+  };
+  await source("Homebrew");
+  await expect(pw1.getByTestId("cmp-filters")).toHaveAttribute("data-value", "1");
+  await expect(pw1.getByTestId("cmp-result")).toHaveCount(1);
+  await expect(pw1.getByTestId("cmp-result")).toContainText(CLONE);
+  await source("Imported");
+  await expect(pw1.getByTestId("cmp-result").filter({ hasText: CLONE })).toHaveCount(0);
+  await expect(pw1.getByTestId("cmp-result").first()).toBeVisible();
 
   // DM: Derive… from Wolf, copy text on.
   await win.getByTestId("cmp-back").click();

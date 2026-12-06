@@ -63,8 +63,8 @@ import {
   CMP_ENTRY_KIND,
   type CmpTab,
   emptyText,
-  FILTER_FIELDS,
   type Filters,
+  filterFields,
   isEntryless,
   type Role,
   searchParams,
@@ -93,7 +93,7 @@ const ANY = "__any__";
 export type EntryActions = (data: EntryResponse) => ReactNode;
 
 function FiltersPopover({ tab, filters }: { tab: CmpTab; filters: Filters }) {
-  const fields = tab === "all" ? [] : FILTER_FIELDS[tab];
+  const fields = filterFields(tab);
   const count = activeFilterCount(tab, filters);
   return (
     <Popover>

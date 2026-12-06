@@ -55,6 +55,13 @@ export const ALL_FILTER_KEYS = [
   "optionType",
 ] as const;
 export type FilterKey = (typeof ALL_FILTER_KEYS)[number];
+/**
+ * FR-CMP-85: the `source` filter, on every kind and on none (the All tab): homebrew entries only,
+ * or imported only (every source but homebrew, entry-less definitions included).
+ */
+export const SOURCE_FILTERS = ["homebrew", "imported"] as const;
+export const SourceFilter = z.enum(SOURCE_FILTERS);
+export type SourceFilter = z.infer<typeof SourceFilter>;
 
 /**
  * `GET /api/compendium/search` query (FR-CMP-10 / -11 / -35). Strict: an unknown key → `invalid`.
@@ -84,6 +91,7 @@ export const SearchQuery = z
     chapter: z.string().min(1).max(RULE_CHAPTER_MAX).optional(),
     section: z.string().min(1).max(RULE_SECTION_MAX).optional(),
     optionType: OptionType.optional(),
+    source: SourceFilter.optional(),
   })
   .superRefine((q, c) => {
     if (q.sameAs !== undefined) {

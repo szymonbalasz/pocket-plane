@@ -226,6 +226,35 @@ describe("FR-CMP-33 search ranking", () => {
   });
 });
 
+describe("FR-CMP-85 source filter", () => {
+  test("FR-CMP-85 source=homebrew lists homebrew only, source=imported every import; with or without kind; players too; bad value → invalid", () => {
+    const db = seed([
+      { id: "h1", name: "Bleeding" },
+      { id: "h2", name: "Hidden brew", shared: false },
+      { id: "s1", name: "Blinded", source: "srd-5.1" },
+      { id: "b1", name: "Bloodied", source: "book" },
+      { id: "f1", name: "Brave", kind: "feature", className: "Fighter" },
+      { id: "f2", name: "Bold", kind: "feature", className: "Fighter", source: "srd-5.1" },
+    ]);
+    const sorted = (r: { results: { id: string }[] }) => ids(r).sort();
+    expect(sorted(searchEntries(db, DM, q({ source: "homebrew" })))).toEqual(["f1", "h1", "h2"]);
+    expect(sorted(searchEntries(db, DM, q({ source: "imported" })))).toEqual(["b1", "f2", "s1"]);
+    expect(sorted(searchEntries(db, DM, q({ q: "bl", source: "homebrew" })))).toEqual(["h1"]);
+    expect(
+      sorted(
+        searchEntries(db, DM, q({ kind: "feature", className: "Fighter", source: "homebrew" })),
+      ),
+    ).toEqual(["f1"]);
+    expect(sorted(searchEntries(db, DM, q({ kind: "condition", source: "imported" })))).toEqual([
+      "b1",
+      "s1",
+    ]);
+    // A player still sees only shared homebrew (FR-CMP-14).
+    expect(sorted(searchEntries(db, PLAYER, q({ source: "homebrew" })))).toEqual(["f1", "h1"]);
+    expect(SearchQuery.safeParse({ source: "srd" }).success).toBe(false);
+  });
+});
+
 describe("FR-CMP-11 query schema", () => {
   test("FR-CMP-11 filters per kind; unknown key, a filter without kind or of another kind, a bad value → invalid", () => {
     expect(SearchQuery.safeParse({ kind: "spell", level: "3", school: "evocation" }).success).toBe(
@@ -253,6 +282,7 @@ describe("FR-CMP-11 query schema", () => {
     expect(SearchQuery.safeParse({ sameAs: "e1" }).success).toBe(true);
     expect(SearchQuery.safeParse({ sameAs: "e1", q: "fighter" }).success).toBe(true);
     for (const bad of [
+      { sameAs: "e1", source: "homebrew" },
       { sameAs: "e1", kind: "feature" },
       { sameAs: "e1", cursor: "abc" },
       { sameAs: "e1", kind: "feature", className: "Fighter" },

@@ -19,7 +19,14 @@ import { eq } from "drizzle-orm";
 import { closeDb, type Db, openFileDb } from "../../db/client";
 import { campaign, compendiumEntry, compendiumSource } from "../../db/schema";
 import { TEST_SECRET } from "../../testing/services";
-import { decodeCursor, encodeCursor, groupLine, matchesFilters, searchEntries } from "./search";
+import {
+  decodeCursor,
+  encodeCursor,
+  groupLine,
+  matchesFilters,
+  matchesSource,
+  searchEntries,
+} from "./search";
 import { dropSearchIndex, type IndexRow, type SearchIndex, searchIndex } from "./search-index";
 import { bookAbbrOf } from "./sources/five-etools";
 import { type EntryViewer, entryVisibleTo } from "./visibility";
@@ -143,6 +150,7 @@ function oldSearch(idx: SearchIndex, v: EntryViewer, query: SearchQuery, pageSiz
     if (query.kind !== undefined && row.kind !== query.kind) continue;
     if (skipRules && row.kind === "rule") continue;
     if (row.entryless && v.role !== "dm") continue;
+    if (!matchesSource(row.source, query)) continue;
     if (!entryVisibleTo(row, v) || !matchesFilters(row.facets, query)) continue;
     const tier =
       ruleNamesOnly && row.kind === "rule"
@@ -447,6 +455,11 @@ const FILTERS: Record<string, string>[] = [
   { kind: "feature", subclass: "Champion" },
   { kind: "rule", chapter: "Combat" },
   { kind: "rule", section: "Cover" },
+  { source: "homebrew" },
+  { source: "imported" },
+  { kind: "monster", source: "homebrew" },
+  { kind: "monster", source: "imported", crMin: "1" },
+  { kind: "item", source: "homebrew" },
 ];
 const FILTERED_QUERIES = ["", "a", "goblin", "fire", "potion heal", "the", "cover", "dup"];
 const VIEWERS: Record<string, () => EntryViewer> = {

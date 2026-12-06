@@ -40,9 +40,13 @@ export const useCmpNav = <T>(select: (s: CmpNav) => T): T => useStore(cmpNav, se
 /** A new search (the trimmed text the server sees changes) collapses every group (CMP §7). */
 export const setQuery = (q: string) =>
   cmpNav.setState((s) => (s.q.trim() === q.trim() ? { q } : { q, expanded: [] }));
-/** Filters are per kind: a new tab starts without any. */
+/** Filters are per kind: a new tab starts without any but Source (FR-CMP-85), which stays. */
 export const setTab = (tab: CmpTab) =>
-  cmpNav.setState((s) => (s.tab === tab ? s : { tab, filters: {}, expanded: [] }));
+  cmpNav.setState((s) => {
+    if (s.tab === tab) return s;
+    const source = s.filters.source;
+    return { tab, filters: source ? { source } : {}, expanded: [] };
+  });
 export const setFilters = (filters: Filters) => cmpNav.setState({ filters, expanded: [] });
 /** Click on a group row: expand its members below it, or collapse it again (FR-CMP-35). */
 export const toggleGroup = (id: string) =>

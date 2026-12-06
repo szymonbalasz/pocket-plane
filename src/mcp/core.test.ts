@@ -426,6 +426,7 @@ describe("FR-AGENT-01 list-tools", () => {
         "sameAs",
         "school",
         "section",
+        "source",
         "subclass",
         "type",
       ].sort(),
