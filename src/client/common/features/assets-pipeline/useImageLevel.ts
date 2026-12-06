@@ -1,34 +1,17 @@
-// Image levels, the DOM side (`image-levels.ts` picks): copies of a large loaded image, made
-// lazily, one per level, with `createImageBitmap` from the file's bytes (decoded and scaled off the
-// main thread; HTTP cache makes the refetch cheap): halved ones, and level 0 at full size, so the
-// browser never decodes the big image on the main thread mid-zoom. Fallback for the halved ones: a
-// canvas drawn from the image. The full-size copy is closed once nobody has drawn it for
-// `FULL_IDLE_MS`; all are kept per URL until the image cache drops the image (`releaseImageLevels`).
-import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  cappedLevel,
-  drawLevel,
-  type LevelSize,
-  levelSizes,
-  THE_IMAGE,
-  wantedLevel,
-} from "./image-levels";
-
-/** The full-size copy (the biggest) is closed when no consumer has drawn it for this long. */
-export const FULL_IDLE_MS = 10_000;
+// Image levels, the DOM side (`image-levels.ts` picks): halved copies of a large loaded image,
+// made lazily, one per level, with `createImageBitmap` from the file's bytes (decoded and scaled
+// off the main thread; HTTP cache makes the refetch cheap). Fallback: a canvas drawn from the
+// image. Kept per URL until the image cache drops the image (`releaseImageLevels`).
+import { useCallback, useRef, useSyncExternalStore } from "react";
+import { cappedLevel, drawLevel, type LevelSize, levelSizes, wantedLevel } from "./image-levels";
 
 type LevelSource = ImageBitmap | HTMLCanvasElement;
 
 interface LevelSet {
   image: HTMLImageElement;
   sizes: LevelSize[];
-  /** Index 0 = the full-size copy. */
+  /** Index 0 unused (the image itself). */
   made: (LevelSource | undefined)[];
-  /** The level each mounted consumer drew at its last commit. */
-  drawing: Map<object, number>;
-  /** When a consumer last drew level 0 (performance.now ms). */
-  lastFull: number;
-  fullTimer: ReturnType<typeof setTimeout> | null;
   building: Set<number>;
   failed: Set<number>;
   bytes: Promise<Blob | null> | null;
@@ -48,9 +31,6 @@ function setFor(url: string, image: HTMLImageElement): LevelSet {
     image,
     sizes: levelSizes(image.naturalWidth || image.width, image.naturalHeight || image.height),
     made: [],
-    drawing: new Map(),
-    lastFull: 0,
-    fullTimer: null,
     building: new Set(),
     failed: new Set(),
     bytes: null,
@@ -64,7 +44,6 @@ function setFor(url: string, image: HTMLImageElement): LevelSet {
 
 function release(s: LevelSet): void {
   s.released = true;
-  if (s.fullTimer) clearTimeout(s.fullTimer);
   for (const m of s.made) if (m && "close" in m) m.close();
   for (const m of s.made) if (m && !("close" in m)) m.width = 0;
   s.made = [];
@@ -106,8 +85,6 @@ async function makeLevel(url: string, s: LevelSet, i: number): Promise<LevelSour
       resizeHeight: size.h,
       resizeQuality: "high",
     };
-    // Full size: from the bytes only (a copy of the image element would decode it here).
-    if (i === 0) return blob ? createImageBitmap(blob) : null;
     try {
       const bmp = await createImageBitmap(blob ?? s.image, opts);
       if (bmp.width === size.w && bmp.height === size.h) return bmp;
@@ -119,11 +96,11 @@ async function makeLevel(url: string, s: LevelSet, i: number): Promise<LevelSour
       // Fall through to the canvas copy.
     }
   }
-  return i === 0 ? null : canvasLevel(s.image, size);
+  return canvasLevel(s.image, size);
 }
 
 function build(url: string, s: LevelSet, i: number): void {
-  if (i < 0 || s.made[i] || s.building.has(i) || s.failed.has(i) || s.released) return;
+  if (i <= 0 || s.made[i] || s.building.has(i) || s.failed.has(i) || s.released) return;
   s.building.add(i);
   void makeLevel(url, s, i).then(
     (out) => done(s, i, out),
@@ -141,24 +118,6 @@ function done(s: LevelSet, i: number, out: LevelSource | null): void {
   else s.failed.add(i);
   s.version++;
   for (const fn of s.listeners) fn();
-}
-
-const now = () => (typeof performance === "undefined" ? 0 : performance.now());
-
-/** Close the full-size copy once no consumer has drawn it for FULL_IDLE_MS. */
-function watchFull(s: LevelSet): void {
-  if (s.fullTimer || !s.made[0] || s.released) return;
-  s.fullTimer = setTimeout(() => {
-    s.fullTimer = null;
-    const full = s.made[0];
-    if (!full || s.released) return;
-    const drawn = [...s.drawing.values()].includes(0);
-    if (drawn || now() - s.lastFull < FULL_IDLE_MS) return watchFull(s);
-    s.made[0] = undefined;
-    if ("close" in full) full.close();
-    s.version++;
-    for (const fn of s.listeners) fn();
-  }, FULL_IDLE_MS);
 }
 
 function useLevelSet(url: string | null, image: HTMLImageElement | null): LevelSet | null {
@@ -181,11 +140,11 @@ function useLevelSet(url: string | null, image: HTMLImageElement | null): LevelS
 const dpr = () => (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
 
 export interface DrawnLevel {
-  /** What to draw: a level copy, or the image itself (`level` = THE_IMAGE). */
+  /** What to draw: a level copy, or the image itself. */
   source: CanvasImageSource;
   /** Its size in px (crops scale from the image's size to this). */
   size: LevelSize;
-  /** The image's own size (level 0's). */
+  /** The image's own size (level 0). */
   full: LevelSize;
   level: number;
 }
@@ -203,33 +162,17 @@ export function useImageLevel(
   const s = useLevelSet(url, image);
   const current = useRef<{ url: string | null; level: number | null }>({ url, level: null });
   if (current.current.url !== url) current.current = { url, level: null };
-  const [me] = useState(() => ({}));
-  let out: DrawnLevel | null = null;
-  if (image) {
-    const full = { w: image.naturalWidth || image.width, h: image.naturalHeight || image.height };
-    out = { source: image, size: full, full, level: THE_IMAGE };
-    if (s && s.sizes.length > 1) {
-      const wanted = wantedLevel(s.sizes, need * dpr(), current.current.level);
-      current.current.level = wanted;
-      build(url as string, s, wanted);
-      const at = drawLevel(wanted, (i) => s.made[i] !== undefined, s.sizes.length);
-      const made = at === THE_IMAGE ? undefined : s.made[at];
-      if (made) out = { source: made, size: s.sizes[at] as LevelSize, full, level: at };
-    }
-  }
-  const drawn = out?.level ?? THE_IMAGE;
-  // Commit phase: what this consumer really draws (a closed bitmap must never be drawn).
-  useLayoutEffect(() => {
-    if (!s) return;
-    s.drawing.set(me, drawn);
-    if (drawn === 0) s.lastFull = now();
-    else watchFull(s);
-    return () => {
-      s.drawing.delete(me);
-      watchFull(s);
-    };
-  }, [s, me, drawn]);
-  return out;
+  if (!image) return null;
+  const full = { w: image.naturalWidth || image.width, h: image.naturalHeight || image.height };
+  if (!s || s.sizes.length <= 1) return { source: image, size: full, full, level: 0 };
+  const wanted = wantedLevel(s.sizes, need * dpr(), current.current.level);
+  current.current.level = wanted;
+  build(url as string, s, wanted);
+  const at = drawLevel(wanted, (i) => s.made[i] !== undefined);
+  const made = s.made[at];
+  return made
+    ? { source: made, size: s.sizes[at] as LevelSize, full, level: at }
+    : { source: image, size: full, full, level: 0 };
 }
 
 /**
