@@ -4,17 +4,26 @@ import { type AssetFile, assetPath } from "@shared/assets-pipeline/schemas";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { useSync } from "../../sync/store";
 import { ImageCache, type ImageState } from "./image-cache";
+import { releaseImageLevels } from "./useImageLevel";
 
 export type { ImageState };
 
 /** `/api/assets/:id/:file` (FR-ASSET-11). */
 export const assetUrl = (id: string, file: AssetFile) => assetPath(id, file);
 
-const cache = new ImageCache<HTMLImageElement>(() => {
-  const img = new Image();
-  img.decoding = "async";
-  return img;
-});
+const cache = new ImageCache<HTMLImageElement>(
+  () => {
+    const img = new Image();
+    img.decoding = "async";
+    return img;
+  },
+  {
+    // Big maps / props idle for a while (a variant left, a scene closed) are dropped with their
+    // levels; switching back within the idle time stays instant.
+    sizeOf: (img) => (img.naturalWidth || 0) * (img.naturalHeight || 0) * 4,
+    onEvict: (url) => releaseImageLevels(url),
+  },
+);
 
 /**
  * Retries `error` loads once after each reconnect snapshot (live after not live). Call it

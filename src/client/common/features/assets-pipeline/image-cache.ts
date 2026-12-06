@@ -1,5 +1,7 @@
 // Image loader core (FR-ASSET-16): one load per URL shared by every consumer; `error` loads
-// retry once after the next reconnect snapshot. DOM-free so it runs under `bun test`.
+// retry once after the next reconnect snapshot. Big maps / props: a `ready` entry whose decoded
+// size is at least `evictMinBytes` and that has had no subscriber for `evictAfterMs` is dropped
+// (`onEvict` frees it); its next use loads it again. DOM-free so it runs under `bun test`.
 
 export type ImageState = "loading" | "ready" | "error";
 
@@ -18,11 +20,42 @@ export interface CacheEntry<I extends LoadableImage> {
   retries: number;
 }
 
+export interface Timers {
+  set(fn: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+}
+
+export interface EvictOptions<I> {
+  /** Decoded bytes of a ready image; without it nothing is evicted. */
+  sizeOf?: (image: I) => number;
+  /** Only entries this big are evicted (default 16 MiB: a 2048² image). */
+  evictMinBytes?: number;
+  /** Idle time with no subscriber before eviction (default 45 s). */
+  evictAfterMs?: number;
+  onEvict?: (url: string, image: I) => void;
+  timers?: Timers;
+}
+
+export const EVICT_MIN_BYTES = 16 * 2 ** 20;
+export const EVICT_AFTER_MS = 45_000;
+
+const realTimers: Timers = {
+  set: (fn, ms) => setTimeout(fn, ms),
+  clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+};
+
 export class ImageCache<I extends LoadableImage> {
   private entries = new Map<string, CacheEntry<I>>();
   private listeners = new Map<string, Set<() => void>>();
+  private idle = new Map<string, unknown>();
+  private readonly timers: Timers;
 
-  constructor(private readonly create: () => I) {}
+  constructor(
+    private readonly create: () => I,
+    private readonly evict: EvictOptions<I> = {},
+  ) {
+    this.timers = evict.timers ?? realTimers;
+  }
 
   /** The entry for `url`, starting its load on first use. */
   get(url: string): CacheEntry<I> {
@@ -46,9 +79,43 @@ export class ImageCache<I extends LoadableImage> {
       this.listeners.set(url, set);
     }
     set.add(fn);
+    this.cancelIdle(url);
     return () => {
       set.delete(fn);
+      if (set.size === 0) this.scheduleIdle(url);
     };
+  }
+
+  private cancelIdle(url: string): void {
+    const h = this.idle.get(url);
+    if (h === undefined) return;
+    this.timers.clear(h);
+    this.idle.delete(url);
+  }
+
+  private scheduleIdle(url: string): void {
+    if (!this.evict.sizeOf || this.entries.get(url)?.state !== "ready") return;
+    this.cancelIdle(url);
+    this.idle.set(
+      url,
+      this.timers.set(() => {
+        this.idle.delete(url);
+        this.evictIfIdle(url);
+      }, this.evict.evictAfterMs ?? EVICT_AFTER_MS),
+    );
+  }
+
+  private evictIfIdle(url: string): void {
+    const e = this.entries.get(url);
+    const sizeOf = this.evict.sizeOf;
+    if (e?.state !== "ready" || !sizeOf) return;
+    if ((this.listeners.get(url)?.size ?? 0) > 0) return;
+    if (sizeOf(e.image) < (this.evict.evictMinBytes ?? EVICT_MIN_BYTES)) return;
+    this.entries.delete(url);
+    this.listeners.delete(url);
+    e.image.onload = null;
+    e.image.onerror = null;
+    this.evict.onEvict?.(url, e.image);
   }
 
   /** After a reconnect snapshot: every `error` entry not yet retried loads once more. */
@@ -89,6 +156,9 @@ export class ImageCache<I extends LoadableImage> {
 
   private set(e: CacheEntry<I>, state: ImageState): void {
     e.state = state;
-    for (const fn of this.listeners.get(e.url) ?? []) fn();
+    const subs = this.listeners.get(e.url);
+    for (const fn of subs ?? []) fn();
+    // Loaded with nobody watching (its consumer left meanwhile): idle from now.
+    if (state === "ready" && (subs?.size ?? 0) === 0) this.scheduleIdle(e.url);
   }
 }
