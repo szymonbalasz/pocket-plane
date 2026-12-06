@@ -33,6 +33,7 @@ import { useStore } from "zustand";
 import { IntentRejected } from "../../sync/connection";
 import { useSignal, useSync } from "../../sync/store";
 import { useAssetImage } from "../assets-pipeline/useAssetImage";
+import { useCappedImage } from "../assets-pipeline/useImageLevel";
 import { diagonalRuleIn } from "../scene-tools/diagonal-rule";
 import { useCanvas } from "../scenes-map/canvas-context";
 import { toastReject } from "../scenes-map/intents";
@@ -75,6 +76,9 @@ import {
   VISION_COLOR_VARS,
   type ViewPaints,
 } from "./vision-render";
+
+/** The darkvision ring's grey copy is at most this on its long side (big maps). */
+const GREY_MAX_EDGE = 4096;
 
 function cssVar(name: string): string {
   if (typeof document === "undefined") return "";
@@ -451,8 +455,14 @@ export function FogLayer() {
   const dmLayers = mode !== "view-as";
   const vision = drawn?.vision ?? null;
   // FR-FOG-21 (sprint 4): the darkvision ring's greyscale map copy (players and View as only).
-  const mapImage = useAssetImage(viewer === null ? null : scene.mapAssetId, "display").image;
-  const grey = useMemo(() => (mapImage ? greyCopy(mapImage) : null), [mapImage]);
+  const mapImg = useAssetImage(viewer === null ? null : scene.mapAssetId, "display");
+  // Big maps: the copy comes from a level no larger than GREY_MAX_EDGE (drawn stretched over the
+  // map rectangle, so it lines up), not a second full-size canvas.
+  const greySource = useCappedImage(mapImg.url, mapImg.image, GREY_MAX_EDGE);
+  const grey = useMemo(
+    () => (greySource ? greyCopy(greySource, GREY_MAX_EDGE) : null),
+    [greySource],
+  );
   const greyOn = grey !== null && (vision?.dark.length ?? 0) > 0 && vision?.blind !== true;
   const view = (r: FogRecordLike) => ({ fog: r, memory, vision, grey });
   const marker = vision && {
