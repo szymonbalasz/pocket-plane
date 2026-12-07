@@ -1,5 +1,6 @@
-// Backups on each `bun run play` start (#382), before the server opens the DB: a consistent
-// copy of the DB via `VACUUM INTO` (newest `keep` kept) and an add-only mirror of the assets.
+// Backups on each `bun run play` start (#382), before the server opens the DB, and on demand
+// with `bun run play:backup` (also while the server runs): a consistent copy of the DB via
+// `VACUUM INTO` (newest `keep` kept) and an add-only mirror of the assets.
 import { Database } from "bun:sqlite";
 import {
   copyFileSync,
@@ -37,6 +38,12 @@ export function ensureDir(dir: string): void {
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "EEXIST" || !statSync(dir).isDirectory()) throw err;
   }
+}
+
+/** One line for the console: the new copy (or no DB yet) and the asset mirror counts. */
+export function backupSummary(r: BackupResult): string {
+  const assets = `assets: ${r.assets.copied} copied, ${r.assets.unchanged} unchanged`;
+  return r.db ? `backup ${path.basename(r.db)} (${assets})` : `no DB yet (${assets})`;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -78,6 +85,8 @@ function copyDb(dbPath: string, backupDir: string, now: Date): string {
   rmSync(partial, { force: true });
   const src = new Database(dbPath, { readwrite: true, create: false });
   try {
+    // A running server may hold a write lock for a moment (play:backup mid-session).
+    src.run("PRAGMA busy_timeout = 5000");
     src.query("VACUUM INTO ?").run(partial);
   } finally {
     src.close();

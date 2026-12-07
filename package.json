@@ -9,6 +9,7 @@
     "build": "vite build",
     "start": "bun scripts/start.ts",
     "play": "bun scripts/play.ts",
+    "play:backup": "bun scripts/play-backup.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

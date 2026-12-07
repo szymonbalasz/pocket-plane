@@ -11,7 +11,13 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { BackupError, backupName, backupPlayData, mirrorAssets } from "./play-backup";
+import {
+  BackupError,
+  backupName,
+  backupPlayData,
+  backupSummary,
+  mirrorAssets,
+} from "./play-backup";
 
 const dirs: string[] = [];
 function scratch(): string {
@@ -36,6 +42,30 @@ function liveDb(file: string, rows: number): Database {
 const at = (s: number) => new Date(2026, 9, 29, 20, 15, s);
 
 describe("play backups (#382)", () => {
+  test("#382 play:backup mid-session: copies the committed rows while a write is open", () => {
+    const d = scratch();
+    const dbPath = path.join(d, "pocket-plane.db");
+    const live = liveDb(dbPath, 5);
+    try {
+      live.exec("BEGIN IMMEDIATE; INSERT INTO t (v) VALUES ('uncommitted');");
+      const r = backupPlayData({
+        dbPath,
+        assetDir: path.join(d, "assets"),
+        backupDir: path.join(d, "backups"),
+        now: at(1),
+      });
+      live.exec("COMMIT");
+      const copy = new Database(r.db as string, { readonly: true });
+      expect((copy.query("SELECT count(*) AS n FROM t").get() as { n: number }).n).toBe(5);
+      copy.close();
+      expect(backupSummary(r)).toBe(
+        "backup pocket-plane-20261029-201501.db (assets: 0 copied, 0 unchanged)",
+      );
+    } finally {
+      live.close();
+    }
+  });
+
   test("#382 VACUUM INTO copy opens and matches the row counts, WAL included", () => {
     const d = scratch();
     const dbPath = path.join(d, "pocket-plane.db");

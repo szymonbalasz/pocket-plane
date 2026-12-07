@@ -2,7 +2,6 @@
 // the checkout (PP_PLAY_DATA_DIR or the OS per-user default), not disposable, no test mode,
 // its own port (PP_PLAY_PORT, default 4090). Backs up the DB and assets before each start.
 import { mkdirSync } from "node:fs";
-import path from "node:path";
 import {
   ConfigError,
   localUrl,
@@ -12,7 +11,7 @@ import {
 } from "../src/server/config";
 import { liveLock } from "../src/server/runtime/lock";
 import { checkPlayEnv, playServerEnv } from "./lib/play";
-import { BackupError, backupPlayData } from "./lib/play-backup";
+import { BackupError, backupPlayData, backupSummary } from "./lib/play-backup";
 import { spawnServer } from "./lib/server-process";
 
 const USAGE = "usage: bun run play [--no-build] [--no-backup]";
@@ -58,10 +57,7 @@ if (argv.includes("--no-backup")) {
       assetDir: config.assetDir,
       backupDir: dirs.backupDir,
     });
-    const assets = `assets: ${r.assets.copied} copied, ${r.assets.unchanged} unchanged`;
-    console.log(
-      r.db ? `play: backup ${path.basename(r.db)} (${assets})` : `play: no DB yet (${assets})`,
-    );
+    console.log(`play: ${backupSummary(r)}`);
   } catch (err) {
     fail(
       `backup to ${dirs.backupDir} failed: ${err instanceof BackupError ? err.message : String(err)}. The server was not started. Fix it, or start with --no-backup.`,
