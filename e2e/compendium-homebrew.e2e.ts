@@ -73,7 +73,14 @@ test("FR-CMP-24 FR-CMP-25 FR-CMP-27 FR-CMP-28 FR-CMP-29 FR-CMP-85 DM clones a sh
   // FR-CMP-85: Source on the All tab. Homebrew → the clone only; Imported → no clone.
   const source = async (label: string) => {
     await pw1.getByTestId("cmp-filters").click();
-    await p1.getByTestId("cmp-filter").and(p1.locator('[data-value="source"]')).click();
+    const trigger = p1.getByTestId("cmp-filter").and(p1.locator('[data-value="source"]'));
+    // The Select's own min width must not push it out of the panel.
+    const panel = await p1.getByTestId("cmp-filters-panel").boundingBox();
+    const box = await trigger.boundingBox();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+      (panel?.x ?? 0) + (panel?.width ?? 0),
+    );
+    await trigger.click();
     await p1.getByRole("option", { name: label, exact: true }).click();
     await p1.keyboard.press("Escape");
   };

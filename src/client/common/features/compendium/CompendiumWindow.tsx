@@ -113,17 +113,21 @@ function FiltersPopover({ tab, filters }: { tab: CmpTab; filters: Filters }) {
           </Button>
         </PopoverTrigger>
       </Tip>
-      <PopoverContent align="end" className="w-64 space-y-2 p-3" data-testid="cmp-filters-panel">
+      <PopoverContent align="end" className="w-72 space-y-2 p-3" data-testid="cmp-filters-panel">
         {fields.map((f) => {
           const value = filters[f.key] ?? "";
           const set = (v: string) => setFilters({ ...filters, [f.key]: v });
           return (
-            <div key={f.key} className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+            <div key={f.key} className="grid grid-cols-[4.5rem_1fr] items-center gap-2">
               <Label className="text-xs">{f.label}</Label>
               {f.options ? (
                 <Select value={value || ANY} onValueChange={(v) => set(v === ANY ? "" : v)}>
-                  <SelectTrigger className="h-8" data-testid="cmp-filter" data-value={f.key}>
-                    <SelectValue />
+                  <SelectTrigger
+                    className="h-8 w-full min-w-0"
+                    data-testid="cmp-filter"
+                    data-value={f.key}
+                  >
+                    <SelectValue className="truncate" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={ANY}>Any</SelectItem>
