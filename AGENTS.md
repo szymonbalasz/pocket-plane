@@ -25,6 +25,7 @@ Applies to every agent (and human) working in this repo. §1–3 apply to all wo
 **All work**
 - One task per worktree. Settled decisions are in [ADRs](docs/architecture/adr/README.md). Don't contradict them; raise an open question or propose a superseding ADR.
 - Never commit secrets, `.env`, DB files, `data/` or `.verify/`.
+- **Clean up after yourself.** Once your branch is on `main`: copy out any `.verify/` evidence you still need, stop servers and close panes you started, remove your worktree (`git worktree remove --force <path>`, `git worktree prune`), delete the local branch (`git branch -d <branch>`) and the remote one (`git push origin --delete <branch>`). Check with `git branch -r --merged origin/main` that nothing of yours is left. Touch only what you created. Never delete a branch that isn't merged.
 
 **Spec work** (`spec/*`)
 - No application code, package files, lockfiles, CI or build config.
