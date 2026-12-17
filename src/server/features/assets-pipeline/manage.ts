@@ -25,6 +25,7 @@ import {
   encounter,
   entity,
   handout,
+  mapNote,
   overview,
   overviewItem,
   prop,
@@ -129,6 +130,13 @@ export function assetUses(tx: Pick<Tx, "select">, assetId: string): AssetUse[] {
     .where(holds(compendiumEntry.imageAssetIds, assetId))
     .orderBy(asc(compendiumEntry.name))
     .all();
+  // FR-MAPN-14: a map note's pictures (JSON leaf), named by the note's title.
+  const mapNotes = tx
+    .select({ name: mapNote.title })
+    .from(mapNote)
+    .where(holds(mapNote.imageAssetIds, assetId))
+    .orderBy(asc(mapNote.title))
+    .all();
   const paused = tx
     .select({ id: campaign.id })
     .from(campaign)
@@ -160,6 +168,7 @@ export function assetUses(tx: Pick<Tx, "select">, assetId: string): AssetUse[] {
     ...of("combatant", names(combatants)),
     ...of("handout", names(handouts)),
     ...of("compendium entry", names(entries)),
+    ...of("map note", names(mapNotes)),
     ...paused.map((): AssetUse => ({ kind: "pause card", name: null })),
     ...of("alert sound", alerts),
   ];

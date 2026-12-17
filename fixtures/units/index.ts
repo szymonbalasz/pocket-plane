@@ -115,6 +115,9 @@ import notesShared from "./linked-notes/notes-shared";
 import notesTokens from "./linked-notes/notes-tokens";
 import syncProbes from "./live-sync/sync-probes";
 import shareMiraRows from "./log-share/share-mira-rows";
+import mapnMill from "./map-notes/mapn-mill";
+import mapnPlayer from "./map-notes/mapn-player";
+import mapnTrap from "./map-notes/mapn-trap";
 import harbour from "./map-variants/harbour";
 import kitNotices from "./notifications/kit-notices";
 import kitNoticesApplied from "./notifications/kit-notices-applied";
@@ -392,4 +395,8 @@ export const units: readonly Fixture[] = [
   npcTagged,
   // Prop tools (build/prop-tools)
   propxCanopy,
+  // Map notes core (fix/mapn-core)
+  mapnTrap,
+  mapnMill,
+  mapnPlayer,
 ];

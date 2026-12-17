@@ -4782,3 +4782,41 @@ From [prop-tools](../specs/prop-tools.md) §9 (FR-PROPX-01..05, -10..13, -20..24
 | Konva attrs | `scn-prop` + `overhead`, `covers`, `dmHidden` (true or absent) |
 | Fixtures | asset `props/prop-canopy.svg` (1400 × 980, CC0); unit `propx-canopy` (requires `harbour`, `scn-prop-images`: chest (6, 5), then the canopy with `coversMap` + `overhead`); bundle `prop-tools` = `map-variants` + `propx-canopy` |
 | Test IDs | `propx-list`, `propx-row` (`data-record-id`, `data-selected`), `propx-row-players` / `propx-row-me` (`data-state` on / off), `propx-row-over`, `propx-row-more`, `propx-row-delete`, `propx-empty`; menu `scn-prop-menu-me`, `-over`, `-fit` (labels: `scn-prop-menu-hide` now "Hide from players" / "Show to players") |
+
+## 213. Map notes core (fix/mapn-core)
+
+From [map-notes](../specs/map-notes.md) §9, §10 (FR-MAPN-02, -03, -05–14, -23–26; #476). **Built by `fix/mapn-core`: server and shared only.** Shapes: `@shared/map-notes/schemas`; events: `@shared/events/map-notes`; server: `src/server/features/map-notes/`. Columns: [data model §164](../data-model/README.md#164-map-notes-core-fixmapn-core).
+
+**Record type**
+
+| Type | Scope | `sceneOf` | DM | Player | FR |
+|---|---|---|---|---|---|
+| `map-note` | scene, `dmWindow: "active-scene"` | `sceneId` (a battle scene's or an overview's ID) | The shown scene's or overview's in the snapshot; others with `sync.loadScene` | Not `hidden`, on the shown scene or overview (the scene gate, resolver as §190). `full` record. Show = `upsert`, Hide = `delete`. Fog plays no part (FR-MAPN-12) | FR-MAPN-11, -13 |
+
+**Intents** (WS; roles DM and player; IDs and time from `ctx`; another campaign's scene, note or asset → `not_found`). A player's checks run in this order: the note or scene must be one they see (not hidden, on the shown thing), else `not_found`, the same as an unknown ID, on **every** intent (MAPN §11); then DM-only fields and ownership, else `forbidden`.
+
+| Intent | Payload | Rule | Event | FR |
+|---|---|---|---|---|
+| `mapn.place` | `{sceneId, x, y, title, text?, icon?, hidden?, imageAssetIds?}` → `{noteId}` | Battle scene or overview of the campaign. Player: the shown one only, else `not_found`; `hidden` or `imageAssetIds` sent at all (even `false` / `[]`) → `forbidden`. Bounds below. Caps below. `assets.require` per image. DM: `hidden` defaults to **true**; player: always false. `authorPlayerId` = the player or null (DM), `authorName` = their name now, or "DM" | `MapNotePlaced` | FR-MAPN-01–04, -08–10, -14, -25 |
+| `mapn.update` | `{noteId, title?, text?, icon?, imageAssetIds?}` | Player: own note only (`forbidden`); `imageAssetIds` → `forbidden`. DM: any note, pictures on a player's note too. No change → ack, no event | `MapNoteUpdated` | FR-MAPN-05, -14 |
+| `mapn.move` | `{noteId, x, y}` | Who may edit may move. Bounds of the note's scene or overview. Same point → no event | `MapNoteMoved` | FR-MAPN-02, -06 |
+| `mapn.setHidden` | `{noteId, hidden}` | DM notes only: a player's note → `invalid`. A player: `not_found` for a note they can't see, else `forbidden`. Same state → no event | `MapNoteVisibilitySet` | FR-MAPN-09, -10, -13 |
+| `mapn.delete` | `{noteId}` | Player: own only. No Recycle bin, no undo | `MapNoteDeleted` | FR-MAPN-07 |
+
+- **Bounds** (FR-MAPN-02): `x`, `y` ≤ 2 decimals within ±16384 (zod). Battle scene: inside the map rectangle in grid units, edges included: `0 ≤ offsetX + x × cell ≤ mapWidth`, likewise `y` (= `0 ≤ x ≤ columns` with no grid offset); else `invalid` "Outside the map". Overview: ±16384, as items.
+- **Text** (FR-MAPN-03): title trimmed, 1–60 code points, no control characters; text 0–1,000 code points, CR LF / CR stored as LF, no other control characters. Icons: `pin` (default), `star`, `danger`, `question`, `flag`, `eye`. Pictures: 0–4, none twice.
+- **Caps** (FR-MAPN-08), DM notes (`authorPlayerId` null) and player notes counted apart: ≤ 100 of each per scene or overview → `conflict` "This map has 100 notes"; ≤ 2,000 of each per campaign → `conflict` "This campaign has 2,000 notes". A player's refusal never depends on the DM's notes.
+
+**Events** `MapNotePlaced`, `MapNoteUpdated`, `MapNoteMoved`, `MapNoteVisibilitySet`, `MapNoteDeleted`: `{sceneId, noteId}`. All logged; none undoable. No listener: nothing in the game log, recap, stats or notifications (FR-MAPN-26).
+
+**Seams**
+
+| Where | Change | Rule | FR |
+|---|---|---|---|
+| `scenes-map/scene-hooks.ts` | + `mapNotesSceneHook` (`map-notes.scene-notes`) | `deleting`: deletes the scene's notes (no FK: `scene_id` names either kind); rows join `SceneDeleted`. `duplicated`: copies the DM's notes (new IDs, `hidden`, text, pictures, author name kept), players' stay; the campaign's DM-note cap → `conflict`; rows join `SceneDuplicated` | FR-MAPN-23, -24 |
+| `ovw.delete` / `ovw.duplicate` | the same through `map-notes/lifecycle.ts` | Rows join `OverviewDeleted` / `OverviewDuplicated` | FR-MAPN-23, -24 |
+| `ASSET_USE_KINDS` | + `map note`, after `compendium entry` | A note's `imageAssetIds`; name = the note's title. Blocks `assets.delete`, listed by `assets.uses` | FR-MAPN-14 |
+
+**CON-44** (measured, `FR-MAPN-08 CON-44`, bundle `map-notes` with Town at both caps: 100 DM notes with 60-char titles, 1,000-char text and 4 pictures, 100 player notes the same without pictures): widest row 1,495 B (the spec's ≤ 1.3 KB estimate was low by the IDs and keys); the 200 notes 295,761 B for the DM and each player; snapshot DM 299,226 B, player 296,433 B, under the ceilings (DM 1.5 MiB, players 512 KiB). Real play (≈ 20 short notes) a few KB.
+
+**Fixtures** (MAPN §13): units `mapn-trap` (DM, hidden, Town (12.5, 8.5), "Pressure plate", `danger`), `mapn-mill` (DM, shown, Phandalin overview (1450, 380.5), "The Old Mill", `star`, pictures `battlemap` + `wolf`), `mapn-player` (as `player-1`, Town (6, 4), "Locked chest", `question`); bundle `map-notes` = `base` + `player-2`, `images`, `char-mira`, `town` (active), `ovw-phandalin` (not shown) + the three units. Test helper `map-notes/testing.ts` `insertNotes` fills a scene to a cap.

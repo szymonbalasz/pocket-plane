@@ -176,6 +176,8 @@ describe("FR-FOG-24 registries (fog's server lines only)", () => {
       "scene-tools.scene-rows",
       "entities.pet-presence",
       "overview-scenes.one-shown",
+      // Map notes (FR-MAPN-23, -24): a scene's notes go with it; a copy takes the DM's.
+      "map-notes.scene-notes",
     ]);
     const [fogLine] = sceneHooks;
     expect([
