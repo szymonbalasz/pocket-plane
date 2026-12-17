@@ -9,12 +9,14 @@ import {
 import {
   authorLabel,
   battleSpace,
+  CARD_SIZE,
   canEdit,
   canSetHidden,
   cutTitle,
   draftError,
   draftOf,
   EMPTY_DRAFT,
+  FORM_SIZE,
   fitFormSize,
   hasLinks,
   hiddenChange,
@@ -27,6 +29,7 @@ import {
   placeBeside,
   placePayload,
   previewSpot,
+  resizeTo,
   textParts,
   updatePayload,
   withImage,
@@ -280,5 +283,25 @@ describe("#480 the note form is resizable", () => {
     expect(keepInside({ x: 100, y: 100 }, 400, 300, 1440, 900)).toEqual({ x: 100, y: 100 });
     expect(keepInside({ x: 1200, y: 700 }, 400, 300, 1440, 900)).toEqual({ x: 1032, y: 592 });
     expect(keepInside({ x: 2, y: 2 }, 400, 300, 1440, 900)).toEqual({ x: 8, y: 8 });
+  });
+});
+
+describe("#481 the form and the card move and resize", () => {
+  test("FR-MAPN-31 #481 a corner drag stays within the limits and the viewport", () => {
+    const at = { x: 100, y: 100 };
+    expect(resizeTo(at, 500, 400, 1440, 900, FORM_SIZE)).toEqual({ w: 500, h: 400 });
+    expect(resizeTo(at, 10, 10, 1440, 900, FORM_SIZE)).toEqual({ w: 320, h: 240 });
+    expect(resizeTo(at, 10, 10, 1440, 900, CARD_SIZE)).toEqual({ w: 260, h: 160 });
+    expect(resizeTo(at, 5000, 5000, 1440, 900, FORM_SIZE)).toEqual({ w: 800, h: 792 });
+    // Near the right edge: no wider than what is left of the screen.
+    expect(resizeTo({ x: 1000, y: 100 }, 700, 300, 1440, 900, FORM_SIZE)).toEqual({
+      w: 432,
+      h: 300,
+    });
+  });
+
+  test("FR-MAPN-31 #481 a remembered card width uses the card's limits", () => {
+    expect(fitFormSize({ w: 270, h: null }, 1440, 900, 8, CARD_SIZE)).toEqual({ w: 270, h: null });
+    expect(fitFormSize({ w: 270, h: null }, 1440, 900)).toEqual({ w: 320, h: null });
   });
 });

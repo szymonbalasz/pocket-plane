@@ -29,6 +29,8 @@ export interface NoteCard {
   at: Point;
   /** FR-MAPN-07: Delete asks first. */
   confirmDelete: boolean;
+  /** #481: moved or resized by the person: a click on the map no longer closes it. */
+  held?: boolean;
 }
 
 export interface MapNotesUi {
@@ -119,6 +121,12 @@ export function openCard(noteId: string, sceneId: string, at: Point, confirmDele
 export function setConfirmDelete(on: boolean): void {
   const c = get().card;
   if (c) set({ card: { ...c, confirmDelete: on } });
+}
+
+/** #481: the person moved or resized the card. */
+export function holdCard(): void {
+  const c = get().card;
+  if (c && !c.held) set({ card: { ...c, held: true } });
 }
 
 export const closeCard = (): void => {

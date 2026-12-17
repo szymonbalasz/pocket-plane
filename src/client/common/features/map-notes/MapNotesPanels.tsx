@@ -27,11 +27,14 @@ import { Tip } from "../../components/ui/tip";
 import { cn } from "../../lib/utils";
 import { useSync } from "../../sync/store";
 import { useColorOf } from "../campaign-management/colors";
+import { SELECT_TOOL_ID, useOverviewTool } from "../overview-scenes/overview-canvas-context";
 import { toastReject, useLive, useMapIntent } from "../scenes-map/intents";
+import { useMapTool } from "../scenes-map/tool-store";
 import { ICON_GLYPHS, ICON_GRID, ICON_LABELS } from "./icons";
 import { NoteText } from "./links";
 import {
   authorLabel,
+  CARD_SIZE,
   canEdit,
   canSetHidden,
   draftError,
@@ -45,6 +48,9 @@ import {
   type Point,
   placeBeside,
   placePayload,
+  resizeTo,
+  type Size,
+  type SizeLimits,
   updatePayload,
 } from "./logic";
 import { CardPictures, FormPictures, NoteLightbox, PeekPicture } from "./pictures";
@@ -54,6 +60,7 @@ import {
   closeCard,
   closeForm,
   closeMenu,
+  holdCard,
   holdPeek,
   leavePeek,
   type NoteForm,
@@ -64,31 +71,34 @@ import {
   setSending,
   useMapNotesUi,
 } from "./store";
+import { MAPN_TOOL_ID } from "./tool-id";
 
 /** Below the dialogs (z-50), above the play page and its chrome. */
 const PANEL_Z = 45;
 const FORM_W = 320;
-/** #480: the form's last size, per browser (any campaign). */
+/** #480, #481: the last size, per browser (any campaign): the form's width and height, the card's width. */
 const FORM_SIZE_KEY = "pp.mapn.formSize";
+const CARD_SIZE_KEY = "pp.mapn.cardSize";
 
-function readFormSize(): ReturnType<typeof fitFormSize> {
+function readSize(key: string, limits: SizeLimits): Size | null {
   try {
-    const raw = window.localStorage.getItem(FORM_SIZE_KEY);
-    return raw ? fitFormSize(JSON.parse(raw), window.innerWidth, window.innerHeight) : null;
+    const raw = window.localStorage.getItem(key);
+    return raw
+      ? fitFormSize(JSON.parse(raw), window.innerWidth, window.innerHeight, 8, limits)
+      : null;
   } catch {
     return null;
   }
 }
 
-function saveFormSize(el: HTMLElement) {
-  // A height only once the person has dragged it (the resize writes an inline height).
-  const size = { w: el.offsetWidth, h: el.style.height ? el.offsetHeight : null };
+function saveSize(key: string, size: Size) {
   try {
-    window.localStorage.setItem(FORM_SIZE_KEY, JSON.stringify(size));
+    window.localStorage.setItem(key, JSON.stringify(size));
   } catch {
     // Storage full or off: the size just isn't remembered.
   }
 }
+
 const CARD_W = 320;
 /** FR-MAPN-29: the card widens to fit a table up to this; a wider one scrolls sideways. */
 const CARD_MAX_W = 560;
@@ -132,7 +142,16 @@ function useNote(id: string | undefined): MapNoteRecord | undefined {
   );
 }
 
-/** A panel at page point `at`, measured once mounted and kept inside the viewport. */
+/** Buttons and fields inside a drag handle keep their own press. */
+const NOT_A_HANDLE = 'button, input, textarea, select, a, [role="button"], [role="radio"]';
+
+/**
+ * A panel at page point `at`, measured once mounted and kept inside the viewport.
+ * #481: `movable` — dragged by any `[data-mapn-drag]` part (its header); `sized` — a corner grip
+ * resizes it within `sized.limits`, and the size is kept under `sized.key` (the height only with
+ * `sized.height`). Once moved or resized it keeps its corner (only nudged to stay on screen), and
+ * a new `at` doesn't move it any more; `onLayout` hears each such change with its top-left.
+ */
 function Floating({
   at,
   width,
@@ -141,7 +160,9 @@ function Floating({
   testId,
   recordId,
   interactive = true,
-  resizable = false,
+  movable = false,
+  sized,
+  onLayout,
   onPointerEnter,
   onPointerLeave,
 }: {
@@ -152,77 +173,137 @@ function Floating({
   testId: string;
   recordId?: string;
   interactive?: boolean;
-  /** #480: a corner grip resizes it; it keeps its corner while resized, and the size is kept. */
-  resizable?: boolean;
+  movable?: boolean;
+  sized?: { key: string; limits: SizeLimits; height: boolean };
+  onLayout?: (topLeft: Point) => void;
   onPointerEnter?: () => void;
   onPointerLeave?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<Point | null>(null);
-  const [initial] = useState(() => (resizable ? readFormSize() : null));
+  const placed = useRef<Point | null>(null);
+  /** Moved or resized by the person: keep the corner from now on. */
+  const held = useRef(false);
+  const [size, setSize] = useState<Size | null>(() => {
+    if (!sized) return null;
+    const s = readSize(sized.key, sized.limits);
+    return s && !sized.height ? { w: s.w, h: null } : s;
+  });
+  const drag = useRef<{
+    mode: "move" | "resize";
+    x: number;
+    y: number;
+    from: Point;
+    w: number;
+    h: number;
+  } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let placed: Point | null = null;
-    // #480: the grip writes the inline size; content growth doesn't. So a change there is the
-    // person's, and is kept (debounced). Chrome sends no pointerup from the native grip.
-    const setWidth = el.style.width;
-    let save: ReturnType<typeof setTimeout> | null = null;
     const place = () => {
-      if (resizable && (el.style.height !== "" || el.style.width !== setWidth)) {
-        if (save) clearTimeout(save);
-        save = setTimeout(() => saveFormSize(el), 200);
-      }
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      // Opened (or moved to a new point): beside the point. Resized after that: keep the corner,
-      // so dragging the grip never flips the panel to the pin's other side.
-      placed =
-        resizable && placed
-          ? keepInside(placed, el.offsetWidth, el.offsetHeight, vw, vh)
+      placed.current =
+        held.current && placed.current
+          ? keepInside(placed.current, el.offsetWidth, el.offsetHeight, vw, vh)
           : placeBeside(at, el.offsetWidth, el.offsetHeight, vw, vh);
-      setPos(placed);
+      setPos(placed.current);
     };
     place();
     const ro = new ResizeObserver(place);
     ro.observe(el);
-    return () => {
-      ro.disconnect();
-      if (save) {
-        clearTimeout(save);
-        saveFormSize(el);
-      }
+    return () => ro.disconnect();
+  }, [at]);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    const t = e.target as Element;
+    if (e.button !== 0 || !el || !placed.current) return;
+    let mode: "move" | "resize";
+    if (sized && t.closest("[data-mapn-grip]")) mode = "resize";
+    // The header, or the panel's own padding around its content.
+    else if (movable && (t === el || (t.closest("[data-mapn-drag]") && !t.closest(NOT_A_HANDLE))))
+      mode = "move";
+    else return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    drag.current = {
+      mode,
+      x: e.clientX,
+      y: e.clientY,
+      from: placed.current,
+      w: el.offsetWidth,
+      h: el.offsetHeight,
     };
-  }, [at, resizable]);
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const el = ref.current;
+    if (!d || !el) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    held.current = true;
+    if (d.mode === "move") {
+      placed.current = keepInside({ x: d.from.x + dx, y: d.from.y + dy }, d.w, d.h, vw, vh);
+      setPos(placed.current);
+    } else if (sized) {
+      const next = resizeTo(d.from, d.w + dx, d.h + dy, vw, vh, sized.limits);
+      setSize(next);
+    }
+    onLayout?.(placed.current ?? d.from);
+  };
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    if (ref.current?.hasPointerCapture(e.pointerId)) ref.current.releasePointerCapture(e.pointerId);
+    if (d?.mode === "resize" && sized && ref.current) {
+      saveSize(sized.key, {
+        w: ref.current.offsetWidth,
+        h: sized.height ? ref.current.offsetHeight : null,
+      });
+    }
+  };
+
   return (
     <div
       ref={ref}
       data-testid={testId}
       data-record-id={recordId}
+      data-sized={size?.h ? "true" : undefined}
+      data-moved={held.current ? "true" : undefined}
       className={cn(
-        "fixed rounded-md border bg-popover p-3 text-sm text-popover-foreground shadow-md",
+        "group/note fixed flex flex-col rounded-md border bg-popover p-3 text-sm text-popover-foreground shadow-md",
         interactive ? "pointer-events-auto" : "pointer-events-none",
         className,
       )}
       style={{
-        width: initial?.w ?? width,
+        width: size?.w ?? width,
+        height: size?.h ?? undefined,
+        maxHeight: "calc(100vh - 16px)",
         left: pos?.x ?? at.x,
         top: pos?.y ?? at.y,
         visibility: pos ? "visible" : "hidden",
-        ...(resizable && {
-          height: initial?.h ?? undefined,
-          resize: "both",
-          overflow: "auto",
-          minWidth: FORM_SIZE.minW,
-          maxWidth: `min(${FORM_SIZE.maxW}px, calc(100vw - 16px))`,
-          minHeight: FORM_SIZE.minH,
-          maxHeight: "calc(100vh - 16px)",
-        }),
       }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      {children}
+      <div className={cn("min-h-0 flex-1", sized && "overflow-auto")}>{children}</div>
+      {sized && (
+        <div
+          data-mapn-grip
+          data-testid={`${testId}-resize`}
+          aria-hidden
+          className="absolute right-0 bottom-0 size-4 cursor-se-resize touch-none"
+        >
+          <div className="absolute right-1 bottom-1 size-2 border-r-2 border-b-2 border-muted-foreground/60" />
+        </div>
+      )}
     </div>
   );
 }
@@ -253,6 +334,14 @@ export function IconGlyph({
 }
 
 // ---------- the form (FR-MAPN-01, -03, -04, -05, -09) ----------
+
+/** FR-MAPN-01 (#481): a note placed, the Note tool hands back to Select (battle or overview). */
+function backToSelect() {
+  if (useMapTool.getState().tool === MAPN_TOOL_ID) useMapTool.getState().setTool("select");
+  if (useOverviewTool.getState().tool === MAPN_TOOL_ID) {
+    useOverviewTool.getState().setTool(SELECT_TOOL_ID);
+  }
+}
 
 function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
   const live = useLive();
@@ -288,6 +377,7 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
     try {
       if (form.target.mode === "place") {
         await send(MAPN_INTENTS.place, placePayload(me.client, form.target, draft));
+        backToSelect();
       } else if (note) {
         const upd = updatePayload(me.client, note, draft);
         if (upd) await send(MAPN_INTENTS.update, upd);
@@ -303,7 +393,14 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
   };
 
   return (
-    <Floating at={form.at} width={FORM_W} testId="mapn-form" recordId={editing} resizable>
+    <Floating
+      at={form.at}
+      width={FORM_W}
+      testId="mapn-form"
+      recordId={editing}
+      movable
+      sized={{ key: FORM_SIZE_KEY, limits: FORM_SIZE, height: true }}
+    >
       <form
         ref={formRef}
         aria-label={editing ? "Edit note" : "New note"}
@@ -321,7 +418,13 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
           void save();
         }}
       >
-        <p className="text-sm font-medium">{editing ? "Edit note" : "New note"}</p>
+        <p
+          data-mapn-drag
+          data-testid="mapn-form-drag"
+          className="cursor-move select-none text-sm font-medium"
+        >
+          {editing ? "Edit note" : "New note"}
+        </p>
         <Input
           ref={title}
           data-testid="mapn-form-title"
@@ -495,6 +598,12 @@ function NoteCardPanel({ me }: { me: Me }) {
   const gone = card !== null && n === undefined && held;
   const [rendered, setRendered] = useTextRendered();
   const textRef = useRef<HTMLDivElement>(null);
+  /** #481: where the person moved the card (Edit opens the form there). */
+  const cardPos = useRef<Point | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new note's card starts afresh.
+  useEffect(() => {
+    cardPos.current = null;
+  }, [card?.noteId]);
   const cardW = useCardWidth(textRef, `${rendered}:${n?.text ?? ""}`);
   // MAPN §11: hidden or deleted meanwhile → the card closes.
   useEffect(() => {
@@ -519,9 +628,25 @@ function NoteCardPanel({ me }: { me: Me }) {
     ) ?? undefined;
   const edited = new Date(n.updatedAt);
   return (
-    <Floating at={card.at} width={cardW} testId="mapn-card" recordId={n.id}>
-      <div className="flex flex-col gap-2">
-        <div className="flex items-start gap-2">
+    <Floating
+      key={n.id}
+      at={card.at}
+      width={cardW}
+      testId="mapn-card"
+      recordId={n.id}
+      movable
+      sized={{ key: CARD_SIZE_KEY, limits: CARD_SIZE, height: false }}
+      onLayout={(p) => {
+        cardPos.current = p;
+        holdCard();
+      }}
+    >
+      <div className="flex h-full min-h-0 flex-col gap-2">
+        <div
+          data-mapn-drag
+          data-testid="mapn-card-drag"
+          className="flex cursor-move select-none items-start gap-2"
+        >
           <IconGlyph icon={n.icon} color={color} className="mt-0.5" />
           <div className="min-w-0 flex-1">
             <p data-testid="mapn-card-title" className="break-words font-medium">
@@ -549,7 +674,7 @@ function NoteCardPanel({ me }: { me: Me }) {
               ref={textRef}
               data-testid="mapn-card-text"
               data-mode={rendered ? "rendered" : "raw"}
-              className="max-h-80 overflow-y-auto"
+              className="max-h-80 min-h-0 flex-1 overflow-y-auto group-data-[sized=true]/note:max-h-none"
             >
               <NoteText text={n.text} playerNote={n.authorPlayerId !== null} raw={!rendered} />
             </div>
@@ -597,7 +722,11 @@ function NoteCardPanel({ me }: { me: Me }) {
                   size="sm"
                   data-testid="mapn-edit"
                   disabled={!live}
-                  onClick={() => openEditForm(n, card.at)}
+                  onClick={() => {
+                    // #481: a moved card's form opens where the card is (placeBeside's 14 px gap).
+                    const p = cardPos.current;
+                    openEditForm(n, p ? { x: p.x - 14, y: p.y - 14 } : card.at);
+                  }}
                 >
                   Edit
                 </Button>
@@ -759,6 +888,8 @@ function useMapClickCloses(on: boolean) {
     if (!on) return;
     const down = (e: PointerEvent) => {
       const t = e.target as Element | null;
+      // #481: a card the person moved or resized stays open while they work on the map.
+      if (useMapNotesUi.getState().card?.held) return;
       if (t?.closest?.('[data-testid="map-canvas"], [data-testid="ovw-canvas"]')) closeCard();
     };
     window.addEventListener("pointerdown", down, true);

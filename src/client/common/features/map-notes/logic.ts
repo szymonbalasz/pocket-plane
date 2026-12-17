@@ -354,8 +354,16 @@ export function placeBeside(
   };
 }
 
+export interface SizeLimits {
+  minW: number;
+  maxW: number;
+  minH: number;
+}
+
 /** The note form's size limits (resizable from its corner, #480): 320–800 wide, 240+ tall. */
-export const FORM_SIZE = { minW: 320, maxW: 800, minH: 240 } as const;
+export const FORM_SIZE: SizeLimits = { minW: 320, maxW: 800, minH: 240 };
+/** The note card's (#481): 260–800 wide, 160+ tall. */
+export const CARD_SIZE: SizeLimits = { minW: 260, maxW: 800, minH: 160 };
 
 export interface Size {
   w: number;
@@ -366,17 +374,44 @@ export interface Size {
  * A remembered form size fitted to the viewport `vw` × `vh` (with `margin` each side): width
  * 320–800, height ≥ 240 or `null` (as tall as its fields). Anything unreadable → `null`.
  */
-export function fitFormSize(raw: unknown, vw: number, vh: number, margin = 8): Size | null {
+export function fitFormSize(
+  raw: unknown,
+  vw: number,
+  vh: number,
+  margin = 8,
+  limits: SizeLimits = FORM_SIZE,
+): Size | null {
   if (typeof raw !== "object" || raw === null) return null;
   const { w, h } = raw as { w?: unknown; h?: unknown };
   if (typeof w !== "number" || !Number.isFinite(w)) return null;
-  const maxW = Math.max(FORM_SIZE.minW, Math.min(FORM_SIZE.maxW, vw - 2 * margin));
-  const maxH = Math.max(FORM_SIZE.minH, vh - 2 * margin);
+  const maxW = Math.max(limits.minW, Math.min(limits.maxW, vw - 2 * margin));
+  const maxH = Math.max(limits.minH, vh - 2 * margin);
   const fitH =
     typeof h === "number" && Number.isFinite(h)
-      ? Math.round(Math.min(maxH, Math.max(FORM_SIZE.minH, h)))
+      ? Math.round(Math.min(maxH, Math.max(limits.minH, h)))
       : null;
-  return { w: Math.round(Math.min(maxW, Math.max(FORM_SIZE.minW, w))), h: fitH };
+  return { w: Math.round(Math.min(maxW, Math.max(limits.minW, w))), h: fitH };
+}
+
+/**
+ * #481: a panel at `topLeft` dragged by its corner to `w` × `h`: within `limits`, and never past
+ * the viewport's right or bottom edge (`margin`), so the grip stays under the pointer's reach.
+ */
+export function resizeTo(
+  topLeft: Point,
+  w: number,
+  h: number,
+  vw: number,
+  vh: number,
+  limits: SizeLimits,
+  margin = 8,
+): Size {
+  const maxW = Math.max(limits.minW, Math.min(limits.maxW, vw - margin - topLeft.x));
+  const maxH = Math.max(limits.minH, vh - margin - topLeft.y);
+  return {
+    w: Math.round(Math.min(maxW, Math.max(limits.minW, w))),
+    h: Math.round(Math.min(maxH, Math.max(limits.minH, h))),
+  };
 }
 
 /** A placed panel's top-left kept inside the viewport as it is resized (it never jumps sides). */

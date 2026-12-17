@@ -337,19 +337,27 @@ test("FR-MAPN-03 FR-MAPN-16 FR-MAPN-19 FR-MAPN-27 FR-MAPN-28 FR-MAPN-29 FR-MAPN-
   await form.getByTestId("mapn-form-title").fill("Loot table");
   await form.getByTestId("mapn-form-text").fill(LOOT);
 
-  // #480: the form resizes from its corner; the text field takes the height; the size is kept.
+  // #481: the form moves by its header, then resizes from its corner keeping that corner; the
+  // text field takes the height; the size is kept per browser.
+  const drag = await form.getByTestId("mapn-form-drag").boundingBox();
+  if (!drag) throw new Error("no form header");
+  await p1.mouse.move(drag.x + 40, drag.y + drag.height / 2);
+  await p1.mouse.down();
+  await p1.mouse.move(240, 200, { steps: 6 });
+  await p1.mouse.up();
   const before = await form.boundingBox();
   if (!before) throw new Error("no form box");
+  expect(before.x).toBeLessThan(400);
   const textBefore = await form.getByTestId("mapn-form-text").boundingBox();
-  await p1.mouse.move(before.x + before.width - 3, before.y + before.height - 3);
+  await p1.mouse.move(before.x + before.width - 4, before.y + before.height - 4);
   await p1.mouse.down();
-  await p1.mouse.move(before.x + before.width + 197, before.y + before.height + 97, { steps: 5 });
+  await p1.mouse.move(before.x + before.width + 196, before.y + before.height + 96, { steps: 5 });
   await p1.mouse.up();
   const after = await form.boundingBox();
   const textAfter = await form.getByTestId("mapn-form-text").boundingBox();
-  expect(after?.width).toBeGreaterThan(before.width + 150);
-  // Keeps its corner, only nudged to stay inside the 1440 px viewport (8 px margin): no flip.
-  expect(after?.x).toBeCloseTo(Math.min(before.x, 1440 - 8 - (after?.width ?? 0)), 0);
+  expect(after?.width).toBeCloseTo(before.width + 200, -1);
+  expect(after?.x).toBeCloseTo(before.x, 0);
+  expect(after?.y).toBeCloseTo(before.y, 0);
   expect(textAfter?.height).toBeGreaterThan((textBefore?.height ?? 0) + 50);
   await expect
     .poll(async () =>
@@ -358,7 +366,8 @@ test("FR-MAPN-03 FR-MAPN-16 FR-MAPN-19 FR-MAPN-27 FR-MAPN-28 FR-MAPN-29 FR-MAPN-
     .toMatchObject({ w: Math.round(after?.width ?? 0) });
   await form.getByTestId("mapn-form-save").click();
   await expect(form).toHaveCount(0);
-  await p1.getByTestId("map-tool-select").click();
+  // #481: a saved new note hands the rail back to Select.
+  await expect(p1.getByTestId("map-tool-select")).toHaveAttribute("data-state", "on");
 
   // FR-MAPN-19 (#480): the peek renders the whole note; the pointer moves onto it and it stays.
   const pin = await onPin(p1, "Loot table");
@@ -416,4 +425,27 @@ test("FR-MAPN-03 FR-MAPN-16 FR-MAPN-19 FR-MAPN-27 FR-MAPN-28 FR-MAPN-29 FR-MAPN-
   await expect(card.getByTestId("mapn-text-mode")).toHaveAttribute("data-value", "raw");
   await card.getByTestId("mapn-text-mode").locator('[data-value="rendered"]').click();
   await expect(card.getByTestId("mapn-card-text").locator("h3")).toHaveText("Loot");
+  // #481: the card moves by its header and resizes from its corner; once moved, a click on the
+  // map leaves it open (Esc still closes it).
+  const head = await card.getByTestId("mapn-card-drag").boundingBox();
+  if (!head) throw new Error("no card header");
+  await p1.mouse.move(head.x + 30, head.y + 10);
+  await p1.mouse.down();
+  await p1.mouse.move(300, 160, { steps: 6 });
+  await p1.mouse.up();
+  const moved = await card.boundingBox();
+  if (!moved) throw new Error("no card box");
+  expect(moved.x).toBeLessThan(head.x - 100);
+  await p1.mouse.move(moved.x + moved.width - 4, moved.y + moved.height - 4);
+  await p1.mouse.down();
+  await p1.mouse.move(moved.x + moved.width + 96, moved.y + moved.height + 146, { steps: 5 });
+  await p1.mouse.up();
+  const grown = await card.boundingBox();
+  expect(grown?.height).toBeGreaterThan(moved.height + 100);
+  await expect(card).toHaveAttribute("data-sized", "true");
+  const elsewhere = await mapPoint(p1, 20, 12);
+  await p1.mouse.click(elsewhere.x, elsewhere.y);
+  await expect(card).toBeVisible();
+  await p1.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
 });
