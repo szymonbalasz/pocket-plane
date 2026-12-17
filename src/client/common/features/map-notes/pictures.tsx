@@ -199,14 +199,15 @@ export function NoteLightbox() {
       <DialogContent
         data-testid="mapn-lightbox"
         aria-describedby={undefined}
-        className="w-auto max-w-[90vw] p-4 pt-10"
+        className="w-auto max-w-[90vw]"
         onKeyDown={(e) => {
           if (!box || box.ids.length < 2) return;
           if (e.key === "ArrowLeft") setLightboxIndex(wrapIndex(box.index, -1, box.ids.length));
           if (e.key === "ArrowRight") setLightboxIndex(wrapIndex(box.index, 1, box.ids.length));
         }}
       >
-        <DialogTitle className="sr-only">{box?.name ?? "Picture"}</DialogTitle>
+        {/* FR-KIT-71: the kit's title bar, the note's title (and the close gem). */}
+        <DialogTitle>{box?.name ?? "Picture"}</DialogTitle>
         {box && (
           <LightboxView
             ids={box.ids}
