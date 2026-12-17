@@ -1,14 +1,14 @@
 ---
 title: Map notes
 prefix: MAPN
-status: in-review
+status: complete
 owner: spec-map-notes
 phase: post-mvp
 ---
 
 # Map notes
 
-> Five-minute read. Asked for by the DM in conversation, 2026-12-17. Decided by the DM then: **only the DM adds pictures** (player notes are text only; no player uploads, [FR-ASSET-27](assets-pipeline.md#6-functional-requirements)); **a shown note ignores fog** (the DM controls it by hiding it); **hovering a pin shows its first picture large**, and in an open card each thumb on hover (OQ-MAPN-06). Anything marked *(proposed)* is this draft's pick: confirm or change.
+> Five-minute read. Asked for by the DM in conversation, 2026-12-17. Decided by the DM then: **only the DM adds pictures** (player notes are text only; no player uploads, [FR-ASSET-27](assets-pipeline.md#6-functional-requirements)); **a shown note ignores fog** (the DM controls it by hiding it); **hovering a pin shows its first picture large**, and in an open card each thumb on hover (OQ-MAPN-06). Every open question was then decided by the DM, each as suggested (§15).
 
 ## 1. Summary
 
@@ -22,8 +22,8 @@ phase: post-mvp
 - DM notes: Hidden (default) / Shown. Player notes: always shown.
 - Up to 4 pictures per note, DM only, through the existing `ImageAttach` control.
 - Pins show their title on the map. A hover peek, and a note card on click.
-- *(proposed)* `[[Title]]` links in the text open that [linked note](linked-notes.md).
-- *(proposed)* A pin icon picked from a small set.
+- `[[Title]]` links in the text open that [linked note](linked-notes.md).
+- A pin icon picked from a small set.
 
 ## 3. Goals
 
@@ -60,7 +60,7 @@ phase: post-mvp
 | FR-MAPN-01 | **Note tool** in the tool rail of both clients, on battle scenes and overviews. A click on the canvas opens the note form at that point. Enter in the title or **Save** sends `mapn.place {sceneId, x, y, title, text, icon, hidden?, imageAssetIds?}`. Esc cancels. The tool stays on for the next note. | Tool registries: [FR-SCN-06](scene-tools.md#6-functional-requirements), overview tools ([ADR-0075](../architecture/adr/0075-overview-scenes.md)) |
 | FR-MAPN-02 | **Position:** `x, y` real, ≤ 2 decimals. Battle scene: grid units, inside the map (0 ≤ x ≤ columns, 0 ≤ y ≤ rows), as kept templates. Overview: overview units, ±16384, as overview items. Not snapped. Out of bounds → `invalid`. | |
 | FR-MAPN-03 | **Title** 1–60 characters, one line, trimmed. **Text** 0–1,000 characters, plain text, line breaks kept. Longer writing goes in a linked note (FR-MAPN-16). | |
-| FR-MAPN-04 | **Icon** *(proposed)*: `pin` (default), `star`, `danger`, `question`, `flag`, `eye`. Drawn in the author's colour (`player.color`, or `campaign.dmColor` for the DM). | [FR-CAMP-23–29](campaign-management.md#6-functional-requirements) |
+| FR-MAPN-04 | **Icon**: `pin` (default), `star`, `danger`, `question`, `flag`, `eye`. Drawn in the author's colour (`player.color`, or `campaign.dmColor` for the DM). | [FR-CAMP-23–29](campaign-management.md#6-functional-requirements) |
 | FR-MAPN-05 | **Edit:** the note card's **Edit** opens the same form, filled in; Save sends `mapn.update {noteId, …changed fields}`. A player may edit and delete their own notes. The DM may edit and delete any note. | |
 | FR-MAPN-06 | **Move:** with the Select tool, drag a pin. The drop sends `mapn.move {noteId, x, y}`. Who may move = who may edit (FR-MAPN-05). No live drag preview for others; the pin jumps on commit. | |
 | FR-MAPN-07 | **Delete:** the card's **Delete**, with a confirm. No Recycle bin, no undo. | |
@@ -80,10 +80,10 @@ phase: post-mvp
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-MAPN-14 | **DM only:** the form shows `ImageAttach` (upload, paste, drop, From library) for up to 4 images, in the DM client only. The DM may add pictures to any note, a player's included. Players' forms have no picture control; a player's `imageAssetIds` → `forbidden`. An image used by a note can't be deleted and lists the note under **Used in**. | [FR-ASSET-20–27, -64](assets-pipeline.md#6-functional-requirements) |
+| FR-MAPN-14 | **DM only:** the form shows `ImageAttach` (upload, paste, drop, From library) for up to 4 images, in the DM client only. The DM may add pictures to any note, a player's included. Players' forms have no picture control; a player's `imageAssetIds` → `forbidden`. An upload from a note is tagged **Handouts** (context `handout`, OQ-MAPN-03). An image used by a note can't be deleted and lists the note under **Used in**. | [FR-ASSET-20–27, -64](assets-pipeline.md#6-functional-requirements) |
 | FR-MAPN-15 | **Hover a picture → larger view** *(decided, OQ-MAPN-06)*: hovering a pin for 300 ms shows the peek (FR-MAPN-19) with the **first picture large**, its `display` copy fitted to 320 × 320 px. In the open card each picture is a 64 px `thumb` tile; hovering one for 300 ms shows its `display` copy in a floating preview beside the card, fitted to 60 vw × 60 vh, gone when the pointer leaves. A click on a tile opens the compendium's lightbox (Prev / Next, Esc). Touch: a tap opens the lightbox. Loading and error states per FR-ASSET-16. | Lightbox: [FR-CMP-51](compendium.md#6-functional-requirements) |
 
-**Links** *(proposed)*
+**Links**
 
 | ID | Requirement | Notes |
 |---|---|---|
@@ -105,7 +105,7 @@ phase: post-mvp
 | ID | Requirement | Notes |
 |---|---|---|
 | FR-MAPN-23 | Deleting a scene or an overview deletes its notes, in the same transaction. | |
-| FR-MAPN-24 | Duplicating a scene or an overview copies its DM notes, hidden state kept; players' notes stay behind. *(proposed, OQ-MAPN-02)* | Adds to [FR-MAP-04](scenes-map.md#6-functional-requirements), [FR-OVW-03](overview-scenes.md#6-functional-requirements): OQ-MAPN-07 |
+| FR-MAPN-24 | Duplicating a scene or an overview copies its DM notes, hidden state kept; players' notes stay behind. *(OQ-MAPN-02)* | Adds to [FR-MAP-04](scenes-map.md#6-functional-requirements), [FR-OVW-03](overview-scenes.md#6-functional-requirements): OQ-MAPN-07 |
 | FR-MAPN-25 | A player removed from the campaign leaves their notes; the card names them as they were. The DM can delete them. | |
 | FR-MAPN-26 | Every intent is a command: one transaction, an event-log line, a domain event. Nothing goes to the game log, recap, stats or notifications. New table only: a DB without it boots, and it starts empty. | AGENTS §3, `upgrade:check` |
 
@@ -235,17 +235,17 @@ Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolatio
 
 ## 15. Open questions
 
-**Bold** option = suggested pick (not decided).
+All decided by the DM, 2026-12-17.
 
 | ID | Question | Options (pick marked) | Blocking? | Affects |
 |---|---|---|---|---|
-| OQ-MAPN-01 | Glossary: add **Map note** ("a pin at one point on a battle scene or overview, with a title, text and DM pictures; DM notes hidden until shown") | **Add** / other name | no | Glossary, integrator |
-| OQ-MAPN-02 | Does duplicating a scene copy its notes? | A. All / **B. DM notes only** / C. None | no | FR-MAPN-24 |
-| OQ-MAPN-03 | Image tag for pictures uploaded from a note | **A. Handouts** / B. a new "Notes" tag / C. none | no | FR-MAPN-14, [FR-ASSET-48](assets-pipeline.md#63-sprint-6-image-search-and-tags-track-im) |
-| OQ-MAPN-04 | MCP tool so an agent can place the DM's prep notes | A. Now / **B. Later** | no | [agent-api](agent-api.md) |
-| OQ-MAPN-05 | Keep the proposed icon set and `[[links]]` in the first build? | **A. Both** / B. Icons only / C. Neither | no | FR-MAPN-04, -16 |
+| OQ-MAPN-01 | Glossary: add **Map note** ("a pin at one point on a battle scene or overview, with a title, text and DM pictures; DM notes hidden until shown") | **Decided (DM, 2026-12-17): Add** | decided | Glossary, integrator |
+| OQ-MAPN-02 | Does duplicating a scene copy its notes? | **Decided (DM, 2026-12-17): B.** DM notes only. Rejected: ~~A. all~~, ~~C. none~~ | decided | FR-MAPN-24 |
+| OQ-MAPN-03 | Image tag for pictures uploaded from a note | **Decided (DM, 2026-12-17): A.** Handouts. Rejected: ~~B. a new "Notes" tag~~, ~~C. none~~ | decided | FR-MAPN-14, [FR-ASSET-48](assets-pipeline.md#63-sprint-6-image-search-and-tags-track-im) |
+| OQ-MAPN-04 | MCP tool so an agent can place the DM's prep notes | **Decided (DM, 2026-12-17): B.** Later, not in this build | decided | [agent-api](agent-api.md) |
+| OQ-MAPN-05 | Keep the icon set and `[[links]]` in the first build? | **Decided (DM, 2026-12-17): A.** Both | decided | FR-MAPN-04, -16 |
 | OQ-MAPN-06 | Where does a picture show large on hover? | **Decided (DM, 2026-12-17): A.** Pin hover shows the first picture large (320 px); in the card, each thumb on hover. Rejected: ~~B. card thumbs only~~, ~~C. pin hover only~~ | decided | FR-MAPN-15, -19 |
-| OQ-MAPN-07 | Amends complete specs: [overview-scenes](overview-scenes.md#7-uiux-notes) (players on an overview get a tool, a pin drag and a pin menu; today "no menus, no selection"), [scenes-map](scenes-map.md#6-functional-requirements) FR-MAP-71 (pins `first`) and FR-MAP-04 / FR-OVW-03 (duplicate copies DM notes) | **A. Amend them at merge, noted in each** / B. Keep this spec's rules here only | no | overview-scenes, scenes-map, integrator |
+| OQ-MAPN-07 | Amends complete specs: [overview-scenes](overview-scenes.md#7-uiux-notes) (players on an overview get a tool, a pin drag and a pin menu; today "no menus, no selection"), [scenes-map](scenes-map.md#6-functional-requirements) FR-MAP-71 (pins `first`) and FR-MAP-04 / FR-OVW-03 (duplicate copies DM notes) | **Decided (DM, 2026-12-17): A.** The integrator notes the amendment in each spec at merge | decided | overview-scenes, scenes-map, integrator |
 
 ## 16. Out of scope
 
@@ -253,3 +253,4 @@ Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolatio
 - Notes hidden by fog or revealed by exploring.
 - Notes tied to a token: that is linked notes' token notes (FR-NOTES-29).
 - Comments, reactions or history on a note.
+- An MCP tool for map notes (OQ-MAPN-04: later, [agent-api](agent-api.md)).
