@@ -8,6 +8,8 @@ phase: post-mvp
 
 # Map notes
 
+> **Amended 2026-12-17 ([#478](../decisions-log.md)):** note text is **Markdown** (the compendium's markdown-lite, gaining `#` headings and `1.` lists), shown rendered with a per-browser **Rendered / Raw** toggle; text up to **4,000** characters; a player's worst case over CON-44 accepted. FR-MAPN-03, -16, -19 amended; new FR-MAPN-27–30.
+
 > Five-minute read. Asked for by the DM in conversation, 2026-12-17. Decided by the DM then: **only the DM adds pictures** (player notes are text only; no player uploads, [FR-ASSET-27](assets-pipeline.md#6-functional-requirements)); **a shown note ignores fog** (the DM controls it by hiding it); **hovering a pin shows its first picture large**, and in an open card each thumb on hover (OQ-MAPN-06). Every open question was then decided by the DM, each as suggested (§15); complete ([#476](../decisions-log.md)).
 
 ## 1. Summary
@@ -51,6 +53,9 @@ phase: post-mvp
 - As a player, I want to drop "Locked chest, come back with a key" on the map, so the party remembers it next session.
 - As a player, I want to hover the DM's pin and see the picture big without opening anything.
 
+**DM (#478)**
+- As the DM, I want to paste a loot or trap table in Markdown and see it as a table, and switch to the raw text when I want to copy or fix it.
+
 ## 6. Functional requirements
 
 **Placing and editing**
@@ -59,7 +64,7 @@ phase: post-mvp
 |---|---|---|
 | FR-MAPN-01 | **Note tool** in the tool rail of both clients, on battle scenes and overviews. A click on the canvas opens the note form at that point. Enter in the title or **Save** sends `mapn.place {sceneId, x, y, title, text, icon, hidden?, imageAssetIds?}`. Esc cancels. The tool stays on for the next note. | Tool registries: [FR-SCN-06](scene-tools.md#6-functional-requirements), overview tools ([ADR-0075](../architecture/adr/0075-overview-scenes.md)) |
 | FR-MAPN-02 | **Position:** `x, y` real, ≤ 2 decimals. Battle scene: grid units, inside the map (0 ≤ x ≤ columns, 0 ≤ y ≤ rows), as kept templates. Overview: overview units, ±16384, as overview items. Not snapped. Out of bounds → `invalid`. | |
-| FR-MAPN-03 | **Title** 1–60 characters, one line, trimmed. **Text** 0–1,000 characters, plain text, line breaks kept. Longer writing goes in a linked note (FR-MAPN-16). | |
+| FR-MAPN-03 | **Title** 1–60 characters, one line, trimmed. **Text** 0–4,000 characters *(#478; was 1,000)*, Markdown (FR-MAPN-27), stored exactly as typed. Longer writing goes in a linked note (FR-MAPN-16). | |
 | FR-MAPN-04 | **Icon**: `pin` (default), `star`, `danger`, `question`, `flag`, `eye`. Drawn in the author's colour (`player.color`, or `campaign.dmColor` for the DM). | [FR-CAMP-23–29](campaign-management.md#6-functional-requirements) |
 | FR-MAPN-05 | **Edit:** the note card's **Edit** opens the same form, filled in; Save sends `mapn.update {noteId, …changed fields}`. A player may edit and delete their own notes. The DM may edit and delete any note. | |
 | FR-MAPN-06 | **Move:** with the Select tool, drag a pin. The drop sends `mapn.move {noteId, x, y}`. Who may move = who may edit (FR-MAPN-05). No live drag preview for others; the pin jumps on commit. | |
@@ -83,11 +88,20 @@ phase: post-mvp
 | FR-MAPN-14 | **DM only:** the form shows `ImageAttach` (upload, paste, drop, From library) for up to 4 images, in the DM client only. The DM may add pictures to any note, a player's included. Players' forms have no picture control; a player's `imageAssetIds` → `forbidden`. An upload from a note is tagged **Handouts** (context `handout`, OQ-MAPN-03). An image used by a note can't be deleted and lists the note under **Used in**. | [FR-ASSET-20–27, -64](assets-pipeline.md#6-functional-requirements) |
 | FR-MAPN-15 | **Hover a picture → larger view** *(decided, OQ-MAPN-06)*: hovering a pin for 300 ms shows the peek (FR-MAPN-19) with the **first picture large**, its `display` copy fitted to 320 × 320 px. In the open card each picture is a 64 px `thumb` tile; hovering one for 300 ms shows its `display` copy in a floating preview beside the card, fitted to 60 vw × 60 vh, gone when the pointer leaves. A click on a tile opens the compendium's lightbox (Prev / Next, Esc). Touch: a tap opens the lightbox. Loading and error states per FR-ASSET-16. | Lightbox: [FR-CMP-51](compendium.md#6-functional-requirements) |
 
+**Markdown** (#478)
+
+| ID | Requirement | Notes |
+|---|---|---|
+| FR-MAPN-27 | Note text renders with the compendium's **markdown-lite**, the one parser and renderer ([FR-CMP-26](compendium.md#6-functional-requirements)): paragraphs, `**bold**`, `*italic*`, `- ` lists, pipe tables, `> ` quotes, plus, new for both (#478), `#` / `##` / `###` **headings** and `1.` **numbered lists**. Text nodes only, never HTML; `[label](url)` shows its label and the url never renders. Anything else stays literal text. | No second parser, no dependency |
+| FR-MAPN-28 | **Rendered / Raw** toggle on the note card (`mapn-text-mode`), **Rendered by default**, one choice per browser per campaign for every note. Raw shows the text exactly as stored, monospace, line breaks kept, selectable for copy. The peek is always rendered. The form's text field is always raw. | |
+| FR-MAPN-29 | **Tables:** the card widens to fit a table, up to 560 px; a wider table scrolls sideways inside the card. Cells keep their inline styling and dice. | |
+| FR-MAPN-30 | **Dice:** dice terms in rendered text ("2d6", "1d20 + 3") are clickable through `DiceText`, as compendium text. A roll from a map note is labelled **"Map note"** (never the note's title) and follows normal roll visibility. | As FR-NOTES-23 |
+
 **Links**
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-MAPN-16 | `[[Title]]` in a note's text shows as a link chip, looking like [linked notes'](linked-notes.md#6-functional-requirements) (FR-NOTES-07, -09). A click opens that note in the Notes window; a missing one shows dotted and does nothing. Typed by hand; no `@` picker in this form. | New work: linked notes' chips live in its CodeMirror editor; this is a read-only chip in plain text |
+| FR-MAPN-16 | **Player notes only** *(#478: linked notes are the players' notebook; DM notes don't link to them, `[[…]]` there stays literal text)*: `[[Title]]` in a player note's text shows as a link chip in the rendered view (in Raw, as typed), looking like [linked notes'](linked-notes.md#6-functional-requirements) (FR-NOTES-07, -09). A click opens that note in the Notes window; a missing one shows dotted and does nothing. Typed by hand; no `@` picker in this form. | New work: linked notes' chips live in its CodeMirror editor; this is a read-only chip in plain text |
 
 **On the map**
 
@@ -95,7 +109,7 @@ phase: post-mvp
 |---|---|---|
 | FR-MAPN-17 | **Pin:** a 28 px icon, **the same size on screen at any zoom**, its tip at `x, y`. The title shows beside it, cut at 24 characters with "…". A hidden DM note is drawn in hidden styling. A note with pictures shows a small picture badge. | |
 | FR-MAPN-18 | **Layer:** battle scenes: registry entry `mapn-notes`, order 46, in the existing Konva layer `top` (no new Konva layer: the canvas keeps ≤ 4, [FR-MAP-29](scenes-map.md#6-functional-requirements)): above fog, tokens and token labels, below template labels, drawing previews and pointers. Overviews: above every item. | [FR-SCN-02, -59](scene-tools.md#6-functional-requirements) |
-| FR-MAPN-19 | **Hover a pin → peek:** title, author, the first 3 lines of text and the first picture as a thumb. **Click → note card:** the whole text, all pictures (FR-MAPN-15), author and last edit, and Edit / Delete / Show-Hide where allowed. One card open at a time; Esc or a click on the map closes it. | |
+| FR-MAPN-19 | **Hover a pin → peek:** title, author, the rendered text cut to about 4 lines (a table shows its head and first 2 rows), and the first picture large (FR-MAPN-15). **Click → note card:** the whole text, all pictures (FR-MAPN-15), author and last edit, and Edit / Delete / Show-Hide where allowed. One card open at a time; Esc or a click on the map closes it. | |
 | FR-MAPN-20 | **Right-click a pin** (long-press on touch): Open, Edit, Show / Hide (DM), Delete, where allowed. The layer's `contextMenu` is marked `first`, as kept templates under the AoE tool ([FR-SCN-58](scene-tools.md#6-functional-requirements)), so a pin goes ahead of the token menu (DM) and of "nothing" on a token (player), under every tool. Elsewhere [FR-MAP-71](scenes-map.md#6-functional-requirements)'s order is unchanged. | Seam with FR-MAP-71; OQ-MAPN-07 |
 | FR-MAPN-21 | **Hide pins locally:** a **Show map notes** switch (per browser per campaign, on by default) hides every pin for that person only. DM: in the Layers popover; the existing **DM-only items** switch also hides hidden notes. Player (no Layers popover): in the Note tool's panel. | |
 | FR-MAPN-22 | **Map variants:** a note belongs to its scene and shows on every variant ([map-variants](map-variants.md)). | |
@@ -140,7 +154,7 @@ Reference [visual-direction](../design/visual-direction.md). The kit's Popover, 
 | | seq | int | Drawing order |
 | | x, y | real, ≤ 2 dp | FR-MAPN-02 |
 | | title | text 1–60 | |
-| | text | text 0–1,000 | |
+| | text | text 0–4,000 | Markdown, stored as typed (#478) |
 | | icon | `pin` \| `star` \| `danger` \| `question` \| `flag` \| `eye` | |
 | | authorPlayerId | ID → Player \| null | Null = the DM |
 | | authorName | text | Kept for FR-MAPN-25 |
@@ -195,7 +209,7 @@ All logged; none undoable.
 
 ## 12. Performance & bandwidth
 
-- A note is about 300 B plus its text: ≤ 1.3 KB. 100 on a scene ≈ 130 KB worst case; a few KB in real play (≈ 20 short notes). Checked against [CON-44](../protocol/README.md#11-conflicts-log) in a test at the cap.
+- A note's row is about 500 B plus its text: ≤ 4.5 KB *(#478; measured 1,495 B at 1,000 characters, #477)*. A player can see up to 200 notes on a map (100 shown DM + 100 player): ≈ 900 KB at every cap and every note full. **Accepted by the DM as a worst case nobody reaches** (#478), like the DM snapshot's; real play is a few KB to tens of KB. The CON-44 test records the figure at the caps rather than failing on it.
 - Pictures load only when a card or peek opens (`thumb`), and the `display` copy only on hover or in the lightbox. Nothing extra over the tunnel until someone looks.
 - Pins are one Konva layer; 100 pins pan and zoom smoothly (walkthrough step 9).
 
@@ -205,7 +219,7 @@ Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolatio
 
 | Level | What | Fixtures |
 |---|---|---|
-| Unit | zod limits (title, text, icon, 4 images); position bounds; link chip parsing | — |
+| Unit | zod limits (title, text 4,000, icon, 4 images); position bounds; link chip parsing; markdown-lite headings and numbered lists (FR-MAPN-27), compendium's existing markdown tests unchanged | — |
 | Integration | `map-notes.test.ts`, real socket, DM + two players, one named test per FR: hidden notes and their image IDs never reach players (snapshot and live), show / hide transitions, ownership, caps counted apart, `not_found` on every intent for a hidden note, scene gate, scene delete and duplicate, CON-44 at the cap | `mapn-trap` (hidden DM note), `mapn-mill` (shown DM note with 2 images, on an overview), `mapn-player` (player-1's note) |
 | E2E (thin) | `e2e/map-notes.e2e.ts`: DM places a hidden note, player doesn't see it, DM shows it, player hovers the picture and sees the preview; player adds a note, DM sees it | bundle `map-notes` (base + `player-2` + one battle scene + one overview + the three units) |
 
