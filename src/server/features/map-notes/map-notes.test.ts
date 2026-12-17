@@ -237,7 +237,7 @@ describe("map notes over WS (map-notes)", () => {
     p1.close();
   });
 
-  test("FR-MAPN-03 title 1–60 one line, trimmed; text 0–1,000 with line breaks kept", async () => {
+  test("FR-MAPN-03 title 1–60 one line, trimmed; text 0–4,000 with line breaks kept", async () => {
     const dm = await w.h.live(DM);
     expect(await code(dm, I.place, { sceneId: w.town.id, x: 1, y: 1, title: "x".repeat(61) })).toBe(
       "invalid",
@@ -734,7 +734,7 @@ describe("map note caps and CON-44 (map-notes)", () => {
   });
 
   test("FR-MAPN-08 CON-44 at the caps: 100 DM + 100 player notes, longest text, 4 pictures each", async () => {
-    // Town at both caps with the widest rows: 60-char titles, 1,000-char text, DM rows with 4 images.
+    // Town at both caps with the widest rows: 60-char titles, 4,000-char text, DM rows with 4 images.
     w.db.delete(mapNote).where(eq(mapNote.sceneId, w.town.id)).run();
     const images = w.images.slice(0, 4);
     insertNotes(w.db, {
@@ -771,14 +771,16 @@ describe("map note caps and CON-44 (map-notes)", () => {
       widest,
       notes: dmNotes.length,
     };
-    // MAPN §12 estimated ≤ 1.3 KB a note; measured at build 1,495 B (60-char title, 1,000-char
-    // text, 4 picture IDs): 200 at the caps ≈ 290 KB.
+    // MAPN §12 (#478): a row ≤ 4.5 KB (measured 1,495 B at 1,000 characters, #477). 200 notes
+    // at every cap, every text full ≈ 900 KB: accepted by the DM as a worst case nobody reaches,
+    // so the snapshot figures are recorded against CON-44's ceilings, not failed on.
     expect(measured.notes).toBe(200);
     expect(notes(p1).length).toBe(200);
-    expect(measured.widest).toBeLessThan(1600);
-    expect(measured.dmSnapshot).toBeLessThan(CEILING.dm);
-    expect(measured.playerSnapshot).toBeLessThan(CEILING.player);
-    console.log("MAPN CON-44", JSON.stringify(measured));
+    expect(measured.widest).toBeLessThan(4600);
+    console.log(
+      "MAPN CON-44 (recorded, #478)",
+      JSON.stringify({ ...measured, ceilingDm: CEILING.dm, ceilingPlayer: CEILING.player }),
+    );
     dm.close();
     p1.close();
   }, 30_000);

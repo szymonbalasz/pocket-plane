@@ -169,3 +169,88 @@ describe("BL-102 rule card markup (FR-CMP-26, FR-CMP-61)", () => {
     expect(js).toBe(render("click", { kind: "plain", label: "x" }));
   });
 });
+
+describe("#478 headings and numbered lists (FR-CMP-26, FR-MAPN-27)", () => {
+  test("FR-MAPN-27 # / ## / ### are headings; #### and #word stay text; they end a paragraph", () => {
+    const blocks = parseMarkdownLite(
+      ["# Loot", "## Gems *cut*", "### Notes ##", "#### four", "#nospace", "para", "# After"].join(
+        "\n",
+      ),
+    );
+    expect(blocks.map((b) => (b.type === "h" ? `h${b.level}` : b.type))).toEqual([
+      "h1",
+      "h2",
+      "h3",
+      "p",
+      "h1",
+    ]);
+    const [h1, h2, h3, p] = blocks;
+    if (h1?.type !== "h" || h2?.type !== "h" || h3?.type !== "h" || p?.type !== "p")
+      throw new Error("shape");
+    expect(runsText(h1.runs)).toBe("Loot");
+    expect(h2.runs).toEqual([{ text: "Gems " }, { text: "cut", italic: true }]);
+    // A closing run of #s is dropped, as Markdown does.
+    expect(runsText(h3.runs)).toBe("Notes");
+    expect(p.lines.map(runsText)).toEqual(["#### four", "#nospace", "para"]);
+  });
+
+  test("FR-MAPN-27 1. lists: numbered items, the first number kept, '-' and '1.' lists apart", () => {
+    const blocks = parseMarkdownLite(
+      [
+        "Steps:",
+        "1. Open the gate",
+        "2. **Run**",
+        "- a bullet",
+        "3. three",
+        "1.5 gp stays text",
+      ].join("\n"),
+    );
+    expect(blocks.map((b) => b.type)).toEqual(["p", "ol", "ul", "ol", "p"]);
+    const [, ol, , ol2, last] = blocks;
+    if (ol?.type !== "ol" || ol2?.type !== "ol" || last?.type !== "p") throw new Error("shape");
+    expect(ol.start).toBe(1);
+    expect(ol.items.map(runsText)).toEqual(["Open the gate", "Run"]);
+    expect(ol.items[1]).toEqual([{ text: "Run", bold: true }]);
+    expect(ol2.start).toBe(3);
+    expect(runsText(last.lines[0] ?? [])).toBe("1.5 gp stays text");
+  });
+
+  test("FR-MAPN-27 renderer: headings as h3–h5, numbered lists as <ol> (start kept), text nodes only", () => {
+    const html = render("# Top\n## Mid\n### Low <b>x</b>\n\n3. c\n4. d", {
+      kind: "plain",
+      label: "N",
+    });
+    const text = (tag: string) =>
+      [...html.matchAll(new RegExp(`<${tag}[^>]*>(.*?)</${tag}>`, "g"))].map((m) =>
+        (m[1] as string).replace(/<[^>]+>/g, ""),
+      );
+    expect(text("h3")).toEqual(["Top"]);
+    expect(text("h4")).toEqual(["Mid"]);
+    expect(text("h5")).toEqual(["Low &lt;b&gt;x&lt;/b&gt;"]);
+    expect(html).toMatch(/<ol[^>]*start="3"/);
+    expect(text("li")).toEqual(["c", "d"]);
+    expect(html).not.toContain("<b>");
+  });
+
+  test("FR-MAPN-16 inline: a caller wraps a run's words and still hands slices to the dice renderer", () => {
+    const html = renderToStaticMarkup(
+      <SyncContext.Provider value={store()}>
+        <TooltipProvider delayDuration={0} skipDelayDuration={0}>
+          <MarkdownLite
+            text={"**See [[Hilda]]**"}
+            context={{ kind: "plain", label: "Map note" }}
+            inline={(text, dice) =>
+              text
+                .split(/(\[\[[^\]]+\]\])/)
+                .map((part) =>
+                  part.startsWith("[[") ? <i key={part}>{part.slice(2, -2)}</i> : dice(part),
+                )
+            }
+          />
+        </TooltipProvider>
+      </SyncContext.Provider>,
+    );
+    expect(html).toContain("<strong");
+    expect(html.replace(/<\/?span[^>]*>/g, "")).toContain("See <i>Hilda</i>");
+  });
+});

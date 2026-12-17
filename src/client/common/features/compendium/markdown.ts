@@ -1,5 +1,5 @@
 // Markdown-lite (FR-CMP-26): paragraphs, `**bold**`, `*italic*`, `- ` lists, pipe tables, `> `
-// quotes. Pure parse into blocks of inline runs; the renderer (`MarkdownLite.tsx`) outputs text
+// quotes, `#` / `##` / `###` headings and `1.` numbered lists (#478, for map notes FR-MAPN-27). Pure parse into blocks of inline runs; the renderer (`MarkdownLite.tsx`) outputs text
 // nodes only, never HTML. Open5e's link markup reads as its words (BL-102): `srd:<slug>` is a
 // run with `ref` (the window may link it to that card), `[label](url)` is its label. Anything
 // else stays literal text.
@@ -15,6 +15,10 @@ export interface Run {
 export type Block =
   | { type: "p"; lines: Run[][] }
   | { type: "ul"; items: Run[][] }
+  /** `1.` numbered list; `start` = the first item's number (`3.` starts at 3). */
+  | { type: "ol"; start: number; items: Run[][] }
+  /** `#` → 1, `##` → 2, `###` → 3 (a 4th `#` stays text). */
+  | { type: "h"; level: 1 | 2 | 3; runs: Run[] }
   | { type: "table"; head: Run[][] | null; rows: Run[][][] }
   | { type: "quote"; blocks: Block[] };
 
@@ -59,6 +63,8 @@ export function parseInline(src: string): Run[] {
 }
 
 const LIST = /^-\s+/;
+const NUMBERED = /^(\d{1,9})\.\s+/;
+const HEADING = /^(#{1,3})\s+(.*)$/;
 const QUOTE = /^>\s?/;
 const isRow = (l: string) => l.startsWith("|");
 const isSeparator = (l: string) => /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
@@ -120,6 +126,23 @@ export function parseMarkdownLite(src: string): Block[] {
       blocks.push({ type: "quote", blocks: parseMarkdownLite(inner.join("\n")) });
       continue;
     }
+    const h = HEADING.exec(line);
+    if (h) {
+      const level = (h[1] as string).length as 1 | 2 | 3;
+      blocks.push({ type: "h", level, runs: parseInline((h[2] as string).replace(/\s+#+$/, "")) });
+      i++;
+      continue;
+    }
+    const n = NUMBERED.exec(line);
+    if (n) {
+      const items: Run[][] = [];
+      while (i < lines.length && NUMBERED.test((lines[i] as string).trim())) {
+        items.push(parseInline((lines[i] as string).trim().replace(NUMBERED, "")));
+        i++;
+      }
+      blocks.push({ type: "ol", start: Number(n[1]), items });
+      continue;
+    }
     if (LIST.test(line)) {
       const items: Run[][] = [];
       while (i < lines.length && LIST.test((lines[i] as string).trim())) {
@@ -132,7 +155,15 @@ export function parseMarkdownLite(src: string): Block[] {
     const para: Run[][] = [];
     while (i < lines.length) {
       const l = (lines[i] as string).trim();
-      if (l === "" || isRow(l) || LIST.test(l) || QUOTE.test(l)) break;
+      if (
+        l === "" ||
+        isRow(l) ||
+        LIST.test(l) ||
+        QUOTE.test(l) ||
+        HEADING.test(l) ||
+        NUMBERED.test(l)
+      )
+        break;
       para.push(parseInline(l));
       i++;
     }

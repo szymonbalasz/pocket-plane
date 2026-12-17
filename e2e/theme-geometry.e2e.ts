@@ -153,8 +153,8 @@ async function pick(page: Page, id: "default" | "gilt") {
  * measure taken before then sees a shorter rail; wait for them first.
  */
 const RAIL_TOOLS = {
-  dm: ["select", "ruler", "ping", "structure", "props", "aoe", "fog"],
-  player: ["select", "ruler", "ping", "aoe"],
+  dm: ["select", "ruler", "ping", "structure", "props", "aoe", "fog", "mapn"],
+  player: ["select", "ruler", "ping", "aoe", "mapn"],
 };
 async function railReady(page: Page, client: keyof typeof RAIL_TOOLS) {
   const items = page.locator('[data-testid="map-tool-rail"] [data-slot="toggle-group-item"]');

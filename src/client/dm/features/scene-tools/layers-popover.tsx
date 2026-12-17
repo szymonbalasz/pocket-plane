@@ -7,6 +7,7 @@ import { Button } from "@ui/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger, Switch } from "@ui/components/ui/menus";
 import { Tooltip } from "@ui/components/ui/overlays";
 import { Label } from "@ui/components/ui/primitives";
+import { ShowNotesSwitch } from "@ui/features/map-notes/tool";
 import { browserLayerMemory, layerSwitches } from "@ui/features/scene-tools/layer-switches";
 import { type LayerToggle, layerToggles, toggleOn } from "@ui/features/scenes-map/layers";
 import { RAIL_TOOL } from "@ui/features/scenes-map/ToolRail";
@@ -105,6 +106,8 @@ export function ScnLayersPopover() {
             </div>
           );
         })}
+        {/* map-notes (FR-MAPN-21): Show map notes, this browser only, per campaign. */}
+        <ShowNotesSwitch />
         <p className="text-xs text-muted-foreground">
           Only on this screen; players are unaffected.
         </p>

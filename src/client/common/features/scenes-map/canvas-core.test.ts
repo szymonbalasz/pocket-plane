@@ -43,6 +43,7 @@ describe("FR-SCN-02/03 canvas layers", () => {
       ["vfx-over", 43],
       ["scn-props-over", 44], // FR-PROPX-31 (ADR-0083)
       ["labels", 45],
+      ["mapn-notes", 46], // FR-MAPN-18
       ["scn-template-labels", 47],
       ["scn-edit", 48],
       ["teleport-pick", 49],
@@ -66,6 +67,7 @@ describe("FR-SCN-02/03 canvas layers", () => {
       ["vfx-over"],
       ["scn-props-over"],
       ["labels"],
+      ["mapn-notes"],
       ["scn-template-labels"],
       ["scn-edit"],
       ["teleport-pick"],
@@ -89,7 +91,10 @@ describe("FR-SCN-02/03 canvas layers", () => {
         "map-layer-objects",
         ["scn-templates", "vfx-under", "mirrors", "tokens", "vfx-over", "scn-props-over", "labels"],
       ],
-      ["map-layer-top", ["scn-template-labels", "scn-edit", "teleport-pick", "pointers"]],
+      [
+        "map-layer-top",
+        ["mapn-notes", "scn-template-labels", "scn-edit", "teleport-pick", "pointers"],
+      ],
     ]);
     expect(named("player")).toEqual([
       ["map-layer-base", ["map", "grid", "scn-props", "scn-structure"]],
@@ -99,7 +104,8 @@ describe("FR-SCN-02/03 canvas layers", () => {
         ["scn-templates", "vfx-under", "mirrors", "tokens", "vfx-over", "scn-props-over", "labels"],
       ],
       // FR-SCN-59: the templates' label pills, over the tokens and their labels.
-      ["map-layer-top", ["scn-template-labels", "pointers"]],
+      // FR-MAPN-18: the map notes' pins, below the template pills.
+      ["map-layer-top", ["mapn-notes", "scn-template-labels", "pointers"]],
     ]);
     // Konva warns above 5; the budget is 4 on both clients, whatever the switches say.
     for (const client of ["dm", "player"] as const) {

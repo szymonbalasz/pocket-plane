@@ -10,6 +10,7 @@ import type Konva from "konva";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Group, Layer, Stage } from "react-konva";
 import { SyncContext, useEventFrame, useSendSignal, useSignal, useSync } from "../../sync/store";
+import { OverviewNotesLayer } from "../map-notes/OverviewNotesLayer";
 import { useFreeArea } from "../play-shell/free-area";
 import { isKeyboardFocus, spaceAction, trackFocusModality } from "../play-shell/keys";
 import {
@@ -650,6 +651,8 @@ export function OverviewCanvas(props: OverviewCanvasProps) {
                 </Layer>
                 <Layer name="ovw-layer-top">
                   {client === "dm" && <SelectionLayer />}
+                  {/* map-notes (FR-MAPN-18): pins above every item, under every tool. */}
+                  <OverviewNotesLayer />
                   {ToolLayer && <ToolLayer />}
                   <CanvasContext.Provider value={marks}>
                     <PointersLayer />

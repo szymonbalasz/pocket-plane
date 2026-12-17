@@ -4,6 +4,7 @@
 // to its `pointer` handlers (Space + drag pans, Esc goes to the tool first, tokens ignore
 // left-press). SCN adds Structure, Props (DM) and AoE (both); FOG adds its tool.
 import { fogTool } from "../fog-of-war/tool";
+import { mapNoteTool } from "../map-notes/tool";
 import { aoeTool } from "../scene-tools/aoe-tool";
 import { propsTool } from "../scene-tools/PropsTool";
 import { structureToolDef } from "../scene-tools/structure-tool";
@@ -16,4 +17,5 @@ export const canvasTools: readonly CanvasToolDef[] = orderTools([
   aoeTool, // scene-tools: AoE templates (FR-SCN-22), both clients
   fogTool, // fog-of-war: Fog (DM; shapes × Reveal / Fog / Explored / Darkness, all, Undo; FR-FOG-17)
   teleportTool, // scenes-map: Teleport's cell pick (DM, off the rail; FR-MAP-121)
+  mapNoteTool, // map-notes: Note (both clients; FR-MAPN-01)
 ]);

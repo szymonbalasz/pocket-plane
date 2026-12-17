@@ -52,13 +52,15 @@ describe("FR-OVW-13 tools", () => {
       "label",
       "add-party",
       "add-miniature",
+      "mapn", // map-notes' Note tool (FR-MAPN-01)
       "ping",
     ]);
     expect(activeOverviewTool("label", "dm").edits).toBe(true);
     expect(activeOverviewTool("label", "player").id).toBe(SELECT_TOOL_ID);
     expect(activeOverviewTool("add-party", "player").id).toBe(SELECT_TOOL_ID);
     expect(activeOverviewTool("add-miniature", "player").id).toBe(SELECT_TOOL_ID);
-    expect(overviewToolsFor("player").map((t) => t.id)).toEqual(["select", "ping"]);
+    // OQ-MAPN-07: players get the Note tool on overviews.
+    expect(overviewToolsFor("player").map((t) => t.id)).toEqual(["select", "mapn", "ping"]);
     expect(activeOverviewTool("add-image", "dm").edits).toBe(true);
     // A player has no such tool: back to Select.
     expect(activeOverviewTool("add-image", "player").id).toBe(SELECT_TOOL_ID);

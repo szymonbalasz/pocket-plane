@@ -163,7 +163,9 @@ describe("registration (FR-SHELL-128, -129, -135)", () => {
     const entry = overlaysFor("player", OVERLAYS).find((o) => o.id === "pause");
     expect(entry?.id).toBe("pause");
     // SP1's palette (FR-SHELL-181) is the DM's only entry: it never blocks input.
+    // map-notes' panels (MAPN §7) never block input either.
     expect(overlaysFor("dm", OVERLAYS).map((o) => [o.id, o.blocksInput])).toEqual([
+      ["map-notes", undefined],
       ["palette", undefined],
     ]);
     expect(blockingOverlay(overlaysFor("player"), storeOf())?.id).toBe("pause");
@@ -176,7 +178,7 @@ describe("registration (FR-SHELL-128, -129, -135)", () => {
     const entry = overlaysFor("player").find((o) => o.id === "pause");
     expect(entry?.layer).toBe(10);
     // The palette (FR-SHELL-181) draws below the pause card.
-    expect(overlaysFor("player").map((o) => o.id)).toEqual(["palette", "pause"]);
+    expect(overlaysFor("player").map((o) => o.id)).toEqual(["map-notes", "palette", "pause"]);
     // The flash is z-100 (AlertLayer); the toast stack sits below the overlay layer too.
     expect(OVERLAY_LAYER_Z).toBeGreaterThan(100);
     expect(OVERLAY_LAYER_Z + (entry?.layer ?? 0)).toBeLessThan(DICE_LAYER_Z);
