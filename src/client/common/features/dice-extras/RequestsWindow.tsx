@@ -116,8 +116,9 @@ function Composer() {
   const settings = useRecords<GameLogSettingsRecord>(GAME_LOG_SETTINGS_TYPE)[0];
   const isPublic = (c: string) => (settings ? categoryPublic(settings, c as RollCategory) : false);
   const options = useMemo(() => targetOptions(store), [store]);
-  // FR-TRAP-15: a trap sprung before the (lazy) body mounted fills it at once.
-  const [first] = useState(takePrefill);
+  // FR-TRAP-15: a trap sprung before the (lazy) body mounted fills it at once (peeked here; the
+  // effect below takes it, so a discarded render can't lose it).
+  const [first] = useState(() => useTrapsUi.getState().prefill);
   const [f, setF] = useState<ComposerForm>(() =>
     first ? formOfPrefill(first) : { ...FRESH, results: resultsPreset(FRESH.choice, isPublic) },
   );
@@ -125,8 +126,8 @@ function Composer() {
   const [outcome, setOutcome] = useState<OutcomeForm>(first?.outcome ?? EMPTY_OUTCOME);
   const [outcomeOpen, setOutcomeOpen] = useState(first !== null && !outcomeEmpty(first.outcome));
   const rev = useTrapsUi((s) => s.rev);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each spring (`rev`) refills.
   useEffect(() => {
-    if (rev === 0) return;
     const p = takePrefill();
     if (!p) return;
     setF(formOfPrefill(p));
