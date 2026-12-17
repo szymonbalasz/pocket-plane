@@ -301,20 +301,21 @@ export function withImage(images: readonly string[], id: string): string[] {
 
 // ---------- text (FR-MAPN-16, -19) ----------
 
+/** A run of the text; `from` = its offset (a stable key). */
 export type TextPart =
-  | { kind: "text"; text: string }
-  | { kind: "link"; target: string; label: string | null; fold: string };
+  | { kind: "text"; from: number; text: string }
+  | { kind: "link"; from: number; target: string; label: string | null; fold: string };
 
 /** FR-MAPN-16: the note's text split into plain runs and `[[Title]]` / `[[Title|label]]` links. */
 export function textParts(text: string): TextPart[] {
   const out: TextPart[] = [];
   let at = 0;
   for (const l of parseLinks(text)) {
-    if (l.from > at) out.push({ kind: "text", text: text.slice(at, l.from) });
-    out.push({ kind: "link", target: l.target, label: l.label, fold: l.fold });
+    if (l.from > at) out.push({ kind: "text", from: at, text: text.slice(at, l.from) });
+    out.push({ kind: "link", from: l.from, target: l.target, label: l.label, fold: l.fold });
     at = l.to;
   }
-  if (at < text.length) out.push({ kind: "text", text: text.slice(at) });
+  if (at < text.length) out.push({ kind: "text", from: at, text: text.slice(at) });
   return out;
 }
 

@@ -24,11 +24,13 @@ import { useSync } from "../../sync/store";
 import { useColorOf } from "../campaign-management/colors";
 import { toastReject, useLive, useMapIntent } from "../scenes-map/intents";
 import { ICON_GLYPHS, ICON_GRID, ICON_LABELS } from "./icons";
+import { NoteText } from "./links";
 import {
   authorLabel,
   canEdit,
   canSetHidden,
   draftError,
+  firstImage,
   hiddenChange,
   type NotesClient,
   type Point,
@@ -37,6 +39,7 @@ import {
   placePayload,
   updatePayload,
 } from "./logic";
+import { CardPictures, FormPictures, NoteLightbox, PeekPicture } from "./pictures";
 import { NOTE_REMOVED, toastNoteReject } from "./send";
 import {
   closeCard,
@@ -56,6 +59,8 @@ const PANEL_Z = 45;
 const FORM_W = 320;
 const CARD_W = 320;
 const PEEK_W = 260;
+/** FR-MAPN-15: room for the first picture at 320 px. */
+const PEEK_PICTURE_W = 340;
 
 interface Me {
   client: NotesClient;
@@ -166,6 +171,7 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
   const note = useNote(editing);
   const gone = editing !== undefined && note === undefined;
   const title = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [tried, setTried] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a moved or reopened form refocuses.
   useEffect(() => {
@@ -208,6 +214,7 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
   return (
     <Floating at={form.at} width={FORM_W} testId="mapn-form" recordId={editing}>
       <form
+        ref={formRef}
         aria-label={editing ? "Edit note" : "New note"}
         className="flex flex-col gap-2"
         onKeyDown={(e) => {
@@ -279,6 +286,14 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
             />
           </div>
         )}
+        {me.client === "dm" && (
+          <FormPictures
+            images={draft.images}
+            disabled={form.sending}
+            onChange={(images) => setDraft({ images })}
+            target={formRef}
+          />
+        )}
         {tried && error && (
           <p data-testid="mapn-form-error" className="text-xs text-destructive">
             {error}
@@ -310,10 +325,6 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
 }
 
 // ---------- the card (FR-MAPN-19) ----------
-
-function NoteText({ text }: { text: string }) {
-  return <p className="whitespace-pre-wrap break-words">{text}</p>;
-}
 
 function NoteMeta({ n }: { n: MapNoteRecord }) {
   const players = useSync((s) => s.store.records.player);
@@ -348,8 +359,9 @@ function NoteCardPanel({ me }: { me: Me }) {
       if (e.key !== "Escape" || useMapNotesUi.getState().lightbox) return;
       closeCard();
     };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
+    // Capture: ahead of the lightbox's own Esc, which would close it first.
+    window.addEventListener("keydown", on, true);
+    return () => window.removeEventListener("keydown", on, true);
   }, [card]);
   if (!card || !n || lightbox) return null;
   const editable = canEdit(n, me.client, me.myPlayerId);
@@ -385,6 +397,7 @@ function NoteCardPanel({ me }: { me: Me }) {
             <NoteText text={n.text} />
           </div>
         )}
+        <CardPictures ids={n.imageAssetIds} title={n.title} />
         <p className="text-xs text-muted-foreground">
           Last edit{" "}
           <time dateTime={n.updatedAt}>
@@ -473,10 +486,11 @@ function NotePeek() {
   const n = useNote(peek?.noteId);
   if (!peek || !n) return null;
   const { text, more } = peekText(n.text);
+  const picture = firstImage(n);
   return (
     <Floating
       at={peek.at}
-      width={PEEK_W}
+      width={picture ? PEEK_PICTURE_W : PEEK_W}
       testId="mapn-peek"
       recordId={n.id}
       interactive={false}
@@ -490,6 +504,7 @@ function NotePeek() {
           {more ? "…" : ""}
         </p>
       )}
+      {picture && <PeekPicture id={picture} title={n.title} />}
     </Floating>
   );
 }
@@ -608,6 +623,7 @@ export function MapNotesPanels() {
         document.body,
       )}
       <NoteMenu me={me} />
+      <NoteLightbox />
     </>
   );
 }

@@ -229,13 +229,13 @@ describe("payloads", () => {
 describe("text", () => {
   test("FR-MAPN-16 [[Title]] links split out of the text", () => {
     expect(textParts("Ask Hilda. See [[Hilda]] and [[The Mill|mill]].")).toEqual([
-      { kind: "text", text: "Ask Hilda. See " },
-      { kind: "link", target: "Hilda", label: null, fold: "hilda" },
-      { kind: "text", text: " and " },
-      { kind: "link", target: "The Mill", label: "mill", fold: "the mill" },
-      { kind: "text", text: "." },
+      { kind: "text", from: 0, text: "Ask Hilda. See " },
+      { kind: "link", from: 15, target: "Hilda", label: null, fold: "hilda" },
+      { kind: "text", from: 24, text: " and " },
+      { kind: "link", from: 29, target: "The Mill", label: "mill", fold: "the mill" },
+      { kind: "text", from: 46, text: "." },
     ]);
-    expect(textParts("no [[ link")).toEqual([{ kind: "text", text: "no [[ link" }]);
+    expect(textParts("no [[ link")).toEqual([{ kind: "text", from: 0, text: "no [[ link" }]);
   });
   test("FR-MAPN-19 the peek shows the first 3 lines", () => {
     expect(peekText("a\nb\nc\nd")).toEqual({ text: "a\nb\nc", more: true });
