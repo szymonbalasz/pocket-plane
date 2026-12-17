@@ -114,6 +114,23 @@ const SAMPLES: Record<string, { payload: unknown; dmPayload: unknown | null }> =
     },
     dmPayload: null,
   },
+  // FR-TRAP-09: a defense label from a secret effect is named only in `dmPayload`.
+  "dicex.outcome": {
+    payload: {
+      requestId: "r1",
+      characterId: "c1",
+      label: "Pressure plate",
+      result: "saved",
+      amount: 3,
+      damageType: "fire",
+      save: "half",
+      saveChanged: false,
+      defense: "half",
+      defenseLabel: null,
+      condition: null,
+    },
+    dmPayload: { defenseLabel: S },
+  },
 };
 
 describe("FR-DICE-28 kind contract", () => {

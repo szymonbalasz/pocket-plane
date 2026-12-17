@@ -13,6 +13,8 @@ export const DICEX_REQUEST_INTENTS = {
   declineRequest: "dicex.declineRequest",
   closeRequest: "dicex.closeRequest",
   rollForMissing: "dicex.rollForMissing",
+  /** Traps (FR-TRAP-08). */
+  applyOutcome: "dicex.applyOutcome",
 } as const;
 
 export const REQUEST_ROLL_KINDS = ["skill", "save", "check", "custom"] as const;

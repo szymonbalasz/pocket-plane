@@ -150,6 +150,8 @@ describe("TT0 table-tools zod", () => {
       targets: [target],
       createdAt: "t",
       closedAt: null,
+      outcome: null,
+      applied: null,
     };
     expect(RollRequestRecord.safeParse(rec).success).toBe(true);
     expect(RollRequestRecord.safeParse({ ...rec, targets: [] }).success).toBe(false);
