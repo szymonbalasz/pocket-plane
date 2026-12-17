@@ -1,14 +1,14 @@
 ---
 title: Map notes
 prefix: MAPN
-status: draft
+status: in-review
 owner: spec-map-notes
 phase: post-mvp
 ---
 
 # Map notes
 
-> Five-minute read. Asked for by the DM in conversation, 2026-12-17. Decided by the DM then: **only the DM adds pictures** (player notes are text only; no player uploads, [FR-ASSET-27](assets-pipeline.md#6-functional-requirements)); **a shown note ignores fog** (the DM controls it by hiding it). Anything marked *(proposed)* is this draft's pick: confirm or change.
+> Five-minute read. Asked for by the DM in conversation, 2026-12-17. Decided by the DM then: **only the DM adds pictures** (player notes are text only; no player uploads, [FR-ASSET-27](assets-pipeline.md#6-functional-requirements)); **a shown note ignores fog** (the DM controls it by hiding it); **hovering a pin shows its first picture large**, and in an open card each thumb on hover (OQ-MAPN-06). Anything marked *(proposed)* is this draft's pick: confirm or change.
 
 ## 1. Summary
 
@@ -81,7 +81,7 @@ phase: post-mvp
 | ID | Requirement | Notes |
 |---|---|---|
 | FR-MAPN-14 | **DM only:** the form shows `ImageAttach` (upload, paste, drop, From library) for up to 4 images, in the DM client only. The DM may add pictures to any note, a player's included. Players' forms have no picture control; a player's `imageAssetIds` → `forbidden`. An image used by a note can't be deleted and lists the note under **Used in**. | [FR-ASSET-20–27, -64](assets-pipeline.md#6-functional-requirements) |
-| FR-MAPN-15 | **Hover a picture → larger view** *(OQ-MAPN-06)*: hovering a pin for 300 ms shows the peek (FR-MAPN-19) with the **first picture large**, its `display` copy fitted to 320 × 320 px. In the open card each picture is a 64 px `thumb` tile; hovering one for 300 ms shows its `display` copy in a floating preview beside the card, fitted to 60 vw × 60 vh, gone when the pointer leaves. A click on a tile opens the compendium's lightbox (Prev / Next, Esc). Touch: a tap opens the lightbox. Loading and error states per FR-ASSET-16. | Lightbox: [FR-CMP-51](compendium.md#6-functional-requirements) |
+| FR-MAPN-15 | **Hover a picture → larger view** *(decided, OQ-MAPN-06)*: hovering a pin for 300 ms shows the peek (FR-MAPN-19) with the **first picture large**, its `display` copy fitted to 320 × 320 px. In the open card each picture is a 64 px `thumb` tile; hovering one for 300 ms shows its `display` copy in a floating preview beside the card, fitted to 60 vw × 60 vh, gone when the pointer leaves. A click on a tile opens the compendium's lightbox (Prev / Next, Esc). Touch: a tap opens the lightbox. Loading and error states per FR-ASSET-16. | Lightbox: [FR-CMP-51](compendium.md#6-functional-requirements) |
 
 **Links** *(proposed)*
 
@@ -244,7 +244,7 @@ Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolatio
 | OQ-MAPN-03 | Image tag for pictures uploaded from a note | **A. Handouts** / B. a new "Notes" tag / C. none | no | FR-MAPN-14, [FR-ASSET-48](assets-pipeline.md#63-sprint-6-image-search-and-tags-track-im) |
 | OQ-MAPN-04 | MCP tool so an agent can place the DM's prep notes | A. Now / **B. Later** | no | [agent-api](agent-api.md) |
 | OQ-MAPN-05 | Keep the proposed icon set and `[[links]]` in the first build? | **A. Both** / B. Icons only / C. Neither | no | FR-MAPN-04, -16 |
-| OQ-MAPN-06 | Where does a picture show large on hover? | **A. Pin hover shows the first picture large (320 px); in the card, each thumb on hover** / B. Card thumbs only (open the pin first) / C. Pin hover only | yes (DM) | FR-MAPN-15, -19 |
+| OQ-MAPN-06 | Where does a picture show large on hover? | **Decided (DM, 2026-12-17): A.** Pin hover shows the first picture large (320 px); in the card, each thumb on hover. Rejected: ~~B. card thumbs only~~, ~~C. pin hover only~~ | decided | FR-MAPN-15, -19 |
 | OQ-MAPN-07 | Amends complete specs: [overview-scenes](overview-scenes.md#7-uiux-notes) (players on an overview get a tool, a pin drag and a pin menu; today "no menus, no selection"), [scenes-map](scenes-map.md#6-functional-requirements) FR-MAP-71 (pins `first`) and FR-MAP-04 / FR-OVW-03 (duplicate copies DM notes) | **A. Amend them at merge, noted in each** / B. Keep this spec's rules here only | no | overview-scenes, scenes-map, integrator |
 
 ## 16. Out of scope
