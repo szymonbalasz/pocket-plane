@@ -403,8 +403,14 @@ export function damageRollIntent(
     : { ...head, parts };
 }
 
-/** A roll entry's total (its items' totals, as the server reads it); null = not a roll. */
-export function entryTotal(entry: { payload?: unknown } | undefined): number | null {
+/**
+ * A roll entry's total (its items' totals, as the server reads it); null = not a roll, or a roll
+ * undone or rerolled since (review S2: the server refuses it, so the panel treats it as no roll).
+ */
+export function entryTotal(
+  entry: { payload?: unknown; undone?: boolean; supersededBy?: string | null } | undefined,
+): number | null {
+  if (entry?.undone || (entry?.supersededBy ?? null) !== null) return null;
   const items = entry?.payload;
   if (!Array.isArray(items) || items.length === 0) return null;
   let n = 0;

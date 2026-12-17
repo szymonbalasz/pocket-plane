@@ -326,5 +326,9 @@ describe("Traps client logic", () => {
     expect(entryTotal({ payload: [{ total: 9 }, { total: 5 }] })).toBe(14);
     expect(entryTotal({ payload: {} })).toBeNull();
     expect(entryTotal(undefined)).toBeNull();
+    // Review S2: an undone or rerolled roll is no roll (the server would refuse it).
+    expect(entryTotal({ payload: [{ total: 9 }], undone: true })).toBeNull();
+    expect(entryTotal({ payload: [{ total: 9 }], supersededBy: "e2" })).toBeNull();
+    expect(entryTotal({ payload: [{ total: 9 }], undone: false, supersededBy: null })).toBe(9);
   });
 });

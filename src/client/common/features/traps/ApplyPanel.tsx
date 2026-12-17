@@ -213,6 +213,7 @@ export function ApplyPanel({ r }: { r: RollRequestRecord }) {
   const [busy, setBusy] = useState(false);
   const rolledId = useTrapsUi((s) => s.rolled[r.id]);
   const rolledTotal = useSync((s) =>
+    // The store keeps records untyped per type; entryTotal reads only payload / undone / supersededBy.
     rolledId ? entryTotal(s.store.records[GAME_LOG_ENTRY_TYPE]?.[rolledId] as never) : null,
   );
   // The roll's total fills the field once its line arrives (each new roll once).

@@ -276,6 +276,53 @@ describe("FR-TRAP-08 apply (bundle traps)", () => {
     expect(activeFx("Mira").map((e) => e.condition)).toContain("stunned");
   });
 
+  test("FR-TRAP-08 condition: exhaustion never goes down; a skipped condition isn't on the line", () => {
+    run(CBTX_INTENTS.addEffect, {
+      targets: [{ characterId: pc("Brakka").id }],
+      kind: "condition",
+      condition: "exhaustion",
+      level: 3,
+    });
+    const tired = { ...PLATE, condition: { key: "exhaustion", level: 1 } } as RequestOutcome;
+    const a = plateClosed(tired);
+    apply({
+      requestId: a,
+      damageTotal: 4,
+      rows: [row("Mira", "half", "normal", true), row("Brakka", "full", "normal", true)],
+    });
+    const level = (name: string) =>
+      activeFx(name).find((e) => e.condition === "exhaustion")?.level ?? null;
+    expect(level("Brakka")).toBe(3);
+    expect(level("Mira")).toBe(1);
+    const byPc = (name: string) =>
+      lines().filter((l) => (l.payload as { characterId: string }).characterId === pc(name).id);
+    expect(text(byPc("Brakka")[0] as GameLogEntryRecord)).not.toContain("exhaustion");
+    expect(text(byPc("Mira")[0] as GameLogEntryRecord)).toContain("exhaustion");
+    // A higher level raises it.
+    const worse = { ...PLATE, condition: { key: "exhaustion", level: 4 } } as RequestOutcome;
+    const c = plateClosed(worse);
+    apply({
+      requestId: c,
+      damageTotal: 1,
+      rows: [row("Mira", "half", "normal"), row("Brakka", "full", "normal", true)],
+    });
+    expect(level("Brakka")).toBe(4);
+  });
+
+  test("FR-TRAP-08 a damage total and a roll entry together are refused", () => {
+    const id = plateClosed();
+    const e = err(() =>
+      apply({
+        requestId: id,
+        damageTotal: 5,
+        damageEntryId: "any",
+        rows: [row("Mira", "half", "normal"), row("Brakka", "full", "normal", true)],
+      }),
+    );
+    expect(e.code).toBe("invalid");
+    expect(req(id).applied).toBeNull();
+  });
+
   test("FR-TRAP-08 refusals: not closed, no outcome, already applied, rows, damage total, role", () => {
     const open = send(PLATE);
     const rows = [row("Mira", "full", "normal"), row("Brakka", "full", "normal")];
@@ -392,9 +439,12 @@ describe("FR-TRAP-08 apply (bundle traps)", () => {
       public: false,
       manual: { diceTotal: 14 },
     });
-    // `damageTotal` wins over the entry's total; the entry is still revealed.
-    apply({ requestId: id, damageEntryId: roll.entryId, damageTotal: 10, rows });
-    expect(req(id).applied?.rows.map((r) => r.amount)).toEqual([5, 10]);
+    // A typed total and the roll together are refused (review); the roll alone gives its total.
+    expect(
+      err(() => apply({ requestId: id, damageEntryId: roll.entryId, damageTotal: 10, rows })).code,
+    ).toBe("invalid");
+    apply({ requestId: id, damageEntryId: roll.entryId, rows });
+    expect(req(id).applied?.rows.map((r) => r.amount)).toEqual([7, 14]);
     const entry = b.db.select().from(gameLogEntry).where(eq(gameLogEntry.id, roll.entryId)).get();
     expect([entry?.public, entry?.audiencePlayerId]).toEqual([true, null]);
     const event = b.events.find((e) => e.event.type === "RequestOutcomeApplied");

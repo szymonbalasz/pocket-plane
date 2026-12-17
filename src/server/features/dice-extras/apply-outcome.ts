@@ -45,6 +45,7 @@ import { entity, gameLogEntry, rollRequest } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
 import { addEffects } from "../combat-extras/effect-commands";
 import { type Applied, hpRules } from "../combat-extras/hp-rules";
+import { activeEffectsOf } from "../combat-extras/rows";
 import { startedEncounter } from "../combat-tracker/rows";
 import { gameLog } from "../dice-roll-log";
 import { type EntryAudience, readEntry } from "../dice-roll-log/game-log";
@@ -58,6 +59,7 @@ type Env = CommandEnv;
 export const NO_OUTCOME = "This request has no outcome";
 export const NOT_CLOSED = "Close the request first";
 export const ALREADY_APPLIED = "Already applied";
+export const TOTAL_OR_ROLL = "Send a damage total or a roll, not both";
 export const NEEDS_DAMAGE_TOTAL = "Roll or type the damage";
 export const NO_DAMAGE = "This outcome has no damage";
 export const NOT_A_DM_ROLL = "Use a DM roll";
@@ -88,6 +90,24 @@ const audienceOf = (req: RollRequestRecord, owner: string | null): EntryAudience
       ? null
       : { public: false, audiencePlayerId: owner };
 
+/**
+ * Review S1: whether the outcome's condition changes this PC: not when it is already active
+ * (FR-CBTX-04 skips it), and for exhaustion only when the new level is higher than the current.
+ */
+function conditionLands(
+  env: Env,
+  characterId: string,
+  condition: NonNullable<RequestOutcome["condition"]>,
+): boolean {
+  const have = activeEffectsOf(env.tx, {
+    targetCombatantId: null,
+    targetCharacterId: characterId,
+  }).find((e) => e.kind === "condition" && e.condition === condition.key);
+  if (!have) return true;
+  if (condition.key !== "exhaustion") return false;
+  return (condition.level ?? 1) > (have.level ?? 1);
+}
+
 /** The damage roll line: a DM `roll` entry of the campaign, not undone or rerolled. */
 function damageEntry(env: Env, entryId: string): { entry: GameLogEntryRecord; total: number } {
   const entry = readEntry(env, entryId);
@@ -109,6 +129,10 @@ function damageEntry(env: Env, entryId: string): { entry: GameLogEntryRecord; to
 
 /** FR-TRAP-08: the damage total, or null for an outcome without damage. */
 function damageTotalOf(env: Env, outcome: RequestOutcome, input: ApplyOutcomeInput) {
+  // Review nit: a typed total and a roll entry together would reveal and stamp a roll not used.
+  if (input.damageTotal !== undefined && input.damageEntryId !== undefined) {
+    throw invalid(TOTAL_OR_ROLL, [{ path: ["damageEntryId"], message: TOTAL_OR_ROLL }]);
+  }
   const entry = input.damageEntryId ? damageEntry(env, input.damageEntryId) : null;
   if (!outcome.damage) {
     if (input.damageTotal !== undefined || entry) {
@@ -198,7 +222,12 @@ export const applyOutcome = defineCommand({
     // The condition first (FR-CBTX-04: one already there is skipped; FR-CBTX-11: an
     // incapacitating one ends concentration, so the damage below cards nothing for it).
     const condition = outcome.condition;
-    const conditioned = rows.filter((r) => r.row.condition);
+    // Review S1: a condition already there is skipped (FR-CBTX-04), and exhaustion never goes
+    // down (addEffects would set the lower level); a skipped row's line names no condition.
+    const conditioned = condition
+      ? rows.filter((r) => r.row.condition && conditionLands(env, r.pc.id, condition))
+      : [];
+    const landed = new Set(conditioned.map((r) => r.pc.id));
     if (condition && conditioned.length > 0) {
       addEffects(
         AddEffectInput.parse({
@@ -242,7 +271,7 @@ export const applyOutcome = defineCommand({
         saveChanged: row.save !== outcomePreset(outcome, result).save,
         defense: row.defense,
         defenseLabel: label.label,
-        condition: row.condition ? condition : null,
+        condition: landed.has(pc.id) ? condition : null,
       };
       const dmPayload: OutcomeLineDmPayload | undefined = label.dm
         ? { defenseLabel: label.dm }
