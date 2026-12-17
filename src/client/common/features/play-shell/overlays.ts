@@ -4,6 +4,7 @@
 // layer (FR-SHELL-135); `layer` orders the entries inside it.
 import type { RecordStore } from "@shared/protocol/store";
 import type { ComponentType } from "react";
+import { MapNotesOverlay } from "../map-notes/MapNotesOverlay";
 import { isPausedFor } from "../pause/logic";
 import { PauseOverlay } from "../pause/PauseOverlay";
 import { PaletteOverlay } from "./palette/PaletteOverlay";
@@ -38,6 +39,9 @@ export const OVERLAYS: readonly OverlayEntry[] = [
   // SP1 (FR-SHELL-180, -181, -190): the command palette, the shortcuts sheet and the one shortcut
   // dispatcher; below the pause card, never blocks input.
   { id: "palette", clients: ["dm", "player"], layer: 5, Component: PaletteOverlay },
+  // map-notes (MAPN §7): the note form, card, peek, menu and lightbox, both clients; never blocks
+  // input. Its panels portal to the body below the dialogs; this entry only mounts them.
+  { id: "map-notes", clients: ["dm", "player"], layer: 1, Component: MapNotesOverlay },
 ];
 
 /** This client's entries, back to front. */

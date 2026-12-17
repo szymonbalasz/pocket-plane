@@ -129,6 +129,7 @@ describe("FR-SCN-51 contextMenu hook", () => {
       "scn-templates",
       "vfx-under",
       "mirrors",
+      "mapn-notes", // FR-MAPN-20 (`first`)
     ]);
   });
 });

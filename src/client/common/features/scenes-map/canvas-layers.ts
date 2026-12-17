@@ -5,6 +5,7 @@
 // wraps it in a Group named by its id; entries with a `group` share one more Group.
 import { FogLayer } from "../fog-of-war/FogLayer";
 import { FOG_LAYER_SWITCH } from "../fog-of-war/plain-map";
+import { MapNotesLayer, mapNotesContextMenu } from "../map-notes/MapNotesLayer";
 import { templateContextMenu } from "../scene-tools/aoe-store";
 import { ScnEditLayer } from "../scene-tools/layers/EditLayer";
 import { ScnPropsLayer, ScnPropsOverLayer } from "../scene-tools/layers/PropsLayer";
@@ -114,4 +115,13 @@ export const canvasLayers: readonly LayerDef<object>[] = orderLayers<object>([
   // prop-tools (FR-PROPX-31, ADR-0083): over-token props above tokens and the vfx over pass, below
   // labels; reads the "Props" switch itself (FR-PROPX-33).
   { id: "scn-props-over", order: 44, layer: "objects", component: ScnPropsOverLayer },
+  // map-notes (FR-MAPN-18, -20): pins above fog, tokens and their labels, below template labels,
+  // drawing previews and pointers; their right-click menu goes first (as FR-SCN-58's).
+  {
+    id: "mapn-notes",
+    order: 46,
+    layer: "top",
+    component: MapNotesLayer,
+    contextMenu: mapNotesContextMenu,
+  },
 ]);
