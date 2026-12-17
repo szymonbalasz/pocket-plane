@@ -8,6 +8,8 @@ phase: post-mvp
 
 # Map notes
 
+> **Amended 2026-12-17 ([#483](../decisions-log.md), [traps](traps.md)):** a DM note may carry a **trap** (a stored roll request with an outcome), never sent to players; the card and pin menu get **Spring trap**. The non-goal "notes that trigger anything" stays: springing is the DM's click. `mapn.place` / `mapn.update` gain `trap?`; MapNote gains `trap`.
+
 > **Amended 2026-12-17 ([#478](../decisions-log.md)):** note text is **Markdown** (the compendium's markdown-lite, gaining `#` headings and `1.` lists), shown rendered with a per-browser **Rendered / Raw** toggle; text up to **4,000** characters; a player's worst case over CON-44 accepted. FR-MAPN-03, -16, -19 amended; new FR-MAPN-27–30.
 
 > Five-minute read. Asked for by the DM in conversation, 2026-12-17. Decided by the DM then: **only the DM adds pictures** (player notes are text only; no player uploads, [FR-ASSET-27](assets-pipeline.md#6-functional-requirements)); **a shown note ignores fog** (the DM controls it by hiding it); **hovering a pin shows its first picture large**, and in an open card each thumb on hover (OQ-MAPN-06). Every open question was then decided by the DM, each as suggested (§15); complete ([#476](../decisions-log.md)).
@@ -40,7 +42,7 @@ phase: post-mvp
 - Fog on notes. A shown note shows everywhere on its scene (DM, 2026-12-17).
 - Shapes, areas or drawings. A note is one point. Freehand drawing stays out ([#21](../decisions-log.md)).
 - Live co-writing inside a note. Long or shared writing goes in a linked note.
-- Notes that trigger anything (rule triggers, reminders).
+- Notes that trigger anything (rule triggers, reminders). A DM-sprung [trap](traps.md) is the DM's click, not a trigger (#483).
 
 ## 5. User stories
 

@@ -1,14 +1,14 @@
 ---
 title: Traps
 prefix: TRAP
-status: in-review
+status: complete
 owner: spec-traps
 phase: post-mvp
 ---
 
 # Traps
 
-> Five-minute read. Asked for by the DM in conversation, 2026-12-17, after using [map notes](map-notes.md) for traps: "maybe all I need is a quick roll to apply damage, with damage type, DC, save conditions". Decided by the DM then: **a roll request can carry an outcome** (damage and a condition, applied by the DM once the saves are in) and **a hidden DM map note can carry a trap** that pre-fills that request; **mostly out of combat, PCs only**. Everything else below is a pick for the DM to confirm (§15).
+> Five-minute read. Asked for by the DM in conversation, 2026-12-17, after using [map notes](map-notes.md) for traps: "maybe all I need is a quick roll to apply damage, with damage type, DC, save conditions". Decided by the DM then: **a roll request can carry an outcome** (damage and a condition, applied by the DM once the saves are in) and **a hidden DM map note can carry a trap** that pre-fills that request; **mostly out of combat, PCs only**. Every open question was then decided by the DM, each as suggested (§15); complete ([#483](../decisions-log.md)).
 
 ## 1. Summary
 
@@ -183,17 +183,17 @@ Bundle **`traps`** (on `base`): `char-mira` (Fire Ward: fire resistance, concent
 
 ## 15. Open questions
 
-**Bold** option = suggested pick (not decided).
+Every pick decided by the DM as suggested, 2026-12-17 ([#483](../decisions-log.md)).
 
 | ID | Question | Options (pick marked) | Blocking? | Affects |
 |---|---|---|---|---|
-| OQ-TRAP-01 | A PC who declined or didn't roll | **A. Treated as a fail (Full, condition ticked)**; the DM can change it · B. Skipped | no · DM | FR-TRAP-06 |
-| OQ-TRAP-02 | Damage dice | **A. One roll for everyone (5e)** · B. A roll per PC | no · DM | FR-TRAP-05 |
-| OQ-TRAP-03 | Save and resistance together | **A. Two steps per row (Save, then Defense), rounding down each** · B. One multiplier the DM picks | no · DM | FR-TRAP-06, -07 |
-| OQ-TRAP-04 | Players see the outcome before rolling? | **A. No, only after Apply** · B. "On a fail: 2d10 piercing" on the prompt | no · DM | FR-TRAP-03 |
-| OQ-TRAP-05 | Undo for Apply | **A. None; fix from the sheet** · B. An Undo on the card | no · DM | FR-TRAP-10 |
-| OQ-TRAP-06 | Who Spring trap pre-ticks | **A. PCs with a token on the note's scene** · B. Nobody · C. All PCs | no · DM | FR-TRAP-15 |
-| OQ-TRAP-07 | Damage parts | **A. One part** · B. Up to 3 (2d10 piercing + 2d6 poison) | no · DM | FR-TRAP-01 |
-| OQ-TRAP-08 | Apply before every answer is in | **A. Only once closed** (Roll for missing / Close first) · B. Any time; open rows count as missed | no · DM | FR-TRAP-04 |
-| OQ-TRAP-09 | Glossary: **Outcome** (a roll request's damage and condition, applied by the DM) and **Trap** (a DM map note's stored request, sprung by the DM) | **Add both** | no · integrator | glossary |
-| OQ-TRAP-10 | Amendment notes at merge: dice-extras (outcome, Apply, record columns) and map-notes (§4 "notes that trigger anything" gets "except a DM-sprung trap", data model `trap`) | **Integrator adds both** | no · integrator | dice-extras, map-notes |
+| OQ-TRAP-01 | A PC who declined or didn't roll | **A. Treated as a fail (Full, condition ticked)**; the DM can change it · B. Skipped | — · decided (#483) | FR-TRAP-06 |
+| OQ-TRAP-02 | Damage dice | **A. One roll for everyone (5e)** · B. A roll per PC | — · decided (#483) | FR-TRAP-05 |
+| OQ-TRAP-03 | Save and resistance together | **A. Two steps per row (Save, then Defense), rounding down each** · B. One multiplier the DM picks | — · decided (#483) | FR-TRAP-06, -07 |
+| OQ-TRAP-04 | Players see the outcome before rolling? | **A. No, only after Apply** · B. "On a fail: 2d10 piercing" on the prompt | — · decided (#483) | FR-TRAP-03 |
+| OQ-TRAP-05 | Undo for Apply | **A. None; fix from the sheet** · B. An Undo on the card | — · decided (#483) | FR-TRAP-10 |
+| OQ-TRAP-06 | Who Spring trap pre-ticks | **A. PCs with a token on the note's scene** · B. Nobody · C. All PCs | — · decided (#483) | FR-TRAP-15 |
+| OQ-TRAP-07 | Damage parts | **A. One part** · B. Up to 3 (2d10 piercing + 2d6 poison) | — · decided (#483) | FR-TRAP-01 |
+| OQ-TRAP-08 | Apply before every answer is in | **A. Only once closed** (Roll for missing / Close first) · B. Any time; open rows count as missed | — · decided (#483) | FR-TRAP-04 |
+| OQ-TRAP-09 | Glossary: **Outcome** (a roll request's damage and condition, applied by the DM) and **Trap** (a DM map note's stored request, sprung by the DM) | **Add both** | — · decided (#483) | glossary |
+| OQ-TRAP-10 | Amendment notes at merge: dice-extras (outcome, Apply, record columns) and map-notes (§4 "notes that trigger anything" gets "except a DM-sprung trap", data model `trap`) | **Integrator adds both** | — · decided (#483) | dice-extras, map-notes |
