@@ -22,7 +22,8 @@ export const NOTES_PER_SCENE_MAX = 100;
 export const NOTES_PER_CAMPAIGN_MAX = 2000;
 /** FR-MAPN-03. */
 export const TITLE_MAX = 60;
-export const TEXT_MAX = 1000;
+/** FR-MAPN-03: 4,000 (#478; was 1,000). */
+export const TEXT_MAX = 4000;
 /** FR-MAPN-14. */
 export const IMAGES_MAX = 4;
 /** FR-MAPN-02: an overview's ± units (as overview items, FR-OVW-15); also the wire's outer bound. */
@@ -59,7 +60,7 @@ export const MapNoteTitle = z
     message: `Title must be at most ${TITLE_MAX} characters`,
   });
 
-/** FR-MAPN-03: plain text, 0–1,000 code points, line breaks kept (CR LF / CR → LF). */
+/** FR-MAPN-03: Markdown as typed (FR-MAPN-27), 0–4,000 code points, line breaks kept (CR LF / CR → LF). */
 export const MapNoteText = z
   .string()
   .transform((s) => s.replace(/\r\n?/g, "\n"))

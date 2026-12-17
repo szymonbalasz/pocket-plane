@@ -319,10 +319,51 @@ export function textParts(text: string): TextPart[] {
   return out;
 }
 
-/** FR-MAPN-19: the peek's text: the first 3 lines, and whether more follows. */
-export function peekText(text: string): { text: string; more: boolean } {
-  const lines = text.split("\n");
-  return { text: lines.slice(0, 3).join("\n"), more: lines.length > 3 };
+/** FR-MAPN-16: whether the text holds a `[[Title]]` link (the notes list loads only then). */
+export const hasLinks = (text: string): boolean => parseLinks(text).length > 0;
+
+const isTableRow = (l: string) => l.trimStart().startsWith("|");
+const isTableSeparator = (l: string) =>
+  /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l.trim());
+
+/** FR-MAPN-19: the peek shows about this many lines of rendered text. */
+export const PEEK_LINES = 4;
+
+/**
+ * FR-MAPN-19 (#478): the peek's Markdown source, cut to about `PEEK_LINES` lines (blank lines
+ * free); a table shows its head and first 2 rows and ends the peek. `more` = something was cut.
+ */
+export function peekSource(text: string, maxLines = PEEK_LINES): { text: string; more: boolean } {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const out: string[] = [];
+  let shown = 0;
+  let i = 0;
+  while (i < lines.length && shown < maxLines) {
+    const line = lines[i] as string;
+    if (line.trim() === "") {
+      if (out.length > 0) out.push(line);
+      i++;
+      continue;
+    }
+    if (isTableRow(line)) {
+      const sep = i + 1 < lines.length && isTableSeparator(lines[i + 1] as string);
+      const take = sep ? 4 : 2;
+      let k = 0;
+      while (i < lines.length && k < take && isTableRow(lines[i] as string)) {
+        out.push(lines[i] as string);
+        i++;
+        k++;
+      }
+      shown = maxLines;
+      break;
+    }
+    out.push(line);
+    shown++;
+    i++;
+  }
+  while (out.length > 0 && (out[out.length - 1] as string).trim() === "") out.pop();
+  const more = lines.slice(i).some((l) => l.trim() !== "");
+  return { text: out.join("\n"), more };
 }
 
 /** FR-MAPN-19: the peek's first picture, or null. */

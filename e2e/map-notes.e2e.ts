@@ -7,7 +7,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { mapPoint } from "./support/map";
 import { confirmShow, sceneRow, showToPlayers } from "./support/scenes";
-import { openWindow } from "./support/shell";
+import { openWindow, shellWindow } from "./support/shell";
 
 const live = (page: Page) =>
   expect(page.getByTestId("sync-connection-status")).toHaveAttribute("data-state", "live");
@@ -244,7 +244,9 @@ test("FR-MAPN-15 FR-MAPN-18 FR-MAPN-19 the overview's mill: hover → picture, c
   const card = p1.getByTestId("mapn-card");
   await expect(card).toBeVisible();
   await expect(card.getByTestId("mapn-image")).toHaveCount(2);
-  await expect(card.getByTestId("mapn-link")).toHaveAttribute("data-title", "Hilda");
+  // FR-MAPN-16 (#478): a DM note's [[…]] stays literal text, no chip.
+  await expect(card.getByTestId("mapn-link")).toHaveCount(0);
+  await expect(card.getByTestId("mapn-card-text")).toContainText("See [[Hilda]].");
   await card.getByTestId("mapn-image").nth(1).hover();
   await expect(p1.getByTestId("mapn-image-preview").locator("img")).toBeVisible();
   await p1.screenshot({ path: test.info().outputPath("player-preview.png") });
@@ -303,4 +305,87 @@ test("FR-MAPN-21 Show map notes off hides every pin for that person only", async
   await expect(form.getByTestId("mapn-form-shown")).toHaveCount(0);
   await form.getByTestId("mapn-form-title").press("Escape");
   await expect(form).toHaveCount(0);
+});
+
+const LOOT = [
+  "# Loot",
+  "| d4 | Find |",
+  "|---|---|",
+  "| 1 | 2d6 gold pieces in a leather pouch under the loose floorboards |",
+  "| 2 | A cut gem |",
+  "| 3 | A map |",
+  "See [[Hilda]] and **bold**.",
+  "1. one",
+  "2. two",
+].join("\n");
+
+test("FR-MAPN-16 FR-MAPN-19 FR-MAPN-27 FR-MAPN-28 FR-MAPN-29 FR-MAPN-30 a player's Markdown note: rendered, Raw kept, dice as 'Map note'", async ({
+  browser,
+}) => {
+  const { link } = e2eEnv();
+  const p1 = await rolePage(browser);
+  await p1.setViewportSize({ width: 1440, height: 900 });
+  await p1.goto(link("Player 1"));
+  await live(p1);
+  await expect(p1.getByTestId("map-canvas")).toBeVisible();
+
+  // Place it: the form's text is raw Markdown.
+  await p1.getByTestId("mapn-tool").click();
+  const cell = await mapPoint(p1, 14, 2);
+  await p1.mouse.click(cell.x, cell.y);
+  const form = p1.getByTestId("mapn-form");
+  await form.getByTestId("mapn-form-title").fill("Loot table");
+  await form.getByTestId("mapn-form-text").fill(LOOT);
+  await form.getByTestId("mapn-form-save").click();
+  await expect(form).toHaveCount(0);
+  await p1.getByTestId("map-tool-select").click();
+
+  // FR-MAPN-19: the peek renders, a table to its head and first 2 rows.
+  const pin = await onPin(p1, "Loot table");
+  await p1.mouse.move(pin.x - 60, pin.y + 60);
+  await p1.mouse.move(pin.x, pin.y, { steps: 5 });
+  const peek = p1.getByTestId("mapn-peek-text");
+  await expect(peek.locator("h3")).toHaveText("Loot");
+  await expect(peek.locator("tbody tr")).toHaveCount(2);
+  await p1.mouse.move(pin.x - 200, pin.y + 200, { steps: 3 });
+
+  // The card: rendered by default; heading, table, numbered list, chip; wider for the table.
+  await p1.mouse.click(pin.x, pin.y);
+  const card = p1.getByTestId("mapn-card");
+  const text = card.getByTestId("mapn-card-text");
+  await expect(card.getByTestId("mapn-text-mode")).toHaveAttribute("data-value", "rendered");
+  await expect(text.locator("h3")).toHaveText("Loot");
+  await expect(text.locator("tbody tr")).toHaveCount(3);
+  await expect(text.locator("ol li")).toHaveCount(2);
+  await expect(text.getByTestId("mapn-link")).toHaveAttribute("data-title", "Hilda");
+  const width = (await card.boundingBox())?.width ?? 0;
+  expect(width).toBeGreaterThan(330);
+  expect(width).toBeLessThanOrEqual(562);
+  await p1.screenshot({ path: test.info().outputPath("player-markdown-card.png") });
+
+  // FR-MAPN-30: dice in the text stage the tray labelled "Map note".
+  // The head's "d4" is dice too; the first row's "2d6".
+  const dice = text.locator('[data-testid="dicex-notation"][data-value="2d6"]');
+  await expect(dice).toHaveCount(1);
+  await dice.click();
+  await p1.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  const tray = shellWindow(p1, "dicex.tray");
+  await tray.getByTestId("dicex-tray-options").click();
+  await expect(tray.getByTestId("dicex-tray-label")).toHaveValue("Map note");
+
+  // FR-MAPN-28: Raw shows the text as stored; the choice holds for this browser after a reload.
+  await p1.mouse.click(pin.x, pin.y);
+  await card.getByTestId("mapn-text-mode").locator('[data-value="raw"]').click();
+  const raw = card.getByTestId("mapn-text-raw");
+  await expect(raw).toContainText("# Loot");
+  await expect(raw).toContainText("See [[Hilda]] and **bold**.");
+  await expect(card.getByTestId("mapn-link")).toHaveCount(0);
+  await p1.reload();
+  await live(p1);
+  const again = await onPin(p1, "Loot table");
+  await p1.mouse.click(again.x, again.y);
+  await expect(card.getByTestId("mapn-text-mode")).toHaveAttribute("data-value", "raw");
+  await card.getByTestId("mapn-text-mode").locator('[data-value="rendered"]').click();
+  await expect(card.getByTestId("mapn-card-text").locator("h3")).toHaveText("Loot");
 });

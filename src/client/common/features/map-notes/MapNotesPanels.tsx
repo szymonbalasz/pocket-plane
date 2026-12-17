@@ -10,6 +10,10 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button";
 import {
+  ToggleGroup as Segmented,
+  ToggleGroupItem as SegmentedItem,
+} from "../../components/ui/controls";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -35,13 +39,14 @@ import {
   hiddenChange,
   type NotesClient,
   type Point,
-  peekText,
+  peekSource,
   placeBeside,
   placePayload,
   updatePayload,
 } from "./logic";
 import { CardPictures, FormPictures, NoteLightbox, PeekPicture } from "./pictures";
 import { NOTE_REMOVED, toastNoteReject } from "./send";
+import { useTextRendered } from "./shown";
 import {
   closeCard,
   closeForm,
@@ -59,6 +64,10 @@ import {
 const PANEL_Z = 45;
 const FORM_W = 320;
 const CARD_W = 320;
+/** FR-MAPN-29: the card widens to fit a table up to this; a wider one scrolls sideways. */
+const CARD_MAX_W = 560;
+/** The card's padding and the text's scrollbar, around a table's own width. */
+const CARD_PAD = 32;
 const PEEK_W = 260;
 /** FR-MAPN-15: room for the first picture at 320 px. */
 const PEEK_PICTURE_W = 340;
@@ -257,8 +266,13 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
         <textarea
           data-testid="mapn-form-text"
           aria-label="Text"
-          placeholder="Text (optional). [[Title]] links a note."
-          rows={4}
+          placeholder={
+            // FR-MAPN-16 (#478): links on player notes only.
+            me.client === "dm"
+              ? "Text (optional). Markdown: # heading, - list, | table |."
+              : "Text (optional). Markdown; [[Title]] links a note."
+          }
+          rows={5}
           value={draft.text}
           disabled={form.sending}
           onChange={(e) => setDraft({ text: e.target.value })}
@@ -356,6 +370,52 @@ function NoteMeta({ n }: { n: MapNoteRecord }) {
   );
 }
 
+/**
+ * FR-MAPN-29: the card's width: 320 px, or wide enough for its widest table (tables render at
+ * their natural width), up to 560 px. Measured after each render of `key`'s text.
+ */
+function useCardWidth(textRef: React.RefObject<HTMLDivElement | null>, key: string): number {
+  const [w, setW] = useState(CARD_W);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` = the text and its mode.
+  useLayoutEffect(() => {
+    const tables = textRef.current?.querySelectorAll("table") ?? [];
+    let widest = 0;
+    for (const t of tables) widest = Math.max(widest, t.offsetWidth);
+    setW(Math.min(CARD_MAX_W, Math.max(CARD_W, widest + CARD_PAD)));
+  }, [key]);
+  return w;
+}
+
+/** FR-MAPN-28: Rendered / Raw, one choice per browser per campaign for every note. */
+function TextModeToggle({
+  rendered,
+  onRendered,
+}: {
+  rendered: boolean;
+  onRendered: (on: boolean) => void;
+}) {
+  return (
+    <Segmented
+      type="single"
+      value={rendered ? "rendered" : "raw"}
+      onValueChange={(v) => {
+        if (v === "rendered" || v === "raw") onRendered(v === "rendered");
+      }}
+      data-testid="mapn-text-mode"
+      data-value={rendered ? "rendered" : "raw"}
+      aria-label="Text view"
+      className="self-end"
+    >
+      <SegmentedItem value="rendered" data-value="rendered" className="h-6">
+        Rendered
+      </SegmentedItem>
+      <SegmentedItem value="raw" data-value="raw" className="h-6">
+        Raw
+      </SegmentedItem>
+    </Segmented>
+  );
+}
+
 function NoteCardPanel({ me }: { me: Me }) {
   const card = useMapNotesUi((s) => s.card);
   const lightbox = useMapNotesUi((s) => s.lightbox);
@@ -365,6 +425,9 @@ function NoteCardPanel({ me }: { me: Me }) {
   const colorOf = useColorOf();
   const held = useNotesHeld(card?.sceneId);
   const gone = card !== null && n === undefined && held;
+  const [rendered, setRendered] = useTextRendered();
+  const textRef = useRef<HTMLDivElement>(null);
+  const cardW = useCardWidth(textRef, `${rendered}:${n?.text ?? ""}`);
   // MAPN §11: hidden or deleted meanwhile → the card closes.
   useEffect(() => {
     if (gone) closeCard();
@@ -388,7 +451,7 @@ function NoteCardPanel({ me }: { me: Me }) {
     ) ?? undefined;
   const edited = new Date(n.updatedAt);
   return (
-    <Floating at={card.at} width={CARD_W} testId="mapn-card" recordId={n.id}>
+    <Floating at={card.at} width={cardW} testId="mapn-card" recordId={n.id}>
       <div className="flex flex-col gap-2">
         <div className="flex items-start gap-2">
           <IconGlyph icon={n.icon} color={color} className="mt-0.5" />
@@ -412,9 +475,17 @@ function NoteCardPanel({ me }: { me: Me }) {
           </Tip>
         </div>
         {n.text !== "" && (
-          <div data-testid="mapn-card-text" className="max-h-64 overflow-y-auto">
-            <NoteText text={n.text} />
-          </div>
+          <>
+            <TextModeToggle rendered={rendered} onRendered={setRendered} />
+            <div
+              ref={textRef}
+              data-testid="mapn-card-text"
+              data-mode={rendered ? "rendered" : "raw"}
+              className="max-h-80 overflow-y-auto"
+            >
+              <NoteText text={n.text} playerNote={n.authorPlayerId !== null} raw={!rendered} />
+            </div>
+          </>
         )}
         <CardPictures ids={n.imageAssetIds} title={n.title} />
         <p className="text-xs text-muted-foreground">
@@ -504,7 +575,7 @@ function NotePeek() {
   const peek = useMapNotesUi((s) => s.peek);
   const n = useNote(peek?.noteId);
   if (!peek || !n) return null;
-  const { text, more } = peekText(n.text);
+  const { text, more } = peekSource(n.text);
   const picture = firstImage(n);
   return (
     <Floating
@@ -518,10 +589,10 @@ function NotePeek() {
       <p className="break-words font-medium">{n.title}</p>
       <NoteMeta n={n} />
       {text !== "" && (
-        <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-xs">
-          {text}
-          {more ? "…" : ""}
-        </p>
+        <div data-testid="mapn-peek-text" className="mt-1 max-h-40 overflow-hidden text-xs">
+          <NoteText text={text} playerNote={n.authorPlayerId !== null} still />
+          {more && <p className="text-muted-foreground">…</p>}
+        </div>
       )}
       {picture && <PeekPicture id={picture} title={n.title} />}
     </Floating>

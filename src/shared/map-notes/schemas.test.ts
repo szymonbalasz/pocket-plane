@@ -25,11 +25,12 @@ describe("map note schemas", () => {
     expect(ok(MapNoteTitle, "a\tb")).toBe(false);
   });
 
-  test("FR-MAPN-03 text: 0–1,000 code points, line breaks kept as LF, no other control chars", () => {
+  test("FR-MAPN-03 text: 0–4,000 code points, line breaks kept as LF, no other control chars", () => {
     expect(MapNoteText.parse("")).toBe("");
     expect(MapNoteText.parse("a\r\nb\rc\nd")).toBe("a\nb\nc\nd");
-    expect(ok(MapNoteText, "x".repeat(1000))).toBe(true);
-    expect(ok(MapNoteText, "x".repeat(1001))).toBe(false);
+    expect(ok(MapNoteText, "x".repeat(4000))).toBe(true);
+    expect(ok(MapNoteText, "x".repeat(4001))).toBe(false);
+    expect(ok(MapNoteText, "🏰".repeat(4000))).toBe(true);
     expect(ok(MapNoteText, "a\u0007b")).toBe(false);
   });
 

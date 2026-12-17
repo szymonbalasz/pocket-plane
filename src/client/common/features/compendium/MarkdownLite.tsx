@@ -3,7 +3,9 @@
 // `{creature: definitionId, label: action / trait name, category: attack | damage}` per
 // expression (attack when it has a `1d20`); every other kind `{label: entry name}`, no actor.
 // An `srd:` reference run (BL-102) is a button when the caller passes `onRef` (the Rules window
-// opens that card), else its words; quotes render as a bordered `blockquote`.
+// opens that card), else its words; quotes render as a bordered `blockquote`. `#` headings and `1.`
+// lists (#478). A caller may wrap a text run's words (`inline`: map notes' `[[Title]]` chips,
+// FR-MAPN-16), still handing the words to `DiceText`.
 import { splitNotation } from "@shared/dice-extras/notation";
 import { Fragment, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
@@ -58,9 +60,16 @@ function Dice({ text, context }: { text: string; context: TextContext }) {
 /** Open an `srd:` reference (the slug); absent → the reference is plain words. */
 export type OnRef = (slug: string) => void;
 
+/**
+ * A text run's words, rendered by the caller: `dice` renders a slice of them as usual (text nodes
+ * and `DiceText`). Absent → `dice(text)`.
+ */
+export type InlineAs = (text: string, dice: (slice: string) => ReactNode) => ReactNode;
+
 interface View {
   context: TextContext;
   onRef?: OnRef;
+  inline?: InlineAs;
 }
 
 function RefLink({ run, onRef }: { run: Run & { ref: string }; onRef: OnRef }) {
@@ -77,15 +86,18 @@ function RefLink({ run, onRef }: { run: Run & { ref: string }; onRef: OnRef }) {
   );
 }
 
-function Runs({ runs, context, onRef }: { runs: readonly Run[] } & View) {
+function Runs({ runs, context, onRef, inline }: { runs: readonly Run[] } & View) {
+  const dice = (slice: string) => <Dice text={slice} context={context} />;
   return (
     <>
       {runs.map((r, i) => {
         let el: ReactNode =
           r.ref !== undefined && onRef ? (
             <RefLink run={{ ...r, ref: r.ref }} onRef={onRef} />
+          ) : inline ? (
+            inline(r.text, dice)
           ) : (
-            <Dice text={r.text} context={context} />
+            dice(r.text)
           );
         if (r.italic) el = <em>{el}</em>;
         if (r.bold) el = <strong className="font-semibold">{el}</strong>;
@@ -97,8 +109,39 @@ function Runs({ runs, context, onRef }: { runs: readonly Run[] } & View) {
 }
 
 function BlockView({ block, ...view }: { block: Block } & View) {
-  const { context, onRef } = view;
   switch (block.type) {
+    case "h": {
+      // Below a window's own title: # / ## / ### as h3 / h4 / h5.
+      const Tag = (["h3", "h4", "h5"] as const)[block.level - 1] ?? "h5";
+      return (
+        <Tag
+          className={cn(
+            "font-semibold leading-snug",
+            block.level === 1
+              ? "text-base"
+              : block.level === 2
+                ? "text-sm"
+                : "text-sm text-muted-foreground",
+          )}
+        >
+          <Runs runs={block.runs} {...view} />
+        </Tag>
+      );
+    }
+    case "ol":
+      return (
+        <ol
+          className="list-decimal space-y-0.5 pl-5"
+          start={block.start === 1 ? undefined : block.start}
+        >
+          {block.items.map((item, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: items are positional
+            <li key={i}>
+              <Runs runs={item} {...view} />
+            </li>
+          ))}
+        </ol>
+      );
     case "quote":
       return (
         <blockquote className="space-y-1.5 border-l-2 pl-2 text-muted-foreground">
@@ -115,7 +158,7 @@ function BlockView({ block, ...view }: { block: Block } & View) {
             // biome-ignore lint/suspicious/noArrayIndexKey: lines are positional
             <Fragment key={i}>
               {i > 0 && <br />}
-              <Runs runs={line} context={context} onRef={onRef} />
+              <Runs runs={line} {...view} />
             </Fragment>
           ))}
         </p>
@@ -126,7 +169,7 @@ function BlockView({ block, ...view }: { block: Block } & View) {
           {block.items.map((item, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: items are positional
             <li key={i}>
-              <Runs runs={item} context={context} onRef={onRef} />
+              <Runs runs={item} {...view} />
             </li>
           ))}
         </ul>
@@ -141,7 +184,7 @@ function BlockView({ block, ...view }: { block: Block } & View) {
                   {block.head.map((c, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: cells are positional
                     <th key={i} className="border-b px-1.5 py-1 text-left font-semibold">
-                      <Runs runs={c} context={context} onRef={onRef} />
+                      <Runs runs={c} {...view} />
                     </th>
                   ))}
                 </tr>
@@ -154,7 +197,7 @@ function BlockView({ block, ...view }: { block: Block } & View) {
                   {row.map((c, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: cells are positional
                     <td key={i} className="px-1.5 py-0.5 align-top">
-                      <Runs runs={c} context={context} onRef={onRef} />
+                      <Runs runs={c} {...view} />
                     </td>
                   ))}
                 </tr>
@@ -171,18 +214,20 @@ export function MarkdownLite({
   context,
   className,
   onRef,
+  inline,
 }: {
   text: string;
   context: TextContext;
   className?: string;
   onRef?: OnRef;
+  inline?: InlineAs;
 }) {
   const blocks = parseMarkdownLite(text);
   return (
     <div className={cn("space-y-1.5 text-sm leading-snug", className)}>
       {blocks.map((b, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: blocks are positional
-        <BlockView key={i} block={b} context={context} onRef={onRef} />
+        <BlockView key={i} block={b} context={context} onRef={onRef} inline={inline} />
       ))}
     </div>
   );

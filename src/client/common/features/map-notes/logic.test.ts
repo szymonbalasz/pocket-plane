@@ -15,12 +15,13 @@ import {
   draftError,
   draftOf,
   EMPTY_DRAFT,
+  hasLinks,
   hiddenChange,
   noteAt,
   notesOn,
   overviewSpace,
   PIN_PX,
-  peekText,
+  peekSource,
   pinParts,
   placeBeside,
   placePayload,
@@ -212,11 +213,12 @@ describe("payloads", () => {
     const p = note({ authorPlayerId: "p1", hidden: false });
     expect(hiddenChange("dm", p, { ...draftOf(p), shown: false })).toBeNull();
   });
-  test("FR-MAPN-03 title 1–60, text ≤ 1,000, one line", () => {
+  test("FR-MAPN-03 title 1–60, text ≤ 4,000, one line", () => {
     expect(draftError({ title: "  ", text: "", images: [] })).toBe("Title is required");
     expect(draftError({ title: "a".repeat(61), text: "", images: [] })).toContain("60");
     expect(draftError({ title: "a\nb", text: "", images: [] })).toContain("one line");
-    expect(draftError({ title: "ok", text: "x".repeat(1001), images: [] })).toContain("1000");
+    expect(draftError({ title: "ok", text: "x".repeat(4000), images: [] })).toBeNull();
+    expect(draftError({ title: "ok", text: "x".repeat(4001), images: [] })).toContain("4000");
     expect(draftError({ title: "ok", text: "two\nlines", images: [] })).toBeNull();
   });
   test("FR-MAPN-14 at most 4 pictures, none twice", () => {
@@ -238,8 +240,27 @@ describe("text", () => {
     expect(textParts("no [[ link")).toEqual([{ kind: "text", from: 0, text: "no [[ link" }]);
   });
   test("FR-MAPN-19 the peek shows the first 3 lines", () => {
-    expect(peekText("a\nb\nc\nd")).toEqual({ text: "a\nb\nc", more: true });
-    expect(peekText("a\nb")).toEqual({ text: "a\nb", more: false });
+    expect(peekSource("a\nb\nc\nd\ne")).toEqual({ text: "a\nb\nc\nd", more: true });
+    expect(peekSource("a\n\nb")).toEqual({ text: "a\n\nb", more: false });
+    expect(peekSource("\n\na\n\n")).toEqual({ text: "a", more: false });
+  });
+
+  test("FR-MAPN-19 #478 the peek: a table shows its head and first 2 rows, then ends", () => {
+    const table = "| d4 | Loot |\n|---|---|\n| 1 | Gold |\n| 2 | Gem |\n| 3 | Map |";
+    expect(peekSource(`# Loot\n${table}`)).toEqual({
+      text: "# Loot\n| d4 | Loot |\n|---|---|\n| 1 | Gold |\n| 2 | Gem |",
+      more: true,
+    });
+    expect(peekSource("| 1 | a |\n| 2 | b |")).toEqual({
+      text: "| 1 | a |\n| 2 | b |",
+      more: false,
+    });
+    expect(peekSource("a\nb\nc\nd\n| x |")).toEqual({ text: "a\nb\nc\nd", more: true });
+  });
+
+  test("FR-MAPN-16 hasLinks: [[Title]] only", () => {
+    expect(hasLinks("See [[Hilda]]")).toBe(true);
+    expect(hasLinks("See [Hilda](x) or [[ ]]")).toBe(false);
   });
 });
 
