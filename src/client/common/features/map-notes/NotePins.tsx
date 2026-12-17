@@ -32,7 +32,15 @@ import {
 } from "./logic";
 import { measureTitle } from "./measure";
 import { toastNoteReject } from "./send";
-import { hidePeek, openCard, openMenu, sceneShown, showPeek, useMapNotesUi } from "./store";
+import {
+  hidePeek,
+  hidePeekSoon,
+  openCard,
+  openMenu,
+  sceneShown,
+  showPeek,
+  useMapNotesUi,
+} from "./store";
 
 /** FR-MAPN-15, -19: a pin's hover shows the peek after this long. */
 export const PEEK_DELAY_MS = 300;
@@ -135,7 +143,10 @@ function PinNode({
       }}
       onMouseLeave={(e) => {
         setCursor(e, "");
-        cancelPeek();
+        // A pending show is dropped; an open peek waits a moment for the pointer to reach it.
+        if (timer.current) clearTimeout(timer.current.h);
+        timer.current = null;
+        hidePeekSoon(n.id);
       }}
       onMouseDown={(e) => {
         if (e.evt.button === 0 && p.takesLeft) e.cancelBubble = true;

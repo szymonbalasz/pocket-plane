@@ -319,7 +319,7 @@ const LOOT = [
   "2. two",
 ].join("\n");
 
-test("FR-MAPN-16 FR-MAPN-19 FR-MAPN-27 FR-MAPN-28 FR-MAPN-29 FR-MAPN-30 a player's Markdown note: rendered, Raw kept, dice as 'Map note'", async ({
+test("FR-MAPN-03 FR-MAPN-16 FR-MAPN-19 FR-MAPN-27 FR-MAPN-28 FR-MAPN-29 FR-MAPN-30 a player's Markdown note: rendered, Raw kept, dice as 'Map note'", async ({
   browser,
 }) => {
   const { link } = e2eEnv();
@@ -336,18 +336,46 @@ test("FR-MAPN-16 FR-MAPN-19 FR-MAPN-27 FR-MAPN-28 FR-MAPN-29 FR-MAPN-30 a player
   const form = p1.getByTestId("mapn-form");
   await form.getByTestId("mapn-form-title").fill("Loot table");
   await form.getByTestId("mapn-form-text").fill(LOOT);
+
+  // #480: the form resizes from its corner; the text field takes the height; the size is kept.
+  const before = await form.boundingBox();
+  if (!before) throw new Error("no form box");
+  const textBefore = await form.getByTestId("mapn-form-text").boundingBox();
+  await p1.mouse.move(before.x + before.width - 3, before.y + before.height - 3);
+  await p1.mouse.down();
+  await p1.mouse.move(before.x + before.width + 197, before.y + before.height + 97, { steps: 5 });
+  await p1.mouse.up();
+  const after = await form.boundingBox();
+  const textAfter = await form.getByTestId("mapn-form-text").boundingBox();
+  expect(after?.width).toBeGreaterThan(before.width + 150);
+  // Keeps its corner, only nudged to stay inside the 1440 px viewport (8 px margin): no flip.
+  expect(after?.x).toBeCloseTo(Math.min(before.x, 1440 - 8 - (after?.width ?? 0)), 0);
+  expect(textAfter?.height).toBeGreaterThan((textBefore?.height ?? 0) + 50);
+  await expect
+    .poll(async () =>
+      JSON.parse((await p1.evaluate(() => localStorage.getItem("pp.mapn.formSize"))) ?? "{}"),
+    )
+    .toMatchObject({ w: Math.round(after?.width ?? 0) });
   await form.getByTestId("mapn-form-save").click();
   await expect(form).toHaveCount(0);
   await p1.getByTestId("map-tool-select").click();
 
-  // FR-MAPN-19: the peek renders, a table to its head and first 2 rows.
+  // FR-MAPN-19 (#480): the peek renders the whole note; the pointer moves onto it and it stays.
   const pin = await onPin(p1, "Loot table");
   await p1.mouse.move(pin.x - 60, pin.y + 60);
   await p1.mouse.move(pin.x, pin.y, { steps: 5 });
   const peek = p1.getByTestId("mapn-peek-text");
   await expect(peek.locator("h3")).toHaveText("Loot");
-  await expect(peek.locator("tbody tr")).toHaveCount(2);
+  await expect(peek.locator("tbody tr")).toHaveCount(3);
+  await expect(peek.locator("ol li")).toHaveCount(2);
+  const box = await peek.boundingBox();
+  if (!box) throw new Error("no peek box");
+  await p1.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+  await p1.waitForTimeout(400); // past the 250 ms leave delay: still open on the peek
+  await expect(peek).toBeVisible();
+  await expect(peek).toHaveCSS("overflow-y", "auto");
   await p1.mouse.move(pin.x - 200, pin.y + 200, { steps: 3 });
+  await expect(p1.getByTestId("mapn-peek")).toHaveCount(0);
 
   // The card: rendered by default; heading, table, numbered list, chip; wider for the table.
   await p1.mouse.click(pin.x, pin.y);

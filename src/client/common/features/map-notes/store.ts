@@ -126,12 +126,48 @@ export const closeCard = (): void => {
 };
 
 export function showPeek(noteId: string, at: Point): void {
+  cancelPeekLeave();
   set({ peek: { noteId, at } });
 }
 
+let peekLeave: ReturnType<typeof setTimeout> | null = null;
+/** The pointer is on the peek. The canvas may report leaving the pin after this is set. */
+let onPeek = false;
+
+const cancelPeekLeave = () => {
+  if (peekLeave) clearTimeout(peekLeave);
+  peekLeave = null;
+};
+
 export function hidePeek(noteId?: string): void {
+  cancelPeekLeave();
+  onPeek = false;
   const p = get().peek;
   if (p && (noteId === undefined || p.noteId === noteId)) set({ peek: null });
+}
+
+/** FR-MAPN-19 (#480): the pointer may cross from the pin into the peek (to scroll it) this fast. */
+export const PEEK_LEAVE_MS = 250;
+
+/** The pointer left the pin or the peek: hide it soon, unless it enters the peek meanwhile. */
+export function hidePeekSoon(noteId?: string): void {
+  cancelPeekLeave();
+  peekLeave = setTimeout(() => {
+    peekLeave = null;
+    if (!onPeek) hidePeek(noteId);
+  }, PEEK_LEAVE_MS);
+}
+
+/** The pointer is on the peek: keep it open. */
+export function holdPeek(): void {
+  onPeek = true;
+  cancelPeekLeave();
+}
+
+/** The pointer left the peek: hide it soon (it may go back to the pin). */
+export function leavePeek(noteId?: string): void {
+  onPeek = false;
+  hidePeekSoon(noteId);
 }
 
 /** FR-MAPN-20: right-click (or long-press) on a pin. */

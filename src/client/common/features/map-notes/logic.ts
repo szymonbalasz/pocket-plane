@@ -322,49 +322,8 @@ export function textParts(text: string): TextPart[] {
 /** FR-MAPN-16: whether the text holds a `[[Title]]` link (the notes list loads only then). */
 export const hasLinks = (text: string): boolean => parseLinks(text).length > 0;
 
-const isTableRow = (l: string) => l.trimStart().startsWith("|");
-const isTableSeparator = (l: string) =>
-  /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l.trim());
-
-/** FR-MAPN-19: the peek shows about this many lines of rendered text. */
-export const PEEK_LINES = 4;
-
-/**
- * FR-MAPN-19 (#478): the peek's Markdown source, cut to about `PEEK_LINES` lines (blank lines
- * free); a table shows its head and first 2 rows and ends the peek. `more` = something was cut.
- */
-export function peekSource(text: string, maxLines = PEEK_LINES): { text: string; more: boolean } {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  const out: string[] = [];
-  let shown = 0;
-  let i = 0;
-  while (i < lines.length && shown < maxLines) {
-    const line = lines[i] as string;
-    if (line.trim() === "") {
-      if (out.length > 0) out.push(line);
-      i++;
-      continue;
-    }
-    if (isTableRow(line)) {
-      const sep = i + 1 < lines.length && isTableSeparator(lines[i + 1] as string);
-      const take = sep ? 4 : 2;
-      let k = 0;
-      while (i < lines.length && k < take && isTableRow(lines[i] as string)) {
-        out.push(lines[i] as string);
-        i++;
-        k++;
-      }
-      shown = maxLines;
-      break;
-    }
-    out.push(line);
-    shown++;
-    i++;
-  }
-  while (out.length > 0 && (out[out.length - 1] as string).trim() === "") out.pop();
-  const more = lines.slice(i).some((l) => l.trim() !== "");
-  return { text: out.join("\n"), more };
-}
+/** FR-MAPN-19 (#480): the peek's text box: the whole note, scrolling past this height. */
+export const PEEK_MAX_H = "min(60vh, 480px)";
 
 /** FR-MAPN-19: the peek's first picture, or null. */
 export const firstImage = (n: Pick<MapNoteRecord, "imageAssetIds">): string | null =>
@@ -392,6 +351,39 @@ export function placeBeside(
   return {
     x: Math.max(margin, Math.min(x, vw - margin - w)),
     y: Math.max(margin, Math.min(y, vh - margin - h)),
+  };
+}
+
+/** The note form's size limits (resizable from its corner, #480): 320–800 wide, 240+ tall. */
+export const FORM_SIZE = { minW: 320, maxW: 800, minH: 240 } as const;
+
+export interface Size {
+  w: number;
+  h: number | null;
+}
+
+/**
+ * A remembered form size fitted to the viewport `vw` × `vh` (with `margin` each side): width
+ * 320–800, height ≥ 240 or `null` (as tall as its fields). Anything unreadable → `null`.
+ */
+export function fitFormSize(raw: unknown, vw: number, vh: number, margin = 8): Size | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { w, h } = raw as { w?: unknown; h?: unknown };
+  if (typeof w !== "number" || !Number.isFinite(w)) return null;
+  const maxW = Math.max(FORM_SIZE.minW, Math.min(FORM_SIZE.maxW, vw - 2 * margin));
+  const maxH = Math.max(FORM_SIZE.minH, vh - 2 * margin);
+  const fitH =
+    typeof h === "number" && Number.isFinite(h)
+      ? Math.round(Math.min(maxH, Math.max(FORM_SIZE.minH, h)))
+      : null;
+  return { w: Math.round(Math.min(maxW, Math.max(FORM_SIZE.minW, w))), h: fitH };
+}
+
+/** A placed panel's top-left kept inside the viewport as it is resized (it never jumps sides). */
+export function keepInside(pos: Point, w: number, h: number, vw: number, vh: number, margin = 8) {
+  return {
+    x: Math.max(margin, Math.min(pos.x, vw - margin - w)),
+    y: Math.max(margin, Math.min(pos.y, vh - margin - h)),
   };
 }
 

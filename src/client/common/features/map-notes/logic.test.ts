@@ -15,13 +15,14 @@ import {
   draftError,
   draftOf,
   EMPTY_DRAFT,
+  fitFormSize,
   hasLinks,
   hiddenChange,
+  keepInside,
   noteAt,
   notesOn,
   overviewSpace,
   PIN_PX,
-  peekSource,
   pinParts,
   placeBeside,
   placePayload,
@@ -239,24 +240,6 @@ describe("text", () => {
     ]);
     expect(textParts("no [[ link")).toEqual([{ kind: "text", from: 0, text: "no [[ link" }]);
   });
-  test("FR-MAPN-19 the peek shows the first 3 lines", () => {
-    expect(peekSource("a\nb\nc\nd\ne")).toEqual({ text: "a\nb\nc\nd", more: true });
-    expect(peekSource("a\n\nb")).toEqual({ text: "a\n\nb", more: false });
-    expect(peekSource("\n\na\n\n")).toEqual({ text: "a", more: false });
-  });
-
-  test("FR-MAPN-19 #478 the peek: a table shows its head and first 2 rows, then ends", () => {
-    const table = "| d4 | Loot |\n|---|---|\n| 1 | Gold |\n| 2 | Gem |\n| 3 | Map |";
-    expect(peekSource(`# Loot\n${table}`)).toEqual({
-      text: "# Loot\n| d4 | Loot |\n|---|---|\n| 1 | Gold |\n| 2 | Gem |",
-      more: true,
-    });
-    expect(peekSource("| 1 | a |\n| 2 | b |")).toEqual({
-      text: "| 1 | a |\n| 2 | b |",
-      more: false,
-    });
-    expect(peekSource("a\nb\nc\nd\n| x |")).toEqual({ text: "a\nb\nc\nd", more: true });
-  });
 
   test("FR-MAPN-16 hasLinks: [[Title]] only", () => {
     expect(hasLinks("See [[Hilda]]")).toBe(true);
@@ -278,5 +261,24 @@ describe("placement", () => {
     const left = previewSpot({ x: 1000, y: 100, w: 320, h: 300 }, 1440, 900);
     expect(left.right).toBe(452);
     expect(left.maxW).toBe(864);
+  });
+});
+
+describe("#480 the note form is resizable", () => {
+  test("FR-MAPN-03 #480 a remembered size fits the limits and the viewport", () => {
+    expect(fitFormSize({ w: 500, h: 400 }, 1440, 900)).toEqual({ w: 500, h: 400 });
+    expect(fitFormSize({ w: 100, h: 50 }, 1440, 900)).toEqual({ w: 320, h: 240 });
+    expect(fitFormSize({ w: 2000, h: 5000 }, 1440, 900)).toEqual({ w: 800, h: 884 });
+    expect(fitFormSize({ w: 700, h: null }, 600, 900)).toEqual({ w: 584, h: null });
+    expect(fitFormSize({ w: 700 }, 300, 200)).toEqual({ w: 320, h: null });
+    expect(fitFormSize(null, 1440, 900)).toBeNull();
+    expect(fitFormSize({ w: "wide" }, 1440, 900)).toBeNull();
+    expect(fitFormSize({ w: Number.NaN, h: 300 }, 1440, 900)).toBeNull();
+  });
+
+  test("FR-MAPN-03 #480 a resized panel keeps its corner and stays inside the viewport", () => {
+    expect(keepInside({ x: 100, y: 100 }, 400, 300, 1440, 900)).toEqual({ x: 100, y: 100 });
+    expect(keepInside({ x: 1200, y: 700 }, 400, 300, 1440, 900)).toEqual({ x: 1032, y: 592 });
+    expect(keepInside({ x: 2, y: 2 }, 400, 300, 1440, 900)).toEqual({ x: 8, y: 8 });
   });
 });

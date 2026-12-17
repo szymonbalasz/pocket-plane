@@ -35,11 +35,14 @@ import {
   canEdit,
   canSetHidden,
   draftError,
+  FORM_SIZE,
   firstImage,
+  fitFormSize,
   hiddenChange,
+  keepInside,
   type NotesClient,
+  PEEK_MAX_H,
   type Point,
-  peekSource,
   placeBeside,
   placePayload,
   updatePayload,
@@ -51,6 +54,8 @@ import {
   closeCard,
   closeForm,
   closeMenu,
+  holdPeek,
+  leavePeek,
   type NoteForm,
   openCard,
   openEditForm,
@@ -63,6 +68,27 @@ import {
 /** Below the dialogs (z-50), above the play page and its chrome. */
 const PANEL_Z = 45;
 const FORM_W = 320;
+/** #480: the form's last size, per browser (any campaign). */
+const FORM_SIZE_KEY = "pp.mapn.formSize";
+
+function readFormSize(): ReturnType<typeof fitFormSize> {
+  try {
+    const raw = window.localStorage.getItem(FORM_SIZE_KEY);
+    return raw ? fitFormSize(JSON.parse(raw), window.innerWidth, window.innerHeight) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveFormSize(el: HTMLElement) {
+  // A height only once the person has dragged it (the resize writes an inline height).
+  const size = { w: el.offsetWidth, h: el.style.height ? el.offsetHeight : null };
+  try {
+    window.localStorage.setItem(FORM_SIZE_KEY, JSON.stringify(size));
+  } catch {
+    // Storage full or off: the size just isn't remembered.
+  }
+}
 const CARD_W = 320;
 /** FR-MAPN-29: the card widens to fit a table up to this; a wider one scrolls sideways. */
 const CARD_MAX_W = 560;
@@ -115,6 +141,9 @@ function Floating({
   testId,
   recordId,
   interactive = true,
+  resizable = false,
+  onPointerEnter,
+  onPointerLeave,
 }: {
   at: Point;
   width: number;
@@ -123,21 +152,48 @@ function Floating({
   testId: string;
   recordId?: string;
   interactive?: boolean;
+  /** #480: a corner grip resizes it; it keeps its corner while resized, and the size is kept. */
+  resizable?: boolean;
+  onPointerEnter?: () => void;
+  onPointerLeave?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<Point | null>(null);
+  const [initial] = useState(() => (resizable ? readFormSize() : null));
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const place = () =>
-      setPos(
-        placeBeside(at, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight),
-      );
+    let placed: Point | null = null;
+    // #480: the grip writes the inline size; content growth doesn't. So a change there is the
+    // person's, and is kept (debounced). Chrome sends no pointerup from the native grip.
+    const setWidth = el.style.width;
+    let save: ReturnType<typeof setTimeout> | null = null;
+    const place = () => {
+      if (resizable && (el.style.height !== "" || el.style.width !== setWidth)) {
+        if (save) clearTimeout(save);
+        save = setTimeout(() => saveFormSize(el), 200);
+      }
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      // Opened (or moved to a new point): beside the point. Resized after that: keep the corner,
+      // so dragging the grip never flips the panel to the pin's other side.
+      placed =
+        resizable && placed
+          ? keepInside(placed, el.offsetWidth, el.offsetHeight, vw, vh)
+          : placeBeside(at, el.offsetWidth, el.offsetHeight, vw, vh);
+      setPos(placed);
+    };
     place();
     const ro = new ResizeObserver(place);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [at]);
+    return () => {
+      ro.disconnect();
+      if (save) {
+        clearTimeout(save);
+        saveFormSize(el);
+      }
+    };
+  }, [at, resizable]);
   return (
     <div
       ref={ref}
@@ -149,11 +205,22 @@ function Floating({
         className,
       )}
       style={{
-        width,
+        width: initial?.w ?? width,
         left: pos?.x ?? at.x,
         top: pos?.y ?? at.y,
         visibility: pos ? "visible" : "hidden",
+        ...(resizable && {
+          height: initial?.h ?? undefined,
+          resize: "both",
+          overflow: "auto",
+          minWidth: FORM_SIZE.minW,
+          maxWidth: `min(${FORM_SIZE.maxW}px, calc(100vw - 16px))`,
+          minHeight: FORM_SIZE.minH,
+          maxHeight: "calc(100vh - 16px)",
+        }),
       }}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
     >
       {children}
     </div>
@@ -236,11 +303,12 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
   };
 
   return (
-    <Floating at={form.at} width={FORM_W} testId="mapn-form" recordId={editing}>
+    <Floating at={form.at} width={FORM_W} testId="mapn-form" recordId={editing} resizable>
       <form
         ref={formRef}
         aria-label={editing ? "Edit note" : "New note"}
-        className="flex flex-col gap-2"
+        // #480: fills the resized panel; the text field takes the extra height.
+        className="flex h-full min-h-0 flex-col gap-2"
         onKeyDown={(e) => {
           // Only the form's own fields: a dialog opened from it (From library) bubbles here
           // through its portal, and its Esc is its own.
@@ -276,7 +344,7 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
           value={draft.text}
           disabled={form.sending}
           onChange={(e) => setDraft({ text: e.target.value })}
-          className="min-h-16 w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+          className="min-h-16 w-full flex-1 resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
         />
         <ToggleGroup
           type="single"
@@ -575,26 +643,30 @@ function NotePeek() {
   const peek = useMapNotesUi((s) => s.peek);
   const n = useNote(peek?.noteId);
   if (!peek || !n) return null;
-  const { text, more } = peekSource(n.text);
   const picture = firstImage(n);
+  // FR-MAPN-19 (#480): the whole note; the pointer may move onto it, and its text scrolls.
   return (
     <Floating
       at={peek.at}
       width={picture ? PEEK_PICTURE_W : PEEK_W}
       testId="mapn-peek"
       recordId={n.id}
-      interactive={false}
       className="p-2"
+      onPointerEnter={holdPeek}
+      onPointerLeave={() => leavePeek(n.id)}
     >
       <p className="break-words font-medium">{n.title}</p>
       <NoteMeta n={n} />
-      {text !== "" && (
-        <div data-testid="mapn-peek-text" className="mt-1 max-h-40 overflow-hidden text-xs">
-          <NoteText text={text} playerNote={n.authorPlayerId !== null} still />
-          {more && <p className="text-muted-foreground">…</p>}
+      {picture && <PeekPicture id={picture} title={n.title} />}
+      {n.text !== "" && (
+        <div
+          data-testid="mapn-peek-text"
+          className="mt-1 overflow-auto overscroll-contain text-xs"
+          style={{ maxHeight: PEEK_MAX_H }}
+        >
+          <NoteText text={n.text} playerNote={n.authorPlayerId !== null} still />
         </div>
       )}
-      {picture && <PeekPicture id={picture} title={n.title} />}
     </Floating>
   );
 }
