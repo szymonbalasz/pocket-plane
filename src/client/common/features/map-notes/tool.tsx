@@ -5,6 +5,7 @@
 // player's Show map notes switch (FR-MAPN-21; the DM's is in the Layers popover, and here too for
 // overviews, which have no Layers popover). Kept light: the rail loads it eagerly.
 import { MapPinPlusIcon } from "lucide-react";
+import { useId } from "react";
 import { toast } from "sonner";
 import { Switch } from "../../components/ui/menus";
 import { Label } from "../../components/ui/primitives";
@@ -25,17 +26,14 @@ function NoteToolIcon(props: { className?: string }) {
 /** FR-MAPN-21: the Show map notes switch (also the DM's Layers popover row). */
 export function ShowNotesSwitch() {
   const [on, setOn] = useNotesShown();
+  // Its own id per mount: the DM may have the Layers popover and the Note panel open at once.
+  const id = useId();
   return (
     <div className="flex items-center justify-between gap-3">
-      <Label htmlFor="mapn-layers-switch" className="text-xs">
+      <Label htmlFor={id} className="text-xs">
         Show map notes
       </Label>
-      <Switch
-        id="mapn-layers-switch"
-        data-testid="mapn-layers-switch"
-        checked={on}
-        onCheckedChange={setOn}
-      />
+      <Switch id={id} data-testid="mapn-layers-switch" checked={on} onCheckedChange={setOn} />
     </div>
   );
 }
@@ -49,9 +47,19 @@ function NoteToolPanel() {
   );
 }
 
-/** Esc closes an open form (true: Esc stops here); other reasons keep it (MAPN §11). */
-function cancelNoteTool(reason: ToolCancelReason | "escape" | "tool" | "live"): boolean {
-  if (reason !== "escape" || !useMapNotesUi.getState().form) return false;
+/** A kit dialog, menu or list is open (From library, the icon tooltips' menus): its Esc first. */
+const OPEN_OVERLAY = '[role="dialog"][data-state="open"], [role="menu"], [role="listbox"]';
+
+/**
+ * Esc closes an open form (true: Esc stops here), unless a dialog or menu is open over it; other
+ * reasons (a tool switch, leaving live, a scene switch) keep it (MAPN §11).
+ */
+export function cancelNoteTool(
+  reason: ToolCancelReason | "escape" | "tool" | "live",
+  overlayOpen: () => boolean = () =>
+    typeof document !== "undefined" && document.querySelector(OPEN_OVERLAY) !== null,
+): boolean {
+  if (reason !== "escape" || !useMapNotesUi.getState().form || overlayOpen()) return false;
   closeForm();
   return true;
 }
@@ -69,11 +77,15 @@ export const mapNoteTool: CanvasToolDef = {
   cursor: "crosshair",
   pointer: {
     down(e) {
-      const at = battleSpace({
-        mapWidth: e.scene.mapWidth,
-        mapHeight: e.scene.mapHeight,
-        ...e.grid,
-      }).fromPx(e.x, e.y);
+      // FR-MAPN-01: a click off the map image is refused (the clamp is for its edge only).
+      const off = e.x < 0 || e.y < 0 || e.x > e.scene.mapWidth || e.y > e.scene.mapHeight;
+      const at = off
+        ? null
+        : battleSpace({
+            mapWidth: e.scene.mapWidth,
+            mapHeight: e.scene.mapHeight,
+            ...e.grid,
+          }).fromPx(e.x, e.y);
       if (!at) {
         toast.error(OUTSIDE_MAP);
         return;

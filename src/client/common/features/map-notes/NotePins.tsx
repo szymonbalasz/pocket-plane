@@ -160,7 +160,9 @@ function PinNode({
         openCard(n.id, p.sceneId, { x: e.evt.clientX, y: e.evt.clientY });
       }}
       onTap={(e) => {
-        if (longPress.fired) return;
+        // The release of a long-press: its menu is open (`fired` may already be cleared, as
+        // Konva's tap comes after pointerup).
+        if (longPress.fired || useMapNotesUi.getState().menu?.noteId === n.id) return;
         const t = (e.evt as TouchEvent).changedTouches?.[0];
         const at = t ? { x: t.clientX, y: t.clientY } : { x: 0, y: 0 };
         openCard(n.id, p.sceneId, at);

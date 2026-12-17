@@ -19,6 +19,7 @@ import {
   ToggleGroupItem,
 } from "../../components/ui/menus";
 import { Input, Label } from "../../components/ui/primitives";
+import { Tip } from "../../components/ui/tip";
 import { cn } from "../../lib/utils";
 import { useSync } from "../../sync/store";
 import { useColorOf } from "../campaign-management/colors";
@@ -73,6 +74,19 @@ function useMe(): Me {
     client: you?.role === "dm" ? "dm" : "player",
     myPlayerId: you?.role === "player" ? (you.playerId ?? null) : null,
   };
+}
+
+/**
+ * Whether `sceneId`'s notes are held in full (MAPN §11): live, and for the DM the scene's window
+ * loaded (a reconnect's snapshot holds only the shown scene's notes until `sync.loadScene`). An
+ * absent note means deleted or hidden only then; before, a form keeps its text.
+ */
+function useNotesHeld(sceneId: string | null | undefined): boolean {
+  return useSync(
+    (s) =>
+      s.state === "live" &&
+      (s.store.you?.role !== "dm" || (sceneId != null && s.scenes.loaded.includes(sceneId))),
+  );
 }
 
 function useNote(id: string | undefined): MapNoteRecord | undefined {
@@ -169,7 +183,8 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
   const send = useMapIntent();
   const editing = form.target.mode === "edit" ? form.target.noteId : undefined;
   const note = useNote(editing);
-  const gone = editing !== undefined && note === undefined;
+  const held = useNotesHeld(form.target.sceneId);
+  const gone = editing !== undefined && note === undefined && held;
   const title = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [tried, setTried] = useState(false);
@@ -218,7 +233,9 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
         aria-label={editing ? "Edit note" : "New note"}
         className="flex flex-col gap-2"
         onKeyDown={(e) => {
-          if (e.key !== "Escape") return;
+          // Only the form's own fields: a dialog opened from it (From library) bubbles here
+          // through its portal, and its Esc is its own.
+          if (e.key !== "Escape" || !e.currentTarget.contains(e.target as Node)) return;
           e.stopPropagation();
           closeForm();
         }}
@@ -259,17 +276,17 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
           disabled={form.sending}
         >
           {ICON_LABELS.map(([icon, label]) => (
-            <ToggleGroupItem
-              key={icon}
-              value={icon}
-              aria-label={label}
-              title={label}
-              data-testid="mapn-form-icon"
-              data-value={icon}
-              className="size-8"
-            >
-              <IconGlyph icon={icon} />
-            </ToggleGroupItem>
+            <Tip key={icon} content={label}>
+              <ToggleGroupItem
+                value={icon}
+                aria-label={label}
+                data-testid="mapn-form-icon"
+                data-value={icon}
+                className="size-8"
+              >
+                <IconGlyph icon={icon} />
+              </ToggleGroupItem>
+            </Tip>
           ))}
         </ToggleGroup>
         {showsShown && (
@@ -314,7 +331,6 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
             size="sm"
             data-testid="mapn-form-save"
             disabled={!live || form.sending || (tried && error !== null)}
-            title={live ? undefined : "Reconnecting…"}
           >
             Save
           </Button>
@@ -347,7 +363,8 @@ function NoteCardPanel({ me }: { me: Me }) {
   const live = useLive();
   const send = useMapIntent();
   const colorOf = useColorOf();
-  const gone = card !== null && n === undefined;
+  const held = useNotesHeld(card?.sceneId);
+  const gone = card !== null && n === undefined && held;
   // MAPN §11: hidden or deleted meanwhile → the card closes.
   useEffect(() => {
     if (gone) closeCard();
@@ -381,16 +398,18 @@ function NoteCardPanel({ me }: { me: Me }) {
             </p>
             <NoteMeta n={n} />
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="-mt-1 -mr-1 size-7"
-            aria-label="Close"
-            data-testid="mapn-card-close"
-            onClick={closeCard}
-          >
-            <XIcon />
-          </Button>
+          <Tip content="Close">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="-mt-1 -mr-1 size-7"
+              aria-label="Close"
+              data-testid="mapn-card-close"
+              onClick={closeCard}
+            >
+              <XIcon />
+            </Button>
+          </Tip>
         </div>
         {n.text !== "" && (
           <div data-testid="mapn-card-text" className="max-h-64 overflow-y-auto">
@@ -516,7 +535,9 @@ function NoteMenu({ me }: { me: Me }) {
   const n = useNote(menu?.noteId);
   const live = useLive();
   const send = useMapIntent();
-  const gone = menu !== null && !n;
+  const shownScene = useMapNotesUi((s) => s.sceneId);
+  const held = useNotesHeld(shownScene);
+  const gone = menu !== null && !n && held;
   useEffect(() => {
     if (gone) closeMenu();
   }, [gone]);

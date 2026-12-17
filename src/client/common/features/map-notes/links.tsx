@@ -4,12 +4,14 @@
 import { NOTE_TYPE, type NoteRecord } from "@shared/linked-notes/schemas";
 import { titleFold } from "@shared/linked-notes/titles";
 import { useMemo } from "react";
+import { Tip } from "../../components/ui/tip";
 import { cn } from "../../lib/utils";
 import { useLazyRecords } from "../../sync/store";
 import { NOTES_WINDOW_KIND } from "../linked-notes/kind";
 import { notesUi } from "../linked-notes/ui";
 import { useOpenWindow } from "../play-shell/ShellContext";
 import { type TextPart, textParts } from "./logic";
+import { closeCard } from "./store";
 
 function Chips({ parts }: { parts: TextPart[] }) {
   const { rows } = useLazyRecords<NoteRecord>(NOTE_TYPE);
@@ -25,28 +27,30 @@ function Chips({ parts }: { parts: TextPart[] }) {
         if (p.kind === "text") return <span key={p.from}>{p.text}</span>;
         const id = byFold.get(p.fold) ?? null;
         return (
-          <button
-            key={p.from}
-            type="button"
-            data-testid="mapn-link"
-            data-title={p.target}
-            data-missing={id === null ? "true" : undefined}
-            aria-disabled={id === null}
-            title={id === null ? "No note yet" : "Open note"}
-            onClick={() => {
-              if (id === null) return;
-              notesUi.getState().select(id);
-              openWindow(NOTES_WINDOW_KIND);
-            }}
-            className={cn(
-              "inline rounded border px-[3px] align-baseline",
-              id === null
-                ? "cursor-default border-dotted border-muted-foreground bg-transparent text-muted-foreground italic"
-                : "cursor-pointer border-border bg-accent text-accent-foreground",
-            )}
-          >
-            {p.label ?? p.target}
-          </button>
+          <Tip key={p.from} content={id === null ? "No note yet" : "Open note"}>
+            <button
+              type="button"
+              data-testid="mapn-link"
+              data-title={p.target}
+              data-missing={id === null ? "true" : undefined}
+              aria-disabled={id === null}
+              onClick={() => {
+                if (id === null) return;
+                notesUi.getState().select(id);
+                openWindow(NOTES_WINDOW_KIND);
+                // The card sits above every window: it gives way to the note followed.
+                closeCard();
+              }}
+              className={cn(
+                "inline rounded border px-[3px] align-baseline",
+                id === null
+                  ? "cursor-default border-dotted border-muted-foreground bg-transparent text-muted-foreground italic"
+                  : "cursor-pointer border-border bg-accent text-accent-foreground",
+              )}
+            >
+              {p.label ?? p.target}
+            </button>
+          </Tip>
         );
       })}
     </>

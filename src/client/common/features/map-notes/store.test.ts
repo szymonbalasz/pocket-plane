@@ -9,6 +9,7 @@ import {
   setDraft,
   useMapNotesUi,
 } from "./store";
+import { cancelNoteTool } from "./tool";
 
 const ui = () => useMapNotesUi.getState();
 
@@ -67,5 +68,22 @@ describe("Show map notes", () => {
     expect(m.read("c1")).toBe(true);
     m.write("c1", false);
     expect(m.read("c1")).toBe(false);
+  });
+});
+
+describe("Esc and the Note tool (MAPN §11)", () => {
+  test("FR-MAPN-01 Esc closes the form; leaving live, a tool switch or an open dialog keep it", () => {
+    resetMapNotesUi();
+    openPlaceForm("s1", 1, 2, { x: 0, y: 0 });
+    expect(cancelNoteTool("live", () => false)).toBe(false);
+    expect(cancelNoteTool("tool", () => false)).toBe(false);
+    expect(useMapNotesUi.getState().form).not.toBeNull();
+    // From library open over the form: its Esc is its own.
+    expect(cancelNoteTool("escape", () => true)).toBe(false);
+    expect(useMapNotesUi.getState().form).not.toBeNull();
+    expect(cancelNoteTool("escape", () => false)).toBe(true);
+    expect(useMapNotesUi.getState().form).toBeNull();
+    // Nothing open: Esc goes on to the canvas.
+    expect(cancelNoteTool("escape", () => false)).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import { IMAGES_MAX } from "@shared/map-notes/schemas";
 import { XIcon } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/overlays";
+import { Tip } from "../../components/ui/tip";
 import { AssetImg } from "../assets-pipeline/AssetImg";
 import { ImageAttach } from "../assets-pipeline/attach/ImageAttach";
 import { LightboxView, wrapIndex } from "../compendium/gallery";
@@ -41,17 +42,19 @@ export function FormPictures({
                 alt={`Picture ${i + 1}`}
                 className="size-12 rounded border"
               />
-              <button
-                type="button"
-                data-testid="mapn-form-image-remove"
-                data-record-id={id}
-                aria-label={`Remove picture ${i + 1}`}
-                disabled={disabled}
-                onClick={() => onChange(images.filter((x) => x !== id))}
-                className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full border bg-background text-muted-foreground hover:text-foreground"
-              >
-                <XIcon className="size-3" />
-              </button>
+              <Tip content={`Remove picture ${i + 1}`}>
+                <button
+                  type="button"
+                  data-testid="mapn-form-image-remove"
+                  data-record-id={id}
+                  aria-label={`Remove picture ${i + 1}`}
+                  disabled={disabled}
+                  onClick={() => onChange(images.filter((x) => x !== id))}
+                  className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full border bg-background text-muted-foreground hover:text-foreground"
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </Tip>
             </div>
           ))}
         </div>
@@ -132,41 +135,42 @@ export function CardPictures({ ids, title }: { ids: readonly string[]; title: st
   return (
     <div data-testid="mapn-images" className="flex flex-wrap gap-1.5">
       {ids.map((id, i) => (
-        <button
-          key={id}
-          type="button"
-          data-testid="mapn-image"
-          data-record-id={id}
-          aria-label={`${title}: open picture ${i + 1}`}
-          className="cursor-zoom-in rounded"
-          onPointerEnter={(e) => {
-            if (e.pointerType === "touch") return;
-            clear();
-            const card = e.currentTarget.closest('[data-testid="mapn-card"]');
-            const r = card?.getBoundingClientRect();
-            timer.current = setTimeout(() => {
-              if (!r) return;
-              const rect = { x: r.left, y: r.top, w: r.width, h: r.height };
-              setPreview({ id, spot: previewSpot(rect, window.innerWidth, window.innerHeight) });
-            }, PREVIEW_DELAY_MS);
-          }}
-          onPointerLeave={() => {
-            clear();
-            setPreview(null);
-          }}
-          onClick={() => {
-            clear();
-            setPreview(null);
-            openLightbox(ids, i, title);
-          }}
-        >
-          <AssetImg
-            id={id}
-            file="thumb"
-            alt={`${title}, picture ${i + 1}`}
-            className="size-16 rounded border"
-          />
-        </button>
+        <Tip key={id} content={`${title}: open picture ${i + 1}`}>
+          <button
+            type="button"
+            data-testid="mapn-image"
+            data-record-id={id}
+            aria-label={`${title}: open picture ${i + 1}`}
+            className="cursor-zoom-in rounded"
+            onPointerEnter={(e) => {
+              if (e.pointerType === "touch") return;
+              clear();
+              const card = e.currentTarget.closest('[data-testid="mapn-card"]');
+              const r = card?.getBoundingClientRect();
+              timer.current = setTimeout(() => {
+                if (!r) return;
+                const rect = { x: r.left, y: r.top, w: r.width, h: r.height };
+                setPreview({ id, spot: previewSpot(rect, window.innerWidth, window.innerHeight) });
+              }, PREVIEW_DELAY_MS);
+            }}
+            onPointerLeave={() => {
+              clear();
+              setPreview(null);
+            }}
+            onClick={() => {
+              clear();
+              setPreview(null);
+              openLightbox(ids, i, title);
+            }}
+          >
+            <AssetImg
+              id={id}
+              file="thumb"
+              alt={`${title}, picture ${i + 1}`}
+              className="size-16 rounded border"
+            />
+          </button>
+        </Tip>
       ))}
       {preview && (
         <div

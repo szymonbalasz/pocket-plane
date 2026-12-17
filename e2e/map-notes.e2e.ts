@@ -142,6 +142,16 @@ test("FR-MAPN-01 FR-MAPN-09 FR-MAPN-10 FR-MAPN-11 FR-MAPN-13 a hidden DM note, s
   await form.getByTestId("mapn-form-title").fill("Secret lever");
   await form.getByTestId("mapn-form-text").fill("Behind the barrel.\nOpens the cellar.");
   await form.locator('[data-testid="mapn-form-icon"][data-value="eye"]').click();
+  // FR-MAPN-14: a picture From library; Esc in the picker closes only the picker.
+  await form.getByTestId("asset-attach-library").click();
+  await expect(dm.getByTestId("asset-picker-item").first()).toBeVisible();
+  await dm.keyboard.press("Escape");
+  await expect(dm.getByTestId("asset-picker-item")).toHaveCount(0);
+  await expect(form.getByTestId("mapn-form-title")).toHaveValue("Secret lever");
+  await form.getByTestId("asset-attach-library").click();
+  await dm.getByTestId("asset-picker-item").first().click();
+  await dm.getByTestId("asset-picker-select").click();
+  await expect(form.getByTestId("mapn-form-image-remove")).toHaveCount(1);
   await form.getByTestId("mapn-form-title").press("Enter");
   await expect(form).toHaveCount(0);
   await expect.poll(async () => (await pinNamed(dm, "Secret lever"))?.hidden).toBe(true);
@@ -155,6 +165,7 @@ test("FR-MAPN-01 FR-MAPN-09 FR-MAPN-10 FR-MAPN-11 FR-MAPN-13 a hidden DM note, s
   const card = dm.getByTestId("mapn-card");
   await expect(card).toBeVisible();
   await expect(card.getByTestId("mapn-author")).toHaveText("DM · Hidden");
+  await expect(card.getByTestId("mapn-image")).toHaveCount(1);
   await card.getByTestId("mapn-visibility").click();
   await expect.poll(async () => (await pinNamed(p1, "Secret lever"))?.hidden).toBe(false);
   await expect(card.getByTestId("mapn-author")).toHaveText("DM · Shown");
@@ -282,4 +293,14 @@ test("FR-MAPN-21 Show map notes off hides every pin for that person only", async
   expect(await pins(p1)).toHaveLength(0);
   await p1.getByTestId("mapn-layers-switch").click();
   await expect.poll(async () => (await pins(p1)).length).toBe(p1Count);
+
+  // FR-MAPN-14: a player's form has no pictures; Esc closes it.
+  const cell = await mapPoint(p1, 6, 9);
+  await p1.mouse.click(cell.x, cell.y);
+  const form = p1.getByTestId("mapn-form");
+  await expect(form).toBeVisible();
+  await expect(form.getByTestId("asset-attach-library")).toHaveCount(0);
+  await expect(form.getByTestId("mapn-form-shown")).toHaveCount(0);
+  await form.getByTestId("mapn-form-title").press("Escape");
+  await expect(form).toHaveCount(0);
 });
