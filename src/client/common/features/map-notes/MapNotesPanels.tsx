@@ -5,7 +5,15 @@
 // Disconnected: Save, the card's actions and the menu are off; an open form keeps its text.
 import { MAP_NOTE_TYPE, MAPN_INTENTS, type MapNoteRecord } from "@shared/map-notes/schemas";
 import { XIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  Suspense,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button";
@@ -25,9 +33,10 @@ import {
 import { Input, Label } from "../../components/ui/primitives";
 import { Tip } from "../../components/ui/tip";
 import { cn } from "../../lib/utils";
-import { useSync } from "../../sync/store";
+import { SyncContext, useSync } from "../../sync/store";
 import { useColorOf } from "../campaign-management/colors";
 import { SELECT_TOOL_ID, useOverviewTool } from "../overview-scenes/overview-canvas-context";
+import { useOpenWindow } from "../play-shell/ShellContext";
 import { toastReject, useLive, useMapIntent } from "../scenes-map/intents";
 import { useMapTool } from "../scenes-map/tool-store";
 import { ICON_GLYPHS, ICON_GRID, ICON_LABELS } from "./icons";
@@ -72,6 +81,18 @@ import {
   useMapNotesUi,
 } from "./store";
 import { MAPN_TOOL_ID } from "./tool-id";
+
+type NoteTrapModule = typeof import("../traps/NoteTrap");
+
+/**
+ * Traps (FR-TRAP-13–15): the DM's trap parts, a further lazy chunk players never load. Handed in
+ * by `MapNotesOverlay` (no static edge from here, so this chunk's graph stays as it was).
+ */
+export interface TrapParts {
+  Fold: (p: Parameters<NoteTrapModule["TrapFold"]>[0]) => ReactNode;
+  CardRow: (p: Parameters<NoteTrapModule["TrapCardRow"]>[0]) => ReactNode;
+  load: () => Promise<Pick<NoteTrapModule, "springAndOpen">>;
+}
 
 /** Below the dialogs (z-50), above the play page and its chrome. */
 const PANEL_Z = 45;
@@ -343,7 +364,7 @@ function backToSelect() {
   }
 }
 
-function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
+function NoteFormPanel({ form, me, trap }: { form: NoteForm; me: Me; trap: TrapParts }) {
   const live = useLive();
   const send = useMapIntent();
   const editing = form.target.mode === "edit" ? form.target.noteId : undefined;
@@ -496,6 +517,16 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
             target={formRef}
           />
         )}
+        {showsShown && (
+          <Suspense fallback={null}>
+            <trap.Fold
+              note={note}
+              draft={draft.trap}
+              disabled={form.sending}
+              onChange={(trap) => setDraft({ trap })}
+            />
+          </Suspense>
+        )}
         {tried && error && (
           <p data-testid="mapn-form-error" className="text-xs text-destructive">
             {error}
@@ -587,7 +618,7 @@ function TextModeToggle({
   );
 }
 
-function NoteCardPanel({ me }: { me: Me }) {
+function NoteCardPanel({ me, trap }: { me: Me; trap: TrapParts }) {
   const card = useMapNotesUi((s) => s.card);
   const lightbox = useMapNotesUi((s) => s.lightbox);
   const n = useNote(card?.noteId);
@@ -681,6 +712,11 @@ function NoteCardPanel({ me }: { me: Me }) {
           </>
         )}
         <CardPictures ids={n.imageAssetIds} title={n.title} />
+        {me.client === "dm" && n.trap && (
+          <Suspense fallback={null}>
+            <trap.CardRow n={n} />
+          </Suspense>
+        )}
         <p className="text-xs text-muted-foreground">
           Last edit{" "}
           <time dateTime={n.updatedAt}>
@@ -802,7 +838,7 @@ function NotePeek() {
 
 // ---------- the menu (FR-MAPN-20) ----------
 
-function NoteMenu({ me }: { me: Me }) {
+function NoteMenu({ me, trap }: { me: Me; trap: TrapParts }) {
   const menu = useMapNotesUi((s) => s.menu);
   const n = useNote(menu?.noteId);
   const live = useLive();
@@ -815,6 +851,15 @@ function NoteMenu({ me }: { me: Me }) {
   }, [gone]);
   const editable = n ? canEdit(n, me.client, me.myPlayerId) : false;
   const visibility = n ? canSetHidden(n, me.client) : false;
+  const sync = useContext(SyncContext);
+  const openWindow = useOpenWindow();
+  /** FR-TRAP-15: fill the Requests composer from the note's trap, then open the window. */
+  const spring = (noteId: string) =>
+    trap.load().then((m) => {
+      const store = sync?.getState().store;
+      const note = store?.records[MAP_NOTE_TYPE]?.[noteId] as MapNoteRecord | undefined;
+      if (store && note) m.springAndOpen(note, store, openWindow);
+    });
   return (
     <DropdownMenu
       open={menu !== null && n !== undefined}
@@ -843,6 +888,15 @@ function NoteMenu({ me }: { me: Me }) {
             >
               Open
             </DropdownMenuItem>
+            {me.client === "dm" && n.trap && (
+              <DropdownMenuItem
+                data-testid="trap-menu-spring"
+                disabled={!live}
+                onSelect={() => void spring(n.id).catch(() => {})}
+              >
+                Spring trap
+              </DropdownMenuItem>
+            )}
             {editable && (
               <DropdownMenuItem
                 data-testid="mapn-menu-edit"
@@ -897,7 +951,7 @@ function useMapClickCloses(on: boolean) {
   }, [on]);
 }
 
-export function MapNotesPanels() {
+export function MapNotesPanels({ trap }: { trap: TrapParts }) {
   const me = useMe();
   const form = useMapNotesUi((s) => s.form);
   const cardOpen = useMapNotesUi((s) => s.card !== null);
@@ -912,12 +966,12 @@ export function MapNotesPanels() {
           style={{ zIndex: PANEL_Z }}
         >
           <NotePeek />
-          <NoteCardPanel me={me} />
-          {form && <NoteFormPanel form={form} me={me} />}
+          <NoteCardPanel me={me} trap={trap} />
+          {form && <NoteFormPanel form={form} me={me} trap={trap} />}
         </div>,
         document.body,
       )}
-      <NoteMenu me={me} />
+      <NoteMenu me={me} trap={trap} />
       <NoteLightbox />
     </>
   );

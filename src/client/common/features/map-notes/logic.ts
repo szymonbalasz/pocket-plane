@@ -14,9 +14,10 @@ import {
   MapNoteTitle,
   type NoteGrid,
   OVERVIEW_POSITION_MAX,
-  type PlaceMapNoteInput,
-  type UpdateMapNoteInput,
 } from "@shared/map-notes/schemas";
+// Types only: the trap's schemas and form stay out of the initial chunk (DICEX §12).
+import type { PlaceTrapNoteInput, Trap, UpdateTrapNoteInput } from "@shared/traps/trap";
+import type { TrapForm } from "../traps/logic";
 
 export type NotesClient = "dm" | "player";
 
@@ -199,6 +200,19 @@ export interface NoteDraft {
   shown: boolean;
   /** DM only (FR-MAPN-14). */
   images: string[];
+  /**
+   * *(Traps)* DM notes only (FR-TRAP-13): the Trap fold's state, set by the fold; absent = not
+   * touched (the note's trap stays as it is). `value` null = no trap; `dirty` = differs from the
+   * note's.
+   */
+  trap?: TrapDraft;
+}
+
+export interface TrapDraft {
+  form: TrapForm;
+  value: Trap | null;
+  error: string | null;
+  dirty: boolean;
 }
 
 export const EMPTY_DRAFT: NoteDraft = {
@@ -218,12 +232,15 @@ export const draftOf = (n: MapNoteRecord): NoteDraft => ({
 });
 
 /** FR-MAPN-03: why the draft can't be sent, or null when it can. */
-export function draftError(d: Pick<NoteDraft, "title" | "text" | "images">): string | null {
+export function draftError(
+  d: Pick<NoteDraft, "title" | "text" | "images" | "trap">,
+): string | null {
   const t = MapNoteTitle.safeParse(d.title);
   if (!t.success) return t.error.issues[0]?.message ?? "Invalid title";
   const x = MapNoteText.safeParse(d.text);
   if (!x.success) return x.error.issues[0]?.message ?? "Invalid text";
   if (d.images.length > IMAGES_MAX) return `At most ${IMAGES_MAX} pictures`;
+  if (d.trap?.error) return d.trap.error;
   return null;
 }
 
@@ -235,7 +252,7 @@ export function placePayload(
   client: NotesClient,
   at: { sceneId: string; x: number; y: number },
   d: NoteDraft,
-): PlaceMapNoteInput {
+): PlaceTrapNoteInput {
   const base = {
     sceneId: at.sceneId,
     x: at.x,
@@ -249,6 +266,8 @@ export function placePayload(
     ...base,
     hidden: !d.shown,
     ...(d.images.length > 0 ? { imageAssetIds: [...d.images] } : {}),
+    // FR-TRAP-13: a new DM note's trap (never a player's: no key at all).
+    ...(d.trap?.value ? { trap: d.trap.value } : {}),
   };
 }
 
@@ -263,8 +282,8 @@ export function updatePayload(
   client: NotesClient,
   n: MapNoteRecord,
   d: NoteDraft,
-): UpdateMapNoteInput | null {
-  const out: UpdateMapNoteInput = { noteId: n.id };
+): UpdateTrapNoteInput | null {
+  const out: UpdateTrapNoteInput = { noteId: n.id };
   let changed = false;
   const title = d.title.trim();
   if (title !== n.title) {
@@ -281,6 +300,11 @@ export function updatePayload(
   }
   if (client === "dm" && !sameIds(d.images, n.imageAssetIds)) {
     out.imageAssetIds = [...d.images];
+    changed = true;
+  }
+  // FR-TRAP-13: a DM note's changed trap (null clears); players never send the key.
+  if (client === "dm" && n.authorPlayerId === null && d.trap?.dirty) {
+    out.trap = d.trap.value;
     changed = true;
   }
   return changed ? out : null;
