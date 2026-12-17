@@ -14,6 +14,7 @@ import {
 } from "../dice-roll-log/schemas";
 import { Ability, ENTITY_NAME_MAX, SKILL_NAMES, SkillName } from "../entities/schemas";
 import { RollMode } from "../events/dice-roll-log";
+import { OUTCOME_NEEDS_DC, RequestApplied, RequestOutcome } from "../traps/outcome";
 import {
   DICEX_REQUEST_INTENTS,
   REQUEST_CATEGORY,
@@ -121,6 +122,10 @@ export const RollRequestRecord = z.strictObject({
   targets: z.array(RequestTarget).min(1).max(REQUEST_TARGETS_MAX),
   createdAt: z.string(),
   closedAt: z.string().nullable(),
+  /** FR-TRAP-01: the outcome to apply (DM only, never in a prompt); null = none. */
+  outcome: RequestOutcome.nullable(),
+  /** TRAP §8: set once by `dicex.applyOutcome`; null = not applied. */
+  applied: RequestApplied.nullable(),
 });
 export type RollRequestRecord = z.infer<typeof RollRequestRecord>;
 
@@ -133,20 +138,39 @@ export const requestSuccess = (dc: number | null, total: number): boolean | null
 
 // ---- WS intents (TT2) ----
 
-/** `dicex.request` (FR-DICEX-74, DM): 1–12 distinct PCs; `label` empty → the default. */
-export const RequestInput = z.strictObject({
-  roll: RequestRoll,
-  characterIds: z
-    .array(Id)
-    .min(1)
-    .max(REQUEST_TARGETS_MAX)
-    .refine((ids) => new Set(ids).size === ids.length, "Characters must be unique"),
-  dc: z.int().min(DC_MIN).max(DC_MAX).nullable().optional(),
-  dcShown: z.boolean(),
-  mode: RollMode,
-  results: RequestResults,
-  label: RollLabel.optional(),
-});
+/** FR-DICEX-77: a DC. */
+export const Dc = z.int().min(DC_MIN).max(DC_MAX);
+
+/** FR-TRAP-01: an outcome needs a DC (`invalid` "An outcome needs a DC", path `dc`). */
+const outcomeNeedsDc = (
+  v: { dc?: number | null; outcome?: RequestOutcome | null },
+  ctx: z.RefinementCtx,
+) => {
+  if (v.outcome && (v.dc === null || v.dc === undefined)) {
+    ctx.addIssue({ code: "custom", path: ["dc"], message: OUTCOME_NEEDS_DC });
+  }
+};
+
+/**
+ * `dicex.request` (FR-DICEX-74, DM): 1–12 distinct PCs; `label` empty → the default.
+ * *(Traps)* `outcome` (FR-TRAP-01): needs a DC; never sent to a player.
+ */
+export const RequestInput = z
+  .strictObject({
+    roll: RequestRoll,
+    characterIds: z
+      .array(Id)
+      .min(1)
+      .max(REQUEST_TARGETS_MAX)
+      .refine((ids) => new Set(ids).size === ids.length, "Characters must be unique"),
+    dc: Dc.nullable().optional(),
+    dcShown: z.boolean(),
+    mode: RollMode,
+    results: RequestResults,
+    label: RollLabel.optional(),
+    outcome: RequestOutcome.optional(),
+  })
+  .superRefine(outcomeNeedsDc);
 export type RequestInput = z.infer<typeof RequestInput>;
 
 /** `dicex.answerRequest` (FR-DICEX-78): the target's player or the DM; mode may change. */

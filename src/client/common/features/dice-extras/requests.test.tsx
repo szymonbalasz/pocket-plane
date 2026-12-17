@@ -126,6 +126,8 @@ const request = (
   ],
   createdAt: "2026-10-22T00:00:00.000Z",
   closedAt: null,
+  outcome: null,
+  applied: null,
   ...o,
 });
 

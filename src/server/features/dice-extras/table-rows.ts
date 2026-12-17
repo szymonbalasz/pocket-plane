@@ -12,6 +12,7 @@ import {
   RequestTarget,
   type RollRequestRecord,
 } from "@shared/dice-extras/requests";
+import { RequestApplied, RequestOutcome } from "@shared/traps/outcome";
 import { and, asc, count, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { conflict } from "../../commands/errors";
@@ -52,6 +53,8 @@ export const toRequestRecord = (r: RequestRow): RollRequestRecord => ({
   targets: Targets.parse(r.targets),
   createdAt: r.createdAt,
   closedAt: r.closedAt,
+  outcome: r.outcome === null ? null : RequestOutcome.parse(r.outcome),
+  applied: r.applied === null ? null : RequestApplied.parse(r.applied),
 });
 
 /** The campaign's macros, list order (`playerId`, `creatureId`, `order`). */

@@ -1,7 +1,8 @@
 // dice-extras (DICEX): record type `dice-look` and `dicex.setLook` (D2). Tray, throws and 3D
 // dice are client-only (D1, D3): no server code. *(Sprint 8)* record types `roll-macro` and
-// `roll-request` (TT0); macro commands (TT1); roll requests (TT2).
+// `roll-request` (TT0); macro commands (TT1); roll requests (TT2). *(Traps)* `dicex.applyOutcome`.
 import type { Feature } from "../../services";
+import { applyOutcome } from "./apply-outcome";
 import { setLook, setLookFor } from "./commands";
 import { deleteMacro, moveMacro, saveMacro } from "./macros";
 import { diceLookType, rollMacroType, rollRequestType } from "./records";
@@ -24,5 +25,7 @@ export const diceExtras: Feature = {
     r.command(declineRequest, { intent: true });
     r.command(closeRequest, { intent: true });
     r.command(rollForMissing, { intent: true });
+    // Traps (FR-TRAP-08).
+    r.command(applyOutcome, { intent: true });
   },
 };

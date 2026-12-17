@@ -176,6 +176,11 @@ import holdTowerSecret from "./strongholds/hold-tower-secret";
 import themeRound3 from "./theme-system/theme-round-3";
 import miraForms from "./token-forms/mira-forms";
 import mirGoblin from "./token-mirrors/mir-goblin";
+import trapsBrakka from "./traps/traps-brakka";
+import trapsHall from "./traps/traps-hall";
+import trapsMira from "./traps/traps-mira";
+import trapsNotes from "./traps/traps-notes";
+import trapsRequestClosed from "./traps/traps-request-closed";
 
 export const units: readonly Fixture[] = [
   campaign,
@@ -402,4 +407,10 @@ export const units: readonly Fixture[] = [
   mapnPlayer,
   // Map notes UI (build/map-notes-ui): walkthrough step 9
   mapnCrowd,
+  // Traps core (build/traps)
+  trapsBrakka,
+  trapsMira,
+  trapsHall,
+  trapsNotes,
+  trapsRequestClosed,
 ];

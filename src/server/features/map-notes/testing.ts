@@ -1,6 +1,7 @@
 // Test support for map notes: `insertNotes` fills a scene to a cap in one call (no intents, no
 // events); no fixture uses it.
 import type { MapNoteIcon } from "@shared/map-notes/schemas";
+import type { Trap } from "@shared/traps/trap";
 import type { Db } from "../../db/client";
 import { mapNote, mapNoteSeqNext } from "../../db/schema";
 
@@ -18,6 +19,8 @@ export function insertNotes(
     text?: string;
     icon?: MapNoteIcon;
     imageAssetIds?: string[];
+    /** FR-TRAP-12: DM notes only. */
+    trap?: Trap | null;
   },
 ): string[] {
   const now = "2026-01-01T00:00:00.000Z";
@@ -39,6 +42,7 @@ export function insertNotes(
         authorName: f.authorName ?? "DM",
         hidden: f.hidden ?? (f.authorPlayerId ? false : true),
         imageAssetIds: f.imageAssetIds ?? [],
+        trap: f.trap ?? null,
         createdAt: now,
         updatedAt: now,
       })

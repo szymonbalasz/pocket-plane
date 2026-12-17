@@ -16,7 +16,7 @@ import { LongPress } from "../scenes-map/long-press";
 import { byAttr, casingOf } from "../scenes-map/mark-colors";
 import { isClick } from "../scenes-map/selection-logic";
 import type { CanvasColors } from "../scenes-map/theme";
-import { HIDDEN_GLYPH, ICON_GLYPHS, ICON_GRID, IMAGE_GLYPH, PIN_BODY } from "./icons";
+import { HIDDEN_GLYPH, ICON_GLYPHS, ICON_GRID, IMAGE_GLYPH, PIN_BODY, TRAP_GLYPH } from "./icons";
 import {
   canEdit,
   cutTitle,
@@ -120,6 +120,7 @@ function PinNode({
       id={n.id}
       hidden={n.hidden}
       icon={n.icon}
+      trap={p.client === "dm" && n.trap ? "true" : undefined}
       by={byAttr(person)}
       color={color}
       x={tip.x}
@@ -279,6 +280,36 @@ function PinNode({
             scaleX={9 / ICON_GRID}
             scaleY={9 / ICON_GRID}
             stroke={p.colors.hidden}
+            strokeWidth={2.4}
+            lineCap="round"
+            lineJoin="round"
+          />
+        </Group>
+      )}
+      {/* FR-TRAP-14: the DM's trap badge, bottom left (players' records carry no `trap`). */}
+      {p.client === "dm" && n.trap && (
+        <Group
+          name="trap-pin-badge"
+          id={n.id}
+          x={icon.x - 8}
+          y={icon.y + icon.h - 14}
+          listening={false}
+        >
+          <Rect
+            width={14}
+            height={14}
+            cornerRadius={4}
+            fill={p.colors.background}
+            stroke={p.colors.border}
+            strokeWidth={1}
+          />
+          <Path
+            data={TRAP_GLYPH}
+            x={2.5}
+            y={2.5}
+            scaleX={9 / ICON_GRID}
+            scaleY={9 / ICON_GRID}
+            stroke={p.colors.foreground}
             strokeWidth={2.4}
             lineCap="round"
             lineJoin="round"

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { isDec2 } from "../scene-tools/schemas";
 import { nameLength } from "../scenes-map/schemas";
+import type { Trap } from "../traps/trap";
 
 export const MAP_NOTE_TYPE = "map-note";
 
@@ -104,6 +105,11 @@ export const MapNoteRecord = z.object({
   imageAssetIds: z.array(z.string()),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /**
+   * FR-TRAP-12, -14: a DM note's trap (null = none). DM only: a player's record has no `trap` key
+   * at all, even on a shown note. Typed only here (checked on write by `@shared/traps/trap`).
+   */
+  trap: z.custom<Trap>().nullable().optional(),
 });
 export type MapNoteRecord = z.infer<typeof MapNoteRecord>;
 

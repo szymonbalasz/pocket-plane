@@ -13,6 +13,7 @@ import type {
 import type { RollMode } from "@shared/dice-roll-log/schemas";
 import { ABILITIES, ABILITY_NAMES, SKILL_NAMES } from "@shared/entities/schemas";
 import type { RecordStore } from "@shared/protocol/store";
+import { OUTCOME_NEEDS_DC, type RequestOutcome } from "@shared/traps/outcome";
 
 // ---- DM composer and card (FR-DICEX-86, -87) ----
 
@@ -101,14 +102,22 @@ export interface ComposerForm {
   label: string;
 }
 
-/** The `dicex.request` input, or the first problem (Send disabled). */
-export function composerInput(f: ComposerForm): { input: RequestInput } | { error: string } {
+/**
+ * The `dicex.request` input, or the first problem (Send disabled). *(Traps)* `outcome`: the
+ * Outcome fold's (FR-TRAP-02), already checked; it needs a DC (FR-TRAP-01).
+ */
+export function composerInput(
+  f: ComposerForm,
+  outcome: { outcome: RequestOutcome | null } | { error: string } = { outcome: null },
+): { input: RequestInput } | { error: string } {
   if (f.targets.length === 0) return { error: "Pick at least one character" };
   if (f.choice === "custom" && f.expression.trim() === "") return { error: "Type the dice" };
   const dc = f.dc.trim() === "" ? null : Number(f.dc);
   if (dc !== null && (!Number.isInteger(dc) || dc < 1 || dc > 40)) {
     return { error: "DC: a whole number 1–40" };
   }
+  if ("error" in outcome) return { error: `Outcome: ${outcome.error}` };
+  if (outcome.outcome && dc === null) return { error: OUTCOME_NEEDS_DC };
   const label = f.label.trim();
   return {
     input: {
@@ -119,6 +128,7 @@ export function composerInput(f: ComposerForm): { input: RequestInput } | { erro
       mode: f.mode,
       results: f.results,
       ...(label ? { label } : {}),
+      ...(outcome.outcome ? { outcome: outcome.outcome } : {}),
     },
   };
 }

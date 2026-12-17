@@ -63,6 +63,8 @@ import type { FxRecord } from "@shared/spell-fx/fx";
 import type { Facility, Staff } from "@shared/strongholds/schemas";
 import type { TokenForm } from "@shared/token-forms/schemas";
 import { MIRROR_MODES } from "@shared/token-mirrors/schemas";
+import type { RequestApplied, RequestOutcome } from "@shared/traps/outcome";
+import type { Trap } from "@shared/traps/trap";
 import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
@@ -1904,6 +1906,7 @@ export const rollMacro = sqliteTable(
  * ADR-0061). `roll` and `targets` (1–12) are JSON leaves validated by `@shared/dice-extras/
  * requests`; target `name` is copied at send. Window: open pinned + newest 10 closed by `seq`.
  * Prompts are `notification` rows; answers `roll` + `game-log-entry` rows (ids in `targets`).
+ * *(Traps, data model §165)* `outcome` and `applied`: nullable JSON leaves added later (#483).
  */
 export const rollRequest = sqliteTable(
   "roll_request",
@@ -1923,6 +1926,10 @@ export const rollRequest = sqliteTable(
     targets: text("targets", { mode: "json" }).$type<RequestTarget[]>().notNull(),
     createdAt: text("created_at").notNull(),
     closedAt: text("closed_at"),
+    /** **JSON leaf** (FR-TRAP-01): the outcome; null = none (older rows too). */
+    outcome: text("outcome", { mode: "json" }).$type<RequestOutcome>(),
+    /** **JSON leaf** (TRAP §8): the Apply stamp, set once by `dicex.applyOutcome`; null = not applied. */
+    applied: text("applied", { mode: "json" }).$type<RequestApplied>(),
   },
   (t) => [
     uniqueIndex("roll_request_seq").on(t.seq),
@@ -2069,7 +2076,8 @@ export const noteLink = sqliteTable(
  * or an overview. `scene_id` is either kind's ID, so no FK: scene and overview delete remove the
  * notes in their own transaction (FR-MAPN-23). `author_player_id` null = the DM; no FK, so a
  * removed player's notes stay with their `author_name` (FR-MAPN-25, as `note.created_by_player_id`).
- * Caps kept by the commands (FR-MAPN-08). New table only (#416).
+ * Caps kept by the commands (FR-MAPN-08). New table only (#416). *(Traps, data model §165)*
+ * `trap`: nullable JSON leaf added later (#483), DM notes only, never sent to players.
  */
 export const mapNote = sqliteTable(
   "map_note",
@@ -2093,6 +2101,8 @@ export const mapNote = sqliteTable(
     imageAssetIds: text("image_asset_ids", { mode: "json" }).$type<string[]>().notNull(),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
+    /** **JSON leaf** (FR-TRAP-12): a DM note's trap; null = none (always on a player's note). */
+    trap: text("trap", { mode: "json" }).$type<Trap>(),
   },
   (t) => [
     uniqueIndex("map_note_seq").on(t.seq),

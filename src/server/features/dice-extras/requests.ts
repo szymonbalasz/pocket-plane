@@ -260,6 +260,9 @@ export const request = defineCommand({
         targets,
         createdAt: now,
         closedAt: null,
+        // FR-TRAP-01, -03: DM only; the prompts above never carry it.
+        outcome: input.outcome ?? null,
+        applied: null,
       })
       .run();
     env.emit({

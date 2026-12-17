@@ -18,12 +18,11 @@ import {
   type MapNoteRecord,
   MoveMapNoteInput,
   OVERVIEW_POSITION_MAX,
-  PlaceMapNoteInput,
   type PlaceMapNoteResult,
   SetMapNoteHiddenInput,
-  UpdateMapNoteInput,
 } from "@shared/map-notes/schemas";
 import type { SceneRecord } from "@shared/scenes-map/schemas";
+import { PlaceTrapNoteInput, UpdateTrapNoteInput } from "@shared/traps/trap";
 import { and, eq } from "drizzle-orm";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { forbidden, invalid, notFound } from "../../commands/errors";
@@ -83,6 +82,11 @@ function refusePlayerImages(actor: Actor, imageAssetIds: unknown): void {
   }
 }
 
+/** FR-TRAP-12: a trap is the DM's, on DM notes only. A player sending `trap` (even null) → `forbidden`. */
+function refusePlayerTrap(actor: Actor, trap: unknown): void {
+  if (actor.role === "player" && trap !== undefined) throw forbidden("Only the DM sets traps");
+}
+
 /**
  * A note of the campaign the actor sees, else `not_found`: the DM sees every note; a player a
  * note that isn't hidden on the shown scene or overview (FR-MAPN-11).
@@ -123,7 +127,7 @@ const payloadOf = (n: MapNoteRecord) => ({ sceneId: n.sceneId, noteId: n.id });
  */
 export const placeNote = defineCommand({
   name: MAPN_INTENTS.place,
-  input: PlaceMapNoteInput,
+  input: PlaceTrapNoteInput,
   roles: ["dm", "player"],
   execute(input, env): PlaceMapNoteResult {
     const { tx, ctx, actor, emit } = env;
@@ -133,6 +137,7 @@ export const placeNote = defineCommand({
       if (shownOf(tx, cid) !== target.id) throw notFound(SCENE_NOT_FOUND);
       if (input.hidden !== undefined) throw forbidden("Player notes are always shown");
       refusePlayerImages(actor, input.imageAssetIds);
+      refusePlayerTrap(actor, input.trap);
     }
     assertBounds(target, input.x, input.y);
     const author = authorOf(tx, actor);
@@ -156,6 +161,7 @@ export const placeNote = defineCommand({
         imageAssetIds,
         createdAt: now,
         updatedAt: now,
+        trap: actor.role === "player" ? null : (input.trap ?? null),
       })
       .run();
     const after = readNote(tx, id);
@@ -172,16 +178,24 @@ export const placeNote = defineCommand({
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** FR-MAPN-05, -14: changed fields only; pictures DM only. No change → ack, no event. */
+/**
+ * FR-MAPN-05, -14: changed fields only; pictures DM only. No change → ack, no event.
+ * FR-TRAP-12, -13: `trap` DM only, on DM notes; null clears.
+ */
 export const updateNote = defineCommand({
   name: MAPN_INTENTS.update,
-  input: UpdateMapNoteInput,
+  input: UpdateTrapNoteInput,
   roles: ["dm", "player"],
   execute(input, env): void {
     const { tx, ctx, actor, emit } = env;
     const before = getNote(tx, actor, input.noteId);
     refusePlayerImages(actor, input.imageAssetIds);
+    refusePlayerTrap(actor, input.trap);
     assertCanEdit(actor, before);
+    // FR-TRAP-12: player notes never carry a trap (the DM editing one may clear nothing into it).
+    if (input.trap && before.authorPlayerId !== null) {
+      throw forbidden("Only DM notes carry a trap");
+    }
     const set: Partial<typeof mapNote.$inferInsert> = {};
     if (input.title !== undefined && input.title !== before.title) set.title = input.title;
     if (input.text !== undefined && input.text !== before.text) set.text = input.text;
@@ -189,6 +203,9 @@ export const updateNote = defineCommand({
     if (input.imageAssetIds !== undefined) {
       const ids = requireImages(env, input.imageAssetIds);
       if (!sameList(ids, before.imageAssetIds)) set.imageAssetIds = ids;
+    }
+    if (input.trap !== undefined && !Bun.deepEquals(input.trap, before.trap ?? null, true)) {
+      set.trap = input.trap;
     }
     if (Object.keys(set).length === 0) return;
     tx.update(mapNote)

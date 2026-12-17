@@ -70,3 +70,16 @@ export const RollRequestClosed = defineEvent({
   logged: true,
   undoable: false,
 });
+
+/**
+ * Traps `dicex.applyOutcome` (FR-TRAP-08): the request upsert (`applied`, DM only), the PCs' HP
+ * (`entity` upserts via `hpRules`), one `dicex.outcome` line per target (FR-TRAP-09), the damage
+ * roll line's reveal. Conditions come in the `EffectsAdded` emitted just before it; concentration
+ * cards after it. Not undoable (FR-TRAP-10).
+ */
+export const RequestOutcomeApplied = defineEvent({
+  type: "RequestOutcomeApplied",
+  payload: z.strictObject({ requestId: Id }),
+  logged: true,
+  undoable: false,
+});

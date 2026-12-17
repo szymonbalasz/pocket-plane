@@ -63,6 +63,8 @@ describe("table-tools schema (DICEX §8, ASSET §8, CAMP §8; sprint 8)", () => 
       "targets",
       "created_at",
       "closed_at",
+      "outcome",
+      "applied",
     ]);
     expect(db.query("SELECT pause, alert_sounds FROM campaign").get()).toEqual({
       pause: null,
@@ -148,6 +150,8 @@ describe("table-tools schema (DICEX §8, ASSET §8, CAMP §8; sprint 8)", () => 
       ],
       createdAt: AT,
       closedAt: null,
+      outcome: null,
+      applied: null,
     };
     db.insert(rollRequest).values(req).run();
     expect(db.select().from(rollRequest).where(eq(rollRequest.id, "r1")).get()).toEqual(req);
