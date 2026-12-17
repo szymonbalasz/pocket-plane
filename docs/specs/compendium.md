@@ -8,6 +8,8 @@ phase: post-mvp-9
 
 # Compendium
 
+> **Amended 2026-12-17 ([#478](../decisions-log.md)):** markdown-lite (FR-CMP-26) gains `#` / `##` / `###` headings and `1.` numbered lists, for [map notes](map-notes.md) (FR-MAPN-27). Still one parser and renderer, text nodes only. Compendium text that held such lines now renders them as headings and lists; stored text unchanged.
+
 > **Guideline:** five-minute read. Decided at sprint-3 DM gate 1 ([#207](../decisions-log.md); changes #208 snapshot ceilings, #209 class features as trigger data). Measured figures come from a throwaway probe on the realistic-heavy harness and real SRD 5.1 data (Open5e v1, document `wotc-srd`), deleted before commit. Sprint-3 seams ruling applied (S1, S3, S5–S8, S10, S11; cited as "seams S<n>"), then the review rulings (C1–C15, X2).
 >
 > **Sprint 4 revision (track C, [#243](../decisions-log.md) [20], [#244](../decisions-log.md), session-sim-7 glitch 4):** search splits on whitespace and every word must match ("potion heal" → Potion of Healing), with a ranking that puts the SRD Goblin above the thin fixture one; duplicate names (12 × "Ability Score Improvement") collapse into one row. Token art for compendium / derived monsters is specified in [entities §6](entities.md#6-functional-requirements) (FR-ENT-26–30). New FRs: FR-CMP-32–39; amended: FR-CMP-10, -17, -18. Figures in §12 from a throwaway probe on the realistic-heavy harness + the full bundled `srd-5.1` import (deleted before commit). Decided at sprint-4 DM gate 1 ([#245](../decisions-log.md); G41–G43, G3, G44, G7).
