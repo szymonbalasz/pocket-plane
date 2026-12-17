@@ -10,6 +10,8 @@ phase: post-mvp
 
 > Five-minute read: §1–§5 and the table below; §6 onward is the reference for builders. Bullets over prose. See [AGENTS.md](../../AGENTS.md). Scope as the DM set it on 2026-10-30; complete (decisions [#398](../decisions-log.md)). Cross-cutting design: [ADR-0075](../architecture/adr/0075-overview-scenes.md).
 
+> **Amended 2026-12-17 ([#476](../decisions-log.md)):** [map notes](map-notes.md) add pins to overviews. Players get the Note tool, a drag on their own pins and a pin menu (the Player view's "no menus, no selection" still holds for overview items). Duplicating an overview (FR-OVW-03) copies its DM notes.
+
 ### At a glance
 
 | FR | What | Slice ([§14](#14-dependencies)) | Named test ([§13](#13-test-plan)) |

@@ -9,6 +9,8 @@ phase: post-mvp-9
 
 # Scenes and map
 
+> **Amended 2026-12-17 ([#476](../decisions-log.md)):** [map notes](map-notes.md): layer `mapn-notes` (order 46, Konva layer `top`); its pin menu is marked `first` in FR-MAP-71's routing, as kept templates are under FR-SCN-58, so a pin on top beats the token menu; Duplicate (FR-MAP-04) copies the scene's DM notes.
+
 > **Sprint 9, track PM (frame follow-ups; owner spec-pm; DM [#338](../decisions-log.md)).** Fixes **BL-86** (sim-12 glitch 4: after DM 1280 → 1440 → 1280 the map sits at the 48-px floor showing only the PCs in a 388-px strip, `data-fit-visible="pcs"`, and stays zoomed at 1440) and gives BL-87's grow-back its refit; states how **window memory** ([play-shell FR-SHELL-144–151](play-shell.md#6-functional-requirements)) meets the fits. New FR-MAP-113–115; amends FR-MAP-92, -98. Slice **PM1** (canvas lock, after nothing: WF3 and CB2 are merged). Tests and walkthrough (M7, M9): [play-shell §13 sprint 9](play-shell.md#13-test-plan). No open question. 0 B.
 
 | FR | What | Slice | Named test |

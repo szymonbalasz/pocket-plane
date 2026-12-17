@@ -8,7 +8,7 @@ phase: post-mvp
 
 # Map notes
 
-> Five-minute read. Asked for by the DM in conversation, 2026-12-17. Decided by the DM then: **only the DM adds pictures** (player notes are text only; no player uploads, [FR-ASSET-27](assets-pipeline.md#6-functional-requirements)); **a shown note ignores fog** (the DM controls it by hiding it); **hovering a pin shows its first picture large**, and in an open card each thumb on hover (OQ-MAPN-06). Every open question was then decided by the DM, each as suggested (§15).
+> Five-minute read. Asked for by the DM in conversation, 2026-12-17. Decided by the DM then: **only the DM adds pictures** (player notes are text only; no player uploads, [FR-ASSET-27](assets-pipeline.md#6-functional-requirements)); **a shown note ignores fog** (the DM controls it by hiding it); **hovering a pin shows its first picture large**, and in an open card each thumb on hover (OQ-MAPN-06). Every open question was then decided by the DM, each as suggested (§15); complete ([#476](../decisions-log.md)).
 
 ## 1. Summary
 

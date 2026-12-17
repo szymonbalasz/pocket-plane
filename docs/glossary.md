@@ -83,6 +83,7 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: �
 | **Grid calibration** | Setting cell size/offset so the grid aligns with the map image. | — |
 | **Token** | A movable piece on a scene: an instance of a creature definition, optionally bound to a combatant. | Combatant |
 | **Mirror** | A display-only copy of a token at another place on the same map, for battles on several floors. Has a mode: Hidden, Visible, Transparent or Shadow. No sight, no combat, can't be targeted. | Token, Miniature |
+| **Map note** | A pin at one point on a battle scene or an overview, with a title, short text and (from the DM) pictures. Player notes are seen by everyone; DM notes are hidden until the DM shows them; fog doesn't apply ([map-notes](specs/map-notes.md)). | Note (linked notes), Place label |
 | **Token owner** | The one player (or none) who may move a token. Defaults from the character's owner; the DM reassigns it (decisions #124). A companion's token follows its owner ([ADR-0056](architecture/adr/0056-companion-visibility.md)). | Character's owner |
 | **Reveal refit** | A player's map re-frames once when tokens they see for the first time land under a window or off-screen, unless they moved the camera; a pan cancels it, a drag defers it ([scenes-map](specs/scenes-map.md) FR-MAP-82). | Fit |
 | **Hidden token** | Token visible only to the DM (shown translucent to DM) until revealed with the hide/reveal button. MVP. | — |

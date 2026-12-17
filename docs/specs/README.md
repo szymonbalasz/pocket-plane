@@ -174,6 +174,12 @@ DM picks #351 (ADR-0069), #355–#356 (Gilt & Stone default, Simple Dark; kit pa
 | [Map variants and player switches](map-variants.md) | MVAR | complete, [ADR-0082](../architecture/adr/0082-player-switches.md) | spec-map-variants |
 | [Prop tools](prop-tools.md) | PROPX | complete, [ADR-0083](../architecture/adr/0083-overhead-props.md) | spec-prop-tools |
 
+## Map notes (2026-12-17)
+
+| Spec | Prefix | Status | Owner |
+|---|---|---|---|
+| [Map notes](map-notes.md) | MAPN | complete (#476) | spec-map-notes |
+
 ## Post-MVP
 
 Stubs only. Not to be claimed during MVP spec phase.
