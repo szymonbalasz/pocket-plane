@@ -84,6 +84,7 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: â€
 | **Token** | A movable piece on a scene: an instance of a creature definition, optionally bound to a combatant. | Combatant |
 | **Mirror** | A display-only copy of a token at another place on the same map, for battles on several floors. Has a mode: Hidden, Visible, Transparent or Shadow. No sight, no combat, can't be targeted. | Token, Miniature |
 | **Map note** | A pin at one point on a battle scene or an overview, with a title, short text and (from the DM) pictures. Player notes are seen by everyone; DM notes are hidden until the DM shows them; fog doesn't apply ([map-notes](specs/map-notes.md)). | Note (linked notes), Place label |
+| **Trap** | A DM map note's stored roll request with an outcome; only the DM sees it, and **Spring trap** opens the request filled in. Nothing fires by itself ([traps](specs/traps.md)). | Map note, Roll request |
 | **Token owner** | The one player (or none) who may move a token. Defaults from the character's owner; the DM reassigns it (decisions #124). A companion's token follows its owner ([ADR-0056](architecture/adr/0056-companion-visibility.md)). | Character's owner |
 | **Reveal refit** | A player's map re-frames once when tokens they see for the first time land under a window or off-screen, unless they moved the camera; a pan cancels it, a drag defers it ([scenes-map](specs/scenes-map.md) FR-MAP-82). | Fit |
 | **Hidden token** | Token visible only to the DM (shown translucent to DM) until revealed with the hide/reveal button. MVP. | â€” |
@@ -170,6 +171,7 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: â€
 | **House rule** | A DM-written `rule` entry shown on the Rules window's House rules page ([compendium](specs/compendium.md)). | Homebrew |
 | **Macro** | A saved, named roll button ("Sneak Attack 3d6") that rolls through the normal roll path; on the sheet's Macros tab and the tray ([dice-extras](specs/dice-extras.md)). | Roll request |
 | **Roll request** | The DM's request for a roll from chosen PCs (skill / save / check / custom; optional DC; results public or hidden) ([ADR-0061](architecture/adr/0061-roll-requests.md)). | Macro |
+| **Outcome** | A roll request's damage (one part, half or none on a success) and condition on a fail, applied by the DM once the rolls are in ([traps](specs/traps.md)). | Damage card |
 | **Prompt** | The pending card toast a roll request puts on each target's screen, with Roll and Decline. | Roll popup |
 | **Pause screen** | The full-screen card players see while the DM pauses the table; input blocked, the DM keeps working ([play-shell](specs/play-shell.md)). | â€” |
 | **Alert sound** | A DM-uploaded short audio file picked for an alert (turn, roll request, pause, resume); players' mute still wins ([assets-pipeline](specs/assets-pipeline.md)). | Alert |

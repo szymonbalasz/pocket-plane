@@ -180,6 +180,12 @@ DM picks #351 (ADR-0069), #355–#356 (Gilt & Stone default, Simple Dark; kit pa
 |---|---|---|---|
 | [Map notes](map-notes.md) | MAPN | complete (#476) | spec-map-notes |
 
+## Traps (2026-12-17)
+
+| Spec | Prefix | Status | Owner |
+|---|---|---|---|
+| [Traps](traps.md) | TRAP | complete (#483) | spec-traps |
+
 ## Post-MVP
 
 Stubs only. Not to be claimed during MVP spec phase.

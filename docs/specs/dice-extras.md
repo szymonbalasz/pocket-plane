@@ -8,6 +8,8 @@ phase: post-mvp-9
 
 # Dice extras
 
+> **Amended 2026-12-17 ([#483](../decisions-log.md), [traps](traps.md) FR-TRAP-01–11):** a roll request may carry an **outcome** (damage dice and type, half or none on a success, a condition on a fail; needs a DC), never sent to players; once closed, the DM's card offers **Apply outcome** (`dicex.applyOutcome`, `RequestOutcomeApplied`). `roll-request` gains `outcome` and `applied`.
+
 > Five-minute read. Bullets over prose. See [AGENTS.md](../../AGENTS.md). Scope: DM decision [#203](../decisions-log.md) (sprint 3, track D). Builds on [dice-roll-log](dice-roll-log.md) (DICE); stub and tier table: [post-mvp/dice-extras](post-mvp/dice-extras.md).
 
 > **Sprint 15 (DM [#385](../decisions-log.md), 2026-10-29; owner spec-tray-attacks; [ADR-0073](../architecture/adr/0073-tray-attacks.md)).** Decided, not open: the tray becomes the composer for attacks and damage. A sheet **Attack** / **Damage** click stages its roll here, **editable** (upcast: + 1d6); **Alt+click rolls at once** on those buttons. Every roll has a **purpose** (Plain / Attack / Damage) with a **damage type per die group**; a crit shows a "Critical: dice ×2" badge and the server doubles. A free roll with purpose Attack / Damage by a combatant feeds the damage card in combat (through a new `tray-routes.ts` registry); out of combat it is only labelled. **FR-DICEX-31 retired.** New **FR-DICEX-97–104**; amended FR-DICEX-02, -03, -05, -06, -08, -51, §6.1 F / G, §7. Build: [CBT §14.8](combat-tracker.md#148-build-split-sprint-15-tray-attacks) slice S2. Open: [OQ-DICEX-65, -66](#15-open-questions).
