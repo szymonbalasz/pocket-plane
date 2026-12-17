@@ -90,6 +90,7 @@ import logNoteColours from "./log-note-colours";
 import logShare from "./log-share";
 import lootSubtractE2e from "./loot-subtract-e2e";
 import mapNotes from "./map-notes";
+import mapNotesCrowd from "./map-notes-crowd";
 import mapTools from "./map-tools";
 import mapVariants from "./map-variants";
 import midCombat from "./mid-combat";
@@ -452,4 +453,6 @@ export const bundles: readonly Bundle[] = [
   propTools,
   // Map notes core (fix/mapn-core)
   mapNotes,
+  // Map notes UI (build/map-notes-ui): walkthrough step 9
+  mapNotesCrowd,
 ];

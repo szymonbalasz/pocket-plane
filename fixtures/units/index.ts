@@ -115,6 +115,7 @@ import notesShared from "./linked-notes/notes-shared";
 import notesTokens from "./linked-notes/notes-tokens";
 import syncProbes from "./live-sync/sync-probes";
 import shareMiraRows from "./log-share/share-mira-rows";
+import mapnCrowd from "./map-notes/mapn-crowd";
 import mapnMill from "./map-notes/mapn-mill";
 import mapnPlayer from "./map-notes/mapn-player";
 import mapnTrap from "./map-notes/mapn-trap";
@@ -399,4 +400,6 @@ export const units: readonly Fixture[] = [
   mapnTrap,
   mapnMill,
   mapnPlayer,
+  // Map notes UI (build/map-notes-ui): walkthrough step 9
+  mapnCrowd,
 ];

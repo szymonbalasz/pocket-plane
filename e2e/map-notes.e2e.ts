@@ -6,7 +6,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { mapPoint } from "./support/map";
-import { confirmShow } from "./support/scenes";
+import { confirmShow, sceneRow, showToPlayers } from "./support/scenes";
 import { openWindow } from "./support/shell";
 
 const live = (page: Page) =>
@@ -244,4 +244,42 @@ test("FR-MAPN-15 FR-MAPN-18 FR-MAPN-19 the overview's mill: hover → picture, c
   await p1.keyboard.press("Escape");
   await expect(box).toHaveCount(0);
   await expect(p1.getByTestId("mapn-card")).toBeVisible();
+});
+
+test("FR-MAPN-21 Show map notes off hides every pin for that person only", async ({ browser }) => {
+  const { secret, link } = e2eEnv();
+  const dm = await rolePage(browser);
+  await dm.setViewportSize({ width: 1440, height: 900 });
+  await loginDm(dm, secret);
+  const p1 = await rolePage(browser);
+  await p1.setViewportSize({ width: 1440, height: 900 });
+  await p1.goto(link("Player 1"));
+  await live(dm);
+  await live(p1);
+  // The tests share one server: Town back on, as the earlier test showed the overview.
+  await showToPlayers(dm, "Town");
+  await sceneRow(dm, "Town").getByTestId("map-scene-row-name").click();
+  await expect(p1.getByTestId("map-canvas")).toBeVisible();
+  await expect.poll(async () => (await pins(dm)).length).toBeGreaterThan(0);
+  await expect.poll(async () => (await pins(p1)).length).toBeGreaterThan(0);
+  const p1Count = (await pins(p1)).length;
+
+  // DM: the Layers popover's switch.
+  await dm.getByTestId("map-tool-layers").click();
+  await dm.getByTestId("scn-layers").getByTestId("mapn-layers-switch").click();
+  await expect.poll(async () => (await pins(dm)).length).toBe(0);
+  expect(await pins(p1)).toHaveLength(p1Count);
+
+  // Player: the Note tool's panel; kept for the next page load (per browser per campaign).
+  await p1.getByTestId("mapn-tool").click();
+  await p1.getByTestId("mapn-tool-panel").getByTestId("mapn-layers-switch").click();
+  await expect.poll(async () => (await pins(p1)).length).toBe(0);
+  await p1.reload();
+  await live(p1);
+  await expect(p1.getByTestId("map-canvas")).toBeVisible();
+  await p1.getByTestId("mapn-tool").click();
+  await expect(p1.getByTestId("mapn-layers-switch")).toHaveAttribute("data-state", "unchecked");
+  expect(await pins(p1)).toHaveLength(0);
+  await p1.getByTestId("mapn-layers-switch").click();
+  await expect.poll(async () => (await pins(p1)).length).toBe(p1Count);
 });

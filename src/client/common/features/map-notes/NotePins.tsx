@@ -10,10 +10,10 @@ import type Konva from "konva";
 import { useEffect, useMemo, useRef } from "react";
 import { Group, Path, Rect, Text } from "react-konva";
 import { toast } from "sonner";
-import { useSync } from "../../sync/store";
+import { ROLE_ACCENT_FALLBACK, useColorOf } from "../campaign-management/colors";
 import { useMapIntent } from "../scenes-map/intents";
 import { LongPress } from "../scenes-map/long-press";
-import { byAttr, casingOf, markColor } from "../scenes-map/mark-colors";
+import { byAttr, casingOf } from "../scenes-map/mark-colors";
 import { isClick } from "../scenes-map/selection-logic";
 import type { CanvasColors } from "../scenes-map/theme";
 import { HIDDEN_GLYPH, ICON_GLYPHS, ICON_GRID, IMAGE_GLYPH, PIN_BODY } from "./icons";
@@ -68,20 +68,21 @@ function PinNode({
   p,
   timer,
   longPress,
+  color,
 }: {
   n: MapNoteRecord;
   p: NotePinsProps;
+  /** FR-MAPN-04: the author's colour (`player.color`, or the DM's). */
+  color: string;
   timer: React.RefObject<{ id: string; h: ReturnType<typeof setTimeout> } | null>;
   longPress: LongPress;
 }) {
-  const store = useSync((s) => s.store);
   const send = useMapIntent();
   const right = useRef<{ x: number; y: number } | null>(null);
   const person =
     n.authorPlayerId === null
       ? { role: "dm" as const }
       : { role: "player" as const, playerId: n.authorPlayerId };
-  const color = markColor(store, person);
   const casing = casingOf(color);
   const glyph = glyphOn(color);
   const tip = p.space.toPx(n.x, n.y);
@@ -300,6 +301,8 @@ function PinNode({
 
 /** Every drawn note's pin; publishes the shown scene (MAPN §11 scene switch). */
 export function NotePins(p: NotePinsProps) {
+  // Re-colours on a `player` / `campaign` change only (not on every record change).
+  const colorOf = useColorOf();
   const timer = useRef<{ id: string; h: ReturnType<typeof setTimeout> } | null>(null);
   const longPress = useMemo(
     () =>
@@ -326,7 +329,20 @@ export function NotePins(p: NotePinsProps) {
   return (
     <Group name="mapn-pins">
       {p.notes.map((n) => (
-        <PinNode key={n.id} n={n} p={p} timer={timer} longPress={longPress} />
+        <PinNode
+          key={n.id}
+          n={n}
+          p={p}
+          timer={timer}
+          longPress={longPress}
+          color={
+            colorOf(
+              n.authorPlayerId === null
+                ? { role: "dm" }
+                : { role: "player", playerId: n.authorPlayerId },
+            ) ?? ROLE_ACCENT_FALLBACK[n.authorPlayerId === null ? "dm" : "player"]
+          }
+        />
       ))}
     </Group>
   );
