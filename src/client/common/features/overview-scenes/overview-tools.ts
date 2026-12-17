@@ -13,6 +13,7 @@ import {
   UserRoundPlusIcon,
   UsersRoundIcon,
 } from "lucide-react";
+import { overviewNoteTool } from "../map-notes/tool";
 import type { CanvasClient } from "../scenes-map/layers";
 import { AddImagePanel } from "./AddImagePanel";
 import { AddMiniaturePanel } from "./AddMiniaturePanel";
@@ -219,6 +220,7 @@ export const overviewTools: readonly OverviewToolDef[] = orderOverviewTools([
   labelTool,
   addPartyTool,
   addMiniatureTool,
+  overviewNoteTool, // map-notes: Note (both clients; FR-MAPN-01, OQ-MAPN-07)
   pingTool,
 ]);
 
