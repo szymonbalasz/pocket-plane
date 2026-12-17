@@ -290,7 +290,7 @@ function PinNode({
       {p.client === "dm" && n.trap && (
         <Group
           name="trap-pin-badge"
-          id={`trap-${n.id}`}
+          id={n.id}
           x={icon.x - 8}
           y={icon.y + icon.h - 14}
           listening={false}

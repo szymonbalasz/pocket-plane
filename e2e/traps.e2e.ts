@@ -64,8 +64,8 @@ test("FR-TRAP-02 FR-TRAP-04 FR-TRAP-05 FR-TRAP-06 FR-TRAP-08 FR-TRAP-14 FR-TRAP-
 
   // FR-TRAP-14: A's hidden trapped pins carry the badge; B sees neither note.
   await expect.poll(async () => (await pinNamed(dm, "Fire jet"))?.hidden).toBe(true);
-  expect((await nodes(dm, "trap-pin-badge", `trap-${plate}`)).length).toBe(1);
-  expect((await nodes(dm, "trap-pin-badge", `trap-${jet}`)).length).toBe(1);
+  expect((await nodes(dm, "trap-pin-badge", plate)).length).toBe(1);
+  expect((await nodes(dm, "trap-pin-badge", jet)).length).toBe(1);
   expect(await pinNamed(p1, "Fire jet")).toBeNull();
 
   // Walkthrough 1–2: A opens "Fire jet": the trap row; shows it → B gets the pin, no trap row.
@@ -86,7 +86,7 @@ test("FR-TRAP-02 FR-TRAP-04 FR-TRAP-05 FR-TRAP-06 FR-TRAP-08 FR-TRAP-14 FR-TRAP-
   await dm.mouse.click(jetAt.x, jetAt.y);
   await card.getByTestId("mapn-visibility").click();
   await expect.poll(async () => (await pinNamed(p1, "Fire jet"))?.hidden).toBe(false);
-  expect((await nodes(p1, "trap-pin-badge", `trap-${jet}`)).length).toBe(0);
+  expect((await nodes(p1, "trap-pin-badge", jet)).length).toBe(0);
   const jetP1 = await onPin(p1, "Fire jet");
   await p1.mouse.click(jetP1.x, jetP1.y);
   const p1Card = p1.getByTestId("mapn-card");
@@ -97,6 +97,13 @@ test("FR-TRAP-02 FR-TRAP-04 FR-TRAP-05 FR-TRAP-06 FR-TRAP-08 FR-TRAP-14 FR-TRAP-
 
   const miraHp = await hpOf(p1);
   const brakkaHp = await hpOf(p2);
+  // B: physical dice on (dice log Options), so Mira's save is a known 15 + DEX 2 = 17: saved.
+  const log = await openWindow(p1, "dice.log");
+  const options = log.getByTestId("dice-roll-options");
+  if ((await options.getAttribute("data-state")) !== "open") await options.click();
+  await log.getByTestId("dice-roll-physical").click();
+  await expect(log.getByTestId("dice-log-physical")).toBeVisible();
+  await log.getByTestId("ui-window-close").click();
 
   // Walkthrough 3: right-click "Pressure plate" → Spring trap: the composer, filled.
   const plateAt = await onPin(dm, "Pressure plate");
@@ -131,6 +138,8 @@ test("FR-TRAP-02 FR-TRAP-04 FR-TRAP-05 FR-TRAP-06 FR-TRAP-08 FR-TRAP-14 FR-TRAP-
   const prompt1 = p1.locator('[data-testid="note-toast"] [data-testid="dicex-prompt"]');
   await expect(prompt1).toContainText("DM: Pressure plate · Mira · DC 15");
   await prompt1.getByTestId("dicex-prompt-roll").click();
+  await p1.getByTestId("dice-manual-total").fill("15");
+  await p1.getByTestId("dice-manual-submit").click();
   const prompt2 = p2.locator('[data-testid="note-toast"] [data-testid="dicex-prompt"]');
   await expect(prompt2).toContainText("DM: Pressure plate · Brakka · DC 15");
   await prompt2.getByTestId("dicex-prompt-decline").click();
@@ -141,10 +150,10 @@ test("FR-TRAP-02 FR-TRAP-04 FR-TRAP-05 FR-TRAP-06 FR-TRAP-08 FR-TRAP-14 FR-TRAP-
   await expect(row(brakka)).toHaveAttribute("data-result", "declined");
   await expect(row(brakka)).toHaveAttribute("data-save", "full");
   await expect(row(brakka)).toHaveAttribute("data-condition", "true");
-  const miraResult = (await row(mira).getAttribute("data-result")) as string;
-  const saved = miraResult === "saved";
-  await expect(row(mira)).toHaveAttribute("data-save", saved ? "half" : "full");
-  await expect(row(mira)).toHaveAttribute("data-condition", saved ? "false" : "true");
+  await expect(row(mira)).toHaveAttribute("data-result", "saved");
+  await expect(row(mira).getByTestId("trap-row-result")).toHaveText("17 ✓");
+  await expect(row(mira)).toHaveAttribute("data-save", "half");
+  await expect(row(mira)).toHaveAttribute("data-condition", "false");
   await expect(reqCard.getByTestId("trap-apply")).toBeDisabled();
 
   // Walkthrough 5: Roll the damage at once (Alt; the control stages on a click) → the total.
@@ -154,7 +163,7 @@ test("FR-TRAP-02 FR-TRAP-04 FR-TRAP-05 FR-TRAP-06 FR-TRAP-08 FR-TRAP-14 FR-TRAP-
   const total = Number(await damage.inputValue());
   expect(total).toBeGreaterThanOrEqual(2);
   expect(total).toBeLessThanOrEqual(20);
-  const miraTakes = saved ? Math.floor(total / 2) : total;
+  const miraTakes = Math.floor(total / 2);
   await expect(row(mira)).toHaveAttribute("data-amount", String(miraTakes));
   await expect(row(brakka)).toHaveAttribute("data-amount", String(total));
   await requests.screenshot({ path: test.info().outputPath("dm-apply-panel.png") });
@@ -165,9 +174,11 @@ test("FR-TRAP-02 FR-TRAP-04 FR-TRAP-05 FR-TRAP-06 FR-TRAP-08 FR-TRAP-14 FR-TRAP-
   await expect(reqCard.getByTestId("trap-apply-panel")).toHaveCount(0);
   await requests.screenshot({ path: test.info().outputPath("dm-requests-applied.png") });
 
-  // HP on the players' sheets: Mira's half or full; Brakka's 5 temp HP first.
-  await expect.poll(() => hpOf(p1)).toBe(Math.max(0, miraHp - miraTakes));
-  await expect.poll(() => hpOf(p2)).toBe(brakkaHp - Math.max(0, total - 5));
+  // HP on the players' sheets: Mira's half; Brakka's 5 temp HP first.
+  const miraAfter = miraHp - miraTakes;
+  const brakkaAfter = brakkaHp - Math.max(0, total - 5);
+  await expect.poll(() => hpOf(p1)).toBe(miraAfter);
+  await expect.poll(() => hpOf(p2)).toBe(brakkaAfter);
   // Prone on Brakka's sheet for C and A (out of combat: the sheet's effect chips).
   const proneOn = async (sheet: ReturnType<typeof shellWindow>) =>
     expect(sheet.locator('[data-testid="cbtx-sheet-effect"][data-value="prone"]')).toHaveCount(1);
@@ -176,11 +187,44 @@ test("FR-TRAP-02 FR-TRAP-04 FR-TRAP-05 FR-TRAP-06 FR-TRAP-08 FR-TRAP-14 FR-TRAP-
   const dmSheet = await openWindow(dm, "char.sheet");
   await pickSheet(dmSheet, brakka);
   await proneOn(dmSheet);
-  // Mira prone only on a failed save.
+  const dmHp = dmSheet.getByTestId("char-sheet-hp").first();
+  await expect(dmHp).toContainText(String(brakkaAfter));
+  // Mira saved: her HP, no prone.
   await pickSheet(dmSheet, mira);
+  await expect(dmHp).toContainText(String(miraAfter));
   await expect(
     dmSheet.locator('[data-testid="cbtx-sheet-effect"][data-value="prone"]'),
-  ).toHaveCount(saved ? 0 : 1);
+  ).toHaveCount(0);
+  await dmSheet.getByTestId("ui-window-close").click();
+  await p2Sheet.getByTestId("ui-window-close").click();
+
+  // Walkthrough 7: spring "Fire jet" from its card on Mira only; she declines → Full, and her
+  // Fire Ward presets Defense Half (Fire Ward). The open composer refills.
+  const jetAgain = await onPin(dm, "Fire jet");
+  await dm.mouse.click(jetAgain.x, jetAgain.y);
+  await dm.getByTestId("mapn-card").getByTestId("trap-spring").click();
+  await expect(requests.getByTestId("dicex-request-label")).toHaveValue("Fire jet");
+  await expect(requests.getByTestId("trap-outcome-type")).toHaveAttribute("data-value", "fire");
+  await requests
+    .locator(`[data-testid="dicex-request-target"][data-record-id="${brakka}"]`)
+    .click();
+  await dm.keyboard.press("Escape");
+  await requests.getByTestId("dicex-request-send").click();
+  const jetPrompt = p1
+    .locator('[data-testid="note-toast"] [data-testid="dicex-prompt"]')
+    .filter({ hasText: "Fire jet" });
+  await jetPrompt.getByTestId("dicex-prompt-decline").click();
+  const jetCard = requests
+    .locator('[data-testid="dicex-request-card"]')
+    .filter({ has: dm.getByTestId("trap-apply-panel") });
+  const jetRow = jetCard.locator(`[data-testid="trap-row"][data-record-id="${mira}"]`);
+  await expect(jetRow).toHaveAttribute("data-save", "full");
+  await expect(jetRow).toHaveAttribute("data-defense", "half");
+  await expect(jetRow.getByTestId("trap-row-defense")).toHaveAttribute(
+    "data-hint",
+    "Half (Fire Ward)",
+  );
+  await expect(jetCard.locator('[data-testid="trap-row"]')).toHaveCount(1);
 
   // FR-TRAP-03, -14: no trap, outcome or applied stamp in any player frame.
   const wire = frames.join("\n");

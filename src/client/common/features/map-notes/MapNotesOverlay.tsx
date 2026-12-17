@@ -12,11 +12,16 @@ const Panels = lazyChunk(
 );
 
 // Traps (FR-TRAP-13–15): the DM's note trap parts, their own lazy chunk.
-const loadNoteTrap = () => import("../traps/NoteTrap");
 const TRAP_PARTS: TrapParts = {
-  Fold: lazyChunk(() => loadNoteTrap().then((m) => ({ default: m.TrapFold })), "notice"),
-  CardRow: lazyChunk(() => loadNoteTrap().then((m) => ({ default: m.TrapCardRow })), "notice"),
-  load: () => loadChunk(loadNoteTrap, { notice: true }),
+  Fold: lazyChunk(
+    () => import("../traps/NoteTrap").then((m) => ({ default: m.TrapFold })),
+    "notice",
+  ),
+  CardRow: lazyChunk(
+    () => import("../traps/NoteTrap").then((m) => ({ default: m.TrapCardRow })),
+    "notice",
+  ),
+  load: () => loadChunk(() => import("../traps/NoteTrap"), { notice: true }),
 };
 
 export function MapNotesOverlay() {

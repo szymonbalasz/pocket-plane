@@ -220,7 +220,7 @@ export function springAndOpen(
   store: RecordStore,
   open: ReturnType<typeof useOpenWindow>,
 ): void {
-  if (springNote(n, store)) open(DICEX_REQUESTS_KIND, undefined, { by: "feature" });
+  if (springNote(n, store)) open(DICEX_REQUESTS_KIND);
 }
 
 /** Spring the note (by id, as the store holds it now) and open the Requests window. */

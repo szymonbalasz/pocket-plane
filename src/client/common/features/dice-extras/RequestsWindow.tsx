@@ -17,7 +17,7 @@ import {
 } from "@shared/dice-roll-log/schemas";
 import { outcomeText } from "@shared/traps/outcome";
 import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Checkbox, ToggleGroup, ToggleGroupItem } from "../../components/ui/controls";
 import {
@@ -445,8 +445,11 @@ export function RequestsWindow() {
   );
   // FR-TRAP-15: Spring trap unfolds the composer (it fills itself).
   const rev = useTrapsUi((s) => s.rev);
+  const seenRev = useRef(rev);
   useEffect(() => {
-    if (rev > 0) setComposing(true);
+    if (rev === seenRev.current) return;
+    seenRev.current = rev;
+    setComposing(true);
   }, [rev]);
   return (
     <section
