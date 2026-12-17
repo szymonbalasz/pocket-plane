@@ -1,9 +1,253 @@
 ---
 title: Map notes
 prefix: MAPN
-status: claimed
+status: draft
 owner: spec-map-notes
 phase: post-mvp
 ---
 
 # Map notes
+
+> Five-minute read. Asked for by the DM in conversation, 2026-12-17. Decided by the DM then: **only the DM adds pictures** (player notes are text only; no player uploads, [FR-ASSET-27](assets-pipeline.md#6-functional-requirements)); **a shown note ignores fog** (the DM controls it by hiding it). Anything marked *(proposed)* is this draft's pick: confirm or change.
+
+## 1. Summary
+
+- A **map note** is a pin at one point on a battle scene or an overview. It has a title, short text and, from the DM, pictures.
+- **Player notes** are seen by everyone at the table. **DM notes** start hidden; the DM shows them when they choose.
+- Hovering a picture shows it large; a click opens the existing lightbox.
+
+## 2. Scope
+
+- Place, edit, move and delete map notes on battle scenes and overviews, from a **Note** tool in both clients.
+- DM notes: Hidden (default) / Shown. Player notes: always shown.
+- Up to 4 pictures per note, DM only, through the existing `ImageAttach` control.
+- Pins show their title on the map. A hover peek, and a note card on click.
+- *(proposed)* `[[Title]]` links in the text open that [linked note](linked-notes.md).
+- *(proposed)* A pin icon picked from a small set.
+
+## 3. Goals
+
+- The DM pins traps and puzzles where they are, private until revealed.
+- The DM marks places for the players, on an overview or a battle map, with a picture of the place.
+- Players mark the map for themselves ("Secret door?", "We came from here") without asking the DM.
+
+## 4. Non-goals
+
+- Private player notes. Every player note is seen by everyone at the table.
+- Player uploads. Player notes carry text only (DM, 2026-12-17).
+- Fog on notes. A shown note shows everywhere on its scene (DM, 2026-12-17).
+- Shapes, areas or drawings. A note is one point. Freehand drawing stays out ([#21](../decisions-log.md)).
+- Live co-writing inside a note. Long or shared writing goes in a linked note.
+- Notes that trigger anything (rule triggers, reminders).
+
+## 5. User stories
+
+**DM**
+- As the DM, I want to pin "Pressure plate: DC 15 Perception" on the corridor, so I don't have to remember it, and the players don't see it.
+- As the DM, I want to show a pin "The Old Mill" on the region overview with a sketch of the mill, so the players can hover it and see where they're heading.
+- As the DM, I want to reveal a puzzle's clue note once they find it.
+
+**Player**
+- As a player, I want to drop "Locked chest, come back with a key" on the map, so the party remembers it next session.
+- As a player, I want to hover the DM's pin and see the picture big without opening anything.
+
+## 6. Functional requirements
+
+**Placing and editing**
+
+| ID | Requirement | Notes |
+|---|---|---|
+| FR-MAPN-01 | **Note tool** in the tool rail of both clients, on battle scenes and overviews. A click on the canvas opens the note form at that point. Enter in the title or **Save** sends `mapn.place {sceneId, x, y, title, text, icon, hidden?, imageAssetIds?}`. Esc cancels. The tool stays on for the next note. | Tool registries: [FR-SCN-06](scene-tools.md#6-functional-requirements), overview tools ([ADR-0075](../architecture/adr/0075-overview-scenes.md)) |
+| FR-MAPN-02 | **Position:** `x, y` real, ≤ 2 decimals, anywhere on the map: grid units on a battle scene (as kept templates), overview units on an overview (as overview items). Not snapped. | |
+| FR-MAPN-03 | **Title** 1–60 characters, one line, trimmed. **Text** 0–1,000 characters, plain text, line breaks kept. Longer writing goes in a linked note (FR-MAPN-16). | |
+| FR-MAPN-04 | **Icon** *(proposed)*: `pin` (default), `star`, `danger`, `question`, `flag`, `eye`. Drawn in the author's colour (`player.color`, or `campaign.dmColor` for the DM). | [FR-CAMP-23–29](campaign-management.md#6-functional-requirements) |
+| FR-MAPN-05 | **Edit:** the note card's **Edit** opens the same form, filled in; Save sends `mapn.update {noteId, …changed fields}`. A player may edit and delete their own notes. The DM may edit and delete any note. | |
+| FR-MAPN-06 | **Move:** with the Select tool, drag a pin. The drop sends `mapn.move {noteId, x, y}`. Who may move = who may edit (FR-MAPN-05). No live drag preview for others; the pin jumps on commit. | |
+| FR-MAPN-07 | **Delete:** the card's **Delete**, with a confirm. No Recycle bin, no undo. | |
+| FR-MAPN-08 | **Caps:** ≤ 100 notes per scene or overview, ≤ 2,000 per campaign → `conflict` "This map has 100 notes". | As props |
+
+**Who sees what**
+
+| ID | Requirement | Notes |
+|---|---|---|
+| FR-MAPN-09 | **DM notes** have `hidden`, **true by default**. The form has a **Shown to players** switch (off); the card and the right-click menu have **Show to players** / **Hide from players** (`mapn.setHidden {noteId, hidden}`). | |
+| FR-MAPN-10 | **Player notes** are never hidden: every player of the campaign and the DM see them. A player can't send `hidden`. | |
+| FR-MAPN-11 | A player gets a note iff it isn't hidden and its scene or overview is the one shown (the scene gate). A hidden note, its text and its image IDs never reach a player, on snapshots or live events. | [Protocol scene gate](../protocol/README.md) |
+| FR-MAPN-12 | **Fog doesn't apply.** A shown note shows wherever it sits, under fog or not, explored or not. | DM 2026-12-17 |
+| FR-MAPN-13 | Hide → the note leaves every player's client (`delete`); Show → it arrives (`upsert`), within 1 s. | Transition matrix |
+
+**Pictures**
+
+| ID | Requirement | Notes |
+|---|---|---|
+| FR-MAPN-14 | **DM only:** the form shows `ImageAttach` (upload, paste, drop, From library) for up to 4 images, in the DM client only. The DM may add pictures to any note, a player's included. Players' forms have no picture control; a player's `imageAssetIds` → `forbidden`. An image used by a note can't be deleted and lists the note under **Used in**. | [FR-ASSET-20–27, -64](assets-pipeline.md#6-functional-requirements) |
+| FR-MAPN-15 | **Hover a picture → larger view:** in the note card, each picture is a 64 px `thumb` tile. Hovering one for 300 ms shows its `display` copy in a floating preview beside the card, fitted to 60 vw × 60 vh, gone when the pointer leaves. A click opens the compendium's lightbox (Prev / Next, Esc). Touch: a tap opens the lightbox. Loading and error states per FR-ASSET-16. | Lightbox: [FR-CMP-51](compendium.md#6-functional-requirements) |
+
+**Links** *(proposed)*
+
+| ID | Requirement | Notes |
+|---|---|---|
+| FR-MAPN-16 | `[[Title]]` in a note's text shows as a link chip, as in [linked notes](linked-notes.md#6-functional-requirements) (FR-NOTES-07, -09). A click opens that note in the Notes window; a missing one shows dotted and does nothing. Typed by hand; no `@` picker in this form. | Read-only chip, not the editor |
+
+**On the map**
+
+| ID | Requirement | Notes |
+|---|---|---|
+| FR-MAPN-17 | **Pin:** a 28 px icon, **the same size on screen at any zoom**, its tip at `x, y`. The title shows beside it, cut at 24 characters with "…". A hidden DM note is drawn in hidden styling. A note with pictures shows a small picture badge. | |
+| FR-MAPN-18 | **Layer:** battle scenes: `mapn-notes`, order 46: above fog, tokens and token labels, below template labels, drawing previews and pointers. Overviews: above every item. | [FR-SCN-02](scene-tools.md#6-functional-requirements) |
+| FR-MAPN-19 | **Hover a pin → peek:** title, author, the first 3 lines of text and the first picture as a thumb. **Click → note card:** the whole text, all pictures (FR-MAPN-15), author and last edit, and Edit / Delete / Show-Hide where allowed. One card open at a time; Esc or a click on the map closes it. | |
+| FR-MAPN-20 | **Right-click a pin** (long-press on touch): Open, Edit, Show / Hide (DM), Delete, where allowed. A pin on top goes ahead of the token menu ([FR-MAP-71](scenes-map.md#6-functional-requirements)). | |
+| FR-MAPN-21 | **Layers popover:** a **Map notes** switch for everyone (local, per browser per campaign) hides every pin. The DM's existing **DM-only items** switch also hides hidden notes. | |
+| FR-MAPN-22 | **Map variants:** a note belongs to its scene and shows on every variant ([map-variants](map-variants.md)). | |
+
+**Lifecycle**
+
+| ID | Requirement | Notes |
+|---|---|---|
+| FR-MAPN-23 | Deleting a scene or an overview deletes its notes, in the same transaction. | |
+| FR-MAPN-24 | Duplicating a scene or an overview copies its DM notes, hidden state kept; players' notes stay behind. *(proposed, OQ-MAPN-02)* | [FR-MAP-04](scenes-map.md#6-functional-requirements), [FR-OVW-03](overview-scenes.md#6-functional-requirements) |
+| FR-MAPN-25 | A player removed from the campaign leaves their notes; the card names them as they were. The DM can delete them. | |
+| FR-MAPN-26 | Every intent is a command: one transaction, an event-log line, a domain event. Nothing goes to the game log, recap, stats or notifications. New table only: a DB without it boots, and it starts empty. | AGENTS §3, `upgrade:check` |
+
+## 7. UI/UX notes
+
+Reference [visual-direction](../design/visual-direction.md). The kit's Popover, Card, Switch, Input, Textarea and the existing lightbox; pin colours are the person colours. Nothing new but the six icons.
+
+```text
+          ● The Old Mill  [img]
+          │
+   ┌ The Old Mill ───────────── DM · Shown ┐
+   │ Abandoned since the flood. Ask Hilda  │
+   │ about the key. See (Hilda).           │
+   │ [thumb] [thumb]    hover → large view │
+   │ [Edit] [Hide] [Delete]                │
+   └───────────────────────────────────────┘
+```
+
+- **Form:** title, text, icon picker; DM only: **Shown to players** switch (off) and the picture slots. Save, Cancel.
+- **States:** empty map: nothing. Disconnected: the Note tool, Save, drag and menus are off (`live` needed); an open form keeps its text until sent or cancelled. Image loading / error: as FR-ASSET-16.
+- **DM view:** every note; hidden ones in hidden styling with "Hidden" on the card.
+- **Player view:** shown DM notes and every player note; Edit / Delete only on their own.
+- **Touch:** long-press a pin = right-click; tap = open card.
+- **Test IDs:** `mapn-tool`, `mapn-pin` (canvas node name, id = note ID), `mapn-peek`, `mapn-card` (+ `data-record-id`), `mapn-edit`, `mapn-delete`, `mapn-visibility`, `mapn-image` (+ `data-record-id` = asset ID), `mapn-image-preview`, `mapn-link` (+ `data-title`), `mapn-form-title`, `mapn-form-text`, `mapn-form-icon`, `mapn-form-shown`, `mapn-form-save`, `mapn-layers-switch`.
+
+## 8. Data model
+
+| Entity | Field | Type | Notes |
+|---|---|---|---|
+| MapNote | id, campaignId | ID, ID → Campaign | |
+| | sceneId | ID | A battle scene's or an overview's ID; deleted with it (FR-MAPN-23) |
+| | seq | int | Drawing order |
+| | x, y | real, ≤ 2 dp | FR-MAPN-02 |
+| | title | text 1–60 | |
+| | text | text 0–1,000 | |
+| | icon | `pin` \| `star` \| `danger` \| `question` \| `flag` \| `eye` | |
+| | authorPlayerId | ID → Player \| null | Null = the DM |
+| | authorName | text | Kept for FR-MAPN-25 |
+| | hidden | bool | Always false on a player note |
+| | imageAssetIds | JSON leaf: ID[] ≤ 4 | Asset references; `assets.require` on write |
+| | createdAt, updatedAt | ISO | From `ctx.clock` |
+
+- **Relations:** one scene or overview, many notes. A note references 0–4 assets.
+- **Derived values:** none on the server. The client measures the title for hits.
+- **Persisted runtime state:** none. Client only: the open card, the Layers switch, the form's unsent text.
+
+## 9. API & events
+
+**REST:** none. Uploads use the existing asset route (DM).
+
+**WS intents**
+
+| Intent | Who | Validation / ownership |
+|---|---|---|
+| `mapn.place {sceneId, x, y, title, text, icon, hidden?, imageAssetIds?}` → `{noteId}` | DM, player | Scene or overview of the campaign; a player only on the shown one, else `not_found`. Caps. Player with `hidden` or images → `forbidden` |
+| `mapn.update {noteId, title?, text?, icon?, imageAssetIds?}` | DM; player on own | As above. Another's note → `forbidden`; a hidden one → `not_found` |
+| `mapn.move {noteId, x, y}` | DM; player on own | Bounds |
+| `mapn.setHidden {noteId, hidden}` | DM, DM notes only | A player's note → `invalid` |
+| `mapn.delete {noteId}` | DM; player on own | |
+
+**WS events**
+
+| Event | Payload | Visibility rule |
+|---|---|---|
+| `MapNotePlaced`, `MapNoteUpdated`, `MapNoteMoved`, `MapNoteVisibilitySet`, `MapNoteDeleted` | `{sceneId, noteId}` | Record type `map-note`, scope `scene`, `sceneOf` = `sceneId`, `dmWindow: "active-scene"`. DM: all. Player: FR-MAPN-11 |
+
+All logged; none undoable.
+
+## 10. Permissions
+
+| Action | DM | Player | Server check |
+|---|---|---|---|
+| Place a note | Any scene / overview | The shown one only | Role + scene gate |
+| Edit, move, delete | Any note | Own notes | `authorPlayerId` |
+| Show / hide | DM notes | No | Role |
+| Add pictures | Any note | No | Role |
+| See | Everything | Shown DM notes + all player notes, shown scene only | Visibility fn |
+
+## 11. Edge cases & failure modes
+
+- **Player disconnect / reconnect:** the snapshot holds the shown scene's visible notes; an open card whose note was hidden or deleted meanwhile closes. An open form keeps its text; Save works again once `live`.
+- **DM disconnect / reconnect:** same; other scenes' notes come with `sync.loadScene`.
+- **Server crash mid-action:** each intent is one transaction; an image uploaded before a crashed `mapn.place` stays an unused library image.
+- **Concurrent edits:** last write wins per field. The DM hides a note as a player opens it → the card closes. A player edits their note as the DM deletes it → `not_found`, toast "That note was removed".
+- **Scene switch:** players' cards close with the scene; an unsent form is dropped with a toast.
+- **Invalid / malicious input:** strict zod. Another campaign's scene, note or asset → `not_found`. A player naming a hidden note's ID gets `not_found`, never `forbidden` (no existence leak).
+
+## 12. Performance & bandwidth
+
+- A note is about 300 B plus its text: ≤ 1.3 KB. 100 on a scene ≈ 130 KB worst case; a few KB in real play (≈ 20 short notes). Checked against [CON-44](../protocol/README.md#11-conflicts-log) in a test at the cap.
+- Pictures load only when a card or peek opens (`thumb`), and the `display` copy only on hover or in the lightbox. Nothing extra over the tunnel until someone looks.
+- Pins are one Konva layer; 100 pins pan and zoom smoothly (walkthrough step 9).
+
+## 13. Test plan
+
+Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md), [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md)).
+
+| Level | What | Fixtures |
+|---|---|---|
+| Unit | zod limits (title, text, icon, 4 images); position bounds; link chip parsing | — |
+| Integration | `map-notes.test.ts`, real socket, DM + two players, one named test per FR: hidden notes and their image IDs never reach players (snapshot and live), show / hide transitions, ownership, caps, scene gate, scene delete and duplicate, CON-44 at the cap | `mapn-trap` (hidden DM note), `mapn-mill` (shown DM note with 2 images, on an overview), `mapn-player` (player-1's note) |
+| E2E (thin) | `e2e/map-notes.e2e.ts`: DM places a hidden note, player doesn't see it, DM shows it, player hovers the picture and sees the preview; player adds a note, DM sees it | bundle `map-notes` (base + `player-2` + one battle scene + one overview + the three units) |
+
+**Browser walkthrough** (`fixtures:reset-load map-notes --profile verify`; contexts `dm`, `player-1`, `player-2`):
+
+1. DM: the trap note shows in hidden styling; player-1 sees no pin.
+2. DM: Show to players → both players see it within a second; Hide → it goes.
+3. DM: place a shown note in a fogged, unexplored area → players see the pin there.
+4. Show the overview: players see "The Old Mill"; hovering a thumb shows the large preview; a click opens the lightbox.
+5. Player-1: Note tool → "Locked chest"; player-2 and the DM see it in player-1's colour.
+6. Player-2: no Edit / Delete on it; dragging it does nothing. Player-1 edits and moves it.
+7. DM: deletes player-1's note.
+8. Layers: Map notes off hides pins for that person only.
+9. 100 notes (test mode): pan and zoom stay smooth; the 101st is refused.
+10. Disconnect player-1 mid-form, reconnect: text kept, Save works once `live`.
+
+## 14. Dependencies
+
+| On | What we need | Status |
+|---|---|---|
+| [scenes-map](scenes-map.md) | Canvas tool and layer registries, right-press routing (FR-MAP-71), Layers popover | complete |
+| [overview-scenes](overview-scenes.md) | Overview tool registry (`overview-tools.ts`), its canvas, the scene gate for overviews | complete |
+| [assets-pipeline](assets-pipeline.md) | `ImageAttach`, `assets.require`, the in-use check | complete |
+| [compendium](compendium.md) | The gallery lightbox (`gallery.tsx`, already in `@ui`) | complete |
+| [linked-notes](linked-notes.md) | Chip rendering and opening a note by title (FR-MAPN-16 only) | complete |
+| Shared files | New table in `src/server/db/`, events, protocol record type, `docs/data-model/`, `docs/protocol/`: through the orchestrator ([AGENTS §9.9](../../AGENTS.md#99-shared-files)) | — |
+
+## 15. Open questions
+
+**Bold** option = suggested pick (not decided).
+
+| ID | Question | Options (pick marked) | Blocking? | Affects |
+|---|---|---|---|---|
+| OQ-MAPN-01 | Glossary: add **Map note** ("a pin at one point on a battle scene or overview, with a title, text and DM pictures; DM notes hidden until shown") | **Add** / other name | no | Glossary, integrator |
+| OQ-MAPN-02 | Does duplicating a scene copy its notes? | A. All / **B. DM notes only** / C. None | no | FR-MAPN-24 |
+| OQ-MAPN-03 | Image tag for pictures uploaded from a note | **A. Handouts** / B. a new "Notes" tag / C. none | no | FR-MAPN-14, [FR-ASSET-48](assets-pipeline.md#63-sprint-6-image-search-and-tags-track-im) |
+| OQ-MAPN-04 | MCP tool so an agent can place the DM's prep notes | A. Now / **B. Later** | no | [agent-api](agent-api.md) |
+| OQ-MAPN-05 | Keep the proposed icon set and `[[links]]` in the first build? | **A. Both** / B. Icons only / C. Neither | no | FR-MAPN-04, -16 |
+
+## 16. Out of scope
+
+- Player uploads ([OQ-ASSET-02](assets-pipeline.md#15-open-questions)).
+- Notes hidden by fog or revealed by exploring.
+- Notes tied to a token: that is linked notes' token notes (FR-NOTES-29).
+- Comments, reactions or history on a note.
