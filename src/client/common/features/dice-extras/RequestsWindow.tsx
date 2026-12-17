@@ -15,8 +15,9 @@ import {
   type RollCategory,
   type RollMode,
 } from "@shared/dice-roll-log/schemas";
+import { outcomeText } from "@shared/traps/outcome";
 import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Checkbox, ToggleGroup, ToggleGroupItem } from "../../components/ui/controls";
 import {
@@ -35,6 +36,17 @@ import { cn } from "../../lib/utils";
 import { useRecords, useSync } from "../../sync/store";
 import { toastIntentError } from "../combat-tracker/store";
 import { focusLogEntry } from "../dice-roll-log/focus";
+import { AppliedLine, ApplyPanel } from "../traps/ApplyPanel";
+import {
+  type ComposerPrefill,
+  canApply,
+  EMPTY_OUTCOME,
+  type OutcomeForm,
+  outcomeEmpty,
+  outcomeOfForm,
+} from "../traps/logic";
+import { Fold, OutcomeFields } from "../traps/OutcomeFields";
+import { takePrefill, useTrapsUi } from "../traps/store";
 import {
   type ComposerForm,
   composerInput,
@@ -86,18 +98,44 @@ const FRESH: ComposerForm = {
   label: "",
 };
 
+/** FR-TRAP-15: Spring trap's prefill as the composer's form. */
+const formOfPrefill = (p: ComposerPrefill): ComposerForm => ({
+  choice: p.choice,
+  expression: p.expression,
+  targets: p.targets,
+  dc: p.dc,
+  dcShown: p.dcShown,
+  mode: p.mode,
+  results: p.results,
+  label: p.label,
+});
+
 function Composer() {
   const store = useSync((s) => s.store);
   const live = useSync((s) => s.state === "live");
   const settings = useRecords<GameLogSettingsRecord>(GAME_LOG_SETTINGS_TYPE)[0];
   const isPublic = (c: string) => (settings ? categoryPublic(settings, c as RollCategory) : false);
   const options = useMemo(() => targetOptions(store), [store]);
-  const [f, setF] = useState<ComposerForm>(() => ({
-    ...FRESH,
-    results: resultsPreset(FRESH.choice, isPublic),
-  }));
+  // FR-TRAP-15: a trap sprung before the (lazy) body mounted fills it at once.
+  const [first] = useState(takePrefill);
+  const [f, setF] = useState<ComposerForm>(() =>
+    first ? formOfPrefill(first) : { ...FRESH, results: resultsPreset(FRESH.choice, isPublic) },
+  );
+  // Traps (FR-TRAP-02): the Outcome fold, folded and empty by default.
+  const [outcome, setOutcome] = useState<OutcomeForm>(first?.outcome ?? EMPTY_OUTCOME);
+  const [outcomeOpen, setOutcomeOpen] = useState(first !== null && !outcomeEmpty(first.outcome));
+  const rev = useTrapsUi((s) => s.rev);
+  useEffect(() => {
+    if (rev === 0) return;
+    const p = takePrefill();
+    if (!p) return;
+    setF(formOfPrefill(p));
+    setOutcome(p.outcome);
+    setOutcomeOpen(!outcomeEmpty(p.outcome));
+  }, [rev]);
   const { send, busy } = useSend();
-  const out = composerInput(f);
+  const noDc = f.dc.trim() === "";
+  const out = composerInput(f, outcomeOfForm(outcome));
   const toggle = (id: string) =>
     setF({
       ...f,
@@ -112,7 +150,10 @@ function Composer() {
         e.preventDefault();
         if (!("input" in out) || busy || !live) return;
         void send(DICEX_REQUEST_INTENTS.request, out.input).then((ok) => {
-          if (ok) setF({ ...FRESH, results: resultsPreset(FRESH.choice, isPublic) });
+          if (!ok) return;
+          setF({ ...FRESH, results: resultsPreset(FRESH.choice, isPublic) });
+          setOutcome(EMPTY_OUTCOME);
+          setOutcomeOpen(false);
         });
       }}
     >
@@ -265,6 +306,23 @@ function Composer() {
           Send
         </Button>
       </div>
+      <Fold
+        title="Outcome"
+        testId="trap-outcome"
+        open={outcomeOpen}
+        onOpenChange={setOutcomeOpen}
+        disabled={noDc && outcomeEmpty(outcome)}
+        hint={
+          noDc && outcomeEmpty(outcome)
+            ? "set a DC first"
+            : (() => {
+                const o = outcomeOfForm(outcome);
+                return "outcome" in o && o.outcome ? outcomeText(o.outcome) : undefined;
+              })()
+        }
+      >
+        <OutcomeFields value={outcome} onChange={setOutcome} />
+      </Fold>
       {"error" in out && f.targets.length > 0 && (
         <p data-testid="dicex-request-error" role="alert" className="text-xs text-destructive">
           {out.error}
@@ -296,6 +354,11 @@ function RequestCard({ r }: { r: RollRequestRecord }) {
         )}
         <span className="text-xs text-muted-foreground">{` · ${r.results}`}</span>
       </p>
+      {r.outcome && (
+        <p data-testid="trap-request-outcome" className="text-xs text-muted-foreground">
+          {`On a fail: ${outcomeText(r.outcome)}`}
+        </p>
+      )}
       <ul className="flex flex-col">
         {r.targets.map((t) => {
           const tag = naturalTag(t);
@@ -326,6 +389,8 @@ function RequestCard({ r }: { r: RollRequestRecord }) {
           );
         })}
       </ul>
+      {canApply(r) && <ApplyPanel r={r} />}
+      <AppliedLine r={r} />
       {open && (
         <div className="flex items-center justify-end gap-1.5">
           <Button
@@ -374,7 +439,14 @@ export function RequestsWindow() {
   const rows = useRecords<RollRequestRecord>(ROLL_REQUEST_TYPE);
   const list = useMemo(() => requestOrder(rows), [rows]);
   // Opens on the cards while a request is open (the useful size: composer folded + a card).
-  const [composing, setComposing] = useState(() => !rows.some((r) => r.state === "open"));
+  const [composing, setComposing] = useState(
+    () => !rows.some((r) => r.state === "open") || useTrapsUi.getState().prefill !== null,
+  );
+  // FR-TRAP-15: Spring trap unfolds the composer (it fills itself).
+  const rev = useTrapsUi((s) => s.rev);
+  useEffect(() => {
+    if (rev > 0) setComposing(true);
+  }, [rev]);
   return (
     <section
       data-testid="dicex-requests"
