@@ -26,6 +26,7 @@ import {
   type AppliedRow,
   ApplyOutcomeInput,
   type ApplyOutcomeResult,
+  DAMAGE_TOTAL_MAX,
   outcomeAmount,
   outcomePreset,
   outcomeResult,
@@ -47,6 +48,7 @@ import { type Applied, hpRules } from "../combat-extras/hp-rules";
 import { startedEncounter } from "../combat-tracker/rows";
 import { gameLog } from "../dice-roll-log";
 import { type EntryAudience, readEntry } from "../dice-roll-log/game-log";
+import { rollGuarded } from "../dice-roll-log/roll-guard";
 import { activeEffects } from "../effect-modifiers/roll-hook";
 import { campaignOf } from "../scenes-map/rows";
 import { readRequest } from "./table-rows";
@@ -98,6 +100,10 @@ function damageEntry(env: Env, entryId: string): { entry: GameLogEntryRecord; to
   }
   if (entry.undone || entry.supersededBy !== null) throw conflict(ROLL_GONE);
   const total = RollEntryPayload.parse(entry.payload).reduce((n, i) => n + i.total, 0);
+  if (total > DAMAGE_TOTAL_MAX) {
+    const message = `Damage at most ${DAMAGE_TOTAL_MAX}`;
+    throw invalid(message, [{ path: ["damageEntryId"], message }]);
+  }
   return { entry, total: Math.max(0, total) };
 }
 
@@ -256,9 +262,15 @@ export const applyOutcome = defineCommand({
     }
 
     // FR-TRAP-09: the damage roll line takes the request's audience: public → revealed; hidden →
-    // left as it is (DM only, as rolled). Never hides a line players already see.
+    // left as it is (DM only, as rolled). Never hides a line players already see. A roll made as
+    // a hidden or renamed monster (#367, `rollGuarded`) stays DM only, as `dice.setEntryHidden`.
     const entry = damage.entry;
-    if (entry && req.results === "public" && !seenByPlayers(entry)) {
+    const reveal =
+      entry !== null &&
+      req.results === "public" &&
+      !seenByPlayers(entry) &&
+      !rollGuarded(env, cid, entry.rollIds, entry.encounterId);
+    if (entry && reveal) {
       env.tx
         .update(gameLogEntry)
         .set({ public: true, audiencePlayerId: null, hiddenFrom: null })

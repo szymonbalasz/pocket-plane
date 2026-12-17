@@ -162,4 +162,53 @@ describe("TRAP leak scan over sockets (traps)", () => {
     expect(leakScan(h.s, q2)).toEqual([]);
     for (const c of [dm, q1, q2]) c.close();
   }, 30_000);
+  test("FR-TRAP-09 public results: the DM's DM-only damage roll reaches players only at Apply", async () => {
+    const dm = await h.live(DM);
+    const p1 = await h.live(cred("Player 1"));
+    const p2 = await h.live(cred("Player 2"));
+    const { requestId } = await ok<{ requestId: string }>(dm, R.request, {
+      roll: { kind: "save", key: "dex", expression: null },
+      characterIds: [id("Mira"), id("Brakka")],
+      dc: 12,
+      dcShown: true,
+      mode: "normal",
+      results: "public",
+      label: "Dart wall",
+      outcome: {
+        damage: { expression: "2d4", type: "piercing" },
+        onSuccess: "none",
+        condition: null,
+      },
+    });
+    await ok(dm, R.closeRequest, { requestId });
+    const roll = await ok<{ entryId: string }>(dm, "dice.roll", {
+      expression: "2d10",
+      label: "Dart wall damage",
+      purpose: "damage",
+      public: false,
+      manual: { diceTotal: 6 },
+    });
+    for (const c of [p1, p2]) await barrier(c);
+    const entryIn = (c: TestClient) => c.store.records["game-log-entry"]?.[roll.entryId];
+    expect([entryIn(p1), entryIn(p2)]).toEqual([undefined, undefined]);
+    await ok(dm, R.applyOutcome, {
+      requestId,
+      damageEntryId: roll.entryId,
+      rows: [
+        { characterId: id("Mira"), save: "full", defense: "normal", condition: false },
+        { characterId: id("Brakka"), save: "full", defense: "normal", condition: false },
+      ],
+    });
+    for (const c of [p1, p2]) {
+      await barrier(c);
+      expect((entryIn(c) as GameLogEntryRecord | undefined)?.public).toBe(true);
+      expect(
+        outcomeLines(c).filter((e) => (e.payload as { label: string }).label === "Dart wall")
+          .length,
+      ).toBe(2);
+      expect(found(c, ALWAYS)).toEqual([]);
+      expect(leakScan(h.s, c)).toEqual([]);
+    }
+    for (const c of [dm, p1, p2]) c.close();
+  }, 30_000);
 });
