@@ -40,7 +40,11 @@ export function ShowNotesSwitch() {
 
 function NoteToolPanel() {
   return (
-    <div className="flex w-56 flex-col gap-2" data-testid="mapn-tool-panel">
+    // Its own surface, like every tool panel (AoE, Add image): the rail's host draws none.
+    <div
+      className="flex w-56 flex-col gap-2 rounded-md border bg-background/95 p-2 shadow-md backdrop-blur"
+      data-testid="mapn-tool-panel"
+    >
       <p className="text-xs text-muted-foreground">Click the map to add a note.</p>
       <ShowNotesSwitch />
     </div>
