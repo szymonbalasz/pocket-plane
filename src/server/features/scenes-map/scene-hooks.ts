@@ -22,6 +22,7 @@ import type { CommandEnv } from "../../commands/commands";
 import type { RecordChange } from "../../events/types";
 import { petPresenceSceneHook } from "../entities/pet-presence";
 import { fogSceneHook } from "../fog-of-war/lifecycle";
+import { mapNotesSceneHook } from "../map-notes/lifecycle";
 import { overviewSceneHook } from "../overview-scenes/lifecycle";
 import { scnSceneHook } from "../scene-tools/lifecycle";
 
@@ -44,6 +45,7 @@ export const sceneHooks: readonly SceneHook[] = [
   scnSceneHook, // scene-tools (FR-SCN-31)
   petPresenceSceneHook, // entities: scene switch / active-scene delete / scene off re-derive `petPresent` (FR-ENT-37, FR-OVW-44)
   overviewSceneHook, // overview scenes: a scene coming on takes a shown overview off (FR-OVW-06)
+  mapNotesSceneHook, // map notes: delete deletes the scene's notes, duplicate copies the DM's (FR-MAPN-23, -24)
 ];
 
 /** Live hook list, seeded from the registry; tests may add hooks via `register`. */

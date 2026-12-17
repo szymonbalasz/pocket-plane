@@ -89,6 +89,7 @@ import lateDamage from "./late-damage";
 import logNoteColours from "./log-note-colours";
 import logShare from "./log-share";
 import lootSubtractE2e from "./loot-subtract-e2e";
+import mapNotes from "./map-notes";
 import mapTools from "./map-tools";
 import mapVariants from "./map-variants";
 import midCombat from "./mid-combat";
@@ -449,4 +450,6 @@ export const bundles: readonly Bundle[] = [
   creatureTags,
   // Prop tools (build/prop-tools)
   propTools,
+  // Map notes core (fix/mapn-core)
+  mapNotes,
 ];

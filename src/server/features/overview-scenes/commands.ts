@@ -28,6 +28,7 @@ import {
   scene,
 } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
+import { copyDmNotes, deleteNotesOf } from "../map-notes/lifecycle";
 import { nextPosition } from "../scenes-map/list-order";
 import { activeSceneOf, campaignOf, getFolder, readScene } from "../scenes-map/rows";
 import { lifecycleHooks } from "../scenes-map/scene-hooks";
@@ -150,6 +151,8 @@ export const duplicateOverview = defineCommand({
         .run();
       changes.push(itemChange(null, readItem(tx, itemId)));
     }
+    // FR-MAPN-24: the DM's notes come along, hidden state kept; players' stay behind.
+    changes.push(...copyDmNotes({ tx, ctx }, cid, src.id, id));
     emit({
       type: OverviewDuplicated.type,
       campaignId: cid,
@@ -169,13 +172,15 @@ export const deleteOverview = defineCommand({
     const before = getOverview(tx, cid, overviewId);
     if (before.active) throw conflict(SHOWN_NO_DELETE);
     const items = itemsOf(tx, overviewId);
+    // FR-MAPN-23: its map notes go with it.
+    const notes = deleteNotesOf(tx, overviewId);
     tx.delete(overviewItem).where(eq(overviewItem.overviewId, overviewId)).run();
     tx.delete(overview).where(eq(overview.id, overviewId)).run();
     emit({
       type: OverviewDeleted.type,
       campaignId: cid,
       payload: { overviewId },
-      changes: [...items.map((i) => itemChange(i, null)), overviewChange(before, null)],
+      changes: [...items.map((i) => itemChange(i, null)), ...notes, overviewChange(before, null)],
     });
   },
 });

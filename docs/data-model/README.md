@@ -3082,3 +3082,33 @@ From [prop-tools](../specs/prop-tools.md) §8 (FR-PROPX-01, -02, -04, -05, -10, 
 - **Derived** (never stored): `coveringBox(scene)` (`@shared/scene-tools/props`): `col = ⌊−offsetX / cell⌋`, `right = ⌈(mapWidth − offsetX) / cell⌉`, likewise rows, sides capped at 2,048. `propSamplePoints(box)` (`@shared/scene-tools/geometry`): > 4,096 cells → cell centres on a stride grid, stride ⌈√(w·h / 4,096)⌉ cells grown by one until ≤ 4,096 points with the last row and column included (2,048 × 2,048: stride 33, 64 × 64 points); used by `propCopies` and fog's `rederiveProps`.
 - **Client only:** the Props list's scroll position; selection (existing).
 - **Snapshot size** (CON-44): + ≤ 30 B per prop row with flags set (`overhead`, `coversMap`; `dmHidden` DM only), 0 B otherwise.
+
+## 164. Map notes core (fix/mapn-core)
+
+From [map-notes](../specs/map-notes.md#8-data-model) (#476). One new table; no existing table changes, so `upgrade:check` has nothing to move (a DB without it boots and starts empty, FR-MAPN-26). Wire shapes and rules: [protocol §213](../protocol/README.md#213-map-notes-core-fixmapn-core).
+
+### Map note (`map_note`, record type `map-note`) — owner [map-notes](../specs/map-notes.md#8-data-model)
+
+| Field | Type | Default | Rule | Source |
+|---|---|---|---|---|
+| `id`, `campaign_id` | ID, ID → Campaign | — | | |
+| `scene_id` | ID | — | A battle scene's or an overview's ID. **No FK** (two parent tables): `map.deleteScene` (scene hook `map-notes.scene-notes`) and `ovw.delete` delete the notes in their transaction | FR-MAPN-23 |
+| `seq` | int | — | Unique (`map_note_seq`), `mapNoteSeqNext`; drawing order | CON-20 |
+| `x`, `y` | real | — | ≤ 2 dp. Battle scene: grid units inside the map; overview: ±16384 | FR-MAPN-02 |
+| `title` | text 1–60 | — | One line, trimmed | FR-MAPN-03 |
+| `text` | text 0–1,000 | "" | Plain text, LF line breaks | FR-MAPN-03 |
+| `icon` | `pin` \| `star` \| `danger` \| `question` \| `flag` \| `eye` | `pin` | | FR-MAPN-04 |
+| `author_player_id` | ID \| null | — | Null = the DM. **No FK** (as `note.created_by_player_id`): a removed player's notes stay | FR-MAPN-10, -25 |
+| `author_name` | text | — | The author's name when placed ("DM" for the DM); a rename doesn't change it | FR-MAPN-25 |
+| `hidden` | bool | false | DM notes start hidden (the command's default); always false on a player's note | FR-MAPN-09, -10 |
+| `image_asset_ids` | **JSON leaf**: ID[] ≤ 4 | — | **Asset references**, `assets.require` on write; block the asset's delete (use kind `map note`) | FR-MAPN-14 |
+| `created_at`, `updated_at` | ISO | — | `ctx.clock` | |
+
+Indexes: `map_note_scene`, `map_note_campaign`.
+
+- **Caps:** per scene or overview ≤ 100 DM notes and ≤ 100 player notes; per campaign ≤ 2,000 of each (FR-MAPN-08).
+- **Copied** by scene and overview duplicate: DM notes only, `hidden` kept (FR-MAPN-24).
+- **Visibility-relevant:** `hidden`, `scene_id` (scene gate through the resolver; an overview counts while shown).
+- **Derived (never stored):** none on the server; the client measures the title for hits.
+- **Not stored:** the open card, the Show map notes switch, the form's unsent text.
+- **Snapshot size** (CON-44): ≤ 1,495 B a row (measured at the caps); 200 notes on the shown scene ≈ 296 KB.

@@ -12,6 +12,7 @@ import * as entities from "./entities";
 import * as fogOfWar from "./fog-of-war";
 import * as gems from "./gems";
 import * as liveSync from "./live-sync";
+import * as mapNotes from "./map-notes";
 import * as notifications from "./notifications";
 import * as overviewScenes from "./overview-scenes";
 import * as partyBoard from "./party-board";
@@ -70,6 +71,8 @@ export const domainEvents: readonly DomainEventDef[] = [
   ...Object.values<unknown>(tokenForms).filter(isDomainEventDef),
   // player switches (build/player-switches, ADR-0082).
   ...Object.values<unknown>(playerSwitches).filter(isDomainEventDef),
+  // map notes (fix/mapn-core).
+  ...Object.values<unknown>(mapNotes).filter(isDomainEventDef),
 ];
 
 /** `cause.name` of presence changes (not a domain event, CON-07). */

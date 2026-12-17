@@ -47,6 +47,7 @@ import {
 } from "@shared/fog-of-war/schemas";
 import type { DarknessRow, FogLayerShape } from "@shared/fog-of-war/shapes";
 import { NOTE_CATEGORIES } from "@shared/linked-notes/schemas";
+import { MAP_NOTE_ICONS } from "@shared/map-notes/schemas";
 import type { ItemKind, ItemStyle, MiniatureShape } from "@shared/overview-scenes/schemas";
 import type { SharedWith } from "@shared/party-board/schemas";
 import type { ReminderRoll } from "@shared/reminders/schemas";
@@ -2063,6 +2064,46 @@ export const noteLink = sqliteTable(
   ],
 );
 
+/**
+ * Map note (map-notes, record type `map-note`, MAPN §8, data model §164): a pin on a battle scene
+ * or an overview. `scene_id` is either kind's ID, so no FK: scene and overview delete remove the
+ * notes in their own transaction (FR-MAPN-23). `author_player_id` null = the DM; no FK, so a
+ * removed player's notes stay with their `author_name` (FR-MAPN-25, as `note.created_by_player_id`).
+ * Caps kept by the commands (FR-MAPN-08). New table only (#416).
+ */
+export const mapNote = sqliteTable(
+  "map_note",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references((): AnySQLiteColumn => campaign.id),
+    sceneId: text("scene_id").notNull(),
+    seq: integer("seq").notNull(),
+    /** FR-MAPN-02: grid units (battle scene) or overview units, ≤ 2 decimals. */
+    x: real("x").notNull(),
+    y: real("y").notNull(),
+    title: text("title").notNull(),
+    text: text("text").notNull().default(""),
+    icon: text("icon", { enum: MAP_NOTE_ICONS }).notNull().default("pin"),
+    authorPlayerId: text("author_player_id"),
+    authorName: text("author_name").notNull(),
+    hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
+    /** **JSON leaf**: 0–4 asset IDs (FR-MAPN-14: blocks the asset's delete, use kind `map note`). */
+    imageAssetIds: text("image_asset_ids", { mode: "json" }).$type<string[]>().notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("map_note_seq").on(t.seq),
+    index("map_note_scene").on(t.sceneId),
+    index("map_note_campaign").on(t.campaignId),
+  ],
+);
+
+/** CON-20: `seq` for map notes. */
+export const mapNoteSeqNext = sql<number>`(select coalesce(max(${mapNote.seq}), 0) + 1 from ${mapNote})`;
+
 /** CON-20: `seq` for reminders and strongholds (REM / HOLD §8). */
 export const reminderSeqNext = sql<number>`(select coalesce(max(${reminder.seq}), 0) + 1 from ${reminder})`;
 export const strongholdSeqNext = sql<number>`(select coalesce(max(${stronghold.seq}), 0) + 1 from ${stronghold})`;
@@ -2129,4 +2170,5 @@ export const schema = {
   note,
   noteChange,
   noteLink,
+  mapNote,
 };
