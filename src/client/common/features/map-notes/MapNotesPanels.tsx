@@ -403,7 +403,7 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
     >
       <form
         ref={formRef}
-        aria-label={editing ? "Edit note" : "New note"}
+        aria-label={editing ? "Edit map note" : "New map note"}
         // #480: fills the resized panel; the text field takes the extra height.
         className="flex h-full min-h-0 flex-col gap-2"
         onKeyDown={(e) => {
@@ -423,7 +423,7 @@ function NoteFormPanel({ form, me }: { form: NoteForm; me: Me }) {
           data-testid="mapn-form-drag"
           className="cursor-move select-none text-sm font-medium"
         >
-          {editing ? "Edit note" : "New note"}
+          {editing ? "Edit map note" : "New map note"}
         </p>
         <Input
           ref={title}
@@ -689,7 +689,7 @@ function NoteCardPanel({ me }: { me: Me }) {
         </p>
         {card.confirmDelete ? (
           <div className="flex items-center justify-between gap-2 rounded-md border p-2">
-            <span className="text-xs">Delete this note? This can't be undone.</span>
+            <span className="text-xs">Delete this map note? This can't be undone.</span>
             <div className="flex gap-1">
               <Button
                 variant="ghost"

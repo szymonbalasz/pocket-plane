@@ -45,7 +45,7 @@ function NoteToolPanel() {
       className="flex w-56 flex-col gap-2 rounded-md border bg-background/95 p-2 shadow-md backdrop-blur"
       data-testid="mapn-tool-panel"
     >
-      <p className="text-xs text-muted-foreground">Click the map to add a note.</p>
+      <p className="text-xs text-muted-foreground">Click the map to add a map note.</p>
       <ShowNotesSwitch />
     </div>
   );
@@ -68,12 +68,12 @@ export function cancelNoteTool(
   return true;
 }
 
-const HINT = "Click the map to pin a note";
+const HINT = "Click the map to pin a map note";
 
 /** Battle scenes: grid units inside the map (FR-MAPN-02). */
 export const mapNoteTool: CanvasToolDef = {
   id: MAPN_TOOL_ID,
-  label: "Note",
+  label: "Map note",
   icon: NoteToolIcon,
   clients: ["dm", "player"],
   order: 50,
@@ -106,7 +106,7 @@ let press: { x: number; y: number } | null = null;
 /** Overviews: units, ± 16384 (FR-MAPN-02). Players get it too (OQ-MAPN-07). */
 export const overviewNoteTool: OverviewToolDef = {
   id: MAPN_TOOL_ID,
-  label: "Note",
+  label: "Map note",
   icon: NoteToolIcon,
   clients: ["dm", "player"],
   order: 50,

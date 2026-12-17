@@ -62,7 +62,7 @@ phase: post-mvp
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-MAPN-01 | **Note tool** in the tool rail of both clients, on battle scenes and overviews. A click on the canvas opens the note form at that point. Enter in the title or **Save** sends `mapn.place {sceneId, x, y, title, text, icon, hidden?, imageAssetIds?}`. Esc cancels. *(#481)* Once a new note is saved, the rail goes back to **Select** (was: the tool stays on). | Tool registries: [FR-SCN-06](scene-tools.md#6-functional-requirements), overview tools ([ADR-0075](../architecture/adr/0075-overview-scenes.md)) |
+| FR-MAPN-01 | **Map note tool** *(#482; was "Note", renamed so it isn't confused with [linked notes](linked-notes.md))* in the tool rail of both clients, on battle scenes and overviews. A click on the canvas opens the note form at that point. Enter in the title or **Save** sends `mapn.place {sceneId, x, y, title, text, icon, hidden?, imageAssetIds?}`. Esc cancels. *(#481)* Once a new note is saved, the rail goes back to **Select** (was: the tool stays on). | Tool registries: [FR-SCN-06](scene-tools.md#6-functional-requirements), overview tools ([ADR-0075](../architecture/adr/0075-overview-scenes.md)) |
 | FR-MAPN-02 | **Position:** `x, y` real, ≤ 2 decimals. Battle scene: grid units, inside the map (0 ≤ x ≤ columns, 0 ≤ y ≤ rows), as kept templates. Overview: overview units, ±16384, as overview items. Not snapped. Out of bounds → `invalid`. | |
 | FR-MAPN-03 | **Title** 1–60 characters, one line, trimmed. **Text** 0–4,000 characters *(#478; was 1,000)*, Markdown (FR-MAPN-27), stored exactly as typed. Longer writing goes in a linked note (FR-MAPN-16). | |
 | FR-MAPN-04 | **Icon**: `pin` (default), `star`, `danger`, `question`, `flag`, `eye`. Drawn in the author's colour (`player.color`, or `campaign.dmColor` for the DM). | [FR-CAMP-23–29](campaign-management.md#6-functional-requirements) |
@@ -112,7 +112,7 @@ phase: post-mvp
 | FR-MAPN-18 | **Layer:** battle scenes: registry entry `mapn-notes`, order 46, in the existing Konva layer `top` (no new Konva layer: the canvas keeps ≤ 4, [FR-MAP-29](scenes-map.md#6-functional-requirements)): above fog, tokens and token labels, below template labels, drawing previews and pointers. Overviews: above every item. | [FR-SCN-02, -59](scene-tools.md#6-functional-requirements) |
 | FR-MAPN-19 | **Hover a pin → peek:** title, author, the first picture large (FR-MAPN-15), then the **whole** rendered text *(#480; was cut to about 4 lines)*, in a box at most min(60vh, 480 px) tall that scrolls. The pointer may move from the pin onto the peek (it waits 250 ms after leaving the pin) to scroll it; leaving both hides it. **Click → note card:** the whole text, all pictures (FR-MAPN-15), author and last edit, and Edit / Delete / Show-Hide where allowed. One card open at a time; Esc or a click on the map closes it (once moved or resized, only Esc or ×, #481). | |
 | FR-MAPN-20 | **Right-click a pin** (long-press on touch): Open, Edit, Show / Hide (DM), Delete, where allowed. The layer's `contextMenu` is marked `first`, as kept templates under the AoE tool ([FR-SCN-58](scene-tools.md#6-functional-requirements)), so a pin goes ahead of the token menu (DM) and of "nothing" on a token (player), under every tool. Elsewhere [FR-MAP-71](scenes-map.md#6-functional-requirements)'s order is unchanged. | Seam with FR-MAP-71; OQ-MAPN-07 |
-| FR-MAPN-21 | **Hide pins locally:** a **Show map notes** switch (per browser per campaign, on by default) hides every pin for that person only. DM: in the Layers popover; the existing **DM-only items** switch also hides hidden notes. Player (no Layers popover): in the Note tool's panel. | |
+| FR-MAPN-21 | **Hide pins locally:** a **Show map notes** switch (per browser per campaign, on by default) hides every pin for that person only. DM: in the Layers popover; the existing **DM-only items** switch also hides hidden notes. Player (no Layers popover): in the Map note tool's panel. | |
 | FR-MAPN-22 | **Map variants:** a note belongs to its scene and shows on every variant ([map-variants](map-variants.md)). | |
 
 **Lifecycle**
@@ -140,7 +140,7 @@ Reference [visual-direction](../design/visual-direction.md). The kit's Popover, 
 ```
 
 - **Form:** title, text, icon picker; DM only: **Shown to players** switch (off) and the picture slots. Save, Cancel.
-- **States:** empty map: nothing. Disconnected: the Note tool, Save, drag and menus are off (`live` needed); an open form keeps its text until sent or cancelled. Image loading / error: as FR-ASSET-16.
+- **States:** empty map: nothing. Disconnected: the Map note tool, Save, drag and menus are off (`live` needed); an open form keeps its text until sent or cancelled. Image loading / error: as FR-ASSET-16.
 - **DM view:** every note; hidden ones in hidden styling with "Hidden" on the card.
 - **Player view:** shown DM notes and every player note; Edit / Delete only on their own.
 - **Touch:** long-press a pin = right-click; tap = open card.
@@ -204,7 +204,7 @@ All logged; none undoable.
 - **Player disconnect / reconnect:** the snapshot holds the shown scene's visible notes; an open card whose note was hidden or deleted meanwhile closes. An open form keeps its text; Save works again once `live`.
 - **DM disconnect / reconnect:** same; other scenes' notes come with `sync.loadScene`.
 - **Server crash mid-action:** each intent is one transaction; an image uploaded before a crashed `mapn.place` stays an unused library image.
-- **Concurrent edits:** last write wins per field. The DM hides a note as a player opens it → the card closes. A player edits their note as the DM deletes it → `not_found`, toast "That note was removed".
+- **Concurrent edits:** last write wins per field. The DM hides a note as a player opens it → the card closes. A player edits their note as the DM deletes it → `not_found`, toast "That map note was removed".
 - **Scene switch:** players' cards close with the scene; an unsent form is dropped with a toast.
 - **Invalid / malicious input:** strict zod. Another campaign's scene, note or asset → `not_found`. A player naming a hidden note's ID gets `not_found`, never `forbidden` (no existence leak).
 
@@ -230,10 +230,10 @@ Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolatio
 2. DM: Show to players → both players see it within a second; Hide → it goes.
 3. DM: place a shown note in a fogged, unexplored area → players see the pin there.
 4. Show the overview: players see "The Old Mill"; hovering the pin shows its first picture large; in the card, hovering a thumb shows the large preview; a click opens the lightbox.
-5. Player-1: Note tool → "Locked chest"; player-2 and the DM see it in player-1's colour.
+5. Player-1: Map note tool → "Locked chest"; player-2 and the DM see it in player-1's colour.
 6. Player-2: no Edit / Delete on it; dragging it does nothing. Player-1 edits and moves it.
 7. DM: deletes player-1's note.
-8. Show map notes off (DM: Layers popover; player-2: Note tool panel) hides pins for that person only.
+8. Show map notes off (DM: Layers popover; player-2: Map note tool panel) hides pins for that person only.
 9. 100 DM notes (test mode): pan and zoom stay smooth; the DM's 101st is refused, a player's first still goes in.
 10. Disconnect player-1 mid-form, reconnect: text kept, Save works once `live`.
 

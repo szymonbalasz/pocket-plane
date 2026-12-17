@@ -326,7 +326,7 @@ export function NotePins(p: NotePinsProps) {
     [],
   );
   useEffect(() => {
-    if (sceneShown(p.sceneId).dropped) toast("Note not placed: the map changed");
+    if (sceneShown(p.sceneId).dropped) toast("Map note not placed: the map changed");
   }, [p.sceneId]);
   useEffect(
     () => () => {

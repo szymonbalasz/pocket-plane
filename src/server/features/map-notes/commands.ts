@@ -36,7 +36,7 @@ import { activeSceneOf, campaignOf, findScene } from "../scenes-map/rows";
 import { assertNoteCaps, findNote, type NoteAuthorKind, noteChange, readNote } from "./rows";
 
 const SCENE_NOT_FOUND = "Scene not found";
-/** MAPN §11: the toast's wording on a client ("That note was removed"). */
+/** MAPN §11: the toast's wording on a client ("That map note was removed"). */
 const NOTE_NOT_FOUND = "Note not found";
 
 /** What a note sits on: a battle scene (its grid bounds the point) or an overview. */
