@@ -169,6 +169,8 @@ import tokenArtUpdate from "./token-art-update";
 import tokenForms from "./token-forms";
 import tokenMirrors from "./token-mirrors";
 import tplMenu from "./tpl-menu";
+import traps from "./traps";
+import trapsApply from "./traps-apply";
 import trayAttacks from "./tray-attacks";
 import undoMoveE2e from "./undo-move-e2e";
 import usesNegative from "./uses-negative";
@@ -455,4 +457,7 @@ export const bundles: readonly Bundle[] = [
   mapNotes,
   // Map notes UI (build/map-notes-ui): walkthrough step 9
   mapNotesCrowd,
+  // Traps core (build/traps)
+  traps,
+  trapsApply,
 ];

@@ -733,7 +733,7 @@ describe("map note caps and CON-44 (map-notes)", () => {
     for (const c of [dm, p1, p2]) c.close();
   });
 
-  test("FR-MAPN-08 CON-44 at the caps: 100 DM + 100 player notes, longest text, 4 pictures each", async () => {
+  test("FR-MAPN-08 FR-TRAP-14 CON-44 at the caps: 100 DM + 100 player notes, longest text, 4 pictures and a trap each", async () => {
     // Town at both caps with the widest rows: 60-char titles, 4,000-char text, DM rows with 4 images.
     w.db.delete(mapNote).where(eq(mapNote.sceneId, w.town.id)).run();
     const images = w.images.slice(0, 4);
@@ -746,6 +746,19 @@ describe("map note caps and CON-44 (map-notes)", () => {
       title: "t".repeat(60),
       text: "x".repeat(TEXT_MAX),
       imageAssetIds: images,
+      // TRAP §12: the widest trap (a custom roll, exhaustion; ≤ 300 B), DM notes only.
+      trap: {
+        roll: { kind: "custom", key: null, expression: "1d20+10+1d4+1d6+1d8+1d10+1d12" },
+        dc: 40,
+        dcShown: true,
+        mode: "disadvantage",
+        results: "public",
+        outcome: {
+          damage: { expression: "10d10+10d12+999", type: "bludgeoning" },
+          onSuccess: "half",
+          condition: { key: "exhaustion", level: 6 },
+        },
+      },
     });
     insertNotes(w.db, {
       prefix: "con44-p",
@@ -776,7 +789,8 @@ describe("map note caps and CON-44 (map-notes)", () => {
     // so the snapshot figures are recorded against CON-44's ceilings, not failed on.
     expect(measured.notes).toBe(200);
     expect(notes(p1).length).toBe(200);
-    expect(measured.widest).toBeLessThan(4600);
+    // TRAP §12: + a trap on each DM row (the widest measured 4,786 B with one, build/traps).
+    expect(measured.widest).toBeLessThan(4900);
     console.log(
       "MAPN CON-44 (recorded, #478)",
       JSON.stringify({ ...measured, ceilingDm: CEILING.dm, ceilingPlayer: CEILING.player }),
