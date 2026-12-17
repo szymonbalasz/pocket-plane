@@ -82,9 +82,9 @@ describe("traps fixtures (TRAP §13)", () => {
       expect(req?.state).toBe("closed");
       expect(req?.outcome).toEqual(TRAPS.plate.trap.outcome);
       expect(req?.applied).toBeNull();
-      expect(req?.targets.map((t) => [t.name, t.state])).toEqual([
-        ["Mira", "rolled"],
-        ["Brakka", "declined"],
+      expect(req?.targets.map((t) => [t.name, t.state, t.total, t.success])).toEqual([
+        ["Mira", "rolled", 17, true],
+        ["Brakka", "declined", null, null],
       ]);
     } finally {
       closeDb(db);

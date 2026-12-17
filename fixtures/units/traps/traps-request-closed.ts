@@ -6,8 +6,8 @@ import { TRAPS } from "./traps-notes";
 
 /**
  * TRAP §13 `traps-request-closed` (S2's Apply e2e, walkthrough step 4): the Pressure plate sprung
- * on Mira and Brakka (DEX save DC 15 shown, results public, its outcome); Mira rolled (seeded),
- * Brakka declined: closed, not applied.
+ * on Mira and Brakka (DEX save DC 15 shown, results public, its outcome); Mira rolled 17 (physical
+ * 15 + DEX 2: saved, preset Half), Brakka declined (preset Full + prone): closed, not applied.
  */
 export default defineFixture({
   key: "traps-request-closed",
@@ -29,6 +29,7 @@ export default defineFixture({
         requestId: r.id("traps-request-closed", ROLL_REQUEST_TYPE),
         characterId: r.id("char-mira", ENTITY_TYPE),
         mode: "normal" as const,
+        manual: { diceTotal: 15 },
       }),
       { as: "player-1" },
     ),

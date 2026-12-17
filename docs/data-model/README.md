@@ -3112,3 +3112,19 @@ Indexes: `map_note_scene`, `map_note_campaign`.
 - **Derived (never stored):** none on the server; the client measures the title for hits.
 - **Not stored:** the open card, the Show map notes switch, the form's unsent text.
 - **Snapshot size** (CON-44): ≤ 1,495 B a row (measured at the caps); 200 notes on the shown scene ≈ 296 KB.
+
+## 165. Traps core (build/traps)
+
+From [traps](../specs/traps.md#8-data-model) (#483). Three **new nullable columns** on existing tables; nothing renamed or dropped, so `upgrade:check` has nothing to move (old rows read as "no outcome", "not applied", "no trap"). Wire shapes and rules: [protocol §214](../protocol/README.md#214-traps-core-buildtraps).
+
+| Table | Column | Type | Rule | Source |
+|---|---|---|---|---|
+| `roll_request` | `outcome` | **JSON leaf** \| null | `{damage: {expression, type} \| null, onSuccess, condition: {key, level?} \| null}`, `RequestOutcome` (`@shared/traps/outcome`) on read; set by `dicex.request`, never changed | FR-TRAP-01 |
+| `roll_request` | `applied` | **JSON leaf** \| null | `{at, damageTotal \| null, damageEntryId \| null, rows: [{characterId, save, defense, condition, amount}]}` ≤ 12 rows, `RequestApplied` on read; set once by `dicex.applyOutcome` | FR-TRAP-08 |
+| `map_note` | `trap` | **JSON leaf** \| null | `Trap` (`@shared/traps/trap`): `{roll, dc, dcShown, mode, results, outcome}`. DM notes only (always null on a player's note); copied by scene / overview duplicate | FR-TRAP-12, -16 |
+
+- **Visibility-relevant:** `roll_request` stays DM only. `map_note.trap` is stripped from every player record (the note is `redacted` for players, FR-TRAP-14).
+- **Derived (never stored):** a row's amount before Apply (`outcomeAmount`, FR-TRAP-07), the panel's presets (`outcomePreset`, FR-TRAP-06).
+- **Not stored:** the Apply panel's unsent edits (FR-TRAP-05).
+- **New rows elsewhere at Apply:** `game_log_entry` rows of kind `dicex.outcome` (one per target), `effect` rows (conditions), `notification` rows (concentration cards); no `hp_change` row (FR-TRAP-11).
+- **Snapshot size** (CON-44): a trap ≤ ≈ 280 B per DM note (DM only); `applied` ≈ 1 KB per request at 12 rows (DM only).
