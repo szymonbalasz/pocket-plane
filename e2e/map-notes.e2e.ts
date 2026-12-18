@@ -3,7 +3,7 @@
 // player doesn't see it, the DM shows it and the player does; the player adds a note and the DM
 // sees it in the player's colour. On the overview the player hovers the mill's pin (the first
 // picture large), opens its card, hovers a thumb (the large preview) and opens the lightbox.
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { mapPoint } from "./support/map";
 import { confirmShow, sceneRow, showToPlayers } from "./support/scenes";
@@ -53,6 +53,10 @@ function pins(page: Page): Promise<PinInfo[]> {
     return out;
   });
 }
+
+/** Sideways overflow of a note panel's scroll body, in px (0 = no horizontal scrollbar). */
+const xOverflow = (panel: Locator, testId: string) =>
+  panel.getByTestId(testId).evaluate((el) => el.scrollWidth - el.clientWidth);
 
 const pinNamed = async (page: Page, title: string) =>
   (await pins(page)).find((p) => p.title === title) ?? null;
@@ -139,6 +143,7 @@ test("FR-MAPN-01 FR-MAPN-09 FR-MAPN-10 FR-MAPN-11 FR-MAPN-13 a hidden DM note, s
   const form = dm.getByTestId("mapn-form");
   await expect(form).toBeVisible();
   await expect(form.getByTestId("mapn-form-shown")).toHaveAttribute("data-state", "unchecked");
+  expect(await xOverflow(form, "mapn-form-body")).toBe(0);
   await form.getByTestId("mapn-form-title").fill("Secret lever");
   await form.getByTestId("mapn-form-text").fill("Behind the barrel.\nOpens the cellar.");
   await form.locator('[data-testid="mapn-form-icon"][data-value="eye"]').click();
@@ -166,6 +171,8 @@ test("FR-MAPN-01 FR-MAPN-09 FR-MAPN-10 FR-MAPN-11 FR-MAPN-13 a hidden DM note, s
   await expect(card).toBeVisible();
   await expect(card.getByTestId("mapn-author")).toHaveText("DM · Hidden");
   await expect(card.getByTestId("mapn-image")).toHaveCount(1);
+  // No sideways scrollbar on a plain card (its close button once stuck out past the body).
+  expect(await xOverflow(card, "mapn-card-body")).toBe(0);
   await card.getByTestId("mapn-visibility").click();
   await expect.poll(async () => (await pinNamed(p1, "Secret lever"))?.hidden).toBe(false);
   await expect(card.getByTestId("mapn-author")).toHaveText("DM · Shown");
@@ -304,6 +311,14 @@ test("FR-MAPN-21 Show map notes off hides every pin for that person only", async
   await expect(form.getByTestId("asset-attach-library")).toHaveCount(0);
   await expect(form.getByTestId("mapn-form-shown")).toHaveCount(0);
   await form.getByTestId("mapn-form-title").press("Escape");
+  await expect(form).toHaveCount(0);
+  // The title bar's × closes it, and Esc closes it with the × focused too.
+  await p1.mouse.click(cell.x, cell.y);
+  await form.getByTestId("mapn-form-close").click();
+  await expect(form).toHaveCount(0);
+  await p1.mouse.click(cell.x, cell.y);
+  await form.getByTestId("mapn-form-close").focus();
+  await p1.keyboard.press("Escape");
   await expect(form).toHaveCount(0);
 });
 

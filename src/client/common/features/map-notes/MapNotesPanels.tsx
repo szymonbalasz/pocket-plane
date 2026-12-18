@@ -172,6 +172,8 @@ const NOT_A_HANDLE = 'button, input, textarea, select, a, [role="button"], [role
  * resizes it within `sized.limits`, and the size is kept under `sized.key` (the height only with
  * `sized.height`). Once moved or resized it keeps its corner (only nudged to stay on screen), and
  * a new `at` doesn't move it any more; `onLayout` hears each such change with its top-left.
+ * `bar` — a title bar like a shell window's (title, ×) over a padded body that scrolls; without
+ * one (the peek) it is a plain popover box.
  */
 function Floating({
   at,
@@ -183,6 +185,8 @@ function Floating({
   interactive = true,
   movable = false,
   sized,
+  bar,
+  onKeyDown,
   onLayout,
   onPointerEnter,
   onPointerLeave,
@@ -196,11 +200,14 @@ function Floating({
   interactive?: boolean;
   movable?: boolean;
   sized?: { key: string; limits: SizeLimits; height: boolean };
+  bar?: PanelBar;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => void;
   onLayout?: (topLeft: Point) => void;
   onPointerEnter?: () => void;
   onPointerLeave?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<Point | null>(null);
   const placed = useRef<Point | null>(null);
   /** Moved or resized by the person: keep the corner from now on. */
@@ -242,8 +249,13 @@ function Floating({
     if (e.button !== 0 || !el || !placed.current) return;
     let mode: "move" | "resize";
     if (sized && t.closest("[data-mapn-grip]")) mode = "resize";
-    // The header, or the panel's own padding around its content.
-    else if (movable && (t === el || (t.closest("[data-mapn-drag]") && !t.closest(NOT_A_HANDLE))))
+    // The header, or the panel's own padding around its content (not the body's scrollbar).
+    else if (
+      movable &&
+      (t === el ||
+        (t === bodyRef.current && onPadding(e.nativeEvent, bodyRef.current)) ||
+        (t.closest("[data-mapn-drag]") && !t.closest(NOT_A_HANDLE)))
+    )
       mode = "move";
     else return;
     e.preventDefault();
@@ -288,6 +300,7 @@ function Floating({
   };
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: keys bubble up from the panel's own fields and its × (Esc closes the form).
     <div
       ref={ref}
       data-testid={testId}
@@ -295,7 +308,10 @@ function Floating({
       data-sized={size?.h ? "true" : undefined}
       data-moved={held.current ? "true" : undefined}
       className={cn(
-        "group/note fixed flex flex-col rounded-md border bg-popover p-3 text-sm text-popover-foreground shadow-md",
+        "group/note fixed flex flex-col text-sm",
+        bar
+          ? "overflow-hidden rounded-lg border bg-card text-card-foreground shadow-lg"
+          : "rounded-md border bg-popover p-3 text-popover-foreground shadow-md",
         interactive ? "pointer-events-auto" : "pointer-events-none",
         className,
       )}
@@ -307,6 +323,7 @@ function Floating({
         top: pos?.y ?? at.y,
         visibility: pos ? "visible" : "hidden",
       }}
+      onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -314,19 +331,70 @@ function Floating({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      <div className={cn("min-h-0 flex-1", sized && "overflow-auto")}>{children}</div>
+      {bar ? (
+        <>
+          {/* Like a shell window's title bar (ShellWindow): title left, × right, a rule under. */}
+          <div
+            data-mapn-drag
+            data-testid={bar.dragTestId}
+            className={cn(
+              "flex min-h-8 shrink-0 select-none items-center gap-2 border-b bg-muted/40 py-1 pr-1 pl-3 font-medium",
+              movable && "cursor-move",
+            )}
+          >
+            {bar.icon}
+            <span data-testid={bar.titleTestId} className="min-w-0 flex-1 break-words">
+              {bar.title}
+            </span>
+            <Tip content="Close">
+              <button
+                type="button"
+                aria-label="Close"
+                data-testid={bar.closeTestId}
+                className="shrink-0 rounded-sm p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                onClick={bar.onClose}
+              >
+                <XIcon className="size-3.5" />
+              </button>
+            </Tip>
+          </div>
+          <div
+            ref={bodyRef}
+            data-testid={`${testId}-body`}
+            className="min-h-0 flex-1 overflow-auto p-3"
+          >
+            {children}
+          </div>
+        </>
+      ) : (
+        children
+      )}
       {sized && (
+        // The shell window's corner grip.
         <div
           data-mapn-grip
           data-testid={`${testId}-resize`}
           aria-hidden
-          className="absolute right-0 bottom-0 size-4 cursor-se-resize touch-none"
-        >
-          <div className="absolute right-1 bottom-1 size-2 border-r-2 border-b-2 border-muted-foreground/60" />
-        </div>
+          className="absolute right-0 bottom-0 size-3 cursor-nwse-resize touch-none rounded-br-md border-r-2 border-b-2 border-muted-foreground/50"
+        />
       )}
     </div>
   );
+}
+
+/** A panel's title bar (`Floating`'s `bar`). */
+interface PanelBar {
+  title: React.ReactNode;
+  icon?: React.ReactNode;
+  onClose: () => void;
+  dragTestId: string;
+  titleTestId?: string;
+  closeTestId: string;
+}
+
+/** True when a press on `el` itself is on its padding, not on its scrollbars. */
+function onPadding(e: PointerEvent, el: HTMLElement): boolean {
+  return e.offsetX < el.clientWidth && e.offsetY < el.clientHeight;
 }
 
 export function IconGlyph({
@@ -421,31 +489,30 @@ function NoteFormPanel({ form, me, trap }: { form: NoteForm; me: Me; trap: TrapP
       recordId={editing}
       movable
       sized={{ key: FORM_SIZE_KEY, limits: FORM_SIZE, height: true }}
+      bar={{
+        title: editing ? "Edit map note" : "New map note",
+        onClose: closeForm,
+        dragTestId: "mapn-form-drag",
+        closeTestId: "mapn-form-close",
+      }}
+      onKeyDown={(e) => {
+        // Only the panel's own fields and its ×: a dialog opened from it (From library) bubbles
+        // here through its portal, and its Esc is its own.
+        if (e.key !== "Escape" || !e.currentTarget.contains(e.target as Node)) return;
+        e.stopPropagation();
+        closeForm();
+      }}
     >
       <form
         ref={formRef}
         aria-label={editing ? "Edit map note" : "New map note"}
         // #480: fills the resized panel; the text field takes the extra height.
         className="flex h-full min-h-0 flex-col gap-2"
-        onKeyDown={(e) => {
-          // Only the form's own fields: a dialog opened from it (From library) bubbles here
-          // through its portal, and its Esc is its own.
-          if (e.key !== "Escape" || !e.currentTarget.contains(e.target as Node)) return;
-          e.stopPropagation();
-          closeForm();
-        }}
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
       >
-        <p
-          data-mapn-drag
-          data-testid="mapn-form-drag"
-          className="cursor-move select-none text-sm font-medium"
-        >
-          {editing ? "Edit map note" : "New map note"}
-        </p>
         <Input
           ref={title}
           data-testid="mapn-form-title"
@@ -606,7 +673,7 @@ function TextModeToggle({
       data-testid="mapn-text-mode"
       data-value={rendered ? "rendered" : "raw"}
       aria-label="Text view"
-      className="self-end"
+      className="ml-auto"
     >
       <SegmentedItem value="rendered" data-value="rendered" className="h-6">
         Rendered
@@ -667,49 +734,33 @@ function NoteCardPanel({ me, trap }: { me: Me; trap: TrapParts }) {
       recordId={n.id}
       movable
       sized={{ key: CARD_SIZE_KEY, limits: CARD_SIZE, height: false }}
+      bar={{
+        title: n.title,
+        icon: <IconGlyph icon={n.icon} color={color} />,
+        onClose: closeCard,
+        dragTestId: "mapn-card-drag",
+        titleTestId: "mapn-card-title",
+        closeTestId: "mapn-card-close",
+      }}
       onLayout={(p) => {
         cardPos.current = p;
         holdCard();
       }}
     >
       <div className="flex h-full min-h-0 flex-col gap-2">
-        <div
-          data-mapn-drag
-          data-testid="mapn-card-drag"
-          className="flex cursor-move select-none items-start gap-2"
-        >
-          <IconGlyph icon={n.icon} color={color} className="mt-0.5" />
-          <div className="min-w-0 flex-1">
-            <p data-testid="mapn-card-title" className="break-words font-medium">
-              {n.title}
-            </p>
-            <NoteMeta n={n} />
-          </div>
-          <Tip content="Close">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="-mt-1 -mr-1 size-7"
-              aria-label="Close"
-              data-testid="mapn-card-close"
-              onClick={closeCard}
-            >
-              <XIcon />
-            </Button>
-          </Tip>
+        <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
+          <NoteMeta n={n} />
+          {n.text !== "" && <TextModeToggle rendered={rendered} onRendered={setRendered} />}
         </div>
         {n.text !== "" && (
-          <>
-            <TextModeToggle rendered={rendered} onRendered={setRendered} />
-            <div
-              ref={textRef}
-              data-testid="mapn-card-text"
-              data-mode={rendered ? "rendered" : "raw"}
-              className="max-h-80 min-h-0 flex-1 overflow-y-auto group-data-[sized=true]/note:max-h-none"
-            >
-              <NoteText text={n.text} playerNote={n.authorPlayerId !== null} raw={!rendered} />
-            </div>
-          </>
+          <div
+            ref={textRef}
+            data-testid="mapn-card-text"
+            data-mode={rendered ? "rendered" : "raw"}
+            className="max-h-80 min-h-0 flex-1 overflow-y-auto group-data-[sized=true]/note:max-h-none"
+          >
+            <NoteText text={n.text} playerNote={n.authorPlayerId !== null} raw={!rendered} />
+          </div>
         )}
         <CardPictures ids={n.imageAssetIds} title={n.title} />
         {me.client === "dm" && n.trap && (
@@ -751,7 +802,7 @@ function NoteCardPanel({ me, trap }: { me: Me; trap: TrapParts }) {
           </div>
         ) : (
           (editable || canSetHidden(n, me.client)) && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {editable && (
                 <Button
                   variant="outline"

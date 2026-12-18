@@ -132,11 +132,16 @@
 }
 
 /* ── FR-THEME-10 window frame ───────────────────────────────────────────────────────────────── */
+/* Map notes' form and card (`mapn-form`, `mapn-card`) are framed like a window too. */
+:root[data-theme="gilt"] [data-testid="mapn-card"],
+:root[data-theme="gilt"] [data-testid="mapn-form"],
 :root[data-theme="gilt"] [data-testid="ui-window"] {
   background-image: var(--panel-grain);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.7);
 }
 @layer base {
+  :root[data-theme="gilt"] [data-testid="mapn-card"],
+  :root[data-theme="gilt"] [data-testid="mapn-form"],
   :root[data-theme="gilt"] [data-testid="ui-window"] {
     border-color: #000;
   }
@@ -144,7 +149,11 @@
 /* The double rule and the corner pieces lie over the window's edge, above its content and inert:
    the frame needs no padding. Corners are the kit's pieces at 18 px (our title bar is 32 px, the
    kit's 38), so they clear the title text and the gem. */
+:root[data-theme="gilt"] [data-testid="mapn-card"]::before,
+:root[data-theme="gilt"] [data-testid="mapn-form"]::before,
 :root[data-theme="gilt"] [data-testid="ui-window"]::before,
+:root[data-theme="gilt"] [data-testid="mapn-card"]::after,
+:root[data-theme="gilt"] [data-testid="mapn-form"]::after,
 :root[data-theme="gilt"] [data-testid="ui-window"]::after {
   content: "";
   position: absolute;
@@ -153,9 +162,13 @@
   pointer-events: none;
   border-radius: inherit;
 }
+:root[data-theme="gilt"] [data-testid="mapn-card"]::before,
+:root[data-theme="gilt"] [data-testid="mapn-form"]::before,
 :root[data-theme="gilt"] [data-testid="ui-window"]::before {
   box-shadow: var(--frame-shadow);
 }
+:root[data-theme="gilt"] [data-testid="mapn-card"]::after,
+:root[data-theme="gilt"] [data-testid="mapn-form"]::after,
 :root[data-theme="gilt"] [data-testid="ui-window"]::after {
   background:
     var(--frame-corner) top left / 18px 18px no-repeat,
@@ -177,17 +190,23 @@
 }
 /* The resize grip: the bottom-right corner piece is the cue. */
 @layer base {
+  :root[data-theme="gilt"] [data-testid="mapn-card-resize"],
+  :root[data-theme="gilt"] [data-testid="mapn-form-resize"],
   :root[data-theme="gilt"] [data-testid="ui-window-resize"] {
     border-color: transparent;
   }
 }
 
 /* Title bar: dark band, gold rule under it, title in the title face. */
+:root[data-theme="gilt"] [data-testid="mapn-card-drag"],
+:root[data-theme="gilt"] [data-testid="mapn-form-drag"],
 :root[data-theme="gilt"] [data-testid="ui-window-title"] {
   position: relative;
   background-image: linear-gradient(#1c201f, #121615);
   text-shadow: 0 1px 0 #000;
 }
+:root[data-theme="gilt"] [data-testid="mapn-card-drag"]::after,
+:root[data-theme="gilt"] [data-testid="mapn-form-drag"]::after,
 :root[data-theme="gilt"] [data-testid="ui-window-title"]::after {
   content: "";
   position: absolute;
@@ -205,6 +224,8 @@
   );
 }
 @layer base {
+  :root[data-theme="gilt"] [data-testid="mapn-card-drag"],
+  :root[data-theme="gilt"] [data-testid="mapn-form-drag"],
   :root[data-theme="gilt"] [data-testid="ui-window-title"] {
     border-color: var(--frame-rule);
     color: var(--gold);
@@ -212,6 +233,8 @@
   }
 }
 /* Close + minimise sit 6 px further in, clear of the top-right corner piece (paint only). */
+:root[data-theme="gilt"] [data-testid="mapn-card-close"],
+:root[data-theme="gilt"] [data-testid="mapn-form-close"],
 :root[data-theme="gilt"] [data-testid="ui-window-close"],
 :root[data-theme="gilt"] [data-testid="ui-window-minimise"] {
   transform: translateX(-6px);
@@ -219,6 +242,8 @@
 }
 
 /* Close = the red gem. */
+:root[data-theme="gilt"] [data-testid="mapn-card-close"],
+:root[data-theme="gilt"] [data-testid="mapn-form-close"],
 :root[data-theme="gilt"] [data-testid="ui-window-close"],
 :root[data-theme="gilt"] [data-testid="note-toast-close"],
 :root[data-theme="gilt"] [data-testid="note-callout-close"] {
@@ -241,6 +266,8 @@
     box-shadow 0.15s;
 }
 @layer base {
+  :root[data-theme="gilt"] [data-testid="mapn-card-close"],
+  :root[data-theme="gilt"] [data-testid="mapn-form-close"],
   :root[data-theme="gilt"] [data-testid="ui-window-close"],
   :root[data-theme="gilt"] [data-testid="note-toast-close"],
   :root[data-theme="gilt"] [data-testid="note-callout-close"],
@@ -250,6 +277,8 @@
     color: var(--gs-gem-ink);
   }
 }
+:root[data-theme="gilt"] [data-testid="mapn-card-close"],
+:root[data-theme="gilt"] [data-testid="mapn-form-close"],
 :root[data-theme="gilt"] [data-testid="ui-window-close"] {
   /* Its hover background (a utility) stays under the gem. */
   --accent: var(--gem);
@@ -261,6 +290,8 @@
   --foreground: var(--gs-gem-ink);
   --muted-foreground: var(--gs-gem-ink);
 }
+:root[data-theme="gilt"] [data-testid="mapn-card-close"] svg,
+:root[data-theme="gilt"] [data-testid="mapn-form-close"] svg,
 :root[data-theme="gilt"] [data-testid="ui-window-close"] svg,
 :root[data-theme="gilt"] [data-testid="note-toast-close"] svg,
 :root[data-theme="gilt"] [data-testid="note-callout-close"] svg,
@@ -271,6 +302,8 @@
   transform: scale(0.8);
   stroke-width: 3;
 }
+:root[data-theme="gilt"] [data-testid="mapn-card-close"]:hover,
+:root[data-theme="gilt"] [data-testid="mapn-form-close"]:hover,
 :root[data-theme="gilt"] [data-testid="ui-window-close"]:hover,
 :root[data-theme="gilt"] [data-testid="note-toast-close"]:hover,
 :root[data-theme="gilt"] [data-testid="note-callout-close"]:hover {
@@ -281,6 +314,8 @@
     0 0 10px rgb(255 80 60 / 0.45),
     inset 0 -2px 3px rgb(0 0 0 / 0.5);
 }
+:root[data-theme="gilt"] [data-testid="mapn-card-close"]:active,
+:root[data-theme="gilt"] [data-testid="mapn-form-close"]:active,
 :root[data-theme="gilt"] [data-testid="ui-window-close"]:active {
   filter: brightness(0.9);
 }
@@ -1255,6 +1290,8 @@
     animation: none;
   }
   :root[data-theme="gilt"] [data-slot="button"],
+  :root[data-theme="gilt"] [data-testid="mapn-card-close"],
+  :root[data-theme="gilt"] [data-testid="mapn-form-close"],
   :root[data-theme="gilt"] [data-testid="ui-window-close"] {
     transition: none;
   }
@@ -1790,6 +1827,8 @@
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @layer base {
+  :root[data-theme="gilt"] [data-testid="mapn-card-drag"],
+  :root[data-theme="gilt"] [data-testid="mapn-form-drag"],
   :root[data-theme="gilt"] [data-testid="ui-window-title"] {
     font-family: "Gilt Window Title", var(--font-title);
   }
