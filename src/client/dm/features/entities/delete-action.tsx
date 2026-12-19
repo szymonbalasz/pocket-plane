@@ -74,7 +74,7 @@ export function DeleteCreatureDialog({
           <DialogTitle>Delete {row.name}?</DialogTitle>
           <DialogDescription>
             This can't be undone. Its NPC sheet, rule triggers and macros go with it. A creature
-            with tokens or in an encounter can't be deleted.
+            with tokens, in an encounter or that has been in a fight can't be deleted.
           </DialogDescription>
         </DialogHeader>
         {error !== null && (

@@ -73,9 +73,17 @@ export const ENTITY_REFERENCES = {
   ],
 } as const;
 
-/** Where a creature is used, in words ("token on Neverwinter Gate"), blocking order. */
-export function usesOf(tx: Pick<Tx, "select">, id: string): string[] {
-  const out: string[] = [];
+/**
+ * Where a creature is used. `removable`: places the DM can clear (tokens, per scene; entries of
+ * planned encounters), blocking order. `fought`: encounters that ran with it (a combatant row, or
+ * an entry of a started / ended encounter); those can't be changed or deleted (FR-CBT-01), so the
+ * creature stays for good.
+ */
+export function usesOf(
+  tx: Pick<Tx, "select">,
+  id: string,
+): { removable: string[]; fought: string[] } {
+  const removable: string[] = [];
   const tokens = tx
     .select({ scene: scene.name })
     .from(token)
@@ -83,29 +91,33 @@ export function usesOf(tx: Pick<Tx, "select">, id: string): string[] {
     .where(eq(token.definitionId, id))
     .all();
   for (const [name, n] of countBy(tokens.map((t) => t.scene))) {
-    out.push(n === 1 ? `a token on ${name}` : `${n} tokens on ${name}`);
+    removable.push(n === 1 ? `a token on ${name}` : `${n} tokens on ${name}`);
   }
   const entries = tx
-    .select({ name: encounter.name })
+    .select({ name: encounter.name, status: encounter.status })
     .from(encounterEntry)
     .innerJoin(encounter, eq(encounter.id, encounterEntry.encounterId))
     .where(eq(encounterEntry.definitionId, id))
     .all();
-  const fought = tx
+  const combatants = tx
     .select({ name: encounter.name })
     .from(combatant)
     .innerJoin(encounter, eq(encounter.id, combatant.encounterId))
     .where(eq(combatant.entityId, id))
     .all();
-  const encounters = new Set([...entries, ...fought].map((e) => e.name));
-  for (const name of encounters) out.push(`encounter ${name}`);
+  const fought = new Set([
+    ...combatants.map((c) => c.name),
+    ...entries.filter((e) => e.status !== "planned").map((e) => e.name),
+  ]);
+  const planned = new Set(entries.filter((e) => e.status === "planned").map((e) => e.name));
+  for (const name of planned) if (!fought.has(name)) removable.push(`encounter ${name}`);
   const entry = tx
     .select({ id: compendiumEntry.id })
     .from(compendiumEntry)
     .where(eq(compendiumEntry.definitionId, id))
     .get();
-  if (entry) out.push("a compendium entry");
-  return out;
+  if (entry) removable.push("a compendium entry");
+  return { removable, fought: [...fought] };
 }
 
 function countBy(xs: readonly string[]): Map<string, number> {
@@ -114,11 +126,19 @@ function countBy(xs: readonly string[]): Map<string, number> {
   return m;
 }
 
+const listed = (xs: readonly string[]) =>
+  xs.slice(0, USES_SHOWN_MAX).join(", ") +
+  (xs.length > USES_SHOWN_MAX ? ` and ${xs.length - USES_SHOWN_MAX} more` : "");
+
 /** The refusal: "Belamon is still used: a token on Gate, encounter Ambush. Remove those first." */
 export function usedMessage(name: string, uses: readonly string[]): string {
-  const shown = uses.slice(0, USES_SHOWN_MAX).join(", ");
-  const more = uses.length > USES_SHOWN_MAX ? ` and ${uses.length - USES_SHOWN_MAX} more` : "";
-  return `${name} is still used: ${shown}${more}. Remove those first.`;
+  return `${name} is still used: ${listed(uses)}. Remove those first.`;
+}
+
+/** A creature that was in a fight can't be deleted (its combat history stays). */
+export function foughtMessage(name: string, encounters: readonly string[]): string {
+  const which = encounters.map((e) => `encounter ${e}`);
+  return `${name} has been in a fight (${listed(which)}), so it can't be deleted. Rename or retag it instead.`;
 }
 
 /** `entities.delete`: guard, owned rows, the row, one event; DM only. */
@@ -139,7 +159,8 @@ export const deleteEntity = defineCommand({
     }
     if (before.companionOf !== null) throw conflict(PET_DELETE_MESSAGE);
     const uses = usesOf(tx, id);
-    if (uses.length > 0) throw conflict(usedMessage(before.name, uses));
+    if (uses.fought.length > 0) throw conflict(foughtMessage(before.name, uses.fought));
+    if (uses.removable.length > 0) throw conflict(usedMessage(before.name, uses.removable));
 
     const changes: RecordChange[] = [];
     // Owned: the NPC sheet (FR-CHARX-31).

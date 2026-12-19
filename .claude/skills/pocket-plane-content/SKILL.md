@@ -48,7 +48,7 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 | Change a custom creature | `creature_edit` | `{id, set}`: sheet keys (`name`, `cr`, `ac`, `hpMax`, `speed`, `abilities`, `notes`, …) + `type`, `hpFormula`, `tokenShape`, `tags` |
 | Tag creatures | `creature_edit {id, set: {tags}}` (whole list; `creature_create` / `creature_derive` take `tags` too) | Built-ins: `Named NPC` (a unique character), `Generic NPC` (guard, cultist, bandit), `Monster`, `Player` (a PC's summon template). Characters and pets are Player automatically; untagged customs count as Monster. ≤ 8, DM-only. Find untagged ones with `creatures_list {untagged: true}`; ask the DM when named vs generic isn't obvious |
 | One NPC sheet row | `creature_put_row` | `{creatureId, list, row}`; no `row.id` = add, with `id` = replace |
-| Delete a custom creature (DM asked, by name) | `creature_delete` | `{id, name}`; `name` must match. Refused while it has tokens or is in an encounter (the error says where: tell the DM); never characters, imported monsters or pets. No undo |
+| Delete a custom creature (DM asked, by name) | `creature_delete` | `{id, name}`; `name` must match. Refused while it has tokens or is in an encounter, and for good once it has been in a fight (the error says which: tell the DM); never characters, imported monsters or pets. No undo |
 | Spell, item, class feature, condition, house rule | `homebrew_create` | `{entry: {kind, name, facets, body}, shared?: false}` |
 | Change homebrew | `homebrew_edit` | `{id, patch: {name?, facets?, body?}}`: keys merge, `null` removes a key |
 | Share / unshare homebrew | `homebrew_share` | `{id, shared}`, only when the DM asks |

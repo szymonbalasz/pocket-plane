@@ -14,10 +14,11 @@ import * as schema from "../../db/schema";
 import { readEventLog } from "../../events/log";
 import { TEST_SECRET } from "../../testing/services";
 import { createEncounter } from "../combat-tracker/encounters";
+import { endCommand, startCommand } from "../combat-tracker/lifecycle";
 import { combatSetup } from "../combat-tracker/testing";
 import { saveMacro } from "../dice-extras/macros";
 import { createScene, placeToken } from "../scenes-map/commands";
-import { CREATE } from "./commands";
+import { CREATE, UPDATE } from "./commands";
 import {
   CHARACTER_DELETE_MESSAGE,
   DELETE,
@@ -107,6 +108,45 @@ describe("entities.delete (FR-ENT-14)", () => {
     expect(e.message).toContain("encounter Ambush at the Ford");
     t.run("cbt.deleteEncounter", { id: enc.id });
     expect(t.del(t.eliteId)).toEqual({ entityId: t.eliteId });
+  });
+
+  test("FR-ENT-14 a creature that fought can't be deleted, during or after the fight", () => {
+    const t = setup();
+    const enc = t.createAmbush();
+    t.run(startCommand.name, { encounterId: enc.id, sceneId: t.sceneId });
+    // Its token stays on the map: the fight is named first, a token would never unblock it.
+    const during = t.err(() => t.del(t.eliteId));
+    expect(during.code).toBe("conflict");
+    expect(during.message).toBe(
+      "Elite Goblin Warrior has been in a fight (encounter Ambush at the Ford), so it can't be " +
+        "deleted. Rename or retag it instead.",
+    );
+    t.run(endCommand.name, { encounterId: enc.id });
+    expect(t.err(() => t.del(t.eliteId)).message).toBe(during.message);
+    // The ended encounter can't be removed, so the refusal never says "Remove those first".
+    expect(t.err(() => t.run("cbt.deleteEncounter", { id: enc.id })).code).toBe("conflict");
+    expect(t.exists(t.eliteId)).toBe(true);
+  });
+
+  test("FR-ENT-14 a released pet deletes like any custom monster", () => {
+    const t = setup();
+    const pet = t.run<{ id: string }>(CREATE_PET, {
+      baseDefinitionId: t.h.wolfId,
+      companionOf: t.miraId,
+      name: "Wolfie",
+    });
+    const rec = t.s.db.$client
+      .query<{ s: string }, [string]>("SELECT stat_block AS s FROM entity WHERE id = ?")
+      .get(pet.id);
+    t.run(UPDATE, {
+      id: pet.id,
+      name: "Wolfie",
+      portraitAssetId: null,
+      tokenShape: null,
+      statBlock: JSON.parse(rec?.s ?? "{}"),
+      companionOf: null,
+    });
+    expect(t.del(pet.id)).toEqual({ entityId: pet.id });
   });
 
   test("FR-ENT-14 tokens are counted per scene; more than five places are summarised", () => {

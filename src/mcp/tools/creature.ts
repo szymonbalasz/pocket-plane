@@ -624,8 +624,9 @@ const creatureDelete = defineTool({
   description:
     "Delete a custom creature made by mistake, for good (no undo), with its NPC sheet, rule " +
     "triggers and macros. Only when the DM asks for that creature by name; pass its exact " +
-    "`name` too. Refused while it is used (tokens on a scene, an encounter): the error says " +
-    "where. Never imported monsters, characters or pets (release first).",
+    "`name` too. Refused while it is used (tokens on a scene, an encounter) and for good once " +
+    "it has been in a fight: the error says which. Never imported monsters, characters or " +
+    "pets (release first).",
   input: DeleteInput,
   write: true,
   run: ({ caller }, { id, name }) =>
