@@ -55,14 +55,15 @@ export interface AppendInput {
    * Sprint 8 (FR-DICE-79, -83; ADR-0061): a roll-request answer's audience, stamped by the server
    * from the request, never from an intent field (a player-sent `public` stays `forbidden`):
    * public → `{public: true}`; hidden → `{public: false, audiencePlayerId}` = the target's player
-   * (DM + that player, whoever rolls). Wins over the role / category stamp and `forcePrivate`;
-   * never combined with `copyAudience`.
+   * (DM + that player, whoever rolls); blind → `{public: false, audiencePlayerId: null}` (DM only,
+   * whoever rolls). Wins over the role / category stamp and `forcePrivate`; never combined with
+   * `copyAudience`.
    */
   audience?: EntryAudience;
 }
 
 /** FR-DICE-83: the internal audience input of `gameLog.append` and the sheet roll helper. */
-export type EntryAudience = { public: true } | { public: false; audiencePlayerId: string };
+export type EntryAudience = { public: true } | { public: false; audiencePlayerId: string | null };
 
 type EntryRow = typeof gameLogEntry.$inferSelect;
 

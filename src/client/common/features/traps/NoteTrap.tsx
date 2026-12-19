@@ -7,7 +7,6 @@ import type { RollMode } from "@shared/dice-roll-log/schemas";
 import { MAP_NOTE_TYPE, type MapNoteRecord } from "@shared/map-notes/schemas";
 import type { RecordStore } from "@shared/protocol/store";
 import { TOKEN_TYPE } from "@shared/scenes-map/schemas";
-import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { useContext, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Checkbox, ToggleGroup, ToggleGroupItem } from "../../components/ui/controls";
@@ -21,9 +20,9 @@ import {
   SelectValue,
 } from "../../components/ui/overlays";
 import { Input, Label } from "../../components/ui/primitives";
-import { Tip } from "../../components/ui/tip";
 import { cn } from "../../lib/utils";
 import { SyncContext, useSync } from "../../sync/store";
+import { ResultsButtons } from "../dice-extras/ResultsButtons";
 import { ROLL_CHOICES, targetOptions } from "../dice-extras/request-logic";
 import { DICEX_REQUESTS_KIND } from "../dice-extras/window-kind";
 import type { TrapDraft } from "../map-notes/logic";
@@ -162,31 +161,12 @@ export function TrapFold({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <Tip
-          content={
-            f.results === "public"
-              ? "Everyone sees the results"
-              : "Only you and the PC's player see the results"
-          }
-        >
-          <Button
-            type="button"
-            data-testid="trap-note-results"
-            data-state={f.results}
-            aria-label={f.results === "public" ? "Results public" : "Results hidden"}
-            size="icon"
-            variant="ghost"
-            disabled={disabled}
-            className={cn("size-7", f.results === "hidden" && "text-visibility-hidden")}
-            onClick={() => set({ results: f.results === "public" ? "hidden" : "public" })}
-          >
-            {f.results === "public" ? (
-              <EyeIcon className="size-4" />
-            ) : (
-              <EyeOffIcon className="size-4" />
-            )}
-          </Button>
-        </Tip>
+        <ResultsButtons
+          value={f.results}
+          onChange={(results) => set({ results })}
+          testId="trap-note-results"
+          disabled={disabled}
+        />
       </div>
       <OutcomeFields
         value={f.outcome}

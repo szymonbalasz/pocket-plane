@@ -274,6 +274,54 @@ describe("TT1+TT2 table tools over sockets (table-tools)", () => {
     await until(() => names(p2).includes("Inspiration"));
   });
 
+  test("FR-DICEX-77 FR-DICEX-92 blind answer as an intent: the line reaches the DM only, not its roller; the prompt says Rolled without the total", async () => {
+    const p1From = p1.frames.length;
+    const { requestId } = await ok<{ requestId: string }>(dm, DICEX_REQUEST_INTENTS.request, {
+      roll: { kind: "skill", key: "insight", expression: null },
+      characterIds: [miraId],
+      dc: 15,
+      dcShown: false,
+      mode: "normal",
+      results: "blind",
+    });
+    await until(() => prompts(p1).some((n) => n.state === "pending"));
+    const [a0, b0] = [p1.frames.length, p2.frames.length];
+    const r = await ok<{ entryId: string }>(p1, DICEX_REQUEST_INTENTS.answerRequest, {
+      requestId,
+      characterId: miraId,
+      mode: "normal",
+      manual: { diceTotal: 17 },
+    });
+    await until(() => eventsOf(p1, "NotificationResolved", a0).length === 1);
+    await until(() => dm.store.records["game-log-entry"]?.[r.entryId] !== undefined);
+    const e = dm.store.records["game-log-entry"]?.[r.entryId] as GameLogEntryRecord;
+    expect([e.public, e.audiencePlayerId]).toEqual([false, null]);
+    const req = dm.store.records[ROLL_REQUEST_TYPE]?.[requestId] as RollRequestRecord;
+    expect(req.targets[0]?.total).toBeNumber();
+    expect(p1.store.records["game-log-entry"]?.[r.entryId]).toBeUndefined();
+    const mine = prompts(p1).find(
+      (n) => n.state === "resolved" && n.id === req.targets[0]?.notificationId,
+    );
+    expect(mine?.resolution).toEqual({ outcome: "rolled" });
+    await p2.expectNoFrame(200);
+    expect(p2.frames.length).toBe(b0);
+    // Player 1's frames since the request: the roller's own ack carries the ids (never the
+    // total); no other frame names the line, and nothing DM only (request row, DC, pass / fail).
+    const since = p1.frames.slice(p1From).filter((f) => f.type !== "ack");
+    const raw = since.map((f) => JSON.stringify(f)).join("\n");
+    const forbidden = [
+      r.entryId,
+      `"type":"${ROLL_REQUEST_TYPE}"`,
+      '"success"',
+      '"dc":15',
+      '"results"',
+      '"total"',
+    ];
+    expect(forbidden.filter((x) => raw.includes(x))).toEqual([]);
+    expect(leakScan(h.s, p1)).toEqual([]);
+    expectClean(p2, "p2 blind", [r.entryId]);
+  });
+
   test("FR-DICEX-92 reconnect: fresh snapshots clean per player and converged", async () => {
     for (const c of [p1, p2]) c.close();
     p1 = await h.live(cred("Player 1"));

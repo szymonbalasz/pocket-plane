@@ -16,7 +16,7 @@ import {
   type RollMode,
 } from "@shared/dice-roll-log/schemas";
 import { outcomeText } from "@shared/traps/outcome";
-import { ChevronDownIcon, ChevronUpIcon, EyeIcon, EyeOffIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Checkbox, ToggleGroup, ToggleGroupItem } from "../../components/ui/controls";
@@ -28,7 +28,6 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-  Tooltip,
 } from "../../components/ui/overlays";
 import { Input, Label } from "../../components/ui/primitives";
 import { Tip } from "../../components/ui/tip";
@@ -47,6 +46,7 @@ import {
 } from "../traps/logic";
 import { Fold, OutcomeFields } from "../traps/OutcomeFields";
 import { takePrefill, useTrapsUi } from "../traps/store";
+import { ResultsButtons } from "./ResultsButtons";
 import {
   type ComposerForm,
   composerInput,
@@ -66,8 +66,6 @@ const MODES: readonly [RollMode, string][] = [
   ["normal", "Normal"],
   ["advantage", "Adv"],
 ];
-
-const HIDDEN_TIP = "Only you and the PC's player see the results";
 
 function useSend() {
   const connection = useSync((s) => s.connection);
@@ -278,24 +276,11 @@ function Composer() {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <Tooltip content={f.results === "public" ? "Everyone sees the results" : HIDDEN_TIP}>
-          <Button
-            type="button"
-            data-testid="dicex-request-results"
-            data-state={f.results}
-            aria-label={f.results === "public" ? "Results public" : "Results hidden"}
-            size="icon"
-            variant="ghost"
-            className={cn("size-7", f.results === "hidden" && "text-visibility-hidden")}
-            onClick={() => setF({ ...f, results: f.results === "public" ? "hidden" : "public" })}
-          >
-            {f.results === "public" ? (
-              <EyeIcon className="size-4" />
-            ) : (
-              <EyeOffIcon className="size-4" />
-            )}
-          </Button>
-        </Tooltip>
+        <ResultsButtons
+          value={f.results}
+          onChange={(results) => setF({ ...f, results })}
+          testId="dicex-request-results"
+        />
         <span className="flex-1" />
         <Button
           type="submit"

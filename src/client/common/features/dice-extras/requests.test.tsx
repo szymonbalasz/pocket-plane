@@ -3,7 +3,11 @@
 // outcomes), the DM's row, the request sound's trigger, the composer's targets and input, the
 // cards' rows and the roll bar's Request…. Static renders over a fake sync store.
 import { afterEach, describe, expect, test } from "bun:test";
-import { ROLL_REQUEST_KIND, type RollRequestRecord } from "@shared/dice-extras/requests";
+import {
+  type RequestResults,
+  ROLL_REQUEST_KIND,
+  type RollRequestRecord,
+} from "@shared/dice-extras/requests";
 import type { GameLogEntryView } from "@shared/dice-roll-log/schemas";
 import { CharacterStatBlock } from "@shared/entities/schemas";
 import type { NotificationRecord } from "@shared/notifications/schemas";
@@ -22,6 +26,7 @@ import { rollRequestDmView, rollRequestPlayerView } from "./PromptViews";
 import { popupRows } from "./popup-logic";
 import { answerIntent, promptExpression, promptOutcome } from "./prompt-logic";
 import { RequestsWindow } from "./RequestsWindow";
+import { nextBlind, nextEye, RESULTS_TIPS, ResultsButtons } from "./ResultsButtons";
 import {
   anyOpen,
   composerInput,
@@ -377,6 +382,7 @@ describe("TT2 roll requests (client)", () => {
       "dicex-request-dc-shown",
       "dicex-request-mode",
       "dicex-request-results",
+      "dicex-request-results-blind",
       "dicex-request-label",
       "dicex-request-send",
     ]) {
@@ -386,6 +392,27 @@ describe("TT2 roll requests (client)", () => {
       /data-testid="dicex-request-target" data-record-id="ghost" data-state="blocked"/,
     );
     expect(DICEX_REQUESTS_KIND).toBe("dicex.requests");
+  });
+
+  test("FR-DICEX-77 results buttons: eye public ↔ hidden (blind → public); Blind on → blind, off → hidden; states and tips", () => {
+    expect([nextEye("public"), nextEye("hidden"), nextEye("blind")]).toEqual([
+      "hidden",
+      "public",
+      "public",
+    ]);
+    expect([nextBlind("public"), nextBlind("hidden"), nextBlind("blind")]).toEqual([
+      "blind",
+      "blind",
+      "hidden",
+    ]);
+    const at = (value: RequestResults) =>
+      renderToStaticMarkup(<ResultsButtons value={value} onChange={() => {}} testId="x" />);
+    expect(at("public")).toMatch(/data-testid="x" data-state="public"/);
+    expect(at("public")).toMatch(/data-testid="x-blind" data-state="off"[^>]*aria-pressed="false"/);
+    const blind = at("blind");
+    expect(blind).toMatch(/data-testid="x" data-state="blind"[^>]*aria-label="Results hidden"/);
+    expect(blind).toMatch(/data-testid="x-blind" data-state="on"[^>]*aria-pressed="true"/);
+    expect(RESULTS_TIPS.blind).toContain("only you see the results");
   });
 
   test("FR-DICEX-87 FR-DICEX-85 request card (pass / fail on the DM's card only): per target Waiting / total ✓ ✗ / Declined / No roll, nat 20; Roll for missing, Close", () => {

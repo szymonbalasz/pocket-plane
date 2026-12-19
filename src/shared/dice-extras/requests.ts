@@ -75,7 +75,8 @@ export function defaultRequestLabel(roll: RequestRoll): string {
   }
 }
 
-export const REQUEST_RESULTS = ["public", "hidden"] as const;
+/** FR-DICEX-77: public → everyone; hidden → DM + the target's player; blind → DM only. */
+export const REQUEST_RESULTS = ["public", "hidden", "blind"] as const;
 export const RequestResults = z.enum(REQUEST_RESULTS);
 export type RequestResults = z.infer<typeof RequestResults>;
 

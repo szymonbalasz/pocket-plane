@@ -80,8 +80,8 @@ function pcOf(env: Env, cid: string, characterId: string) {
 }
 
 /**
- * FR-TRAP-09 (FR-DICEX-77): public → everyone; hidden → DM + the PC's player now (the HP it
- * changes is theirs; as roll for missing, FR-DICEX-81), DM only without one.
+ * FR-TRAP-09 (FR-DICEX-77): public → everyone; hidden or blind → DM + the PC's player now (the HP
+ * it changes is theirs; as roll for missing, FR-DICEX-81), DM only without one.
  */
 const audienceOf = (req: RollRequestRecord, owner: string | null): EntryAudience | null =>
   req.results === "public"

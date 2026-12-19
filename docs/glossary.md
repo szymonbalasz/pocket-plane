@@ -170,7 +170,7 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: �
 | **Rule card** | One SRD rules section (a `rule` compendium entry), quoted verbatim ([compendium](specs/compendium.md)). | — |
 | **House rule** | A DM-written `rule` entry shown on the Rules window's House rules page ([compendium](specs/compendium.md)). | Homebrew |
 | **Macro** | A saved, named roll button ("Sneak Attack 3d6") that rolls through the normal roll path; on the sheet's Macros tab and the tray ([dice-extras](specs/dice-extras.md)). | Roll request |
-| **Roll request** | The DM's request for a roll from chosen PCs (skill / save / check / custom; optional DC; results public or hidden) ([ADR-0061](architecture/adr/0061-roll-requests.md)). | Macro |
+| **Roll request** | The DM's request for a roll from chosen PCs (skill / save / check / custom; optional DC; results public, hidden or blind) ([ADR-0061](architecture/adr/0061-roll-requests.md)). | Macro |
 | **Outcome** | A roll request's damage (one part, half or none on a success) and condition on a fail, applied by the DM once the rolls are in ([traps](specs/traps.md)). | Damage card |
 | **Prompt** | The pending card toast a roll request puts on each target's screen, with Roll and Decline. | Roll popup |
 | **Pause screen** | The full-screen card players see while the DM pauses the table; input blocked, the DM keeps working ([play-shell](specs/play-shell.md)). | — |

@@ -290,6 +290,34 @@ describe("TT2 roll requests (in process)", () => {
     expect(t.entry(o2.entryIds[0] as string)).toMatchObject({ public: true });
   });
 
+  test("FR-DICEX-77 blind: the answer is DM only, also when its player rolls; no total in the prompt; roll for missing DM only", () => {
+    const t = setup();
+    const id = t.send({ results: "blind" });
+    const r = t.answer(id, t.miraId, t.p1, { manual: { diceTotal: 11 } });
+    // A player's own roll is stamped public by default (FR-DICE-13): blind wins over it.
+    expect(t.entry(r.entryId)).toMatchObject({
+      rollerRole: "player",
+      public: false,
+      audiencePlayerId: null,
+    });
+    expect(t.items(r.entryId)[0]?.answer).toBe(true);
+    // The DM's card has the total; the roller's prompt says "Rolled" without it.
+    expect(t.target(id, t.miraId)).toMatchObject({ state: "rolled", natural: 11 });
+    expect(t.target(id, t.miraId).total).toBeNumber();
+    expect(t.prompt(t.target(id, t.miraId).notificationId).resolution).toEqual({
+      outcome: "rolled",
+    });
+    const out = t.run<{ entryIds: string[] }>(rollForMissing.name, { requestId: id });
+    expect(t.entry(out.entryIds[0] as string)).toMatchObject({
+      rollerRole: "dm",
+      public: false,
+      audiencePlayerId: null,
+    });
+    expect(t.prompt(t.target(id, t.thornId).notificationId).resolution).toEqual({
+      outcome: "rolled",
+    });
+  });
+
   test("FR-DICEX-82 lifecycle: no timer; End leaves it open", () => {
     const t = setup();
     const id = t.send();

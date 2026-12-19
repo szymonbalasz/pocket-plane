@@ -193,13 +193,22 @@ function answered(
 const replace = (targets: RequestTarget[], t: RequestTarget) =>
   targets.map((x) => (x.characterId === t.characterId ? t : x));
 
-/** FR-DICEX-77: public → everyone; hidden → DM + `playerId` (null = DM only). */
+/**
+ * FR-DICEX-77: public → everyone; hidden → DM + `playerId` (null = DM only); blind → DM only,
+ * also when the target's player rolls (an explicit audience: a player's own stamp is public).
+ */
 const audienceOf = (req: RollRequestRecord, playerId: string | null): EntryAudience | null =>
   req.results === "public"
     ? { public: true }
-    : playerId === null
-      ? null
-      : { public: false, audiencePlayerId: playerId };
+    : req.results === "blind"
+      ? { public: false, audiencePlayerId: null }
+      : playerId === null
+        ? null
+        : { public: false, audiencePlayerId: playerId };
+
+/** FR-NOTE-64: the prompt shows the total only to a player who sees the line. */
+const totalShown = (a: EntryAudience | null): boolean =>
+  a !== null && (a.public || a.audiencePlayerId !== null);
 
 export const request = defineCommand({
   name: DICEX_REQUEST_INTENTS.request,
@@ -282,7 +291,8 @@ export const answerRequest = defineCommand({
   execute(input, env): z.infer<typeof AnswerResult> {
     const cid = campaignOf(env.actor);
     const { req, t } = openTarget(env, cid, input.requestId, input.characterId);
-    const out = rollAnswer(env, req, t, input, audienceOf(req, t.playerId));
+    const audience = audienceOf(req, t.playerId);
+    const out = rollAnswer(env, req, t, input, audience);
     const target = answered(env, req, t, out);
     const change = writeRequest(env, req, replace(req.targets, target));
     env.emit({
@@ -293,7 +303,7 @@ export const answerRequest = defineCommand({
     });
     resolveNotification(env, t.notificationId, {
       outcome: "rolled",
-      total: target.total ?? undefined,
+      total: totalShown(audience) ? (target.total ?? undefined) : undefined,
     });
     return { rollId: out.roll.id, entryId: out.change.id };
   },
@@ -378,7 +388,7 @@ export const rollForMissing = defineCommand({
     });
     for (const r of rolled) {
       // FR-NOTE-64: the total only to a player who sees the line (never on a DM-only roll).
-      const total = r.audience ? (r.target.total ?? undefined) : undefined;
+      const total = totalShown(r.audience) ? (r.target.total ?? undefined) : undefined;
       resolveNotification(env, r.t.notificationId, { outcome: "rolled", total }, { byRule: true });
     }
     return { entryIds };
