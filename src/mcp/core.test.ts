@@ -256,7 +256,7 @@ describe("FR-AGENT-19 plan_check frame", () => {
 
   test("FR-AGENT-19 unknown tools and bad inputs are issues with call and path", async () => {
     const r = await check([
-      { tool: "creature_delete", input: {} },
+      { tool: "scene_delete", input: {} },
       { tool: "plan_check", input: { calls: [] } },
       { tool: "compendium_search", input: { crMin: "1" } },
       { tool: "character_get", input: { id: "" } },
@@ -346,6 +346,7 @@ describe("FR-AGENT-01 list-tools", () => {
       "character_put_trigger",
       "character_toggle_preset",
       "creature_create",
+      "creature_delete",
       "creature_derive",
       "creature_edit",
       "creature_put_row",
@@ -371,6 +372,7 @@ describe("FR-AGENT-01 list-tools", () => {
       "compendium_get",
       "compendium_search",
       "creature_create",
+      "creature_delete",
       "creature_derive",
       "creature_edit",
       "creature_get",

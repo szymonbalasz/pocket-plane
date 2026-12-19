@@ -633,6 +633,29 @@ describe("custom creature tools on a real server", () => {
     expect(r.json.issues[1].message).toBe("Too many features: 30 max (has 0, the plan adds 31)");
   });
 
+  test("FR-ENT-14 creature_delete: name must match; deletes by DELETE; pets and characters refused", async () => {
+    const made = await m.call("creature_create", { name: "Mistake Orc", statBlock: block() });
+    expect(made.isError).toBe(false);
+    const id = made.json.creature.id as string;
+    const before = eventCount();
+    const wrong = await m.call("creature_delete", { id, name: "Orc Grunt" });
+    expect(wrong.isError).toBe(true);
+    expect(wrong.json.code).toBe("invalid");
+    expect(stored(id)).not.toBeNull();
+    expect(eventCount()).toBe(before);
+    const ok = await m.call("creature_delete", { id, name: "Mistake Orc" });
+    expect({ isError: ok.isError, reaches: m.reaches }).toEqual({
+      isError: false,
+      reaches: ["ws", "DELETE /api/entities/:id"],
+    });
+    expect(ok.json.deleted).toEqual({ id, name: "Mistake Orc" });
+    expect((await m.call("creature_get", { id })).json.code).toBe("not_found");
+    const pet = await m.call("creature_delete", { id: ids.Owlbear, name: "Owlbear" });
+    expect(pet.json.code).toBe("conflict");
+    const pc = await m.call("creature_delete", { id: ids.Mira, name: "Mira" });
+    expect(pc.json.message).toBe(NOT_A_CREATURE);
+  });
+
   test("FR-AGENT-03 leak scan: no player frame holds a derived name, a custom creature or the secret", () => {
     const names = [
       "Orc Grunt",

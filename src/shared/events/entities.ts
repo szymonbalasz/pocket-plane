@@ -35,6 +35,18 @@ export const EntityUpdated = defineEvent({
 });
 
 /**
+ * `entities.delete` (FR-ENT-14, OQ-ENT-07 decided 2026-12-19): a custom monster deleted for good,
+ * refused while used. `changes`: the owned rows (NPC sheet, definition triggers + their state,
+ * macros rolling as it) and the `entity` delete; DM only. `name` keeps the log readable.
+ */
+export const EntityDeleted = defineEvent({
+  type: "EntityDeleted",
+  payload: z.object({ entityId: z.string(), name: z.string() }).strict(),
+  logged: true,
+  undoable: false,
+});
+
+/**
  * Re-import of a changed imported definition (compendium FR-CMP-08, OQ-FIX-18): one per updated
  * row, logged with campaignId null (the `imported-entity` upsert); hook-changed instances follow
  * in one more `ImportedEntityUpdated` per affected campaign, logged with that campaign.

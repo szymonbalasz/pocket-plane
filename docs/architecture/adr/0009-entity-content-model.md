@@ -56,7 +56,7 @@ graph LR
 | Question | Options (suggested in bold) |
 |---|---|
 | ~~Derived definition: snapshot or inherit?~~ **Decided: independent copy.** "Copy from base" only prefills the form; the result is its own definition with no link to the base (optional "derived from" note for provenance). | — |
-| Delete a custom definition that has instances or encounter entries | **Block with "used in N places"** / cascade / archive |
+| ~~Delete a custom definition that has instances or encounter entries~~ **Decided (DM, 2026-12-19): block**, naming where it is used; custom non-pet monsters only; its own rows (NPC sheet, triggers, macros) go with it ([FR-ENT-14](../../specs/entities.md#6-functional-requirements)). | — |
 | Modifier model (MVP needs none; temp HP and buffs are tier A) | **Design for later: instance → list of modifiers (field, op, value, source, duration)**; feeds conditions/durations ([ADR-0016](0016-domain-events-pending-actions.md)) |
 | ~~Do PCs follow the same split?~~ **Decided: yes.** Character = definition owned by a player; its token/combatant = instance. **PC HP lives on the character** (damage in combat shows on the sheet). | — |
 | Where does character sheet data sit? | See [ADR-0012](0012-character-derived-values.md) |

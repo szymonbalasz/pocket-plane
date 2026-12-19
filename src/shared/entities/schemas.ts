@@ -784,6 +784,9 @@ export type CreatePetBody = z.input<typeof CreatePetBody>;
 
 export const EntityResponse = z.object({ entity: EntityRecord });
 export type EntityResponse = z.infer<typeof EntityResponse>;
+/** `DELETE /api/entities/:id` (FR-ENT-14). */
+export const DeleteEntityResponse = z.object({ entityId: z.string() });
+export type DeleteEntityResponse = z.infer<typeof DeleteEntityResponse>;
 
 // ---------- derived values (FR-ENT-03, 05, 13) ----------
 

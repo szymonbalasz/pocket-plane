@@ -4865,3 +4865,16 @@ From [traps](../specs/traps.md) §6, §8, §9 (FR-TRAP-01, -03, -04, -07–12, -
 **CON-44** (`FR-MAPN-08 FR-TRAP-14 CON-44`, the map-notes cap harness with the widest trap, 279 B, on every DM row): widest row 4,786 B (4,507 B without); DM snapshot 929,526 B (+27.9 KB for 100 traps), player snapshot 896,433 B, unchanged. Roll requests: outcome ≤ 200 B, `applied` ≤ 12 rows × ≈ 90 B per request, DM only, in the 15-row window (≈ 20 KB at most).
 
 **Fixtures** (TRAP §13): units `traps-brakka` (character "Brakka", owner `player-2`, HP 55, DEX 12, temp HP 5; MOD's `char-brakka` is player-1's), `traps-mira` (campaign preset "Fire Ward", resistance fire, applied to Mira; Mira concentrating on "Bless" as player-1), `traps-hall` (battle scene "Trap Hall", map `battlemap`, Mira (3, 6) and Brakka (4, 7), active, unfogged), `traps-notes` (hidden DM notes "Pressure plate" (6.5, 6.5): DEX save DC 15 shown, results public, 2d10 piercing, half, prone; "Fire jet" (10.5, 4.5): DEX save DC 13, 3d6 fire, half; `TRAPS` exports both), `traps-request-closed` (the Pressure plate sent to Mira and Brakka with label "Pressure plate"; Mira answered as player-1 with physical dice, 15 + 2 = 17, saved; Brakka declined as player-2: closed, not applied). Bundles `traps` = `base` + `player-2`, `images`, `char-mira`, `traps-brakka`, `traps-mira`, `traps-hall`, `traps-notes`; `traps-apply` = `traps` + `traps-request-closed`.
+
+## 215. Creature delete (build/creature-delete)
+
+From [entities](../specs/entities.md) FR-ENT-14 (DM, 2026-12-19; OQ-ENT-07 and ADR-0009's open row decided: block while used). One command, route and event; no intent, record type or column.
+
+| Surface | Change |
+|---|---|
+| `DELETE /api/entities/:id` | **DM.** `entities.delete {id}` → `200 {entityId}` (`DeleteEntityResponse`, `@shared/entities/schemas`). Imported → `forbidden`; character → `invalid` "Characters can't be deleted"; pet → `conflict` "Release the pet first"; used → `conflict` "‹name› is still used: a token on ‹scene›, encounter ‹name›. Remove those first." (tokens per scene, encounters by entry or combatant, a compendium entry; ≤ 5 named, then "and N more"); other campaign / unknown → `not_found` |
+| `EntityDeleted {entityId, name}` | Logged, not undoable. Changes in order: `creature-sheet` delete, per definition trigger its `trigger-state` deletes then the `rule-trigger` delete, `roll-macro` deletes (whole lists rolling as it), the `entity` delete. All DM only (custom monsters are hidden from players, FR-ENT-15) |
+| Kept | `roll` / game-log rows (actor name copied), other rows' `derived_from_id` (informational, no FK) |
+| Classification | `ENTITY_REFERENCES` in `src/server/features/entities/delete.ts`: blocks / owned / other. The test `FR-ENT-14 schema walk` fails on a foreign key to `entity.id` that isn't listed |
+| MCP | `DELETE /api/entities/:id` on `ALLOWED_ROUTES` (the one delete, FR-AGENT-14 amended); tool `creature_delete {id, name}` (name must match) |
+| Client | Creatures window row action `ent.delete` (`creatureActions`, append): **Delete…** on custom non-pet monster rows → confirm Dialog. Test IDs `ent-delete` (+ `data-record-id`), `ent-delete-dialog`, `ent-delete-confirm`, `ent-delete-cancel`, `ent-delete-error` |

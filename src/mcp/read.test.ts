@@ -266,11 +266,11 @@ describe("agent-api read tools on a real server", () => {
       would: ["creatures_list: read only", "creature_get: read only"],
     });
     const bad = await m.call("plan_check", {
-      calls: [{ tool: "creature_delete", input: { id: ids.Owlbear } }],
+      calls: [{ tool: "scene_delete", input: { id: ids.Owlbear } }],
     });
     expect(bad.json.ok).toBe(false);
     expect(bad.json.issues).toEqual([
-      { call: 0, path: ["tool"], message: 'Unknown tool "creature_delete"' },
+      { call: 0, path: ["tool"], message: 'Unknown tool "scene_delete"' },
     ]);
     expect(count()).toBe(before);
     await m.close();

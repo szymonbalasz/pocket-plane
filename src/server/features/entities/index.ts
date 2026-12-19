@@ -1,6 +1,7 @@
 import type { Feature } from "../../services";
 import { createEntity, setEntityTags, updateEntityCommand } from "./commands";
 import { bindDefinitionHooks, DefinitionHooks, definitionChangedHooks } from "./definition-hooks";
+import { deleteEntity } from "./delete";
 import { registerImport } from "./import-store";
 import { petAdjustHp } from "./pet-hp";
 import { createPet } from "./pets";
@@ -18,6 +19,8 @@ export const entities: Feature = {
     r.command(createEntity);
     r.command(updateEntityCommand(hooks));
     r.command(setEntityTags);
+    // FR-ENT-14 (2026-12-19): `DELETE /api/entities/:id`, refused while the creature is used.
+    r.command(deleteEntity);
     // Sprint 6 (FR-ENT-32): `POST /api/pets` and fixture steps.
     r.command(createPet);
     // Sprint 6 (FR-ENT-36): a pet's kept HP out of a fight (DM, owner).

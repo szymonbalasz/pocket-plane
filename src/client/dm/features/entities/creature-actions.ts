@@ -8,6 +8,7 @@ import type { ComponentType } from "react";
 import { sheetCreatureAction } from "../character-sheet/sheet-action";
 import { combatCreatureActions } from "../combat-tracker/creature-form";
 import { modCreatureTriggersAction } from "../effect-modifiers/triggers-dialog";
+import { deleteCreatureAction } from "./delete-action";
 import type { CreatureRow, CreatureTab } from "./list";
 import { petCreatureAction } from "./pet-action";
 
@@ -32,6 +33,7 @@ export const creatureActions: readonly CreatureAction[] = [
   sheetCreatureAction, // character-sheet-full: "Sheet" opens char.sheet on the row (FR-CHARX-31)
   modCreatureTriggersAction, // effect-modifiers: "Rule triggers…" on monster rows (FR-MOD-28)
   petCreatureAction, // entities (sprint 6): "Make pet…" on monster rows (FR-ENT-32)
+  deleteCreatureAction, // entities (2026-12-19): "Delete…" on custom non-pet monster rows (FR-ENT-14)
 ];
 
 export function actionsOf(actions: readonly CreatureAction[]) {

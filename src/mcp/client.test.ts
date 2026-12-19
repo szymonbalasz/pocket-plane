@@ -235,8 +235,11 @@ describe("FR-AGENT-10 FR-AGENT-11 server answers", () => {
 });
 
 describe("FR-AGENT-14 allow-list", () => {
-  test("FR-AGENT-14 only the §9 routes and intents; nothing deletes; others aren't sent", async () => {
-    expect(ALLOWED_ROUTES.filter((r) => r.startsWith("DELETE"))).toEqual([]);
+  test("FR-AGENT-14 only the §9 routes and intents; one delete (a creature); others aren't sent", async () => {
+    // FR-ENT-14 (DM 2026-12-19): `creature_delete` is the one delete.
+    expect(ALLOWED_ROUTES.filter((r) => r.startsWith("DELETE"))).toEqual([
+      "DELETE /api/entities/:id",
+    ]);
     expect([...ALLOWED_INTENTS].sort()).toEqual([
       "char.edit",
       "char.putRow",
@@ -255,7 +258,7 @@ describe("FR-AGENT-14 allow-list", () => {
       },
     });
     const del = await failure(
-      caller.rest("DELETE /api/entities/:id" as never, { id: "x" }, z.unknown()),
+      caller.rest("DELETE /api/compendium/entries/:id" as never, { id: "x" }, z.unknown()),
     );
     expect(del.code).toBe("internal");
     const row = await failure(caller.ws({}, (s) => s.intent("char.deleteRow" as never, {})));

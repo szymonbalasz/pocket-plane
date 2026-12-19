@@ -17,7 +17,10 @@ import {
 } from "./errors";
 import { findServer, type LockReader } from "./lock";
 
-/** FR-AGENT-14: every route / intent a tool may reach (spec §9); none deletes. */
+/**
+ * FR-AGENT-14: every route / intent a tool may reach (spec §9). One delete: a custom creature
+ * (FR-ENT-14, DM 2026-12-19), refused while used.
+ */
 export const ALLOWED_ROUTES = [
   "POST /api/dm/login",
   "GET /api/campaigns",
@@ -27,6 +30,8 @@ export const ALLOWED_ROUTES = [
   "PUT /api/entities/:id",
   // FR-ENT-45 / FR-AGENT-22: a custom creature's tags.
   "PUT /api/entities/:id/tags",
+  // FR-ENT-14 / FR-AGENT-14 amended: `creature_delete`.
+  "DELETE /api/entities/:id",
   "POST /api/compendium/derive-monster",
   "POST /api/compendium/entries",
   "PUT /api/compendium/entries/:id",

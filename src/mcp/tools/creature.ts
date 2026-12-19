@@ -1,6 +1,7 @@
 // Custom creature tools (AGENT §9, slice 2, FR-AGENT-20..24): create, derive, edit and NPC sheet
 // rows over `POST` / `PUT /api/entities`, `/api/compendium/derive-monster`, `char.putRow` and
 // `char.edit`. Multi-step tools stop at the first failure (FR-AGENT-18); each has a plan checker.
+// `creature_delete` (FR-ENT-14, DM 2026-12-19): `DELETE /api/entities/:id`, the one delete tool.
 import {
   CHARACTER_ONLY_FIELDS,
   CHARX_INTENTS,
@@ -16,6 +17,7 @@ import {
   Attacks,
   CreateEntityBody,
   CreatureType,
+  DeleteEntityResponse,
   ENTITY_TYPE,
   EntityName,
   EntityRecord,
@@ -611,4 +613,37 @@ const creaturePutRow = defineTool({
   },
 });
 
-registerTools(creatureCreate, creatureDerive, creatureEdit, creaturePutRow);
+/** FR-ENT-14: the id and the name the DM named, so a wrong id never deletes another creature. */
+export const DeleteInput = z.strictObject({ id: RecordId, name: EntityName });
+
+export const nameMismatch = (id: string, actual: string, named: string) =>
+  `${id} is "${actual}", not "${named}": nothing deleted`;
+
+const creatureDelete = defineTool({
+  name: "creature_delete",
+  description:
+    "Delete a custom creature made by mistake, for good (no undo), with its NPC sheet, rule " +
+    "triggers and macros. Only when the DM asks for that creature by name; pass its exact " +
+    "`name` too. Refused while it is used (tokens on a scene, an encounter): the error says " +
+    "where. Never imported monsters, characters or pets (release first).",
+  input: DeleteInput,
+  write: true,
+  run: ({ caller }, { id, name }) =>
+    caller.ws({ write: true }, async (s) => {
+      const e = entityIn(s, id);
+      if (e?.kind === "character") throw new AgentError("invalid", NOT_A_CREATURE);
+      if (e && e.name !== name) throw new AgentError("invalid", nameMismatch(id, e.name, name));
+      await caller.rest("DELETE /api/entities/:id", { id, write: true }, DeleteEntityResponse);
+      return { campaign: s.campaign, deleted: { id, name } };
+    }),
+  async plan(ctx, { id, name }) {
+    const e = await planTarget(ctx, id, ["id"]);
+    if (e && e.name !== name) ctx.issue(["name"], nameMismatch(id, e.name, name));
+    if (e && "companionOf" in e && e.companionOf !== null) {
+      ctx.issue(["id"], "A pet: release it first");
+    }
+    return `creature_delete: ${e?.name ?? id} (refused if still used)`;
+  },
+});
+
+registerTools(creatureCreate, creatureDerive, creatureEdit, creaturePutRow, creatureDelete);

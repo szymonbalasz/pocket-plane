@@ -402,13 +402,15 @@ describe("entities commands", () => {
     }
   });
 
-  test("FR-ENT-14 no command or route deletes a definition", () => {
+  test("FR-ENT-14 the one delete: entities.delete behind DELETE /api/entities/:id", () => {
     const t = setup();
     expect(t.s.commands.names().filter((n) => n.startsWith("entities."))).toEqual([
       "entities.create",
       "entities.update",
       // FR-ENT-45: a custom creature's tags; it deletes nothing.
       "entities.setTags",
+      // FR-ENT-14 (DM 2026-12-19): custom non-pet monsters, refused while used (delete.test.ts).
+      "entities.delete",
       // Sprint 6 (FR-ENT-32): `POST /api/pets` creates; it deletes nothing.
       "entities.createPet",
     ]);
@@ -417,6 +419,7 @@ describe("entities commands", () => {
     expect([...new Set(routes.map((r) => `${r.method} ${r.path}`))]).toEqual([
       "POST /api/entities",
       "PUT /api/entities/:id",
+      "DELETE /api/entities/:id",
       "PUT /api/entities/:id/tags",
     ]);
   });

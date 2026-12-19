@@ -20,6 +20,7 @@ import { sheetCreatureAction } from "../character-sheet/sheet-action";
 import { keptPetFields } from "../combat-tracker/creature-form";
 import { actionsOf, type CreatureAction, creatureActions } from "./creature-actions";
 import { CreaturesList, NAME_MIN } from "./creatures-window";
+import { canDelete, deleteCreatureAction } from "./delete-action";
 import { creatureRows } from "./list";
 import { petActionLabel, petCreatureAction } from "./pet-action";
 import {
@@ -382,5 +383,18 @@ describe("FR-KIT-84 creature medallion", () => {
     expect(readFileSync(join(import.meta.dir, "creatures-window.tsx"), "utf8")).not.toMatch(
       /data-theme|useTheme/,
     );
+  });
+});
+
+describe("FR-ENT-14 Delete… row action", () => {
+  test("FR-ENT-14 Delete… on custom non-pet monsters only (not pets, characters or imported)", () => {
+    expect(actionsOf(creatureActions).row.map((a) => a.id)).toContain("ent.delete");
+    const html = render(records, [deleteCreatureAction]);
+    const shown = [...html.matchAll(/data-testid="ent-delete" data-record-id="(\w+)"/g)];
+    expect(shown.map((m) => m[1])).toEqual(["brute"]);
+    expect(html).toContain('aria-label="Delete Goblin Brute"');
+    expect(canDelete({ kind: "monster", readOnly: true, pet: null })).toBe(false);
+    expect(canDelete({ kind: "monster", readOnly: false, pet: null })).toBe(true);
+    expect(canDelete({ kind: "character", readOnly: false, pet: null })).toBe(false);
   });
 });

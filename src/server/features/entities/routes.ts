@@ -1,7 +1,9 @@
 // REST for entities (ENT §9, protocol §13). Mounted at /api. No GET: the snapshot carries
-// the records. No route reaches `entities.import` (FR-FIX-24) and none deletes (FR-ENT-14).
+// the records. No route reaches `entities.import` (FR-FIX-24). `DELETE` removes a custom monster
+// nothing uses (FR-ENT-14).
 import {
   CreateEntityBody,
+  type DeleteEntityResponse,
   type EntityRecord,
   type EntityResponse,
   UpdateEntityBody,
@@ -18,6 +20,7 @@ import {
 } from "../../http";
 import type { Services } from "../../services";
 import { CREATE, SET_TAGS, UPDATE } from "./commands";
+import { DELETE } from "./delete";
 
 export function entityRoutes(s: Services) {
   return (
@@ -39,6 +42,19 @@ export function entityRoutes(s: Services) {
             actor: dmActor(c.get("campaignId")),
           }) as EntityRecord;
           return c.json({ entity } satisfies EntityResponse, 200);
+        } catch (err) {
+          return errorResponse(c, err, s);
+        }
+      })
+      // FR-ENT-14: delete a custom monster; `conflict` names where it is still used.
+      .delete("/entities/:id", dmOnly(s), dmCampaign(s), (c) => {
+        try {
+          const out = s.commands.run(
+            DELETE,
+            { id: c.req.param("id") },
+            { actor: dmActor(c.get("campaignId")) },
+          ) as DeleteEntityResponse;
+          return c.json(out satisfies DeleteEntityResponse, 200);
         } catch (err) {
           return errorResponse(c, err, s);
         }
