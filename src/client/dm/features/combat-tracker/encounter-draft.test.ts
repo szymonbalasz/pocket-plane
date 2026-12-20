@@ -115,6 +115,23 @@ describe("F1 Encounters editor draft adoption", () => {
   });
 });
 
+describe("FR-CBT-01 encounter name with spaces (editor)", () => {
+  test("FR-CBT-01 the server's trimmed echo keeps the typed space; other changes still land", () => {
+    const server = draftOf(encounter, [entry(1, "gob", 2)]);
+    // Typed "Ambush at the Ford " (space before the next word); the save stored it trimmed.
+    const typing = { ...server, name: "Ambush at the Ford " };
+    expect(adoptServerDraft(typing, server)).toBe(typing);
+    // The echo also carries a server change: it lands, the typed name stays.
+    const more = draftOf(encounter, [entry(1, "gob", 3)]);
+    const adopted = adoptServerDraft(typing, more);
+    expect(adopted.name).toBe("Ambush at the Ford ");
+    expect(adopted.entries[0]?.quantity).toBe(3);
+    // A real rename from elsewhere wins.
+    const renamed = { ...server, name: "Bridge" };
+    expect(adoptServerDraft(typing, renamed)).toBe(renamed);
+  });
+});
+
 describe("FR-CBT-104 side UI (builder)", () => {
   test("FR-CBT-104 side UI: builder 'Friendly' Switch sets `side` in the PUT", () => {
     const draft: Draft = {

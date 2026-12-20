@@ -70,9 +70,16 @@ export function sameDraft(a: Draft, b: Draft): boolean {
   });
 }
 
-/** The draft to keep when the server's changes arrive: the current one unless it differs. */
-export const adoptServerDraft = (current: Draft, server: Draft): Draft =>
-  sameDraft(current, server) ? current : server;
+/**
+ * The draft to keep when the server's changes arrive: the current one unless it differs. The
+ * server stores the name trimmed (FR-CBT-01): a local name that trims to the server's keeps its
+ * spaces, else a save landing mid-typing ate the space before the next word ("Goblin " → "Goblin").
+ */
+export function adoptServerDraft(current: Draft, server: Draft): Draft {
+  const keepName = current.name !== server.name && current.name.trim() === server.name;
+  const next = keepName ? { ...server, name: current.name } : server;
+  return sameDraft(current, next) ? current : next;
+}
 
 /** An entry's key in the editor: the server merges entries per definition and side. */
 export const entryKey = (e: { definitionId: string; side: Side }) => `${e.definitionId}:${e.side}`;
