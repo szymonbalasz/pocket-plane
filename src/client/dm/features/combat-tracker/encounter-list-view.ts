@@ -1,7 +1,11 @@
 // The Encounters list's view (FR-CBT-183–190), pure part (bun test): the tree the window draws
 // under its filters, search, folder paths and the token menu's planned encounters by folder.
 // Order and nesting are the Scenes list's (`@shared/scenes-map/list-tree`) with `encounterRank`.
-import { type EncounterFolderRecord, encounterRank } from "@shared/combat-tracker/encounter-list";
+import {
+  type EncounterFolderRecord,
+  encounterRank,
+  encounterTail,
+} from "@shared/combat-tracker/encounter-list";
 import type { EncounterEntryRecord, EncounterRecord } from "@shared/combat-tracker/schemas";
 import { type SceneTreeNode, sceneOrder, sceneTree } from "@shared/scenes-map/list-tree";
 import { foldName, queryWords, searchTier, textWordsOf } from "@shared/search/match";
@@ -15,6 +19,7 @@ export interface ListEncounter {
   position: number;
   folderId: string | null;
   rank: number;
+  tail: number;
   encounter: EncounterRecord;
 }
 
@@ -25,9 +30,11 @@ export const toListItem = (e: EncounterRecord): ListEncounter => ({
   id: e.id,
   name: e.name,
   seq: e.seq,
-  position: e.position ?? 0,
+  // FR-CBT-184: an ended one trails its level unnumbered (as the server reads it).
+  position: e.status === "ended" ? 0 : (e.position ?? 0),
   folderId: e.folderId ?? null,
   rank: encounterRank(e),
+  tail: encounterTail(e),
   encounter: e,
 });
 

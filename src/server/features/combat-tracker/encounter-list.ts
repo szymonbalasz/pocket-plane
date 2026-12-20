@@ -9,6 +9,7 @@ import {
   type EncounterListKind,
   EncounterSceneBody,
   encounterRank,
+  encounterTail,
   MoveEncounterListBody,
   RenameEncounterFolderBody,
 } from "@shared/combat-tracker/encounter-list";
@@ -123,7 +124,12 @@ interface ListEntry {
   name: string;
   seq: number;
   rank?: number;
+  /** 1 = an ended encounter: trails the level, never numbered (FR-CBT-184). */
+  tail?: number;
 }
+
+/** The entries a level numbers: everything but ended encounters (FR-CBT-184). */
+const arrangeable = (entries: readonly ListEntry[]) => entries.filter((e) => !e.tail);
 
 /** The entries directly in `parentId` (null = root), in list order (FR-CBT-184). */
 export function encounterEntriesIn(tx: Read, cid: string, parentId: string | null): ListEntry[] {
@@ -166,11 +172,13 @@ export function encounterEntriesIn(tx: Read, cid: string, parentId: string | nul
         kind: "encounter",
         id: e.id,
         parentId: e.folderId ?? null,
-        position: e.position,
+        // An ended one's stored place no longer counts: it trails, newest first.
+        position: encounterTail(e) ? 0 : e.position,
         isFolder: false,
         name: e.name,
         seq: e.seq,
         rank: encounterRank(e),
+        tail: encounterTail(e),
       }),
     ),
   ].sort(listOrder);
@@ -178,7 +186,10 @@ export function encounterEntriesIn(tx: Read, cid: string, parentId: string | nul
 
 /** Last in an arranged level; 0 in a level never arranged (it keeps the default order). */
 export function nextEncounterPosition(tx: Read, cid: string, parentId: string | null): number {
-  const top = Math.max(0, ...encounterEntriesIn(tx, cid, parentId).map((e) => e.position));
+  const top = Math.max(
+    0,
+    ...arrangeable(encounterEntriesIn(tx, cid, parentId)).map((e) => e.position),
+  );
   return top === 0 ? 0 : top + 1;
 }
 
@@ -208,6 +219,20 @@ function placeEntries(
       .where(eq(encounterFolder.id, e.id))
       .run();
     return [encounterFolderChange(before, readFolder(tx, e.id))];
+  });
+}
+
+/** Ended encounters joining `parentId`: the folder changes, nothing is numbered. */
+function rehomeEnded(
+  tx: Tx,
+  entries: readonly ListEntry[],
+  parentId: string | null,
+): RecordChange[] {
+  return entries.flatMap((e) => {
+    if (e.kind !== "encounter" || e.parentId === parentId) return [];
+    const before = readEncounter(tx, e.id);
+    tx.update(encounter).set({ folderId: parentId }).where(eq(encounter.id, e.id)).run();
+    return [encounterChange(before, readEncounter(tx, e.id))];
   });
 }
 
@@ -281,11 +306,18 @@ export const deleteEncounterFolder = defineCommand({
     const cid = campaignOf(actor);
     const before = getEncounterFolder(tx, cid, id);
     const contents = encounterEntriesIn(tx, cid, id);
-    const level = encounterEntriesIn(tx, cid, before.parentId).flatMap((e) =>
-      e.id === id ? contents : [e],
+    const level = arrangeable(encounterEntriesIn(tx, cid, before.parentId)).flatMap((e) =>
+      e.id === id ? arrangeable(contents) : [e],
     );
     const arranged = level.some((e) => e.position !== 0);
-    const changes = placeEntries(env, level, before.parentId, arranged);
+    const changes = [
+      ...placeEntries(env, level, before.parentId, arranged),
+      ...rehomeEnded(
+        tx,
+        contents.filter((e) => e.tail),
+        before.parentId,
+      ),
+    ];
     tx.delete(encounterFolder).where(eq(encounterFolder.id, id)).run();
     emit({
       type: EncounterFolderDeleted.type,
@@ -297,9 +329,10 @@ export const deleteEncounterFolder = defineCommand({
 });
 
 /**
- * FR-CBT-184: moves an encounter (any status) or a folder into `parentId` before `beforeId`, and
- * numbers that level. The spot it already holds → no event. A folder never goes into itself or
- * below the depth cap.
+ * FR-CBT-184: moves an encounter or a folder into `parentId` before `beforeId`, and numbers that
+ * level's arranged entries (ended encounters trail and are never numbered, so a move never
+ * touches the archive). The spot it already holds → no event. A folder never goes into itself or
+ * below the depth cap. An ended encounter only changes folder.
  */
 export const moveEncounterListEntry = defineCommand({
   name: ENCOUNTER_LIST_REST.move,
@@ -321,9 +354,24 @@ export const moveEncounterListEntry = defineCommand({
     }
     const moved = encounterEntriesIn(tx, cid, from).find((e) => e.id === id);
     if (!moved) throw notFound("Entry not found");
-    const target = encounterEntriesIn(tx, cid, parentId);
+    // An ended encounter only changes folder: it trails its level, newest first.
+    if (moved.tail) {
+      if (from === parentId) return;
+      emit({
+        type: EncounterListMoved.type,
+        campaignId: cid,
+        payload: { kind, id },
+        changes: rehomeEnded(tx, [moved], parentId),
+      });
+      return;
+    }
+    const all = encounterEntriesIn(tx, cid, parentId);
+    const target = arrangeable(all);
     const others = target.filter((e) => e.id !== id);
-    const at = beforeId === null ? others.length : others.findIndex((e) => e.id === beforeId);
+    // Before an ended one = after every arranged entry (the ended ones trail).
+    const beforeEnded = all.some((e) => e.id === beforeId && e.tail);
+    const at =
+      beforeId === null || beforeEnded ? others.length : others.findIndex((e) => e.id === beforeId);
     if (at < 0) throw conflict("The encounter list changed; try again");
     const level = [...others.slice(0, at), moved, ...others.slice(at)];
     if (from === parentId && level.every((e, i) => e.id === target[i]?.id)) return;

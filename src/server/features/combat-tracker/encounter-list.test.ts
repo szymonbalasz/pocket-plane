@@ -134,6 +134,34 @@ describe("FR-CBT-184 arranging the Encounters list", () => {
     expect(t.level(null)).toEqual(["B", "A", "F", "C"]);
   });
 
+  test("FR-CBT-184 ended encounters trail, newest first, and a move never touches them", () => {
+    const t = setup();
+    const ended: string[] = [];
+    for (let i = 0; i < 25; i++) ended.push(t.enc(`Old ${i}`).id);
+    t.s.db.$client.run("update encounter set status = 'ended'");
+    const a = t.enc("A");
+    const b = t.enc("B");
+    const f = t.folder("F");
+    // One drag at a root with 25 ended fights: only the arranged entries change.
+    t.move("encounter", a.id, null, f.id);
+    const changes = t.events.at(-1)?.event.changes ?? [];
+    expect(changes.map((c) => c.id).sort()).toEqual([a.id, b.id, f.id].sort());
+    const root = t.level(null);
+    expect(root.slice(0, 4)).toEqual(["A", "F", "B", "Old 24"]);
+    expect(root.at(-1)).toBe("Old 0");
+    // "Before an ended one" = after every arranged entry.
+    t.move("encounter", a.id, null, ended[3] as string);
+    expect(t.level(null).slice(0, 3)).toEqual(["F", "B", "A"]);
+    // An ended one only changes folder: one change, its place unchanged.
+    t.move("encounter", ended[0] as string, f.id, null);
+    expect(t.events.at(-1)?.event.changes.map((c) => c.id)).toEqual([ended[0] as string]);
+    expect(t.level(f.id)).toEqual(["Old 0"]);
+    // A folder delete moves its ended ones up without numbering them.
+    t.run(deleteEncounterFolder.name, { id: f.id });
+    expect(t.level(null).slice(0, 2)).toEqual(["B", "A"]);
+    expect(t.level(null).at(-1)).toBe("Old 0");
+  });
+
   test("FR-CBT-184 refusals: folder into itself / too deep, stale beforeId, unknown target", () => {
     const t = setup();
     const a = t.folder("A");

@@ -20,21 +20,34 @@ export interface TreeItem {
   position?: number;
   /**
    * Order among unarranged items before the name (lower first; absent = 0). The Encounters list
-   * (FR-CBT-183) ranks planned before ended, newest first; scenes leave it out.
+   * (FR-CBT-184) ranks newest first; scenes leave it out.
    */
   rank?: number;
+  /**
+   * A trailing group, before `position` (absent = 0): the Encounters list's ended encounters (1)
+   * sit after everything else in their level and are never numbered (FR-CBT-184).
+   */
+  tail?: number;
+}
+
+/** The keys `listOrder` reads. */
+export interface ListSortKey {
+  position?: number;
+  isFolder: boolean;
+  name: string;
+  seq: number;
+  rank?: number;
+  tail?: number;
 }
 
 /**
- * FR-MAP-116 order within a level: `position`, then folders before scenes, then `rank` (items
- * only, FR-CBT-183), then name (case-insensitive), tiebreak `seq`. A level never arranged has
- * every position 0, so it reads folders first, each by name (FR-MAP-02).
+ * FR-MAP-116 order within a level: `tail` (FR-CBT-184), `position`, then folders before scenes,
+ * then `rank` (items only, FR-CBT-184), then name (case-insensitive), tiebreak `seq`. A level
+ * never arranged has every position 0, so it reads folders first, each by name (FR-MAP-02).
  */
-export function listOrder(
-  a: { position?: number; isFolder: boolean; name: string; seq: number; rank?: number },
-  b: { position?: number; isFolder: boolean; name: string; seq: number; rank?: number },
-): number {
+export function listOrder(a: ListSortKey, b: ListSortKey): number {
   return (
+    (a.tail ?? 0) - (b.tail ?? 0) ||
     (a.position ?? 0) - (b.position ?? 0) ||
     Number(b.isFolder) - Number(a.isFolder) ||
     (a.rank ?? 0) - (b.rank ?? 0) ||
@@ -59,6 +72,7 @@ export function sceneTree<F extends TreeFolder, S extends TreeItem>(
     ...items.map((i) => ({
       ...sortKey(i, false),
       rank: i.rank,
+      tail: i.tail,
       parent: level(i.folderId),
       item: i,
     })),

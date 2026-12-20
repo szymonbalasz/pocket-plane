@@ -4,7 +4,7 @@
 // arranged.
 import { FolderName } from "@shared/scenes-map/schemas";
 import { z } from "zod";
-import { EncounterBody, type EncounterRecord, type EncounterStatus } from "./schemas";
+import { EncounterBody, type EncounterRecord } from "./schemas";
 
 export const ENCOUNTER_FOLDER_TYPE = "encounter-folder";
 
@@ -68,11 +68,16 @@ export function copyName(name: string, max: number): string {
   return `${chars.length > room ? chars.slice(0, room).join("").trimEnd() : name}${tail}`;
 }
 
-const STATUS_RANK: Record<EncounterStatus, number> = { started: 0, planned: 1, ended: 2 };
+/**
+ * FR-CBT-184: an encounter's order among unarranged ones in its group: newest first. Feeds
+ * `TreeItem.rank`; the same on the server and the client.
+ */
+export const encounterRank = (e: Pick<EncounterRecord, "seq">): number => -e.seq;
 
 /**
- * FR-CBT-184: an encounter's order in a level never arranged: planned before ended (a started one
- * first), newest first. Feeds `TreeItem.rank`; the same on the server and the client.
+ * FR-CBT-184: ended encounters trail their level, newest first, and are never numbered, so
+ * arranging touches only planned (and started) encounters and folders, never the archive,
+ * however long it grows. Feeds `TreeItem.tail`.
  */
-export const encounterRank = (e: Pick<EncounterRecord, "status" | "seq">): number =>
-  STATUS_RANK[e.status] * 1_000_000_000 - e.seq;
+export const encounterTail = (e: Pick<EncounterRecord, "status">): number =>
+  e.status === "ended" ? 1 : 0;

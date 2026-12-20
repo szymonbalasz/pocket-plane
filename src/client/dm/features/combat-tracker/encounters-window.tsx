@@ -879,7 +879,9 @@ function SceneLink({ encounter, disabled }: { encounter: EncounterRecord; disabl
     () => [...scenes].sort((a, b) => a.name.localeCompare(b.name) || a.seq - b.seq),
     [scenes],
   );
-  const value = encounter.sceneId ?? NO_SCENE;
+  // A deleted scene clears the link in the DB without an encounter change: read it as None.
+  const linked = scenes.some((sc) => sc.id === encounter.sceneId) ? encounter.sceneId : null;
+  const value = linked ?? NO_SCENE;
   return (
     <div className="flex shrink-0 items-center gap-2 text-sm">
       <MapIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -893,7 +895,7 @@ function SceneLink({ encounter, disabled }: { encounter: EncounterRecord; disabl
       >
         <SelectTrigger
           data-testid="cbt-enc-scene"
-          data-value={encounter.sceneId ?? ""}
+          data-value={linked ?? ""}
           aria-label="Scene for this encounter"
           className="h-8 min-w-0 flex-1"
         >

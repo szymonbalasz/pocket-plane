@@ -241,7 +241,10 @@ function encounterActions(api: ListApi, e: EncounterRecord, parentId: string | n
     ...sceneActions(api, e),
     ...(e.status === "started"
       ? []
-      : moveActions(api, "cbt-enc-row", { kind: "encounter", id: e.id, parentId })),
+      : moveActions(api, "cbt-enc-row", { kind: "encounter", id: e.id, parentId }).filter(
+          // An ended one only changes folder: it trails its level, newest first (FR-CBT-184).
+          (a) => e.status !== "ended" || (a.type === "sub" && a.testId === "cbt-enc-row-menu-move"),
+        )),
     ...(e.status === "planned"
       ? [
           { type: "separator" } as const,
@@ -654,7 +657,10 @@ export function EncountersList({ onOpen }: { onOpen(id: string): void }) {
     const walk = (nodes: readonly EncounterNode[], parent: string | null) => {
       shown.set(
         parent,
-        nodes.map((n) => n.folder?.id ?? (n.item?.id as string)),
+        // Move up / down step among arranged entries; ended ones trail unnumbered (FR-CBT-184).
+        nodes.flatMap((n) =>
+          n.folder ? [n.folder.id] : n.item?.encounter.status === "ended" ? [] : [n.item?.id ?? ""],
+        ),
       );
       for (const n of nodes) if (n.folder) walk(n.children, n.folder.id);
     };
