@@ -54,6 +54,13 @@ export function selectionReducer(s: SelectionState, a: SelectionAction): Selecti
   }
 }
 
+/**
+ * FR-MAP-152: a token-menu action acts on the right-clicked token plus the rest of the selection
+ * when it is part of it (selection order), else on it alone (as FR-CBTX-35's entries).
+ */
+export const actedOnIds = (selected: readonly string[], tokenId: string): string[] =>
+  selected.includes(tokenId) ? [...selected] : [tokenId];
+
 /** Pointer travel (screen px) below which a press is a click, not a drag (FR-MAP-31/32). */
 export const CLICK_PX = 4;
 

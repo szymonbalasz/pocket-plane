@@ -1,13 +1,19 @@
 // scenes-map's token menu entries (FR-MAP-18): rename, image, shape (FR-MAP-35), size (FR-MAP-150),
 // owner, hide/reveal, mark dead / alive (FR-MAP-151), teleport (FR-MAP-121), duplicate, delete (no confirm). Each sends one `map.*` intent; the server decides.
+// FR-MAP-152 (#487): shape, size, owner, hide / reveal, dead / alive and delete act on every
+// selected token when the right-clicked one is in the selection (one intent each, one toast for
+// refusals); deleting several asks first. Rename, image, teleport, mirror, duplicate: this one.
 import type { PlayerRecord } from "@shared/campaign-management/schemas";
 import {
   MAP_INTENTS,
   TOKEN_SIZES,
+  TOKEN_TYPE,
   TokenName,
+  type TokenRecord,
   type TokenShape,
   type TokenSize,
 } from "@shared/scenes-map/schemas";
+import { Button } from "@ui/components/ui/button";
 import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
@@ -17,9 +23,18 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@ui/components/ui/menus";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@ui/components/ui/overlays";
 import { AssetPickerDialog } from "@ui/features/assets-pipeline/AssetPicker";
 import { useDefinitions } from "@ui/features/compendium/definitions";
 import { toastReject, useMapIntent } from "@ui/features/scenes-map/intents";
+import { actedOnIds } from "@ui/features/scenes-map/selection-logic";
 import { startMirrorPick, startTeleport } from "@ui/features/scenes-map/teleport-tool";
 import { useRecords } from "@ui/sync/store";
 import {
@@ -37,9 +52,9 @@ import {
   UserIcon,
   WandSparklesIcon,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { NameFormDialog } from "./NameFormDialog";
-import { setMapSelection } from "./selection";
+import { getMapSelection, setMapSelection, useActedOnIds } from "./selection";
 import type { TokenMenuDialogProps, TokenMenuEntry, TokenMenuItemProps } from "./token-menu";
 
 const NONE = "__none__";
@@ -63,6 +78,53 @@ function useSend() {
   const send = useMapIntent();
   return (name: string, payload: unknown) => send(name, payload).catch(toastReject);
 }
+
+/**
+ * FR-MAP-152: one intent per payload, all at once; refusals show one toast (the first), not one
+ * per token.
+ */
+export async function sendEach(
+  send: (name: string, payload: unknown) => Promise<unknown>,
+  name: string,
+  payloads: readonly unknown[],
+  onReject: (err: unknown) => void = toastReject,
+): Promise<void> {
+  const results = await Promise.allSettled(payloads.map((p) => send(name, p)));
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed) onReject(failed.reason);
+}
+
+/** FR-MAP-152: the tokens a menu action acts on (the right-clicked one first if alone). */
+function useActed(token: TokenRecord): TokenRecord[] {
+  const ids = useActedOnIds(token.id);
+  const tokens = useRecords<TokenRecord>(TOKEN_TYPE);
+  return useMemo(() => {
+    const byId = new Map(tokens.map((t) => [t.id, t]));
+    const out = ids.flatMap((id) => byId.get(id) ?? []);
+    return out.length > 0 ? out : [token];
+  }, [ids, tokens, token]);
+}
+
+/** Sends `patch` to each acted-on token it would change. */
+function useSendAll() {
+  const send = useMapIntent();
+  return <K extends keyof TokenRecord>(
+    acted: readonly TokenRecord[],
+    key: K,
+    value: TokenRecord[K],
+  ) =>
+    void sendEach(
+      send,
+      MAP_INTENTS.updateToken,
+      acted.filter((t) => t[key] !== value).map((t) => ({ tokenId: t.id, [key]: value })),
+    );
+}
+
+/** " 3 tokens" after an action's label when acting on several. */
+const tokensSuffix = (n: number) => (n > 1 ? ` ${n} tokens` : "");
+
+/** " (3)" after a submenu label when acting on several. */
+const many = (n: number) => (n > 1 ? ` (${n})` : "");
 
 export const scenesMapTokenMenu: readonly TokenMenuEntry[] = [
   {
@@ -116,18 +178,17 @@ export const scenesMapTokenMenu: readonly TokenMenuEntry[] = [
     id: "map.shape",
     order: 25,
     Item: function ShapeItem({ token }: TokenMenuItemProps) {
-      const send = useSend();
+      const acted = useActed(token);
+      const sendAll = useSendAll();
       return (
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger data-testid="map-token-menu-shape">
-            <ShapesIcon /> Shape
+          <DropdownMenuSubTrigger data-testid="map-token-menu-shape" data-count={acted.length}>
+            <ShapesIcon /> Shape{many(acted.length)}
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             <DropdownMenuRadioGroup
               value={token.shape}
-              onValueChange={(v) =>
-                void send(MAP_INTENTS.updateToken, { tokenId: token.id, shape: v as TokenShape })
-              }
+              onValueChange={(v) => sendAll(acted, "shape", v as TokenShape)}
             >
               {SHAPES.map((sh) => (
                 <DropdownMenuRadioItem
@@ -149,20 +210,19 @@ export const scenesMapTokenMenu: readonly TokenMenuEntry[] = [
     id: "map.size",
     order: 28,
     Item: function SizeItem({ token }: TokenMenuItemProps) {
-      const send = useSend();
+      const acted = useActed(token);
+      const sendAll = useSendAll();
       const ids = useMemo(() => [token.definitionId], [token.definitionId]);
       const own = useDefinitions(ids).byId.get(token.definitionId)?.statBlock.size;
       return (
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger data-testid="map-token-menu-size">
-            <ScalingIcon /> Size
+          <DropdownMenuSubTrigger data-testid="map-token-menu-size" data-count={acted.length}>
+            <ScalingIcon /> Size{many(acted.length)}
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             <DropdownMenuRadioGroup
               value={token.size}
-              onValueChange={(v) =>
-                void send(MAP_INTENTS.updateToken, { tokenId: token.id, size: v as TokenSize })
-              }
+              onValueChange={(v) => sendAll(acted, "size", v as TokenSize)}
             >
               {TOKEN_SIZES.map((size) => (
                 <DropdownMenuRadioItem
@@ -189,21 +249,17 @@ export const scenesMapTokenMenu: readonly TokenMenuEntry[] = [
     order: 30,
     Item: function OwnerItem({ token }: TokenMenuItemProps) {
       const players = useRecords<PlayerRecord>("player");
-      const send = useSend();
+      const acted = useActed(token);
+      const sendAll = useSendAll();
       return (
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger data-testid="map-token-menu-owner">
-            <UserIcon /> Owner
+          <DropdownMenuSubTrigger data-testid="map-token-menu-owner" data-count={acted.length}>
+            <UserIcon /> Owner{many(acted.length)}
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             <DropdownMenuRadioGroup
               value={token.ownerPlayerId ?? NONE}
-              onValueChange={(v) =>
-                void send(MAP_INTENTS.updateToken, {
-                  tokenId: token.id,
-                  ownerPlayerId: v === NONE ? null : v,
-                })
-              }
+              onValueChange={(v) => sendAll(acted, "ownerPlayerId", v === NONE ? null : v)}
             >
               <DropdownMenuRadioItem
                 value={NONE}
@@ -232,16 +288,25 @@ export const scenesMapTokenMenu: readonly TokenMenuEntry[] = [
     id: "map.hide",
     order: 40,
     Item: function HideItem({ token }: TokenMenuItemProps) {
-      const send = useSend();
+      const send = useMapIntent();
+      const acted = useActed(token);
+      // Mixed selection: the right-clicked token's state decides (Hide all / Reveal all).
+      const hidden = !token.hidden;
       return (
         <DropdownMenuItem
           data-testid="map-token-menu-hide"
           data-hidden={token.hidden}
+          data-count={acted.length}
           onSelect={() =>
-            void send(MAP_INTENTS.setTokenHidden, { tokenId: token.id, hidden: !token.hidden })
+            void sendEach(
+              send,
+              MAP_INTENTS.setTokenHidden,
+              acted.filter((t) => t.hidden !== hidden).map((t) => ({ tokenId: t.id, hidden })),
+            )
           }
         >
           {token.hidden ? <EyeIcon /> : <EyeOffIcon />} {token.hidden ? "Reveal" : "Hide"}
+          {tokensSuffix(acted.length)}
         </DropdownMenuItem>
       );
     },
@@ -250,15 +315,26 @@ export const scenesMapTokenMenu: readonly TokenMenuEntry[] = [
     id: "map.dead",
     order: 46,
     Item: function DeadItem({ token }: TokenMenuItemProps) {
-      const send = useSend();
+      const send = useMapIntent();
+      const acted = useActed(token);
       const dead = token.dead === true;
       return (
         <DropdownMenuItem
           data-testid="map-token-menu-dead"
           data-dead={dead}
-          onSelect={() => void send(MAP_INTENTS.updateToken, { tokenId: token.id, dead: !dead })}
+          data-count={acted.length}
+          onSelect={() =>
+            void sendEach(
+              send,
+              MAP_INTENTS.updateToken,
+              acted
+                .filter((t) => (t.dead === true) === dead)
+                .map((t) => ({ tokenId: t.id, dead: !dead })),
+            )
+          }
         >
           {dead ? <HeartPulseIcon /> : <SkullIcon />} {dead ? "Mark alive" : "Mark dead"}
+          {tokensSuffix(acted.length)}
         </DropdownMenuItem>
       );
     },
@@ -305,19 +381,70 @@ export const scenesMapTokenMenu: readonly TokenMenuEntry[] = [
   {
     id: "map.delete",
     order: 60,
-    Item: function DeleteItem({ token }: TokenMenuItemProps) {
+    Item: function DeleteItem({ token, openDialog }: TokenMenuItemProps) {
       const send = useSend();
+      const n = useActed(token).length;
       return (
         <>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
             data-testid="map-token-menu-delete"
-            onSelect={() => void send(MAP_INTENTS.deleteToken, { tokenId: token.id })}
+            data-count={n}
+            onSelect={() =>
+              // One token: at once, as before. Several: confirm first (#487).
+              n > 1 ? openDialog() : void send(MAP_INTENTS.deleteToken, { tokenId: token.id })
+            }
           >
-            <Trash2Icon /> Delete
+            <Trash2Icon /> Delete{tokensSuffix(n)}
+            {n > 1 && "…"}
           </DropdownMenuItem>
         </>
+      );
+    },
+    Dialog: function DeleteTokens({ token, close }: TokenMenuDialogProps) {
+      const send = useMapIntent();
+      // Taken once: deleting prunes the selection while the dialog closes.
+      const [ids] = useState(() => actedOnIds(getMapSelection().tokenIds, token.id));
+      const [busy, setBusy] = useState(false);
+      const confirm = () => {
+        setBusy(true);
+        void sendEach(
+          send,
+          MAP_INTENTS.deleteToken,
+          ids.map((tokenId) => ({ tokenId })),
+        ).finally(close);
+      };
+      return (
+        <Dialog open onOpenChange={(o) => !o && close()}>
+          <DialogContent data-testid="map-token-delete-dialog" className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Delete {ids.length} tokens?</DialogTitle>
+              <DialogDescription>
+                They leave the map. Their creatures stay in the Creatures list.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                data-testid="map-token-delete-cancel"
+                onClick={close}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                data-testid="map-token-delete-confirm"
+                disabled={busy}
+                onClick={confirm}
+              >
+                Delete {ids.length} tokens
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       );
     },
   },

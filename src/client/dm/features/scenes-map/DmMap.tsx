@@ -240,6 +240,16 @@ export function DmMapBase() {
           {menuToken && (
             <DropdownMenuLabel data-testid="map-token-menu-label" className="max-w-56 truncate">
               {menuToken.name}
+              {/* FR-MAP-152: the menu's group actions cover the whole selection. */}
+              {selection.tokenIds.length > 1 && selection.tokenIds.includes(menuToken.id) && (
+                <span
+                  data-testid="map-token-menu-count"
+                  data-count={selection.tokenIds.length}
+                  className="ml-1 font-normal text-muted-foreground"
+                >
+                  +{selection.tokenIds.length - 1} selected
+                </span>
+              )}
             </DropdownMenuLabel>
           )}
           {menuToken &&

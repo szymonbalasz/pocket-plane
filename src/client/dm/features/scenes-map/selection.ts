@@ -2,12 +2,14 @@
 // or sent; a reload clears it. Features (combat's attack popup, FR-CBT-33) read and edit the
 // selection and switch targeting on while they pick targets.
 import {
+  actedOnIds,
   emptySelection,
   type SelectionAction,
   type SelectionState,
   selectionReducer,
 } from "@ui/features/scenes-map/selection-logic";
 import { type MapTool, useMapTool } from "@ui/features/scenes-map/tool-store";
+import { useMemo } from "react";
 import { create } from "zustand";
 
 interface State {
@@ -67,4 +69,10 @@ export function setTargeting(on: boolean): void {
 
 export function useTargeting(): boolean {
   return useSelectionStore((s) => s.targeting);
+}
+
+/** FR-MAP-152: the ids a token-menu action on `tokenId` acts on (it, plus the selection it is in). */
+export function useActedOnIds(tokenId: string): string[] {
+  const ids = useSelectionStore((s) => s.selection.tokenIds);
+  return useMemo(() => actedOnIds(ids, tokenId), [ids, tokenId]);
 }
