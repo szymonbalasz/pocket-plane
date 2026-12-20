@@ -2,7 +2,8 @@
 // #457: only while it has a step), "Set as ally / enemy" (FR-CBT-104, #252), "Companion ▸"
 // (FR-CBT-118, sprint 6: monsters) and "Remove from combat" on a token bound to an active,
 // non-removed combatant. Items render nothing otherwise. "Add to encounter ▸" (FR-CBT-182, #487):
-// the token's creature (with the selection's, FR-MAP-152) into a new or a planned encounter.
+// the token's creature (with the selection's, FR-MAP-152) into a new or a planned encounter;
+// order 78, after combat-extras' Add to combat / Link / Unlink (75–77).
 import {
   CBT_INTENTS,
   COMBATANT_TYPE,
@@ -120,7 +121,7 @@ export const combatTokenMenu: readonly TokenMenuEntry[] = [
       );
     },
   },
-  { id: "cbt.add-to-encounter", order: 76, Item: AddToEncounterItem },
+  { id: "cbt.add-to-encounter", order: 78, Item: AddToEncounterItem },
 ];
 
 function restError(err: unknown) {
