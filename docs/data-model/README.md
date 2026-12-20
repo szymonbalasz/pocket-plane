@@ -755,6 +755,22 @@ All rows per campaign; `seq` by the DB; timestamps `ctx.clock` ([CBT §8](../spe
 | playerTurnCombatantId | ID \| null | Turn combatant if not hidden or removed, else null; written with the turn, by `setRemoved` and by the token hook | [FR-CBT-31](../specs/combat-tracker.md#6-functional-requirements), gate I20 |
 | startedAt, endedAt, createdAt, updatedAt | timestamp \| null ×2, timestamp ×2 | | CBT §8 |
 | createTokens, addHidden *(sprint 2, built, fix/combat2-core)* | bool ×2 | Columns `create_tokens`, `add_hidden` int (bool) not null default 1 (push-safe). Builder options: Start creates missing monster tokens, hidden (applied at Start, built fix/combat2-add). DM only | [FR-CBT-62](../specs/combat-tracker.md#6-functional-requirements), FR-CBT-64 |
+| folderId *(Encounters list, built, fix/encounters-organise)* | ID → Encounter folder \| null | Column `folder_id` text, null = root; checked by the commands, no FK (push can't add one to an existing table). Any status. Kept by the builder's whole replace. DM only | [FR-CBT-183](../specs/combat-tracker.md#610-encounters-list-organisation) |
+| position *(same)* | int | Column `position` not null default 0 (push-safe). Order among its siblings; 0 = never arranged (planned before ended, newest first) | FR-CBT-184 |
+
+- *(Encounters list)* `sceneId` is also the **scene a planned encounter is for** (FR-CBT-187): set by create (`sceneId?`), `PUT /api/encounters/:id/scene` and Duplicate; Start overwrites it with the scene it starts on.
+
+### Encounter folder (`encounter-folder`) — owner combat-tracker *(built, fix/encounters-organise)*
+
+| Field | Type | Rule | Source |
+|---|---|---|---|
+| id, campaignId, seq | ID, ID → Campaign, int | `encounterFolderSeqNext` | FR-CBT-183 |
+| parentId | ID → Encounter folder \| null | Null = root; ≤ 5 levels; no FK (as `scene_folder.parent_id`) | FR-CBT-183 |
+| position | int | As `encounter.position` | FR-CBT-184 |
+| name | text 1–40 | `FolderName` (as scene folders) | FR-CBT-183 |
+| createdAt, updatedAt | timestamp ×2 | | |
+
+- DM only (`audience: dm`); whole table in the snapshot (no window). A delete moves its encounters and subfolders up to its parent, in its place.
 
 ### Encounter entry (`encounter-entry`) — owner combat-tracker
 

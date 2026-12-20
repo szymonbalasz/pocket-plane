@@ -4,6 +4,11 @@
 // non-removed combatant. Items render nothing otherwise. "Add to encounter ▸" (FR-CBT-182, #487):
 // the token's creature (with the selection's, FR-MAP-152) into a new or a planned encounter;
 // order 78, after combat-extras' Add to combat / Link / Unlink (75–77).
+
+import {
+  ENCOUNTER_FOLDER_TYPE,
+  type EncounterFolderRecord,
+} from "@shared/combat-tracker/encounter-list";
 import {
   CBT_INTENTS,
   COMBATANT_TYPE,
@@ -17,6 +22,7 @@ import { TOKEN_TYPE, type TokenRecord } from "@shared/scenes-map/schemas";
 import { ApiError } from "@ui/api";
 import {
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -28,13 +34,14 @@ import { useDefinitions } from "@ui/features/compendium/definitions";
 import { useOpenWindow } from "@ui/features/play-shell/ShellContext";
 import { useRecords, useSync } from "@ui/sync/store";
 import { HeartPulseIcon, PlusIcon, SwordsIcon, Undo2Icon, UserMinusIcon } from "lucide-react";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { toast } from "sonner";
 import { useActedOnIds } from "../scenes-map/selection";
 import type { TokenMenuEntry, TokenMenuItemProps } from "../scenes-map/token-menu";
-import { addPicks, picksFromTokens, plannedTargets } from "./add-to-encounter";
+import { addPicks, picksFromTokens } from "./add-to-encounter";
 import { CompanionMenu } from "./companion-menu";
 import { draftOf } from "./encounter-draft";
+import { plannedGroups } from "./encounter-list-view";
 import { setOpenEncounter, useOpenEncounter } from "./open-encounter";
 import { useCombatDialogs } from "./popup-store";
 import { combatRest } from "./rest";
@@ -142,13 +149,15 @@ function AddToEncounterItem({ token }: TokenMenuItemProps) {
   const defs = useDefinitions(defIds);
   const picks = picksFromTokens(acted, (id) => defs.byId.get(id));
   const encounters = useRecords<EncounterRecord>(ENCOUNTER_TYPE);
+  const folders = useRecords<EncounterFolderRecord>(ENCOUNTER_FOLDER_TYPE);
   const allEntries = useRecords<EncounterEntryRecord>(ENCOUNTER_ENTRY_TYPE);
   const [openId] = useOpenEncounter();
   const campaignId = useSync((s) => s.store.you?.campaignId ?? null);
   const live = useSync((s) => s.state === "live");
   const openWindow = useOpenWindow();
   if (picks.ids.length === 0) return null;
-  const targets = plannedTargets(encounters, openId);
+  // FR-CBT-191: the open one first, then by folder in list order.
+  const { open, groups } = plannedGroups(folders, encounters, openId);
   const show = (id: string) => {
     setOpenEncounter(campaignId, id);
     openWindow(ENCOUNTERS_KIND);
@@ -156,7 +165,13 @@ function AddToEncounterItem({ token }: TokenMenuItemProps) {
   const createNew = () => {
     const { entries, capped } = addPicks([], picks.ids);
     combatRest
-      .createEncounter({ name: "New encounter", partyCharacterIds: null, entries })
+      // FR-CBT-187: for the scene these tokens are on.
+      .createEncounter({
+        name: "New encounter",
+        partyCharacterIds: null,
+        entries,
+        sceneId: token.sceneId,
+      })
       .then((r) => {
         if (r) show(r.encounter.id);
         if (capped) toast.info(CAPPED);
@@ -186,21 +201,52 @@ function AddToEncounterItem({ token }: TokenMenuItemProps) {
           <DropdownMenuItem data-testid="cbt-token-menu-add-encounter-new" onSelect={createNew}>
             <PlusIcon /> New encounter
           </DropdownMenuItem>
-          {targets.length > 0 && <DropdownMenuSeparator />}
-          {targets.map((e) => (
-            <DropdownMenuItem
-              key={e.id}
-              data-testid="cbt-token-menu-add-encounter-to"
-              data-record-id={e.id}
-              onSelect={() => addTo(e)}
-            >
-              <span className="min-w-0 flex-1 truncate">{e.name}</span>
-              {e.id === openId && <span className="ml-2 text-xs text-muted-foreground">Open</span>}
-            </DropdownMenuItem>
+          {open && (
+            <>
+              <DropdownMenuSeparator />
+              <Target e={open} isOpen onSelect={() => addTo(open)} />
+            </>
+          )}
+          {groups.map((g) => (
+            <Fragment key={g.path}>
+              <DropdownMenuSeparator />
+              {g.path && (
+                <DropdownMenuLabel
+                  data-testid="cbt-token-menu-add-encounter-folder"
+                  className="max-w-64 truncate text-xs font-normal text-muted-foreground"
+                >
+                  {g.path}
+                </DropdownMenuLabel>
+              )}
+              {g.encounters.map((e) => (
+                <Target key={e.id} e={e} isOpen={false} onSelect={() => addTo(e)} />
+              ))}
+            </Fragment>
           ))}
         </DropdownMenuSubContent>
       </DropdownMenuSub>
     </>
+  );
+}
+
+function Target({
+  e,
+  isOpen,
+  onSelect,
+}: {
+  e: EncounterRecord;
+  isOpen: boolean;
+  onSelect(): void;
+}) {
+  return (
+    <DropdownMenuItem
+      data-testid="cbt-token-menu-add-encounter-to"
+      data-record-id={e.id}
+      onSelect={onSelect}
+    >
+      <span className="min-w-0 flex-1 truncate">{e.name}</span>
+      {isOpen && <span className="ml-2 text-xs text-muted-foreground">Open</span>}
+    </DropdownMenuItem>
   );
 }
 

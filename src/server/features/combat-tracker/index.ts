@@ -1,5 +1,5 @@
 // combat-tracker (CBT): encounters (REST), combat intents, record types `encounter`,
-// `encounter-entry`, `combatant`, `hp-change`, `hit-ruling` (sprint 5); token-changed and definition-changed hooks
+// `encounter-folder` (FR-CBT-183), `encounter-entry`, `combatant`, `hp-change`, `hit-ruling` (sprint 5); token-changed and definition-changed hooks
 // (registered in scenes-map's / entities' append-only registries); the combat rule hook list
 // (FR-CBTX-01, ADR-0035) that start / turns / end run; the apply hook list (FR-MOD-38,
 // ADR-0043) that apply / undo run.
@@ -12,6 +12,14 @@ import { clearDamageCommand } from "./clear-damage";
 import { setCompanionCommand } from "./companions";
 import { rollDamageCommand } from "./damage";
 import { dismissCommand } from "./dismiss";
+import {
+  createEncounterFolder,
+  deleteEncounterFolder,
+  duplicateEncounter,
+  moveEncounterListEntry,
+  renameEncounterFolder,
+  setEncounterScene,
+} from "./encounter-list";
 import { createEncounter, deleteEncounter, updateEncounter } from "./encounters";
 import { applyHitCommand } from "./hit";
 import { applyCardWith, applyHp, undoCommandWith } from "./hp";
@@ -36,6 +44,13 @@ export const combatTracker: Feature = {
     r.command(createEncounter);
     r.command(updateEncounter);
     r.command(deleteEncounter);
+    // FR-CBT-183–187: the Encounters list's folders, order, duplicate and scene link.
+    r.command(createEncounterFolder);
+    r.command(renameEncounterFolder);
+    r.command(deleteEncounterFolder);
+    r.command(moveEncounterListEntry);
+    r.command(duplicateEncounter);
+    r.command(setEncounterScene);
     const intents: CommandDef[] = [
       startCommandWith(hooks),
       endCommandWith(hooks),

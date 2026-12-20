@@ -1,7 +1,8 @@
 // FR-CBT-182 (#487): token menu "Add to encounter ▸ New / ‹planned›" from the selected tokens.
 import { expect, test } from "bun:test";
 import { EncounterBody, type EncounterRecord, QUANTITY_MAX } from "@shared/combat-tracker/schemas";
-import { addPicks, type PickDef, picksFromTokens, plannedTargets } from "./add-to-encounter";
+import { addPicks, type PickDef, picksFromTokens } from "./add-to-encounter";
+import { plannedGroups } from "./encounter-list-view";
 
 const defs: Record<string, PickDef> = {
   gob: { kind: "monster", companionOf: null },
@@ -64,7 +65,11 @@ test("FR-CBT-182 the submenu lists planned encounters, the open one first, then 
     enc("d", 4, "ended"),
     enc("e", 5, "planned"),
   ];
-  expect(plannedTargets(list, null).map((e) => e.id)).toEqual(["e", "c", "a"]);
-  expect(plannedTargets(list, "a").map((e) => e.id)).toEqual(["a", "e", "c"]);
-  expect(plannedTargets(list, "b").map((e) => e.id)).toEqual(["e", "c", "a"]);
+  const ids = (openId: string | null) => {
+    const { open, groups } = plannedGroups([], list, openId);
+    return [...(open ? [open] : []), ...groups.flatMap((g) => g.encounters)].map((e) => e.id);
+  };
+  expect(ids(null)).toEqual(["e", "c", "a"]);
+  expect(ids("a")).toEqual(["a", "e", "c"]);
+  expect(ids("b")).toEqual(["e", "c", "a"]);
 });

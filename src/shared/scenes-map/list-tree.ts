@@ -18,20 +18,26 @@ export interface TreeItem {
   seq: number;
   folderId: string | null;
   position?: number;
+  /**
+   * Order among unarranged items before the name (lower first; absent = 0). The Encounters list
+   * (FR-CBT-183) ranks planned before ended, newest first; scenes leave it out.
+   */
+  rank?: number;
 }
 
 /**
- * FR-MAP-116 order within a level: `position`, then folders before scenes, then name
- * (case-insensitive), tiebreak `seq`. A level never arranged has every position 0, so it reads
- * folders first, each by name (FR-MAP-02).
+ * FR-MAP-116 order within a level: `position`, then folders before scenes, then `rank` (items
+ * only, FR-CBT-183), then name (case-insensitive), tiebreak `seq`. A level never arranged has
+ * every position 0, so it reads folders first, each by name (FR-MAP-02).
  */
 export function listOrder(
-  a: { position?: number; isFolder: boolean; name: string; seq: number },
-  b: { position?: number; isFolder: boolean; name: string; seq: number },
+  a: { position?: number; isFolder: boolean; name: string; seq: number; rank?: number },
+  b: { position?: number; isFolder: boolean; name: string; seq: number; rank?: number },
 ): number {
   return (
     (a.position ?? 0) - (b.position ?? 0) ||
     Number(b.isFolder) - Number(a.isFolder) ||
+    (a.rank ?? 0) - (b.rank ?? 0) ||
     byNameThenSeq(a, b)
   );
 }
@@ -50,7 +56,12 @@ export function sceneTree<F extends TreeFolder, S extends TreeItem>(
     parent && known.has(parent) ? parent : null;
   const sorted = [
     ...folders.map((f) => ({ ...sortKey(f, true), parent: level(f.parentId), folder: f })),
-    ...items.map((i) => ({ ...sortKey(i, false), parent: level(i.folderId), item: i })),
+    ...items.map((i) => ({
+      ...sortKey(i, false),
+      rank: i.rank,
+      parent: level(i.folderId),
+      item: i,
+    })),
   ].sort(listOrder);
   const build = (parent: string | null): SceneTreeNode<F, S>[] =>
     sorted

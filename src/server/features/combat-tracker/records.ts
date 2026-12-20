@@ -1,5 +1,9 @@
 // Record types (CBT §9, protocol §20). Campaign scope; DM always full. Visibility fns read only
 // the record and the viewer (FR-CBT-27).
+import {
+  ENCOUNTER_FOLDER_TYPE,
+  EncounterFolderRecord,
+} from "@shared/combat-tracker/encounter-list";
 import { healthBand, publicSideOf } from "@shared/combat-tracker/rules";
 import {
   COMBATANT_TYPE,
@@ -20,8 +24,9 @@ import {
 import { cutWindow, type RecordWindow } from "@shared/protocol/window";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { combatant, encounter, encounterEntry, hpChange } from "../../db/schema";
+import { combatant, encounter, encounterEntry, encounterFolder, hpChange } from "../../db/schema";
 import { defineRecordType, type Viewer, type Visibility } from "../../ws/records";
+import { toEncounterFolderRecord } from "./encounter-list";
 import {
   pendingRulings,
   startedEncounter,
@@ -128,6 +133,24 @@ export const combatRecordTypes = [
     redact: redactEncounter,
     snapshot: ({ db }, v) => campaignEncounters(db, v.campaignId),
     window: encounterWindow,
+  }),
+  // FR-CBT-183: the Encounters list's folders, DM only (names can spoil).
+  defineRecordType<EncounterFolderRecord>({
+    type: ENCOUNTER_FOLDER_TYPE,
+    scope: "campaign",
+    audience: "dm",
+    schema: EncounterFolderRecord,
+    idOf: (r) => r.id,
+    campaignOf: (r) => r.campaignId,
+    visibility: () => "hidden",
+    snapshot: ({ db }, v) =>
+      db
+        .select()
+        .from(encounterFolder)
+        .where(eq(encounterFolder.campaignId, v.campaignId))
+        .orderBy(asc(encounterFolder.seq))
+        .all()
+        .map(toEncounterFolderRecord),
   }),
   defineRecordType<EncounterEntryRecord>({
     type: ENCOUNTER_ENTRY_TYPE,

@@ -36,6 +36,48 @@ export const EncounterDeleted = defineEvent({
   undoable: false,
 });
 
+/** FR-CBT-183 (REST, DM only): `encounter-folder`; a delete also moves its contents up a level. */
+const EncounterFolderRef = z.object({ folderId: Id }).strict();
+export const EncounterFolderCreated = defineEvent({
+  type: "EncounterFolderCreated",
+  payload: EncounterFolderRef,
+  logged: true,
+  undoable: false,
+});
+export const EncounterFolderRenamed = defineEvent({
+  type: "EncounterFolderRenamed",
+  payload: EncounterFolderRef,
+  logged: true,
+  undoable: false,
+});
+export const EncounterFolderDeleted = defineEvent({
+  type: "EncounterFolderDeleted",
+  payload: EncounterFolderRef,
+  logged: true,
+  undoable: false,
+});
+/** FR-CBT-184: POST /api/encounter-list/move; changes include every sibling renumbered. */
+export const EncounterListMoved = defineEvent({
+  type: "EncounterListMoved",
+  payload: z.object({ kind: z.enum(["encounter", "folder"]), id: Id }).strict(),
+  logged: true,
+  undoable: false,
+});
+/** FR-CBT-186: a planned copy of any encounter (`encounter` + its `encounter-entry` rows). */
+export const EncounterDuplicated = defineEvent({
+  type: "EncounterDuplicated",
+  payload: z.object({ encounterId: Id, sourceId: Id }).strict(),
+  logged: true,
+  undoable: false,
+});
+/** FR-CBT-187: a planned encounter's scene link set or cleared. */
+export const EncounterSceneSet = defineEvent({
+  type: "EncounterSceneSet",
+  payload: z.object({ encounterId: Id, sceneId: Id.nullable() }).strict(),
+  logged: true,
+  undoable: false,
+});
+
 /** `cbt.start`: `encounter`, `combatant` creates (FR-CBT-07). */
 export const EncounterStarted = defineEvent({
   type: "EncounterStarted",

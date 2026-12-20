@@ -39,6 +39,7 @@ import cpAlly from "./combat-tracker/cp-ally";
 import cpCombat from "./combat-tracker/cp-combat";
 import cpSrd from "./combat-tracker/cp-srd";
 import encFriendly from "./combat-tracker/enc-friendly";
+import encList from "./combat-tracker/enc-list";
 import encounter1 from "./combat-tracker/encounter-1";
 import f3DownCompanions from "./combat-tracker/f3-down-companions";
 import fuHurtGoblins from "./combat-tracker/fu-hurt-goblins";
@@ -413,4 +414,6 @@ export const units: readonly Fixture[] = [
   trapsHall,
   trapsNotes,
   trapsRequestClosed,
+  // Encounters list organisation (fix/encounters-organise)
+  encList,
 ];

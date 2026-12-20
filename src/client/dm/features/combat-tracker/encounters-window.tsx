@@ -16,7 +16,7 @@ import {
   QUANTITY_MAX,
 } from "@shared/combat-tracker/schemas";
 import { entityNameKey, type MonsterRecord } from "@shared/entities/schemas";
-import type { TokenRecord } from "@shared/scenes-map/schemas";
+import { SCENE_TYPE, type SceneRecord, type TokenRecord } from "@shared/scenes-map/schemas";
 import { ApiError } from "@ui/api";
 import { Button } from "@ui/components/ui/button";
 import { Checkbox, Switch } from "@ui/components/ui/controls";
@@ -27,6 +27,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Tooltip,
 } from "@ui/components/ui/overlays";
 import { Badge, Card, Input, Label, Skeleton } from "@ui/components/ui/primitives";
@@ -45,6 +50,7 @@ import { useRecords, useSync } from "@ui/sync/store";
 import {
   ArrowLeftIcon,
   HandshakeIcon,
+  MapIcon,
   MinusIcon,
   PlusIcon,
   SwordsIcon,
@@ -63,6 +69,7 @@ import {
   entryKey,
   setEntrySide,
 } from "./encounter-draft";
+import { EncountersList } from "./encounters-list";
 import { EndConfirmButtons, EndConfirmDescription, useStartEnd } from "./end-confirm";
 import { HpSelect, JoinPreviewRow } from "./join-parts";
 import {
@@ -84,8 +91,6 @@ import { startOffHint } from "./start-reason";
 
 /** The DM REST client, imported lazily (the session reads localStorage at import). */
 const api = lazyApi(() => import("../campaign-management/session").then((m) => m.api));
-
-const STATUS_ORDER = { started: 0, planned: 1, ended: 2 } as const;
 
 function restError(err: unknown) {
   toast.error(err instanceof ApiError ? err.message : "Something went wrong");
@@ -610,6 +615,7 @@ export function Editor({ encounter, back }: { encounter: EncounterRecord; back()
         </Badge>
       </div>
       {nameError && <p className="shrink-0 text-xs text-destructive">{nameError}</p>}
+      <SceneLink encounter={encounter} disabled={readOnly} />
       <div
         className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1"
         data-testid="cbt-enc-editor-body"
@@ -860,71 +866,69 @@ export function Editor({ encounter, back }: { encounter: EncounterRecord; back()
 
 // ---------- list ----------
 
+const NO_SCENE = "__none__";
+
+/**
+ * FR-CBT-187: the scene a planned encounter is for (Scenes list order by name; "None"). Saved at
+ * once, apart from the builder's debounced replace. Started / ended: where it was fought,
+ * read-only. Start still uses the viewed scene.
+ */
+function SceneLink({ encounter, disabled }: { encounter: EncounterRecord; disabled: boolean }) {
+  const scenes = useRecords<SceneRecord>(SCENE_TYPE);
+  const sorted = useMemo(
+    () => [...scenes].sort((a, b) => a.name.localeCompare(b.name) || a.seq - b.seq),
+    [scenes],
+  );
+  const value = encounter.sceneId ?? NO_SCENE;
+  return (
+    <div className="flex shrink-0 items-center gap-2 text-sm">
+      <MapIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="shrink-0 text-muted-foreground">Scene</span>
+      <Select
+        value={value}
+        disabled={disabled}
+        onValueChange={(v) =>
+          combatRest.setEncounterScene(encounter.id, v === NO_SCENE ? null : v).catch(restError)
+        }
+      >
+        <SelectTrigger
+          data-testid="cbt-enc-scene"
+          data-value={encounter.sceneId ?? ""}
+          aria-label="Scene for this encounter"
+          className="h-8 min-w-0 flex-1"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_SCENE} data-testid="cbt-enc-scene-option" data-value="">
+            None
+          </SelectItem>
+          {sorted.map((sc) => (
+            <SelectItem
+              key={sc.id}
+              value={sc.id}
+              data-testid="cbt-enc-scene-option"
+              data-value={sc.id}
+            >
+              {sc.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 function EncountersBody() {
   const encounters = useRecords<EncounterRecord>(ENCOUNTER_TYPE);
   const everLive = useSync((s) => s.everLive);
-  const live = useSync((s) => s.state === "live");
   // Survives reloads and close / reopen (browser-local, per campaign).
   const [selected, setSelected] = useOpenEncounter();
-  const sorted = useMemo(
-    () =>
-      [...encounters].sort(
-        (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.seq - a.seq,
-      ),
-    [encounters],
-  );
-  const current = sorted.find((e) => e.id === selected);
+  const current = encounters.find((e) => e.id === selected);
   if (!everLive) return <Skeleton className="h-24" />;
   if (current) return <Editor encounter={current} back={() => setSelected(null)} />;
-  return (
-    <section data-testid="cbt-enc-list" aria-label="Encounters" className="flex flex-col gap-2">
-      <Button
-        data-testid="cbt-enc-new"
-        size="sm"
-        className="self-start"
-        disabled={!live}
-        onClick={() =>
-          combatRest
-            .createEncounter({ name: "New encounter", partyCharacterIds: null, entries: [] })
-            .then((r) => r && setSelected(r.encounter.id), restError)
-        }
-      >
-        <PlusIcon className="size-4" /> New encounter
-      </Button>
-      {sorted.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">No encounters yet</p>
-      ) : (
-        <ul className="flex flex-col gap-1">
-          {sorted.map((e) => (
-            <li key={e.id}>
-              <button
-                type="button"
-                data-testid="cbt-enc-row"
-                data-record-id={e.id}
-                data-status={e.status}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent",
-                  e.status === "ended" && "text-muted-foreground",
-                )}
-                onClick={() => setSelected(e.id)}
-              >
-                <span className={cn("min-w-0 flex-1", NAME_WRAP)} data-testid="cbt-enc-row-name">
-                  {e.name}
-                </span>
-                <Badge variant={e.status === "started" ? "default" : "outline"}>
-                  {e.status === "planned"
-                    ? "Planned"
-                    : e.status === "started"
-                      ? "Started"
-                      : "Ended"}
-                </Badge>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+  // FR-CBT-183–190: folders, arranging, filters, search.
+  return <EncountersList onOpen={setSelected} />;
 }
 
 export const encountersWindow = defineWindow({

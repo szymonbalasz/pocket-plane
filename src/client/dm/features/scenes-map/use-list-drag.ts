@@ -3,6 +3,8 @@
 // the row moves with the event frame); Esc, pointer cancel or going offline send nothing.
 // Hand-rolled pointer events, as the Initiative's `reorder-drag.tsx`; a press that never moves stays
 // a click.
+
+import type { ListEntryKind } from "@shared/scenes-map/schemas";
 import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
@@ -13,13 +15,14 @@ import {
 import { autoscrollStep, DRAG_THRESHOLD } from "../combat-tracker/reorder";
 import { type Drop, dropAt, type FlatRow, type RowBox } from "./list-drop";
 
-export interface ListDrag {
+export interface ListDrag<K extends string = ListEntryKind> {
   /** The entry being dragged and its landing spot (null = no valid spot under the pointer). */
   dragging: { id: string; drop: Drop | null } | null;
-  start(e: ReactPointerEvent<HTMLElement>, row: FlatRow): void;
+  start(e: ReactPointerEvent<HTMLElement>, row: FlatRow<K>): void;
 }
 
-export function useListDrag({
+/** `K`: the list's entry kinds (Scenes, or the Encounters list, FR-CBT-184). */
+export function useListDrag<K extends string = ListEntryKind>({
   listRef,
   rows,
   disabled,
@@ -28,13 +31,13 @@ export function useListDrag({
   onDrop,
 }: {
   listRef: RefObject<HTMLElement | null>;
-  rows: readonly FlatRow[];
+  rows: readonly FlatRow<K>[];
   disabled: boolean;
   /** The entry and everything below it: not a valid spot. */
-  subtreeOf(row: FlatRow): ReadonlySet<string>;
-  fits(row: FlatRow, parentId: string | null): boolean;
-  onDrop(row: FlatRow, drop: Drop): void;
-}): ListDrag {
+  subtreeOf(row: FlatRow<K>): ReadonlySet<string>;
+  fits(row: FlatRow<K>, parentId: string | null): boolean;
+  onDrop(row: FlatRow<K>, drop: Drop): void;
+}): ListDrag<K> {
   const [dragging, setDragging] = useState<ListDrag["dragging"]>(null);
   const cancel = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -42,7 +45,7 @@ export function useListDrag({
   }, [disabled]);
   useEffect(() => () => cancel.current?.(), []);
 
-  const start = (e: ReactPointerEvent<HTMLElement>, row: FlatRow) => {
+  const start = (e: ReactPointerEvent<HTMLElement>, row: FlatRow<K>) => {
     const list = listRef.current;
     const target = e.target as Element;
     // Portalled menus bubble here too; the row's own buttons keep their press.
@@ -60,7 +63,7 @@ export function useListDrag({
     let y = sy;
     let lifted = false;
     let drop: Drop | null = null;
-    let boxes: RowBox[] = [];
+    let boxes: RowBox<K>[] = [];
     let raf = 0;
     let done = false;
 

@@ -3,16 +3,19 @@
 import type { SceneTreeNode } from "@shared/scenes-map/list-tree";
 import type { ListEntryKind } from "@shared/scenes-map/schemas";
 
-/** A row on screen; `open` = a folder showing its contents. */
-export interface FlatRow {
-  kind: ListEntryKind;
+/**
+ * A row on screen; `open` = a folder showing its contents. `K`: the list's entry kinds, `"folder"`
+ * among them (the Encounters list reuses this, FR-CBT-184).
+ */
+export interface FlatRow<K extends string = ListEntryKind> {
+  kind: K;
   id: string;
   parentId: string | null;
   depth: number;
   open: boolean;
 }
 
-export interface RowBox extends FlatRow {
+export interface RowBox<K extends string = ListEntryKind> extends FlatRow<K> {
   top: number;
   bottom: number;
 }
@@ -31,26 +34,32 @@ export interface Drop {
 const FOLDER_EDGE = 0.25;
 
 /** The rows on screen: a closed folder's contents aren't. */
-export function flatRows<F extends { id: string }, S extends { id: string; kind: ListEntryKind }>(
+export function flatRows<
+  F extends { id: string },
+  S extends { id: string; kind: string },
+  K extends string = S["kind"] | "folder",
+>(
   tree: readonly SceneTreeNode<F, S>[],
   isClosed: (folderId: string) => boolean,
   parentId: string | null = null,
   depth = 0,
-): FlatRow[] {
-  return tree.flatMap((n): FlatRow[] => {
+): FlatRow<K>[] {
+  return tree.flatMap((n): FlatRow<K>[] => {
     const { folder, children, item } = n;
     if (!folder) {
       const { kind, id } = item as S;
-      return [{ kind, id, parentId, depth, open: false }];
+      return [{ kind: kind as K, id, parentId, depth, open: false }];
     }
     const open = !isClosed(folder.id);
-    const row: FlatRow = { kind: "folder", id: folder.id, parentId, depth, open };
-    return open ? [row, ...flatRows(children ?? [], isClosed, folder.id, depth + 1)] : [row];
+    const row: FlatRow<K> = { kind: "folder" as K, id: folder.id, parentId, depth, open };
+    return open
+      ? [row, ...flatRows<F, S, K>(children ?? [], isClosed, folder.id, depth + 1)]
+      : [row];
   });
 }
 
 /** The spot just after `boxes[i]` at its level: its next sibling, skipping what sits below it. */
-function nextSibling(boxes: readonly RowBox[], i: number): string | null {
+function nextSibling(boxes: readonly RowBox<string>[], i: number): string | null {
   const depth = boxes[i]?.depth ?? 0;
   for (const b of boxes.slice(i + 1)) {
     if (b.depth < depth) return null;
@@ -61,7 +70,7 @@ function nextSibling(boxes: readonly RowBox[], i: number): string | null {
 
 /** Null = no valid spot here (the parent can't take the entry). */
 export function dropAt(
-  boxes: readonly RowBox[],
+  boxes: readonly RowBox<string>[],
   y: number,
   fits: (parentId: string | null) => boolean,
 ): Drop | null {
@@ -75,7 +84,7 @@ export function dropAt(
       ? { parentId: null, beforeId: null, into: null, y: last.bottom, depth: 0 }
       : null;
   }
-  const b = boxes[i] as RowBox;
+  const b = boxes[i] as RowBox<string>;
   const height = Math.max(1, b.bottom - b.top);
   const frac = (y - b.top) / height;
   // Only a folder that can take the entry has a middle; anything else splits in two.

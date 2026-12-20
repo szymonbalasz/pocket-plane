@@ -742,12 +742,42 @@ export const encounter = sqliteTable(
     addHidden: integer("add_hidden", { mode: "boolean" }).notNull().default(true),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
+    /**
+     * FR-CBT-183: the Encounters list folder (`encounter_folder`), null = root. Checked by the
+     * commands, no FK (push can't add one to an existing table).
+     */
+    folderId: text("folder_id"),
+    /** Order among its siblings (FR-CBT-184): 0 = never arranged. */
+    position: integer("position").notNull().default(0),
   },
   (t) => [
     uniqueIndex("encounter_seq").on(t.seq),
     // FR-CBT-07: at most one started encounter per campaign.
     uniqueIndex("encounter_one_started").on(t.campaignId).where(sql`status = 'started'`),
     index("encounter_campaign").on(t.campaignId),
+  ],
+);
+
+/** Encounters list folder (FR-CBT-183, `encounter-folder`): DM only, nests 5 levels. */
+export const encounterFolder = sqliteTable(
+  "encounter_folder",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references((): AnySQLiteColumn => campaign.id),
+    /** Null = root. Checked by the commands, no FK (as `scene_folder.parent_id`). */
+    parentId: text("parent_id"),
+    /** Order among its siblings (FR-CBT-184): 0 = never arranged, by name. */
+    position: integer("position").notNull().default(0),
+    seq: integer("seq").notNull(),
+    name: text("name").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("encounter_folder_seq").on(t.seq),
+    index("encounter_folder_campaign").on(t.campaignId),
   ],
 );
 
@@ -1362,6 +1392,7 @@ export const triggerState = sqliteTable(
 /** CON-20: `seq` values for Combat inserts, computed by the DB inside the insert's transaction. */
 export const notificationSeqNext = sql<number>`(select coalesce(max(${notification.seq}), 0) + 1 from ${notification})`;
 export const encounterSeqNext = sql<number>`(select coalesce(max(${encounter.seq}), 0) + 1 from ${encounter})`;
+export const encounterFolderSeqNext = sql<number>`(select coalesce(max(${encounterFolder.seq}), 0) + 1 from ${encounterFolder})`;
 export const encounterEntrySeqNext = sql<number>`(select coalesce(max(${encounterEntry.seq}), 0) + 1 from ${encounterEntry})`;
 export const combatantSeqNext = sql<number>`(select coalesce(max(${combatant.seq}), 0) + 1 from ${combatant})`;
 export const hpChangeSeqNext = sql<number>`(select coalesce(max(${hpChange.seq}), 0) + 1 from ${hpChange})`;
@@ -2141,6 +2172,7 @@ export const schema = {
   gameLogSettings,
   notification,
   encounter,
+  encounterFolder,
   encounterEntry,
   combatant,
   hpChange,

@@ -1,9 +1,9 @@
 // Encounter prep (FR-CBT-01, FR-CBT-02): create / replace / delete, REST only (ADR-0021 D).
+import { CreateEncounterBody } from "@shared/combat-tracker/encounter-list";
 import {
   EncounterBody,
   type EncounterRecord,
   type HpMode,
-  OPEN_ENCOUNTERS_MAX,
   QUANTITY_MAX,
   type Side,
 } from "@shared/combat-tracker/schemas";
@@ -12,7 +12,7 @@ import {
   EncounterDeleted,
   EncounterUpdated,
 } from "@shared/events/combat-tracker";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { type CommandEnv, defineCommand, IdSchema } from "../../commands/commands";
 import { conflict, invalid } from "../../commands/errors";
@@ -25,6 +25,7 @@ import {
 } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
 import { resolveDefinition } from "../entities/commands";
+import { assertOpenRoom, placeNewEncounter } from "./encounter-list";
 import {
   campaignOf,
   encounterChange,
@@ -132,17 +133,12 @@ function requirePlanned(e: EncounterRecord) {
 
 export const createEncounter = defineCommand({
   name: ENCOUNTER_REST.create,
-  input: EncounterBody,
+  input: CreateEncounterBody,
   execute(input, env): EncounterRecord {
     const cid = campaignOf(env.actor);
-    const open = env.tx
-      .select({ id: encounter.id })
-      .from(encounter)
-      .where(and(eq(encounter.campaignId, cid), ne(encounter.status, "ended")))
-      .all().length;
-    if (open >= OPEN_ENCOUNTERS_MAX) {
-      throw conflict(`At most ${OPEN_ENCOUNTERS_MAX} open encounters per campaign`);
-    }
+    assertOpenRoom(env.tx, cid);
+    // FR-CBT-183, -187: the folder it joins and the scene it is for.
+    const place = placeNewEncounter(env.tx, env.actor, input);
     const party = checkParty(env, cid, input.partyCharacterIds);
     const entries = checkEntries(env, input.entries);
     const id = env.ctx.ids.next();
@@ -157,6 +153,7 @@ export const createEncounter = defineCommand({
         status: "planned",
         partyCharacterIds: party,
         ...optionsOf(input),
+        ...place,
         round: 0,
         createdAt: now,
         updatedAt: now,

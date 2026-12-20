@@ -38,6 +38,7 @@ import diceLog from "./dice-log";
 import diceLogMenuE2e from "./dice-log-menu-e2e";
 import dicePolish from "./dice-polish";
 import effectModifiers from "./effect-modifiers";
+import encounterList from "./encounter-list";
 import entities from "./entities";
 import f1FitE2e from "./f1-fit-e2e";
 import f1Frame from "./f1-frame";
@@ -460,4 +461,6 @@ export const bundles: readonly Bundle[] = [
   // Traps core (build/traps)
   traps,
   trapsApply,
+  // Encounters list organisation (fix/encounters-organise)
+  encounterList,
 ];

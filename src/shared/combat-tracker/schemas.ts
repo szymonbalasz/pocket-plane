@@ -174,6 +174,9 @@ export const EncounterRecord = z.object({
   addHidden: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** FR-CBT-183, -184 (DM only): the Encounters list folder (null = root) and order. */
+  folderId: z.string().nullable(),
+  position: z.int(),
 });
 export type EncounterRecord = z.infer<typeof EncounterRecord>;
 
