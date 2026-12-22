@@ -243,6 +243,7 @@ const SESSIONS: SessionsResult = {
       from: "2026-10-21T18:00:00.000Z",
       to: "2026-10-21T19:00:00.000Z",
       fights: 1,
+      table: null,
     },
     {
       fromN: 1,
@@ -250,6 +251,7 @@ const SESSIONS: SessionsResult = {
       from: "2026-10-20T18:02:00.000Z",
       to: "2026-10-20T22:41:00.000Z",
       fights: 3,
+      table: null,
     },
   ],
 };

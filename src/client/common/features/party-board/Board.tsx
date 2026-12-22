@@ -5,10 +5,12 @@
 // (Handouts; the DM's companion parts). FR-PARTY-46: the strip scrolls sideways where the labels
 // don't fit, never cutting one. FR-PARTY-50 / -66: a tab, once shown, stays mounted while the
 // window is open (the others `hidden`, as minimised windows, FR-SHELL-36), so its drafts survive a
-// tab switch; closing the window unmounts them all.
+// tab switch; closing the window unmounts them all. FR-TLINE-04: each tab is told whether it is the
+// chosen one (`in-view.ts`).
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { useSync } from "../../sync/store";
+import { TabChosen } from "./in-view";
 import type { PartyTab } from "./logic";
 import { tabKeyOf } from "./open-tab";
 import { type PartyTabParts, partyTabs, shownTab, visibleTabIds } from "./party-tabs";
@@ -86,7 +88,9 @@ export function PartyBoard({ parts }: { parts: PartyTabParts }) {
             hidden={tab !== t.id}
             className="min-h-0 flex-1"
           >
-            {visited.has(t.id) ? t.render(parts) : null}
+            <TabChosen.Provider value={tab === t.id}>
+              {visited.has(t.id) ? t.render(parts) : null}
+            </TabChosen.Provider>
           </TabsContent>
         ))}
       </Tabs>

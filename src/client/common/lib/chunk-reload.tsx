@@ -14,6 +14,7 @@ import {
   pressReload,
   staleCopy,
 } from "./chunk-stale";
+import { reportClientError } from "./client-errors";
 import { cn } from "./utils";
 
 /**
@@ -127,7 +128,9 @@ export class ChunkBoundary extends Component<
     return { error };
   }
   override componentDidCatch(error: unknown) {
-    if (isStaleChunk(error)) console.warn("stale chunk", error.chunk, error.original);
+    if (!isStaleChunk(error)) return; // rethrown: the boundary above reports it
+    console.warn("stale chunk", error.chunk, error.original);
+    reportClientError(error, `chunk ${error.chunk}`);
   }
   override render() {
     const { error } = this.state;

@@ -134,8 +134,9 @@ export function notesListener(s: Services, rt: NotesRuntime): Listener {
           });
       }
       // N5: a create, rename, delete or restore can change any open note's backlinks; a category
-      // change can't (N8).
-      if (p.change !== "categorized") refreshBacklinks(s, rt, cid, fromOf(meta.actor));
+      // change (N8) or a date (FR-TLINE-13) can't.
+      if (p.change !== "categorized" && p.change !== "dated")
+        refreshBacklinks(s, rt, cid, fromOf(meta.actor));
     }
   };
 }

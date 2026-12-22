@@ -84,7 +84,7 @@ phase: post-mvp-9
 
 | ID | Requirement |
 |---|---|
-| FR-STATS-13 | **Session** = entries with no ≥ 6 h gap; never stored. **Key = the unclipped `fromN` for every viewer**; any `n` inside resolves to it. Facts: `hp_change` by `at`, rolls by entry `n`. Players list sessions with a public entry (times clipped). Hidden entries may bridge a gap (accepted). |
+| FR-STATS-13 | **Session** = entries with no ≥ 6 h gap; never stored. **Key = the unclipped `fromN` for every viewer**; any `n` inside resolves to it. Facts: `hp_change` by `at`, rolls by entry `n`. Players list sessions with a public entry (times clipped). Hidden entries may bridge a gap (accepted). **Amended 2026-12-22 ([#491](../decisions-log.md)):** `sessions` rows also carry `table`, the day and the times players see, null for a DM-only session ([session-timeline](session-timeline.md#6-functional-requirements) FR-TLINE-01, -02). |
 | FR-STATS-14 | **Boundary cache** in server memory per campaign, **warmed at server start** (a start hook, ≤ 103 ms at 100 sessions) and extended from the last `n`. |
 | FR-STATS-15 | **Fight** = one encounter. Default: the started one, else the newest ended. **Players** see only fights with a public fact (also in `fights` counts), as "Fight N · Tue 20 Oct" (N by `startedAt`); the DM sees names (OQ-STATS-19). |
 
@@ -101,7 +101,7 @@ phase: post-mvp-9
 | FR-STATS-22 | **Callout toast** `stats-overkill-toast` (4 s), from **live** frames only: a `cbt.attack` upsert with `callout`, not undone. Players: "Overkill! Thorn → Goblin 1: 30 damage"; the DM adds "(+23 over 7 HP)". One per frame. An info toast, not a notification (FR-NOTE-49). *(ST2 build, #328: fires on any outcome line with the callout: `cbt.attack` and the DM's direct `cbt.hp` damage)* *(Sprint 8: folded into FR-STATS-28; a callout on an already-downed target keeps this text.)* |
 | FR-STATS-23 | **Retroactive, stateless**: no backfill. A crash loses only an answer; reconnect → re-query (last result muted). Undo → re-query drops the row. Old facts keep old names. |
 | FR-STATS-24 | **States**: skeleton rows; "No fight yet" / "No damage yet this fight" / "No sessions yet"; "Couldn't load stats" + Retry; offline = last result muted, pickers off. |
-| FR-STATS-25 | **Limits**: fight ≤ 70 rows; ≤ 8 tied names; `sessions` ≤ 200 newest; ack ≤ 64 KB. |
+| FR-STATS-25 | **Limits**: fight ≤ 70 rows; ≤ 8 tied names; `sessions` ≤ 200 newest; ack ≤ 64 KB. **Amended 2026-12-22 ([#491](../decisions-log.md)):** `sessions` = the newest 200 table sessions, plus the newest 100 DM-only ones for the DM ([session-timeline](session-timeline.md#6-functional-requirements) FR-TLINE-02). |
 | FR-STATS-66 | **Stats useful size** (S8, WF; BL-66: players' Stats opened at 320 × 280, names cut). Default 400 × 412 and min 320 × 280 stay. `usefulSize` **400 × 360**; criterion (seams S5): **5 rows with names whole, or 2 award cards, or the first 4 Highlights lines** visible without scrolling. The placer opens it at least that big while a put-away or a player's map yield helps ([FR-SHELL-97](play-shell.md#6-functional-requirements)). Test `FR-STATS-66 Stats useful size` in `e2e/useful-size.e2e.ts` (browser; [FR-SHELL-100](play-shell.md#6-functional-requirements)). |
 | FR-STATS-67 | **Award cards fit** (BL-66, DM: text clipped at 400 wide; amends FR-STATS-19's columns). Columns follow the window's body width: 3 ≥ 600 px, 2 ≥ 380 px, else 1. Names and values wrap, never run into the next card. Test `FR-STATS-67 award grid fits` in `e2e/useful-size.e2e.ts` (400 × 412 and 320 wide; no card's `scrollWidth` > `clientWidth`). |
 
@@ -226,6 +226,8 @@ The [session recap](session-recap.md) reads stats; it changes no stats number, f
 - *(Sprint 8)* Nothing new stored for stats. Added: line `payload.fell?: "kill" | "down"` (FR-CBT-152), `stats-fight-summary` rows (FR-NOTE-68). Also read: `roll.dice` d20 faces, `manual` (FR-DICE-89), `encounter.startedAt` / `endedAt`. Server memory: partials (FR-STATS-46). Client: two preferences.
 
 ## 9. API & events
+
+> **Amended 2026-12-22 ([#491](../decisions-log.md)):** `stats.query {scope: "sessions"}` rows gain `table {day, from, to} | null`, and the answer gains `olderTo?` when older table sessions were cut ([session-timeline](session-timeline.md#6-functional-requirements) FR-TLINE-02).
 
 | Intent | Who | Validation | Ack |
 |---|---|---|---|

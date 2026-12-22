@@ -47,13 +47,13 @@ export function recapCommands(sessions: () => SessionCache, gate: RecapGate) {
       // FR-RECAP-02: stats' rule (listable sessions; absent `n` = the newest; else `not_found`).
       const hit = pickSession(r, all, input.n);
       if (!hit) return { recap: null };
-      const { fromAt, toAt } = lootRange(all, hit.s);
+      const range = lootRange(all, hit.s, r.viewer.features);
       const body = gate.answer({
         campaignId: r.campaignId,
         actorKey: `${r.campaignId}|${env.actor.role}|${env.actor.playerId ?? ""}`,
         // FR-RECAP-29: every player shares one entry (FR-RECAP-03).
         memoKey: `${hit.s.fromN}|${r.viewer.role}|${r.viewer.features.join(",")}`,
-        loot: lootHighWater(r.db, r.campaignId, fromAt, toAt),
+        loot: range ? lootHighWater(r.db, r.campaignId, range.fromAt, range.toAt) : "",
         now: env.ctx.clock.now(),
         compute: () => recapBody(r, all, hit.s),
       });

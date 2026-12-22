@@ -91,6 +91,7 @@ import lateDamage from "./late-damage";
 import logNoteColours from "./log-note-colours";
 import logShare from "./log-share";
 import lootSubtractE2e from "./loot-subtract-e2e";
+import mapCrashE2e from "./map-crash-e2e";
 import mapNotes from "./map-notes";
 import mapNotesCrowd from "./map-notes-crowd";
 import mapTools from "./map-tools";
@@ -137,6 +138,7 @@ import sessionSim12 from "./session-sim-12";
 import sessionSim13 from "./session-sim-13";
 import sessionSim17 from "./session-sim-17";
 import sessionSim18 from "./session-sim-18";
+import sessions from "./sessions";
 import sheetLinks from "./sheet-links";
 import spPalette from "./sp-palette";
 import spPaletteE2e from "./sp-palette-e2e";
@@ -464,6 +466,10 @@ export const bundles: readonly Bundle[] = [
   trapsApply,
   // Encounters list organisation (fix/encounters-organise)
   encounterList,
+  // Map error card (fix/play-safety, #489)
+  mapCrashE2e,
+  // Session timeline (build/session-timeline)
+  sessions,
   // Area spells (build/area-spells)
   areaSpells,
 ];
