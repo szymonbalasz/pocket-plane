@@ -2,7 +2,6 @@
 // import and one line in the list for each of its DM window types; nothing else changes here.
 
 import { notesWindow } from "@ui/features/linked-notes/window";
-import { prefsWindow } from "@ui/features/play-shell/PreferencesWindow";
 import { createWindowRegistry, type WindowDef } from "@ui/features/play-shell/registry";
 import { shellTestWindow, syncProbesWindow } from "@ui/features/play-shell/test-windows";
 import { recapWindow } from "@ui/features/session-recap/window";
@@ -30,7 +29,8 @@ import { dmPartyBoardWindow } from "./features/party-board/board-window";
 import { dmHandoutWindow } from "./features/party-board/handout-window";
 import { playersWindow } from "./features/play-shell/players-window";
 import { scenesWindow } from "./features/scenes-map/scenes-window";
-import { dmPrefSections } from "./pref-sections";
+import { settingsWindow } from "./features/settings/SettingsWindow";
+import { settingsTabs } from "./settings-tabs";
 
 const windows: WindowDef[] = [
   playersWindow, // camp.players (play-shell, FR-SHELL-21)
@@ -48,7 +48,7 @@ const windows: WindowDef[] = [
   dmPartyBoardWindow, // party.board "Party Manager" (party-board, FR-PARTY-11, -59; absorbs party.summary, FR-SHELL-155)
   { ...dmHandoutWindow, restoreOpen: false }, // party.handout (party-board, FR-PARTY-14; FR-SHELL-42)
   dmCompendiumWindow, // cmp.compendium (compendium, FR-CMP-18)
-  prefsWindow("dm", dmPrefSections), // shell.prefs, no launcher (play-shell, FR-SHELL-71)
+  settingsWindow(settingsTabs), // shell.prefs "Settings", no launcher (settings, FR-SET-01; play-shell, FR-SHELL-71)
   dmCompanionWindow, // charx.companion (character-sheet-full, FR-CHARX-59)
   statsWindow, // stats.board (stats, FR-SHELL-93)
   requestsWindow, // dicex.requests (dice-extras, FR-DICEX-86)

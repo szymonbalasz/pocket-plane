@@ -10,6 +10,7 @@ import {
   sectionIdProblems,
   shownSections,
 } from "@ui/features/play-shell/PreferencesWindow";
+import { windowCommands } from "@ui/features/play-shell/registry";
 import { playerPrefSections } from "../../pref-sections";
 import { playerWindows } from "../../windows";
 
@@ -37,6 +38,11 @@ test("FR-SHELL-71 prefs window (player): shell.prefs registered with no launcher
   });
   expect(def?.launcher).toBeUndefined();
   expect(def?.defaultOpen).toBeFalsy();
+});
+
+test("FR-SET-01 FR-SET-14 players keep Preferences: the title, and no window of theirs brings a search command", () => {
+  expect(playerWindows.get(PREFS_KIND)?.title).toBe("Preferences");
+  expect(windowCommands(playerWindows)).toEqual([]);
 });
 
 test("FR-SHELL-72 sections (player): Your colour, Appearance, Sound, Dice, Stats, Keyboard, Layout; ids unique", () => {

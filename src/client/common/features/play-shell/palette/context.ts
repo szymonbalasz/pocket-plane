@@ -8,6 +8,7 @@ import { SyncContext, type SyncState } from "../../../sync/store";
 import { isFeatureOn } from "../../campaign-management/use-feature";
 import { toastIntentError } from "../../combat-tracker/store";
 import { COMMANDS, PROVIDERS } from "../commands";
+import { windowCommands } from "../registry";
 import {
   useAvailableKinds,
   useRegistry,
@@ -73,7 +74,7 @@ export function usePaletteEnv(): PaletteEnv {
     const featureOn = (key: string) => isFeatureOn(store, key);
     return {
       ctx,
-      commands: forClient(COMMANDS, ctx, featureOn),
+      commands: forClient([...COMMANDS, ...windowCommands(registry)], ctx, featureOn),
       providers: forClient(PROVIDERS, ctx, featureOn),
     };
   }, [store, live, registry, windows, available, dispatch, resetLayout, sync]);

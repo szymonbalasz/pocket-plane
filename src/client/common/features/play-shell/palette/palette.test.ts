@@ -53,12 +53,15 @@ describe("palette (FR-SHELL-182, -183)", () => {
     // P1: "init" → the Initiative window is the first row.
     expect(p.rank("init")[0]?.group).toBe("Windows");
     expect(p.rank("init")[0]?.rows[0]?.id).toBe("cbt.initiative");
-    // Same tier in two groups: group order (Commands before Windows). "Pre" starts "Preferences"
-    // (command) and "Preferences" (window), and "Previous turn".
-    const pre = p.rank("pre");
-    expect(pre.map((s) => s.group)).toEqual(["Commands", "Windows"]);
-    // Inside a group: tier, then the shorter title ("Preferences" before "Previous turn").
-    expect(pre[0]?.rows.map((r) => r.id)).toEqual(["shell.preferences", "cbt.prev-turn"]);
+    // Same tier in two groups: group order (Commands before Windows). "Set" starts "Settings"
+    // (command) and "Settings" (window).
+    const set = p.rank("set");
+    expect(set.map((s) => s.group)).toEqual(["Commands", "Windows"]);
+    // Inside a group: tier (a title before the keyword "preferences"), then the shorter title.
+    expect(p.rank("pre")[0]?.rows.map((r) => r.id)).toEqual(["cbt.prev-turn", "shell.settings"]);
+    const r = p.rank("r")[0]?.rows.map((row) => row.id) ?? [];
+    expect(r.indexOf("shell.roll")).toBeLessThan(r.indexOf("shell.reset-layout"));
+    expect(r).toContain("shell.roll");
     // Keywords match (text tier): "hotkeys" → Keyboard shortcuts.
     expect(p.ids("hotkeys")).toEqual(["shell.shortcuts"]);
     // A name match beats a keyword-only match across groups.

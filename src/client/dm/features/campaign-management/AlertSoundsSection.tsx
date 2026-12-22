@@ -1,6 +1,6 @@
-// Alert sounds in Campaign options (FR-CAMP-49, OQ-CAMP-35 A; sprint 8 TT3): a row per alert key
+// Settings → Campaign, "Alert sounds" (FR-CAMP-49, FR-SET-09; sprint 8 TT3): a row per alert key
 // (Select Default / None / the library's sounds, Test ▶) and one "Upload sound…" whose refusals
-// show inline. The library is the lazy DM-only `audio-asset` type, loaded when the Dialog opens
+// show inline. The library is the lazy DM-only `audio-asset` type, loaded when the section is first shown
 // (FR-ASSET-57). A pick sends `camp.setAlertSound`; players get only the picked IDs. DM only,
 // `live` only.
 import { AUDIO_ASSET_TYPE, type AudioAssetRecord } from "@shared/assets-pipeline/audio";
@@ -32,6 +32,8 @@ import { loadChunk } from "@ui/lib/lazy-chunk";
 import { useLazyRecords, useSync } from "@ui/sync/store";
 import { PlayIcon, UploadIcon } from "lucide-react";
 import { useRef, useState } from "react";
+import { defineCampaignSection } from "../settings/types";
+import { useCampaign } from "./use-campaign";
 
 export type SoundPick = AlertSoundPick | "default";
 
@@ -197,13 +199,7 @@ export function AlertSoundRows(props: AlertSoundRowsProps) {
     if (r.kind === "error") setError(r.message);
   }
   return (
-    <section data-testid="camp-sounds" className="flex flex-col gap-3 border-t pt-3">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="text-sm font-semibold">Alert sounds</h3>
-        <p className="text-xs text-muted-foreground">
-          Played on players' screens; their own mute and volume still apply.
-        </p>
-      </div>
+    <div data-testid="camp-sounds" className="flex flex-col gap-3">
       {ALERT_KEYS.map((k) => (
         <SoundRow key={k} alert={k} value={pickValue(props.picks, k)} props={props} />
       ))}
@@ -247,12 +243,13 @@ export function AlertSoundRows(props: AlertSoundRowsProps) {
           </p>
         )}
       </div>
-    </section>
+    </div>
   );
 }
 
-/** FR-CAMP-49: the section in the Campaign options Dialog (mounted only while it is open). */
-export function AlertSoundsSection({ picks }: { picks: AlertSounds | undefined }) {
+/** FR-CAMP-49: the section's body, wired to the campaign row and the sound library. */
+export function AlertSoundsSection() {
+  const picks = useCampaign()?.alertSounds;
   const connection = useSync((s) => s.connection);
   const live = useSync((s) => s.state === "live");
   const lib = useLazyRecords<AudioAssetRecord>(AUDIO_ASSET_TYPE);
@@ -281,3 +278,12 @@ export function AlertSoundsSection({ picks }: { picks: AlertSounds | undefined }
     />
   );
 }
+
+export const alertSoundsSection = defineCampaignSection({
+  id: "camp.sounds",
+  title: "Alert sounds",
+  order: 60,
+  line: "What players hear at these moments. Their own mute and volume still apply.",
+  keywords: [...ALERT_KEYS.map((k) => ALERT_LABELS[k]), "upload sound"],
+  Component: AlertSoundsSection,
+});

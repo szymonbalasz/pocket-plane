@@ -8,7 +8,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { gridPoint, mapPoint } from "./support/map";
 import { showToPlayers } from "./support/scenes";
-import { openWindow, shellWindow } from "./support/shell";
+import { openWindow, openYou, shellWindow } from "./support/shell";
 
 interface TemplateNode {
   id: string;
@@ -182,8 +182,7 @@ test("FR-SCN-64–73 template looks: kept looks reach the player, a second templ
 
   // FR-SCN-70: Map effects ▸ Still: one fixed frame. Off: no look graphics, the templates stay.
   await dm.keyboard.press("Escape");
-  await dm.getByTestId("ui-prefs-open").click();
-  const prefs = shellWindow(dm, "shell.prefs");
+  const prefs = await openYou(dm);
   await prefs.getByTestId("vfx-pref-level-still").click();
   await prefs.getByTestId("ui-window-close").click();
   await dm.mouse.move(2, 2);
@@ -191,7 +190,7 @@ test("FR-SCN-64–73 template looks: kept looks reach the player, a second templ
   const still1 = await smokeShot(dm);
   await dm.waitForTimeout(900);
   expect((await smokeShot(dm)).equals(still1)).toBe(true);
-  await dm.getByTestId("ui-prefs-open").click();
+  await openYou(dm);
   await prefs.getByTestId("vfx-pref-level-off").click();
   await expect.poll(() => lookNodes(dm)).toEqual([]);
   expect((await byLabel(dm, "Caustic smoke"))?.look).toBe("mist");
