@@ -4,7 +4,7 @@
 // kinds between Settings and the Ruler panel / Game log gear; the search lands on a section's first
 // control; a campaign switch closes Settings and drops a half-typed folder path. The built player
 // bundle holds none of it.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
@@ -86,9 +86,12 @@ test("FR-SET-09 FR-SET-10 FR-SET-13 gems on in Settings reach the player's sheet
   // The campaign menu's way in; the search's focus and the tab survive the switch's resync.
   const win = await openCampaignSettings(dm);
   const gems = win.getByTestId("camp-feature-switch");
+  const folder = win.getByTestId("camp-reference-input");
+  await folder.fill("/srv/half-typed");
   await gems.click();
   await expect(sheet.getByTestId("gem-block")).toBeVisible();
   await expect(win.getByTestId("set-window")).toHaveAttribute("data-value", "set.campaign");
+  await expect(folder).toHaveValue("/srv/half-typed"); // SET §11: unsaved text outlives the resync
   await gems.click();
   await win.getByTestId("camp-feature-confirm").click();
   await expect(sheet.getByTestId("gem-block")).toHaveCount(0);
@@ -140,7 +143,6 @@ function clientJs(client: "dm" | "player"): string {
 }
 
 test("SET §13 leak: the built player bundle holds no Settings test ID, no reference folder and neither secret line; the DM's does", () => {
-  test.skip(!existsSync("dist/client/player/index.html"), "no build here");
   const player = clientJs("player");
   const dm = clientJs("dm");
   expect(player.length).toBeGreaterThan(100_000);
@@ -184,4 +186,11 @@ test("FR-SET-03 SET §11 a campaign switch closes Settings; it opens on Campaign
   await expect(win.getByTestId("camp-reference-input")).toBeEnabled();
   await expect(win.getByTestId("camp-reference-input")).toHaveValue("");
   await expect(win.getByTestId("camp-reference-status")).toHaveAttribute("data-state", "none");
+
+  // FR-SET-08: Rename… from Settings; the top bar follows.
+  await win.getByTestId("set-campaign-rename").click();
+  await dm.getByTestId("set-campaign-rename-name").fill("Curse of the Vale");
+  await dm.getByTestId("set-campaign-rename-submit").click();
+  await expect(dm.getByTestId("camp-campaign-name")).toHaveText("Curse of the Vale");
+  await expect(win.getByTestId("set-campaign-name")).toHaveText("Curse of the Vale");
 });
