@@ -198,11 +198,21 @@ describe("FR-TLINE-10 FR-TLINE-11 the Stats fold", () => {
 
   test("FR-TLINE-10 the closed line has the fights; open adds downs and net gold", () => {
     expect([statsLine(1, null), statsLine(0, null)]).toEqual(["1 fight", "0 fights"]);
-    const recap = {
-      party: [{ downed: 1 }, { downed: 0 }],
-      loot: { totals: { coins: { pp: 0, gp: 420, ep: 0, sp: 0, cp: 0 } } },
-    } as unknown as Parameters<typeof statsLine>[1];
-    expect(statsLine(1, recap)).toBe("1 fight · 1 down · +420 gp");
+    const recap = (downed: number, ...fights: { events: number; more?: number }[]) =>
+      ({
+        fights: fights.map(({ events, ...more }) => ({
+          downed: { events: Array(events).fill({}), ...more },
+        })),
+        party: [{ downed }, { downed: 0 }],
+        loot: { totals: { coins: { pp: 0, gp: 420, ep: 0, sp: 0, cp: 0 } } },
+      }) as unknown as Parameters<typeof statsLine>[1];
+    expect(statsLine(1, recap(1, { events: 1 }))).toBe("1 fight · 1 down · +420 gp");
+    // An ally the fight names, though no character fell; past the list's end; outside any fight.
+    expect(statsLine(1, recap(0, { events: 1 }))).toContain("· 1 down ·");
+    expect(statsLine(2, recap(2, { events: 10, more: 2 }, { events: 1 }))).toContain(
+      "· 13 downs ·",
+    );
+    expect(statsLine(0, recap(1))).toContain("· 1 down ·");
   });
 
   test("FR-TLINE-10 only loot in that session's range asks again", () => {

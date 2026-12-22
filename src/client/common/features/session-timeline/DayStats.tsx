@@ -19,16 +19,22 @@ import type { SessionListView, TimelineSession } from "./sessions";
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
+/**
+ * Downs as the sections below show them: everyone in the fights' Downs lists, allies too. A character
+ * can also go down outside a fight, which only the party table counts.
+ */
+function downs(recap: Recap): number {
+  let inFights = 0;
+  for (const f of recap.fights) inFights += f.downed.events.length + (f.downed.more ?? 0);
+  const characters = (recap.party ?? []).reduce((n, r) => n + r.downed, 0);
+  return Math.max(inFights, characters);
+}
+
 /** "3 fights", and once the recap is here "3 fights · 1 down · +420 gp". */
 export function statsLine(fights: number, recap: Recap | null): string {
   const parts = [count(fights, "fight")];
   if (recap) {
-    parts.push(
-      count(
-        (recap.party ?? []).reduce((n, r) => n + r.downed, 0),
-        "down",
-      ),
-    );
+    parts.push(count(downs(recap), "down"));
     const coins = recap.loot ? coinsText(recap.loot.totals.coins) : "";
     if (coins) parts.push(coins);
   }

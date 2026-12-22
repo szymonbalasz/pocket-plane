@@ -25,7 +25,12 @@ async function withPage<T>(fn: () => T | Promise<T>): Promise<T> {
     delete g.localStorage;
   }
 }
-const { PlayersPanel } = await withPage(() => import("./PlayersPanel"));
+// The query makes it a module of its own: many window tests replace "./PlayersPanel" with an empty
+// one, and that once reached this file in the same `bun test` process (nightly, macOS, Bun 1.3).
+const REAL: string = "./PlayersPanel?real";
+const { PlayersPanel } = await withPage(
+  () => import(REAL) as Promise<typeof import("./PlayersPanel")>,
+);
 
 function dmStore(): RecordStore {
   return applySnapshot({

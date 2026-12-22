@@ -4,7 +4,7 @@ Scratch, overwritten as things change. Not history ([orchestrator prompt §4](or
 
 ## Now (2026-12-22)
 
-**State:** [sprint 16](sprint-16.md) is done (DM #489): all eleven tracks are on `main`. Nothing is running. What was left for later is in the [backlog](backlog.md), BL-202 to BL-205. The DM's real campaign runs from `bun run play` in the main checkout: never touch its data folder, its backups or port 4090, and don't build or start servers in the main checkout. Other sessions may merge to `main`: leave their branches and worktrees alone.
+**State:** [sprint 16](sprint-16.md) is done (DM #489): all eleven tracks are on `main`. Nothing is running. What was left for later is in the [backlog](backlog.md), BL-202 to BL-206. The DM's real campaign runs from `bun run play` in the main checkout: never touch its data folder, its backups or port 4090, and don't build or start servers in the main checkout. Other sessions may merge to `main`: leave their branches and worktrees alone.
 
 | Track | Branch | Agent | State |
 |---|---|---|---|
