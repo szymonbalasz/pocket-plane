@@ -313,6 +313,7 @@ test("BL-172 the data-loss refusal says what to do on real data, in plain text",
   expect(message).toContain("nothing was changed");
   expect(message).toContain("go back to the previous version of the app and restart");
   expect(message).toContain("`play` start-up backup or a `<db>.pre-push-*.bak`");
+  expect(message).toContain("`bun run play:restore <file>`");
   expect(message).toContain("copy at boot (ADR-0076)");
   expect(message).toContain("fixtures:reset-load");
   // biome-ignore lint/suspicious/noControlCharactersInRegex: no colour codes in a refusal.
@@ -325,7 +326,8 @@ test("BL-172 the interrupted-push refusal says what to do on real data", async (
   db.run("CREATE TABLE `__new_token` (id text)");
   const message = await refusal(db);
   expect(message).toContain("`<db>.pre-push-*.bak` or `play` start-up backup");
-  expect(message).toContain("-wal / -shm");
+  expect(message).toContain("`bun run play:restore <file>`");
+  expect(message).not.toContain("over the DB");
   expect(message).toContain("fixtures:reset-load");
   db.close();
 });

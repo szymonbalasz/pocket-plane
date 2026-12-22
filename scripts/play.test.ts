@@ -2,7 +2,7 @@
 // a backup of the server's real DB, and the fixture guards refusing the play dir.
 import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ConfigError, PLAY_DEFAULT_PORT, parseConfig } from "../src/server/config";
@@ -87,6 +87,16 @@ describe("bun run play (#382)", () => {
       first.stopSync();
     }
     expect(existsSync(path.join(dataDir, "server.lock"))).toBe(false);
+
+    // #489: a restore killed half-way. Starting would make an empty campaign DB beside the old one.
+    const aside = `${config.dbPath}.restore-old`;
+    renameSync(config.dbPath, aside);
+    await expect(startServer({ config, log: silentLogger })).rejects.toThrow(
+      /restore.*interrupted/,
+    );
+    expect(existsSync(config.dbPath)).toBe(false);
+    expect(existsSync(path.join(dataDir, "server.lock"))).toBe(false);
+    renameSync(aside, config.dbPath);
 
     const b = backupPlayData({
       dbPath: config.dbPath,

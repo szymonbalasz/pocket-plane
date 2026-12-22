@@ -90,6 +90,7 @@ import lateDamage from "./late-damage";
 import logNoteColours from "./log-note-colours";
 import logShare from "./log-share";
 import lootSubtractE2e from "./loot-subtract-e2e";
+import mapCrashE2e from "./map-crash-e2e";
 import mapNotes from "./map-notes";
 import mapNotesCrowd from "./map-notes-crowd";
 import mapTools from "./map-tools";
@@ -463,4 +464,6 @@ export const bundles: readonly Bundle[] = [
   trapsApply,
   // Encounters list organisation (fix/encounters-organise)
   encounterList,
+  // Map error card (fix/play-safety, #489)
+  mapCrashE2e,
 ];
