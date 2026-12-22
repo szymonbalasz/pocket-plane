@@ -230,6 +230,7 @@ fixtures/
 | `bun run check:all` | `typecheck` + `lint` + every test but the slow set. Rarely needed locally: CI runs it on every push | as `check` |
 | `bun run check:full` | `check:all` + the slow set (`*.slow.test.ts`: heavy harnesses and sweeps). CI runs it; locally only to chase a CI failure | as `check` |
 | `bun run ci:watch [sha]` | Waits for the GitHub Actions runs on a pushed commit (default `HEAD`), prints green or the failed jobs with their failing tests; exit 0 green / superseded, 1 failed, 2 none or timeout. Run it **in the background** after each push (§9.4.1) | — |
+| `bun run flaky:list` | Browser tests that needed a retry in the last 20 CI runs of `main`; exit 1 when one did in more than half of them (nightly job) | — |
 | `bun run test:times [filters…]` | Runs each test file in its own process (`PP_TEST_TIMES_JOBS` at once, default 8), rewrites `scripts/test-times.json` (shard weights) and writes `data/test-times.md`, slowest first | as `bun test` |
 | `bun run bench` | Timed perf gates (`*.bench.ts`: fog vision, scene geometry / guard / area, dice settle / notation, compendium search, map fit visibility, window placement, DM snapshot build time, command palette search, session recap compute; harness `src/shared/bench-kit.ts`); `bun test` skips them, a new one is added to the script. Run it alone, before merging vision / fog / geometry perf work | in-process |
 | `bun run state:digest [--profile p]` | Read-only per-table row counts + SHA-256 of the profile's DB (crash walkthroughs compare digests, #163) | profile data |

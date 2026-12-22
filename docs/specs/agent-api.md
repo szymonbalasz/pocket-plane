@@ -55,7 +55,7 @@ phase: post-mvp
 | FR-AGENT-01 | `bun run mcp [--profile p]` serves exactly the §9 tools on **stdio** (list-tools snapshot test). Config via `parseConfig` (secret required, slot not). A config error → stderr, exit ≠ 0. |
 | FR-AGENT-02 | stdout carries MCP messages only; every log line goes to stderr. |
 | FR-AGENT-03 | The DM secret never appears in a result, an error, stderr or `mcp:call` output. |
-| FR-AGENT-04 | **Find the server** on every call from `$PP_DATA_DIR/server.lock`, checking in order: parses → PID alive → `owner: "server"` → `port` set → `http://127.0.0.1:<port>`. `loader` lock or `port` null → `server_busy` ("fixture load running" / "server starting"). |
+| FR-AGENT-04 | **Find the server** on every call from `$PP_DATA_DIR/server.lock`, checking in order: parses → PID alive → `owner: "server"` → `port` set → `http://127.0.0.1:<port>`. `loader` lock or `port` null → `server_busy` ("fixture load running" / "restore running" / "server starting"). |
 | FR-AGENT-05 | **Not running** = no live lock, or `ECONNREFUSED` before anything is sent → `server_not_running` "Pocket Plane isn't running (profile ‹p›). Start the server (`bun run start` or `bun run dev`)". |
 | FR-AGENT-06 | **Stopped mid-call** = any other transport failure, or no answer in 10 s → `server_stopped`. On a read: safe to retry. On a write: "The change may or may not be saved; start the server and read it back". Writes are never retried. |
 | FR-AGENT-07 | Reads only the lock file and the image files `asset_upload` names; never writes the lock, DB or asset store itself (uploads go through `POST /api/assets`); imports no DB module (boundary test). |
