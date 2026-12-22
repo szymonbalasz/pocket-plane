@@ -42,6 +42,55 @@ export function best(fn: () => void, budget: number, runs = 15, warm = 3): Promi
   );
 }
 
+export interface AgainstResult {
+  /** Fastest call of the code under test and of the yardstick, ms on this machine. */
+  ms: number;
+  yardstick: number;
+  /** `ms / yardstick`: what the limit is compared with. */
+  ratio: number;
+}
+
+/**
+ * For a budget too close to today's cost for GitHub's machines, which differ by 2× from night to
+ * night: `fn` against a `yardstick` doing the same work (the same code at a pinned commit,
+ * play-shell's `pinned-bench-kit.ts`), in turns, best of N each. A made-up calibration loop is no
+ * substitute: every one tried drifted by about a third or more between machines, or between two runs on
+ * one CPU model. Same patience as `bestOf` while over `limit`.
+ */
+export async function bestAgainst(
+  fn: () => void,
+  yardstick: () => void,
+  limit: number,
+  runs = 15,
+  warm = 3,
+): Promise<AgainstResult> {
+  const time = (f: () => void) => {
+    const t0 = performance.now();
+    f();
+    return performance.now() - t0;
+  };
+  for (let i = 0; i < warm; i++) {
+    yardstick();
+    fn();
+  }
+  const r = { ms: Number.POSITIVE_INFINITY, yardstick: Number.POSITIVE_INFINITY, ratio: 0 };
+  const round = (fnFirst: boolean) => {
+    if (fnFirst) r.ms = Math.min(r.ms, time(fn));
+    r.yardstick = Math.min(r.yardstick, time(yardstick));
+    if (!fnFirst) r.ms = Math.min(r.ms, time(fn));
+    // The ratio of the two minima, never the lowest ratio seen: one slow yardstick call would
+    // hide a slowdown.
+    r.ratio = r.ms / r.yardstick;
+  };
+  for (let i = 0; i < runs; i++) round(i % 2 === 1);
+  const deadline = performance.now() + PATIENCE_MS;
+  for (let i = 0; r.ratio > limit && performance.now() < deadline; i++) {
+    await Bun.sleep(200);
+    round(i % 2 === 1);
+  }
+  return r;
+}
+
 /** A measurement for `bestOf`: the p95 ms of one batch of `n` calls, `fn(i)` for i = 0 … n − 1. */
 export function p95(fn: (i: number) => void, n: number): () => number {
   return () => {

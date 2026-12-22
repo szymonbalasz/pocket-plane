@@ -1,7 +1,8 @@
 // e2e-bundle: party-cmp
 // Thin flow of party item names linking to compendium entries (FR-CMP-84), DM and player-1: the
 // Inventory's "Potion of healing" opens the SRD Potion of Healing in its own window, Torch (no
-// entry) stays plain; the Loot log's item line names link the same way. Matching, batching and
+// entry) stays plain; the Loot log's item line names link the same way. The bundle's other spec adds
+// potions first, so the Loot log line is the fixture's own (by record ID), not "the only one". Matching, batching and
 // visibility: bun test (name-links.test.tsx, FR-CMP-77's server tests).
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
@@ -47,10 +48,15 @@ for (const role of ["DM", "Player 1"] as const) {
     await expect(popout(page)).toHaveCount(0);
 
     await tab(board, "loot").click();
-    const lines = board.getByTestId("loot-entry-item-link");
-    await expect(lines.filter({ hasText: "Potion of healing" })).toHaveCount(1);
-    await expect(lines.filter({ hasText: "Torch" })).toHaveCount(0);
-    await lines.filter({ hasText: "Potion of healing" }).click();
+    const line = (index: number) =>
+      board.locator(
+        `[data-testid="loot-entry"][data-record-id="${recordId("party-items-1", "loot-entry", index)}"]`,
+      );
+    const lootLink = line(0).getByTestId("loot-entry-item-link");
+    await expect(lootLink).toHaveText("Potion of healing");
+    await expect(line(1)).toContainText("Torch");
+    await expect(line(1).getByTestId("loot-entry-item-link")).toHaveCount(0);
+    await lootLink.click();
     await expect(popout(page).getByTestId("cmp-entry")).toBeVisible();
   });
 }
