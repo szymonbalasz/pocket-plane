@@ -3,6 +3,7 @@
 import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -26,6 +27,7 @@ import {
   recoverRestore,
   restorePlayData,
 } from "./play-restore";
+import { prepareData } from "./play-start";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -214,6 +216,121 @@ describe("play:restore (#489)", () => {
     expect(Object.keys(liveFiles(p)).filter((f) => f.includes(".restore"))).toEqual([]);
   });
 
+  test("#489 an interrupted restore whose new DB isn't sound is undone, not finished", () => {
+    for (const bad of ["garbage where the new DB should be ".repeat(200), ""]) {
+      const p = playDir();
+      createDb(p.dbPath, "Old");
+      renameThenKill(p, "Old, tonight");
+      const before = liveFiles(p);
+      for (const s of ["", "-wal", "-shm"]) {
+        cpSync(p.dbPath + s, `${p.dbPath}.restore-old${s}`);
+        rmSync(p.dbPath + s);
+      }
+      writeFileSync(p.dbPath, bad);
+      expect(recoverRestore(p.dbPath)).toMatch(/undone \(its database failed the check: .*is back/);
+      expect(liveFiles(p)).toEqual(before);
+    }
+  });
+
+  test("#489 killed while a failed restore is undone: the old data comes back", () => {
+    const p = playDir();
+    createDb(p.dbPath, "At the backup");
+    const backup = p.backup();
+    renameThenKill(p, "Tonight");
+    const before = liveFiles(p);
+    // The first thing the undo does to the new DB is one rename; killed right after it.
+    const rename = (from: string, to: string) => {
+      cpSync(from, to);
+      rmSync(from);
+      if (from === p.dbPath && to.endsWith(".restore-new")) throw new Error("killed");
+    };
+    const verify = () => {
+      throw new Error("bad disk");
+    };
+    expect(() => p.restore(backup, { rename, verify })).toThrow("killed");
+    expect(existsSync(p.dbPath)).toBe(false);
+    expect(recoverRestore(p.dbPath)).toMatch(/undone/);
+    expect(liveFiles(p)).toEqual(before);
+  });
+
+  // chmod means nothing on Windows, nor to root.
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "#489 images that can't be read are listed and skipped, both ways; a failed write still stops",
+    () => {
+      const p = playDir();
+      createDb(p.dbPath, "Live");
+      const live = path.join(p.assetDir, "live.webp");
+      const mirror = path.join(p.backupDir, "assets");
+      const mirrored = path.join(mirror, "mirrored.webp");
+      mkdirSync(p.assetDir);
+      mkdirSync(mirror, { recursive: true });
+      for (const f of [live, path.join(p.assetDir, "fine.webp"), mirrored]) writeFileSync(f, "x");
+      const backup = path.join(p.backupDir, backupName(T0));
+      cpSync(p.dbPath, backup);
+      chmodSync(live, 0);
+      chmodSync(mirrored, 0);
+      expect(p.restore(backup, { assets: false }).unreadable).toEqual([live]);
+      expect(p.restore(backup).unreadable).toEqual([live, mirrored]);
+      expect(readdirSync(mirror).toSorted()).toEqual(["fine.webp", "mirrored.webp"]);
+      // The mirror can't be written: not the image's fault, so nothing is restored.
+      writeFileSync(path.join(p.assetDir, "new.webp"), "x");
+      chmodSync(mirror, 0o500);
+      const before = liveFiles(p);
+      try {
+        expect(() => p.restore(backup)).toThrow(/could not be saved first.*not changed/);
+      } finally {
+        chmodSync(mirror, 0o700);
+      }
+      expect(liveFiles(p)).toEqual(before);
+    },
+  );
+
+  test("#489 a full disk stops the restore with its own reason; it isn't a damaged campaign", () => {
+    for (const code of ["SQLITE_FULL", "ENOSPC"]) {
+      const p = playDir();
+      createDb(p.dbPath, "Live");
+      const backup = p.backup();
+      const before = liveFiles(p);
+      const copy = () => {
+        throw Object.assign(new Error("database or disk is full"), { code });
+      };
+      expect(() => p.restore(backup, { copy })).toThrow(
+        /could not be saved first: database or disk is full.*not changed/,
+      );
+      expect(liveFiles(p)).toEqual(before);
+      expect(readdirSync(p.backupDir)).toEqual([path.basename(backup)]);
+    }
+  });
+
+  test("#489 the working files of a restore are refused as a source, and stay", () => {
+    const p = playDir();
+    createDb(p.dbPath, "Live");
+    for (const s of [".restore-old", ".restore-new"]) {
+      const file = `${p.dbPath}${s}`;
+      createDb(file, "Before the restore");
+      const before = liveFiles(p);
+      expect(() => p.restore(file)).toThrow(/interrupted restore/);
+      expect(liveFiles(p)).toEqual(before);
+      rmSync(file);
+    }
+  });
+
+  test("#489 play prepares the data under the lock: nothing is touched while a restore runs", () => {
+    const p = playDir();
+    createDb(p.dbPath, "Live");
+    createDb(`${p.dbPath}.restore-new`, "Being restored");
+    const before = liveFiles(p);
+    const said: string[] = [];
+    const prepare = () => prepareData({ ...p, backup: true, notice: (m) => said.push(m) });
+    const lock = acquireLock(p.dataDir, "restore", "now");
+    expect(prepare).toThrow(/Wait for the restore to finish/);
+    expect(liveFiles(p)).toEqual(before);
+    expect(existsSync(p.backupDir)).toBe(false);
+    lock.release();
+    expect(names(prepare()?.db as string)).toEqual(["Live"]);
+    expect(existsSync(lockPath(p.dataDir))).toBe(false);
+  });
+
   test("#489 a live DB too damaged to copy is kept as a folder with its raw files", () => {
     const p = playDir();
     createDb(p.dbPath, "At the backup");
@@ -223,6 +340,7 @@ describe("play:restore (#489)", () => {
     const r = p.restore(backup);
     expect(r.campaigns).toEqual(["At the backup"]);
     expect(path.basename(r.saved ?? "")).toBe("pocket-plane-before-restore-20261222-193000");
+    expect(r.damaged).toMatch(/not a database/);
     const raw = (f: string) => readFileSync(path.join(r.saved as string, f), "utf8");
     expect(raw("pocket-plane.db-wal")).toBe("torn wal");
     expect(raw("pocket-plane.db")).toStartWith("garbage");
@@ -270,19 +388,62 @@ describe("play:restore (#489)", () => {
     expect(existsSync(live(".pocket-plane-db"))).toBe(false);
   });
 
-  test("#489 the newest 5 saved copies stay, never at the cost of the one being restored", () => {
+  test("#489 trying 10 backups in a row never loses tonight's data", () => {
+    const p = playDir();
+    createDb(p.dbPath, "At the backup");
+    const backup = p.backup();
+    renameThenKill(p, "Tonight");
+    const saved = Array.from(
+      { length: 10 },
+      (_, m) => p.restore(backup, { now: new Date(2026, 11, 22, 20, m, 0) }).saved as string,
+    );
+    expect(saved.filter((f) => existsSync(f))).toHaveLength(10);
+    expect(p.restore(saved[0] as string).campaigns).toEqual(["Tonight"]);
+  });
+
+  test("#489 a saved copy goes only beyond the newest 5 and after 14 days, never the one being restored", () => {
+    const p = playDir();
+    createDb(p.dbPath, "Live");
+    const backup = p.backup(new Date(2026, 10, 1, 20, 0, 0));
+    const day = (d: number) => new Date(2026, 11, d, 20, 0, 0);
+    const saved = [1, 2, 3, 4, 5, 6].map((d) => p.restore(backup, { now: day(d) }).saved as string);
+    const there = () => saved.map((f) => existsSync(f));
+    // The 15th, the copy just made included: 1 and 2 are beyond the newest 5, neither over 14 days old.
+    p.restore(backup, { now: day(15) });
+    expect(there()).toEqual([true, true, true, true, true, true]);
+    // The 17th: 1 and 2 are too old, but 1 is the one being restored; 3 is beyond the newest 5, 14 days old.
+    p.restore(saved[0] as string, { now: day(17) });
+    expect(there()).toEqual([true, false, true, true, true, true]);
+    // Much later the newest 5 still stay.
+    p.restore(backup, { now: new Date(2027, 5, 1, 20, 0, 0) });
+    expect(listBackups(p.backupDir).filter((b) => b.kind === "before-restore")).toHaveLength(5);
+    expect(existsSync(backup)).toBe(true);
+  });
+
+  test("#489 a raw folder stays while the DB inside it is the one being restored", () => {
     const p = playDir();
     createDb(p.dbPath, "Live");
     const backup = p.backup();
-    const at = (min: number) => new Date(2026, 11, 22, 20, min, 0);
-    const saved = [0, 1, 2, 3, 4].map((m) => p.restore(backup, { now: at(m) }).saved as string);
-    p.restore(saved[0] as string, { now: at(5) });
-    expect(existsSync(saved[0] as string)).toBe(true);
-    p.restore(backup, { now: at(6) });
-    const left = listBackups(p.backupDir).filter((b) => b.kind === "before-restore");
-    expect(left).toHaveLength(5);
-    expect(left[0]?.name).toBe("pocket-plane-before-restore-20261222-200600.db");
-    expect(existsSync(backup)).toBe(true);
+    for (let d = 1; d <= 5; d++) p.restore(backup, { now: new Date(2026, 1, d, 20, 0, 0) });
+    const folder = path.join(p.backupDir, "pocket-plane-before-restore-20260101-200000");
+    mkdirSync(folder);
+    createDb(path.join(folder, "pocket-plane.db"), "In the folder");
+    const r = p.restore(path.join(folder, "pocket-plane.db"));
+    expect(r.campaigns).toEqual(["In the folder"]);
+    expect(existsSync(folder)).toBe(true);
+    p.restore(backup);
+    expect(existsSync(folder)).toBe(false);
+  });
+
+  test("#489 with the clock set back, the copy just made is kept", () => {
+    const p = playDir();
+    createDb(p.dbPath, "At the backup");
+    const backup = p.backup();
+    for (let m = 0; m < 5; m++) p.restore(backup, { now: new Date(2026, 11, 22, 20, m, 0) });
+    renameThenKill(p, "Tonight");
+    // A year back: by its name it is the oldest copy there.
+    const r = p.restore(backup, { now: new Date(2025, 11, 22, 20, 0, 0) });
+    expect(names(r.saved as string)).toEqual(["Tonight"]);
   });
 
   test("#489 the list: newest first, with date, age and size", () => {
@@ -320,8 +481,8 @@ describe("play:restore (#489)", () => {
     p.restore(p.backup(new Date(2026, 11, 21, 20, 0, 0)));
     const tmp = path.join(p.root, "tmp");
     mkdirSync(tmp);
-    const run = async (...argv: string[]) => {
-      const proc = Bun.spawn(["bun", "scripts/play-restore.ts", ...argv], {
+    const command = async (script: string, ...argv: string[]) => {
+      const proc = Bun.spawn(["bun", script, ...argv], {
         cwd: WORKTREE_ROOT,
         // Both dirs explicit: the child also reads the checkout's `.env`. Its own temp dir, since
         // `play` refuses a data dir under the OS one.
@@ -343,6 +504,7 @@ describe("play:restore (#489)", () => {
       ]);
       return { code: await proc.exited, text: out + err };
     };
+    const run = (...argv: string[]) => command("scripts/play-restore.ts", ...argv);
     const before = liveFiles(p);
     const listed = await run();
     expect(listed.code).toBe(2);
@@ -351,6 +513,13 @@ describe("play:restore (#489)", () => {
     expect((await run("--latest", "x.db")).code).toBe(2);
     expect((await run("nope.db", "--yes")).code).toBe(1);
     expect(liveFiles(p)).toEqual(before);
+    const restoring = acquireLock(p.dataDir, "restore", "now");
+    const backups = readdirSync(p.backupDir);
+    const noBackup = await command("scripts/play-backup.ts");
+    restoring.release();
+    expect(noBackup).toMatchObject({ code: 1 });
+    expect(noBackup.text).toContain("a restore (pid");
+    expect(readdirSync(p.backupDir)).toEqual(backups);
     const lock = acquireLock(p.dataDir, "server", "now");
     const refused = await run("--latest", "--yes");
     lock.release();

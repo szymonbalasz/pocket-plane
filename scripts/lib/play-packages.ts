@@ -65,7 +65,9 @@ export async function installPackages(
     r.code === null
       ? "no answer from the network"
       : (/^error: (.+)$/m.exec(r.output)?.[1] ?? `exit code ${r.code}`);
+  // Stopped in the middle: some packages may be new, others old.
+  const state = r.code === null ? " They may be half updated." : "";
   say(
-    `WARNING: couldn't check the packages (${why}). Going on with the ones that are here. If the build or the app fails, get online and run \`${INSTALL}\`.`,
+    `WARNING: couldn't check the packages (${why}).${state} Going on with the ones that are here. If the build or the app fails, get online and run \`${INSTALL}\`.`,
   );
 }

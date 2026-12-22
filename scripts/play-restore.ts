@@ -103,10 +103,20 @@ try {
     console.log(`play:restore: the data from before is saved as ${path.basename(r.saved)}`);
     console.log(`play:restore: to go back to it: bun run play:restore ${path.basename(r.saved)}`);
   } else if (r.saved) {
-    console.log(`play:restore: the data from before was damaged; its files are in ${r.saved}`);
+    console.log(`play:restore: the data from before is damaged (${r.damaged}).`);
+    console.log(`play:restore: its files are kept as they were in ${r.saved}`);
+    console.log(
+      `play:restore: to try them again: bun run play:restore "${path.join(r.saved, path.basename(dbPath))}"`,
+    );
   }
   if (r.assetsCopied !== null) {
     console.log(`play:restore: images copied back: ${r.assetsCopied}`);
+  }
+  if (r.unreadable.length > 0) {
+    console.log(
+      `play:restore: WARNING: could not be read, so not copied (${r.unreadable.length}):`,
+    );
+    for (const f of r.unreadable) console.log(`play:restore:   ${f}`);
   }
   console.log(`play:restore: restored ${path.basename(source)}`);
   console.log(`play:restore: campaigns    ${r.campaigns.join(", ") || "none"}`);

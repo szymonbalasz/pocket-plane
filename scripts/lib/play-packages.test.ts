@@ -41,6 +41,8 @@ describe("play installs the lockfile's packages (#489)", () => {
       expect(said).toHaveLength(1);
       expect(said[0]).toStartWith("WARNING: ");
       expect(said[0]).toContain(why);
+      // Stopped half-way: some packages new, others old.
+      expect(said[0]?.includes("may be half updated")).toBe(why === "no answer from the network");
       expect(said[0]).toContain("Going on with the ones that are here");
     }
   });

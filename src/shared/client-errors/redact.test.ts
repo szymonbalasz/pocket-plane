@@ -10,6 +10,7 @@ describe("log redaction (#489)", () => {
       `GET /api/join/${TOKEN} failed`,
       `at render (https://x.trycloudflare.com/p/${TOKEN}:10:5)`,
       `%2Fp%2F${TOKEN}`,
+      `GET https%3A%2F%2Fx.example%2Fassets%2F${TOKEN}%2Fdisplay`,
       `Authorization: Player ${TOKEN}`,
       `Bearer correct-horse-battery`,
       `params: ${TOKEN},1`,

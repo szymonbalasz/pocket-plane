@@ -18,6 +18,7 @@ import {
   backupSummary,
   backupsToDelete,
   mirrorAssets,
+  vacuumCopy,
 } from "./play-backup";
 
 const dirs: string[] = [];
@@ -156,6 +157,53 @@ describe("play backups (#382)", () => {
       (_, i) => `pocket-plane-before-restore-20261222-1930${String(i).padStart(2, "0")}.db`,
     );
     expect(backupsToDelete([...others, "notes.txt", "assets", "pocket-plane.db"])).toEqual([]);
+  });
+
+  test("#489 with the clock set back, the backup just made is kept", () => {
+    const d = scratch();
+    const dbPath = path.join(d, "pocket-plane.db");
+    liveDb(dbPath, 1).close();
+    const backupDir = path.join(d, "backups");
+    mkdirSync(backupDir);
+    for (let i = 0; i < 71; i++) {
+      writeFileSync(path.join(backupDir, backupName(new Date(2026, 11, 22 - i, 20, 0, 0))), "x");
+    }
+    const r = backupPlayData({ dbPath, assetDir: "", backupDir, now: new Date(2025, 0, 1) });
+    expect(readdirSync(backupDir)).toContain(path.basename(r.db as string));
+    expect(r.pruned.length).toBeGreaterThan(0);
+  });
+
+  test("#489 a failed copy leaves nothing, and a killed one's leftovers go before the next", () => {
+    const d = scratch();
+    const dbPath = path.join(d, "pocket-plane.db");
+    liveDb(dbPath, 500).close();
+    const backupDir = path.join(d, "backups");
+    mkdirSync(backupDir);
+    // The copy is written, then can't take its name: a folder is there.
+    const target = path.join(backupDir, "copy.db");
+    mkdirSync(path.join(target, "x"), { recursive: true });
+    expect(() => vacuumCopy(dbPath, target)).toThrow();
+    expect(readdirSync(backupDir)).toEqual(["copy.db"]);
+    rmSync(target, { recursive: true });
+
+    const dead = Bun.spawnSync([process.execPath, "-e", ""]).pid;
+    const mine = `pocket-plane-20261222-190000.db.${process.ppid}.partial`; // still running
+    for (const f of [
+      "pocket-plane-20261221-190000.db.partial",
+      `pocket-plane-20261221-190000.db.${dead}.partial`,
+      `pocket-plane-20261221-190000.db.${dead}.partial-journal`,
+      mine,
+      "notes.partial",
+    ]) {
+      writeFileSync(path.join(backupDir, f), "x");
+    }
+    const folder = path.join(backupDir, "pocket-plane-before-restore-20261221-190000.partial");
+    mkdirSync(folder);
+    writeFileSync(path.join(folder, "pocket-plane.db"), "x");
+    const r = backupPlayData({ dbPath, assetDir: "", backupDir });
+    expect(readdirSync(backupDir).toSorted()).toEqual(
+      ["notes.partial", mine, path.basename(r.db as string)].toSorted(),
+    );
   });
 
   test("#382 assets mirror copies new / changed files only and never deletes", () => {

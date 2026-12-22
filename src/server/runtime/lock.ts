@@ -6,6 +6,11 @@ import path from "node:path";
 import { z } from "zod";
 
 export const LOCK_FILE = "server.lock";
+/**
+ * `<db>` + this: the live DB while `play:restore` swaps files (#489). Left over = a restore killed
+ * half-way: the DB in place may be missing or unchecked, so no server starts on it.
+ */
+export const RESTORE_ASIDE = ".restore-old";
 
 export const LockInfo = z.object({
   owner: z.enum(["server", "loader", "restore"]),

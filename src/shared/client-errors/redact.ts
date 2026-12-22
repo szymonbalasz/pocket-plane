@@ -10,9 +10,11 @@ const AUTH = /\b(Bearer|Player)\s+[^\s"'`,;)\]}]{12,}/g;
 /**
  * A bare link token or asset id: 22 base64url characters. One with no capital and no digit is a
  * word (`character-sheet-routes`), not a token: a random one is like that once in 10^8. Nor is a
- * script's file name (`canvas-layers-C2GlezrR.js`): a stack is no use without it.
+ * script's file name (`canvas-layers-C2GlezrR.js`): a stack is no use without it. `%2F` and the
+ * like before it don't count as part of the word.
  */
-const TOKEN = /(?<![\w-])(?=[a-z_-]*[A-Z0-9])[\w-]{22}(?![\w-]|\.(?:m?js|css|tsx?)\b)/g;
+const TOKEN =
+  /(?:(?<![\w-])|(?<=%[0-9A-Fa-f]{2}))(?=[a-z_-]*[A-Z0-9])[\w-]{22}(?![\w-]|\.(?:m?js|css|tsx?)\b)/g;
 
 export function redact(text: string, secrets: readonly (string | null | undefined)[] = []): string {
   let out = text;

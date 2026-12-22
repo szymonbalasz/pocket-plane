@@ -18,12 +18,24 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { DB_MARKER } from "../../src/server/features/assets-pipeline/store";
-import { acquireLock, LockHeldError } from "../../src/server/runtime/lock";
+import { acquireLock, LockHeldError, RESTORE_ASIDE } from "../../src/server/runtime/lock";
 import { renameRetrying } from "../../src/server/runtime/rename";
-import { BACKUP_NAME, backupStamp, ensureDir, mirrorAssets, vacuumCopy } from "./play-backup";
+import {
+  BACKUP_NAME,
+  backupStamp,
+  clearPartials,
+  ensureDir,
+  mirrorAssets,
+  partialOf,
+  vacuumCopy,
+} from "./play-backup";
 
-/** Copies of the data a restore replaced; the newest 5 are kept, apart from the rotation. */
-export const BEFORE_RESTORE_KEEP = 5;
+/**
+ * Copies of the data a restore replaced, apart from the rotation. One goes only when it is beyond
+ * the newest 5 *and* older than 14 days: whoever tries one backup after another makes many copies,
+ * and only the first holds the data they started from.
+ */
+export const BEFORE_RESTORE_KEEP = { newest: 5, days: 14 } as const;
 /** `.db` = a proper copy; without it, a folder with the raw files of a DB too damaged to copy. */
 const BEFORE_RESTORE = /^pocket-plane-before-restore-(\d{8}-\d{6})(?:-(\d+))?(?:\.db)?$/;
 
@@ -34,7 +46,7 @@ const STAGED = ".restore-new";
 /** A throwaway copy of the live files, so saving them never opens (and changes) the originals. */
 const SCRATCH = ".restore-scratch";
 /** The live files during the swap. */
-const ASIDE = ".restore-old";
+const ASIDE = RESTORE_ASIDE;
 
 export class RestoreError extends Error {
   override name = "RestoreError";
@@ -44,6 +56,18 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 function removeDb(file: string): void {
   for (const s of [...SIDECARS, ""]) rmSync(file + s, { force: true });
+}
+
+/**
+ * Not the DB's fault but the machine's (disk full, no access, no memory): says nothing about
+ * whether the DB is sound.
+ */
+function isMachineError(err: unknown): boolean {
+  const code = String((err as { code?: unknown } | null)?.code ?? "");
+  return (
+    /^E[A-Z0-9]+$/.test(code) ||
+    /^SQLITE_(FULL|IOERR|CANTOPEN|READONLY|PERM|AUTH|BUSY|LOCKED|NOMEM)/.test(code)
+  );
 }
 
 // ---------- the list ----------
@@ -133,7 +157,10 @@ export function readCampaignDb(file: string, opts: { fold?: boolean } = {}): Cam
   );
   try {
     // Folds a WAL into the file, so the file alone is the whole DB.
-    if (opts.fold) db.query("PRAGMA journal_mode = DELETE").get();
+    if (opts.fold) {
+      const r = db.query("PRAGMA journal_mode = DELETE").get() as { journal_mode: string } | null;
+      if (r?.journal_mode !== "delete") throw new RestoreError("its -wal could not be folded in");
+    }
     const check = db.query("PRAGMA integrity_check").all() as { integrity_check: string }[];
     if (check[0]?.integrity_check !== "ok") {
       throw new RestoreError(
@@ -179,6 +206,15 @@ function putBack(dbPath: string): void {
   }
 }
 
+/**
+ * Takes the new DB out of the live place again. One rename: before it `recoverRestore` checks the
+ * new DB, after it the old files go back. Side files there are the new DB's, never the old one's.
+ */
+function takeOut(dbPath: string, rename: (from: string, to: string) => void): void {
+  for (const s of SIDECARS) if (existsSync(dbPath + s)) rmSync(dbPath + s);
+  rename(dbPath, dbPath + STAGED);
+}
+
 /** The DB goes last here too: while it is there, `recoverRestore` knows a swap was under way. */
 function dropAside(dbPath: string): void {
   removeDb(dbPath + ASIDE);
@@ -186,18 +222,28 @@ function dropAside(dbPath: string): void {
 
 /**
  * A restore killed half-way (power loss): puts the old data back when the new DB wasn't in place
- * yet, else clears the leftovers. Without this a start would create an empty campaign DB. Run with
- * the server stopped, by `play` and `play:restore`. Returns what it did, null when nothing.
+ * yet or isn't sound, else clears the leftovers. Without this a start would create an empty campaign
+ * DB. Run under the lock, by `play` and `play:restore`. Returns what it did, null when nothing.
  */
 export function recoverRestore(dbPath: string): string | null {
   let done: string | null = null;
   if (existsSync(dbPath + ASIDE)) {
+    let why: string | null = "";
     if (existsSync(dbPath)) {
+      try {
+        readCampaignDb(dbPath, { fold: true });
+        why = null;
+      } catch (err) {
+        why = ` (its database failed the check: ${message(err)})`;
+        takeOut(dbPath, renameRetrying);
+      }
+    }
+    if (why === null) {
       dropAside(dbPath);
       done = "an interrupted restore had finished; cleared its leftovers.";
     } else {
       putBack(dbPath);
-      done = "an interrupted restore was undone; the data from before it is back.";
+      done = `an interrupted restore was undone${why}; the data from before it is back.`;
     }
   }
   // The DB is set aside first and put back last, so side files alone are never the live ones.
@@ -230,6 +276,8 @@ function stage(source: string, dbPath: string): CampaignSummary {
     // A copy keeps the source's mode, and a synced folder may hold it read-only.
     chmodSync(staged, 0o600 | (existsSync(dbPath) ? statSync(dbPath).mode & 0o777 : 0o644));
     const summary = readCampaignDb(staged, { fold: true });
+    // Folded in: the file alone is the DB, and only that is swapped in.
+    for (const s of SIDECARS) rmSync(staged + s, { force: true });
     fsyncFile(staged);
     return summary;
   } catch (err) {
@@ -238,46 +286,82 @@ function stage(source: string, dbPath: string): CampaignSummary {
   }
 }
 
+interface Saved {
+  /** A `.db`, or a folder with the raw files of a damaged DB; null when there was nothing to save. */
+  file: string | null;
+  /** Why it is a folder. */
+  damaged: string | null;
+}
+
+/** What is wrong with the DB in `scratch` (a copy of the live files), null when it is sound. */
+function damageOf(scratch: string): string | null {
+  if (!existsSync(scratch)) return "the database file is missing";
+  try {
+    readCampaignDb(scratch, { fold: true });
+    return null;
+  } catch (err) {
+    if (isMachineError(err)) throw err;
+    return message(err);
+  }
+}
+
 /**
- * Saves the live DB beside the backups: a proper copy (its WAL included), or, when it is too
- * damaged for one, a folder with the raw files as they are. Null when there is nothing to save.
+ * Saves the live DB beside the backups: a proper copy (its WAL included), or, only when the DB
+ * itself is damaged, a folder with the raw files as they are. Anything else (disk full) throws.
  */
-function saveCurrent(dbPath: string, backupDir: string, now: Date): string | null {
-  if (!["", ...SIDECARS].some((s) => existsSync(dbPath + s))) return null;
+function saveCurrent(
+  dbPath: string,
+  backupDir: string,
+  now: Date,
+  copy: (from: string, to: string) => void,
+): Saved {
+  clearPartials(backupDir);
+  if (!["", ...SIDECARS].some((s) => existsSync(dbPath + s))) return { file: null, damaged: null };
   const base = path.join(backupDir, `pocket-plane-before-restore-${backupStamp(now)}`);
   let target = base;
   for (let i = 2; existsSync(target) || existsSync(`${target}.db`); i++) target = `${base}-${i}`;
 
   const scratch = dbPath + SCRATCH;
   removeDb(scratch);
+  let damaged: string | null;
   try {
     copyDbFiles(dbPath, scratch, ["-wal", "-journal"]);
-    readCampaignDb(scratch, { fold: true });
-    vacuumCopy(scratch, `${target}.db`);
-    return `${target}.db`;
-  } catch {
-    rmSync(`${target}.db.partial`, { force: true });
+    damaged = damageOf(scratch);
+    if (damaged === null) {
+      copy(scratch, `${target}.db`);
+      return { file: `${target}.db`, damaged };
+    }
   } finally {
     removeDb(scratch);
   }
-  const partial = `${target}.partial`;
-  rmSync(partial, { recursive: true, force: true });
-  mkdirSync(partial);
-  copyDbFiles(dbPath, path.join(partial, path.basename(dbPath)), SIDECARS);
-  renameRetrying(partial, target);
-  return target;
+  const partial = partialOf(target);
+  try {
+    mkdirSync(partial);
+    copyDbFiles(dbPath, path.join(partial, path.basename(dbPath)), SIDECARS);
+    renameRetrying(partial, target);
+  } catch (err) {
+    rmSync(partial, { recursive: true, force: true });
+    throw err;
+  }
+  return { file: target, damaged };
 }
 
-function pruneBeforeRestore(backupDir: string, source: string): string[] {
+/** `keep`: the copy just made and the file being restored (maybe inside a raw folder) always stay. */
+function pruneBeforeRestore(backupDir: string, now: Date, keep: readonly string[]): string[] {
+  const limit = now.getTime() - BEFORE_RESTORE_KEEP.days * 86_400_000;
+  const kept = keep.map((f) => path.resolve(f));
   const old = readdirSync(backupDir)
     .flatMap((name) => {
       const m = BEFORE_RESTORE.exec(name);
-      return m ? [{ name, key: `${m[1]}-${(m[2] ?? "1").padStart(4, "0")}` }] : [];
+      if (!m?.[1]) return [];
+      const key = `${m[1]}-${(m[2] ?? "1").padStart(4, "0")}`;
+      return [{ name, key, at: stampDate(m[1]).getTime() }];
     })
     .sort((a, b) => (a.key < b.key ? 1 : -1))
-    .slice(BEFORE_RESTORE_KEEP)
-    .map((b) => path.join(backupDir, b.name))
-    .filter((f) => path.resolve(f) !== path.resolve(source));
+    .slice(BEFORE_RESTORE_KEEP.newest)
+    .filter((b) => b.at < limit)
+    .map((b) => path.resolve(backupDir, b.name))
+    .filter((f) => !kept.some((k) => k === f || k.startsWith(f + path.sep)));
   for (const f of old) rmSync(f, { recursive: true, force: true });
   return old;
 }
@@ -285,6 +369,10 @@ function pruneBeforeRestore(backupDir: string, source: string): string[] {
 export interface RestoreResult extends CampaignSummary {
   /** Where the replaced data is: a `.db`, or a folder of raw files; null when there was none. */
   saved: string | null;
+  /** Why `saved` is a folder of raw files; null when it is a proper copy. */
+  damaged: string | null;
+  /** Images and folders that could not be read, so neither saved nor copied back. */
+  unreadable: string[];
   /** Images copied back from the mirror; null with `assets: false`. */
   assetsCopied: number | null;
 }
@@ -303,6 +391,8 @@ export function restorePlayData(opts: {
   verify?: (dbPath: string) => CampaignSummary;
   /** Tests: replaces the renames of the swap. */
   rename?: (from: string, to: string) => void;
+  /** Tests: replaces the copy of the current data. */
+  copy?: (from: string, to: string) => void;
 }): RestoreResult {
   const { source, dataDir, dbPath, assetDir, backupDir } = opts;
   const now = opts.now ?? new Date();
@@ -310,6 +400,12 @@ export function restorePlayData(opts: {
   const rename = opts.rename ?? renameRetrying;
   if (!existsSync(source) || !statSync(source).isFile()) {
     throw new RestoreError(`no backup file at ${source}. Nothing changed.`);
+  }
+  // The working files of a restore: the clean-up below would delete what it was asked to restore.
+  if (path.basename(source).includes(".restore-")) {
+    throw new RestoreError(
+      `${source} belongs to an interrupted restore, which the next \`bun run play\` or play:restore puts right. Nothing changed.`,
+    );
   }
   if (path.resolve(source) === path.resolve(dbPath)) {
     throw new RestoreError(`${source} is the live database, not a backup. Nothing changed.`);
@@ -328,16 +424,19 @@ export function restorePlayData(opts: {
     if (recovered) opts.notice?.(recovered);
 
     const staged = stage(source, dbPath);
-    let saved: string | null;
+    let saved: Saved;
+    const unreadable: string[] = [];
+    const skip = { onlyMissing: true, unreadable: (f: string) => void unreadable.push(f) };
     let assetsCopied: number | null = null;
     const mirror = path.join(backupDir, "assets");
     try {
       ensureDir(backupDir);
-      saved = saveCurrent(dbPath, backupDir, now);
+      saved = saveCurrent(dbPath, backupDir, now, opts.copy ?? vacuumCopy);
       // The next start deletes images the restored DB doesn't know (FR-ASSET-07): the mirror must
-      // hold them, or going back to the saved data would come back without them.
-      mirrorAssets(assetDir, mirror, { onlyMissing: true });
-      if (opts.assets) assetsCopied = mirrorAssets(mirror, assetDir, { onlyMissing: true }).copied;
+      // hold them, or going back to the saved data would come back without them. An unreadable one
+      // can't be saved by stopping either: a failing disk is when a restore is needed.
+      mirrorAssets(assetDir, mirror, skip);
+      if (opts.assets) assetsCopied = mirrorAssets(mirror, assetDir, skip).copied;
     } catch (err) {
       removeDb(dbPath + STAGED);
       throw new RestoreError(
@@ -358,7 +457,7 @@ export function restorePlayData(opts: {
       claimAssets(assetDir, staged.dbId);
     } catch (err) {
       // Only once the new DB is in place are the files there the new ones.
-      if (swapped) removeDb(dbPath);
+      if (swapped) takeOut(dbPath, rename);
       putBack(dbPath);
       removeDb(dbPath + STAGED);
       throw new RestoreError(
@@ -367,12 +466,12 @@ export function restorePlayData(opts: {
     }
     try {
       dropAside(dbPath);
-      pruneBeforeRestore(backupDir, source);
+      pruneBeforeRestore(backupDir, now, saved.file ? [source, saved.file] : [source]);
     } catch (err) {
       // The restore itself is done; the next start clears what is left.
       opts.notice?.(`could not remove old files: ${message(err)}`);
     }
-    return { ...summary, saved, assetsCopied };
+    return { ...summary, saved: saved.file, damaged: saved.damaged, unreadable, assetsCopied };
   } finally {
     lock.release();
   }

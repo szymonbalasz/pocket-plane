@@ -13,10 +13,10 @@ import {
 } from "../src/server/config";
 import { liveLock } from "../src/server/runtime/lock";
 import { checkPlayEnv, playServerEnv } from "./lib/play";
-import { BackupError, backupPlayData, backupSummary } from "./lib/play-backup";
+import { BackupError, backupSummary } from "./lib/play-backup";
 import { errorText, openPlayLog, type PlayLog } from "./lib/play-log";
 import { installPackages } from "./lib/play-packages";
-import { recoverRestore } from "./lib/play-restore";
+import { prepareData } from "./lib/play-start";
 import { forwardLines, spawnServer } from "./lib/server-process";
 
 const USAGE = "usage: bun run play [--no-build] [--no-backup]";
@@ -68,24 +68,24 @@ for (const event of ["uncaughtException", "unhandledRejection"] as const) {
 }
 say(`starting, log file ${log.file()}`);
 
-const recovered = recoverRestore(config.dbPath);
-if (recovered) say(recovered);
-
-if (argv.includes("--no-backup")) {
-  say("--no-backup: skipping the start-up backup.");
-} else {
-  try {
-    const r = backupPlayData({
-      dbPath: config.dbPath,
-      assetDir: config.assetDir,
-      backupDir: dirs.backupDir,
-    });
-    say(backupSummary(r));
-  } catch (err) {
-    fail(
-      `backup to ${dirs.backupDir} failed: ${err instanceof BackupError ? err.message : String(err)}. The server was not started. Fix it, or start with --no-backup.`,
-    );
-  }
+const backup = !argv.includes("--no-backup");
+if (!backup) say("--no-backup: skipping the start-up backup.");
+try {
+  const r = prepareData({
+    dataDir: dirs.dataDir,
+    dbPath: config.dbPath,
+    assetDir: config.assetDir,
+    backupDir: dirs.backupDir,
+    backup,
+    notice: say,
+  });
+  if (r) say(backupSummary(r));
+} catch (err) {
+  fail(
+    err instanceof BackupError
+      ? `backup to ${dirs.backupDir} failed: ${err.message}. The server was not started. Fix it, or start with --no-backup.`
+      : `${err instanceof Error ? err.message : String(err)} The server was not started.`,
+  );
 }
 
 if (!argv.includes("--no-build")) {

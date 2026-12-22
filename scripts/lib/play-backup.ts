@@ -7,12 +7,14 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   statSync,
   utimesSync,
 } from "node:fs";
 import path from "node:path";
+import { isPidAlive } from "../../src/server/runtime/lock";
 
 /** The rotation (#489): the newest copies, plus the newest of each day and each week. */
 export const BACKUP_KEEP = { newest: 10, days: 14, weeks: 8 } as const;
@@ -74,8 +76,9 @@ export function backupPlayData(opts: {
   const { dbPath, assetDir, backupDir } = opts;
   try {
     ensureDir(backupDir);
+    clearPartials(backupDir);
     const db = existsSync(dbPath) ? copyDb(dbPath, backupDir, opts.now ?? new Date()) : null;
-    const pruned = db ? prune(backupDir) : [];
+    const pruned = db ? prune(backupDir, db) : [];
     const assets = mirrorAssets(assetDir, path.join(backupDir, "assets"));
     return { db, pruned, assets };
   } catch (err) {
@@ -92,10 +95,36 @@ function copyDb(dbPath: string, backupDir: string, now: Date): string {
   return target;
 }
 
+/** The temp name of a copy being written: a failed one never counts as a backup. */
+export const partialOf = (target: string) => `${target}.${process.pid}.partial`;
+
+/**
+ * Removes what killed copies left (each try has a new name, so they would fill the disk). One whose
+ * process still runs stays: `play:backup` may run beside another backup.
+ */
+export function clearPartials(backupDir: string): void {
+  for (const name of readdirSync(backupDir)) {
+    const m = /^pocket-plane-.*?(?:\.(\d+))?\.partial(?:-journal)?$/.exec(name);
+    if (!m) continue;
+    const pid = Number(m[1] ?? 0);
+    if (pid > 0 && pid !== process.pid && isPidAlive(pid)) continue;
+    rmSync(path.join(backupDir, name), { recursive: true, force: true });
+  }
+}
+
 /** A consistent, checked copy of `dbPath` (its WAL included) at `target`, or a throw and no file. */
 export function vacuumCopy(dbPath: string, target: string): void {
-  // Written under a temp name and renamed, so a failed copy never counts as a backup.
-  const partial = `${target}.partial`;
+  const partial = partialOf(target);
+  try {
+    writeCopy(dbPath, partial);
+    renameSync(partial, target);
+  } catch (err) {
+    for (const f of [`${partial}-journal`, partial]) rmSync(f, { force: true });
+    throw err;
+  }
+}
+
+function writeCopy(dbPath: string, partial: string): void {
   rmSync(partial, { force: true });
   const src = new Database(dbPath, { readwrite: true, create: false });
   try {
@@ -112,11 +141,7 @@ export function vacuumCopy(dbPath: string, target: string): void {
   } finally {
     copy.close();
   }
-  if (ok !== "ok") {
-    rmSync(partial, { force: true });
-    throw new BackupError(`the DB copy failed its integrity check (${ok})`);
-  }
-  renameSync(partial, target);
+  if (ok !== "ok") throw new BackupError(`the DB copy failed its integrity check (${ok})`);
 }
 
 /** Newest first by the stamp in the name, then the same-second suffix (-2, -3, …). */
@@ -165,8 +190,11 @@ export function backupsToDelete(
   });
 }
 
-function prune(backupDir: string): string[] {
-  const old = backupsToDelete(readdirSync(backupDir)).map((f) => path.join(backupDir, f));
+/** `written`: the copy just made. It stays, even when a clock set back makes it the oldest. */
+function prune(backupDir: string, written: string): string[] {
+  const old = backupsToDelete(readdirSync(backupDir))
+    .map((f) => path.join(backupDir, f))
+    .filter((f) => f !== written);
   for (const f of old) rmSync(f, { force: true });
   return old;
 }
@@ -174,16 +202,29 @@ function prune(backupDir: string): string[] {
 /**
  * Copies files missing in the mirror or differing in size / mtime; never deletes there.
  * `onlyMissing`: a file that is already there stays as it is, whatever its size or time.
+ * `unreadable`: gets the files and folders that can't be read, which are then skipped; without it
+ * they throw. A write that fails (disk full) always throws.
  */
 export function mirrorAssets(
   from: string,
   to: string,
-  opts: { onlyMissing?: boolean } = {},
+  opts: { onlyMissing?: boolean; unreadable?: (file: string) => void } = {},
 ): { copied: number; unchanged: number } {
   const out = { copied: 0, unchanged: 0 };
   if (!existsSync(from)) return out;
+  /** Runs a read of `file`; null when it can't be read and the caller wants to go on. */
+  const reading = <T>(file: string, read: () => T): T | null => {
+    try {
+      return read();
+    } catch (err) {
+      if (!opts.unreadable) throw err;
+      opts.unreadable(file);
+      return null;
+    }
+  };
   const walk = (rel: string) => {
-    for (const e of readdirSync(path.join(from, rel), { withFileTypes: true })) {
+    const dir = path.join(from, rel);
+    for (const e of reading(dir, () => readdirSync(dir, { withFileTypes: true })) ?? []) {
       const r = path.join(rel, e.name);
       if (e.isDirectory()) {
         walk(r);
@@ -192,7 +233,8 @@ export function mirrorAssets(
       if (!e.isFile()) continue;
       const src = path.join(from, r);
       const dst = path.join(to, r);
-      const s = statSync(src);
+      const s = reading(src, () => statSync(src));
+      if (!s) continue;
       const d = existsSync(dst) ? statSync(dst) : null;
       const same = d && d.size === s.size && Math.trunc(d.mtimeMs) === Math.trunc(s.mtimeMs);
       if (d && (same || opts.onlyMissing)) {
@@ -200,8 +242,15 @@ export function mirrorAssets(
         continue;
       }
       ensureDir(path.dirname(dst));
-      copyFileSync(src, `${dst}.partial`);
-      renameSync(`${dst}.partial`, dst);
+      try {
+        copyFileSync(src, `${dst}.partial`);
+        renameSync(`${dst}.partial`, dst);
+      } catch (err) {
+        rmSync(`${dst}.partial`, { force: true });
+        // The source's fault, or the target's? Reading it alone tells.
+        if (reading(src, () => readFileSync(src)) === null) continue;
+        throw err;
+      }
       utimesSync(dst, s.atime, s.mtime);
       out.copied++;
     }
