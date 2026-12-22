@@ -67,10 +67,22 @@ describe("play log file (#489)", () => {
       const preload = path.join(root, "crash.ts");
       writeFileSync(
         preload,
-        `if (process.argv[1]?.endsWith("index.ts")) setTimeout(function crashSite() {
-          const err = new Error("boom for /p/${TOKEN} and " + process.env.PP_DM_SECRET);
-          ${code};
-        }, 1500);`,
+        // Once it listens (its port is in the lock), however long the start took.
+        `import { readFileSync } from "node:fs";
+        const up = () => {
+          try { return JSON.parse(readFileSync(process.env.PP_DATA_DIR + "/server.lock", "utf8")).port; }
+          catch { return null; }
+        };
+        if (process.argv[1]?.endsWith("index.ts")) {
+          const poll = setInterval(function crashSite() {
+            if (!up()) return;
+            clearInterval(poll);
+            setTimeout(function crashSite() {
+              const err = new Error("boom for /p/${TOKEN} and " + process.env.PP_DM_SECRET);
+              ${code};
+            }, 200);
+          }, 50);
+        }`,
       );
       const proc = Bun.spawn(["bun", "scripts/play.ts", "--no-build"], {
         cwd: WORKTREE_ROOT,
