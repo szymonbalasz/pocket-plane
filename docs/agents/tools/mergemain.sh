@@ -3,7 +3,7 @@
 # protocol / data-model via resolve_docs.py; refuses if any other file is still conflicted. Commits the merge.
 set -uo pipefail
 W=$1; T=$(cd "$(dirname "$0")" && pwd)
-python - "$W" <<'EOF'
+python3 - "$W" <<'EOF'
 import sys,re,pathlib,subprocess
 w=pathlib.Path(sys.argv[1])
 u=subprocess.run(["git","-C",str(w),"diff","--name-only","--diff-filter=U"],capture_output=True,text=True).stdout.split()
@@ -13,7 +13,7 @@ for f in u:
         s=re.sub(r'<<<<<<< [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n', lambda m: m.group(1)+m.group(2), s, flags=re.S)
         p.write_text(s,encoding='utf-8',newline='\n'); print("both sides:",f)
 EOF
-python "$T/resolve_docs.py" "$W"
+python3 "$T/resolve_docs.py" "$W"
 left=$(git -C "$W" diff --name-only --diff-filter=U | grep -v -E "docs/(protocol|data-model)/[^/]*\.md|index.ts|session-sim-11.ts|kinds.ts|windows.ts")
 if [ -n "$left" ]; then echo "STILL CONFLICTED: $left"; exit 1; fi
 if grep -l "^<<<<<<<\|^>>>>>>>" "$W"/docs/protocol/*.md "$W"/docs/data-model/*.md "$W"/fixtures/*/index.ts 2>/dev/null; then echo "MARKERS LEFT"; exit 1; fi
