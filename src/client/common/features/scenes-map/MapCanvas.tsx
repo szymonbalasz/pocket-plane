@@ -73,7 +73,6 @@ import {
   type MenuPoint,
   stageLayers,
 } from "./layers";
-import { LongPress } from "./long-press";
 import { selfOf } from "./mark-colors";
 import { createMiddlePan, type MiddlePan } from "./middle-pan";
 import {
@@ -92,6 +91,7 @@ import { tokenOverlays } from "./token-overlays";
 import { useLayerToggles, useMapFit, useMapTool } from "./tool-store";
 import { activeTool, isDrawing, type PointerIntent, stagePans, type ToolPointer } from "./tools";
 import { useGestures } from "./use-gestures";
+import { useLongPress } from "./use-long-press";
 import { useMapSignals } from "./use-map-signals";
 import { useTokenHandlers } from "./use-token-handlers";
 import { useSpacePan, useToolDispatch } from "./use-tool-dispatch";
@@ -851,47 +851,7 @@ export function MapCanvas(props: MapCanvasProps) {
   );
 
   // ---- FR-NOTES-29 / FR-MAP-18: a long-press on a token (touch) opens its token menu ----
-  const onTokenMenuRef = useRef(props.onTokenMenu);
-  onTokenMenuRef.current = props.onTokenMenu;
-  const longPress = useMemo(
-    () =>
-      new LongPress((at) => {
-        const node = pressNode.current;
-        const t = tokensRef.current.find((x) => x.id === at.tokenId);
-        if (!t || !liveRef.current || node?.isDragging()) return;
-        // This press is the menu's now: it never becomes a drag.
-        node?.dragDistance(Number.MAX_SAFE_INTEGER);
-        onTokenMenuRef.current?.(t, { x: at.x, y: at.y });
-      }),
-    [],
-  );
-  const endPress = useCallback(() => {
-    longPress.end();
-    const n = pressNode.current;
-    pressNode.current = null;
-    n?.setAttr("dragDistance", undefined);
-  }, [longPress]);
-  useEffect(() => {
-    const move = (e: PointerEvent) => {
-      if (e.pointerType === "touch") longPress.move(e.clientX, e.clientY);
-    };
-    // After the canvas's own pointerup (a token's click / tap reads `fired` first).
-    const up = (e: PointerEvent) => {
-      if (e.pointerType === "touch") endPress();
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
-    return () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-      endPress();
-    };
-  }, [longPress, endPress]);
-  useEffect(() => {
-    if (!live) endPress();
-  }, [live, endPress]);
+  const { longPress, endPress } = useLongPress(props.onTokenMenu, live, now, presses);
 
   const { onTokenClick, onTokenDoubleClick } = props;
   const tokenHandlers = useTokenHandlers(
