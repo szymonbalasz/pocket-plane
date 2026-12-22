@@ -1,5 +1,6 @@
 // Contracts of the DM's Settings window (SET §6, protocol §219): one tab (`settings-tabs.ts`) and
 // one campaign section (`campaign-sections.ts`). Client code only, never sent or stored.
+import type { RecordStore } from "@shared/protocol/store";
 import type { PrefSection } from "@ui/features/play-shell/PreferencesWindow";
 import type { ComponentType } from "react";
 
@@ -12,9 +13,10 @@ export interface SettingsSection extends PrefSection {
 export interface CampaignSection extends SettingsSection {
   /**
    * What it does, one plain line of at most 120 characters. Absent only where each option brings
-   * its own (Optional features: one per feature).
+   * its own (Optional features: one per feature). A function when it depends on the current value
+   * (Diagonals: what the chosen option means).
    */
-  line?: string;
+  line?: string | ((store: RecordStore) => string);
   /** Its one control sits on the heading's row and is labelled by it (`sectionHeadingId`). */
   inline?: true;
 }

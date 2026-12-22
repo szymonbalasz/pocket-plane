@@ -58,10 +58,15 @@ export function DiagonalRulePanel() {
 export const diagonalsSection = defineCampaignSection({
   id: "scn.diagonals",
   title: "Diagonals",
-  order: 50,
+  order: 40,
   inline: true,
-  line: "How distance counts on diagonals: ruler, templates and sight.",
-  keywords: [...DIAGONAL_OPTIONS.map((o) => o.label), "distance", "movement"],
+  // What the chosen option means (FR-SET-07).
+  line: (store) => {
+    const rule = diagonalRuleIn(store.records);
+    const hint = DIAGONAL_OPTIONS.find((o) => o.rule === rule)?.hint;
+    return `${hint}. Used by the ruler, templates and sight.`;
+  },
+  keywords: [...DIAGONAL_OPTIONS.map((o) => o.label), "distance", "movement", "ruler"],
   Component: () => (
     <DiagonalRuleToggle testId="set-diagonals" labelledBy={sectionHeadingId("scn.diagonals")} />
   ),

@@ -38,7 +38,11 @@ export function CampaignTab({ sections }: { sections: readonly CampaignSection[]
               </h3>
               <Body />
             </div>
-            {line && <p className="text-xs text-muted-foreground">{line}</p>}
+            {line && (
+              <p data-testid="set-section-line" className="text-xs text-muted-foreground">
+                {typeof line === "function" ? line(store) : line}
+              </p>
+            )}
           </section>
         </SectionBoundary>
       ))}

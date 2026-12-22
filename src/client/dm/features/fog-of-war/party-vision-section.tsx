@@ -19,7 +19,7 @@ function PartyVisionRow() {
 export const partyVisionSection = defineCampaignSection({
   id: ID,
   title: PARTY_VISION_LABEL,
-  order: 40,
+  order: 30,
   inline: true,
   line: "Every player sees what any player sees, on every scene.",
   keywords: ["shared vision", "fog"],

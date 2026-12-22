@@ -16,7 +16,7 @@ export const campaignSections: readonly CampaignSection[] = [
   featuresSection, // camp.features "Optional features", 20 (campaign-management, FR-CAMP-42)
   alertSoundsSection, // camp.sounds "Alert sounds", 60 (campaign-management, FR-CAMP-49)
   referenceFolderSection, // camp.reference "Reference folder", 70 (campaign-management, FR-CAMP-55)
-  publicRollsSection, // dice.public "Rolls players see", 30 (dice-roll-log, FR-DICE-23)
-  partyVisionSection, // fog.party-vision "Party vision", 40 (fog-of-war, FR-FOG-17)
-  diagonalsSection, // scn.diagonals "Diagonals", 50 (scene-tools, FR-SCN-29)
+  publicRollsSection, // dice.public "Rolls players see", 50 (dice-roll-log, FR-DICE-23)
+  partyVisionSection, // fog.party-vision "Party vision", 30 (fog-of-war, FR-FOG-17)
+  diagonalsSection, // scn.diagonals "Diagonals", 40 (scene-tools, FR-SCN-29)
 ];
