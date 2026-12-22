@@ -25,7 +25,6 @@ import { SyncContext, type SyncState } from "@ui/sync/store";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createStore } from "zustand";
-import { playerWindows } from "../../../player/windows";
 import { campaignSections } from "../../campaign-sections";
 import { dmPrefSections } from "../../pref-sections";
 import { settingsTabs } from "../../settings-tabs";
@@ -110,7 +109,7 @@ const sectionIds = (html: string) =>
   [...html.matchAll(/data-testid="set-section" data-record-id="([^"]+)"/g)].map((m) => m[1] ?? "");
 
 describe("window (FR-SET-01)", () => {
-  test("FR-SET-01 window: shell.prefs, titled Settings on the DM and Preferences for players; same sizes, place, restoreOpen false, no launcher", () => {
+  test("FR-SET-01 window (DM): shell.prefs, titled Settings; Preferences' sizes, place, restoreOpen false, no launcher (the players': player/features/play-shell/prefs.test.ts)", () => {
     const same = {
       kind: "shell.prefs",
       defaultSize: { w: 360, h: 560 },
@@ -120,11 +119,8 @@ describe("window (FR-SET-01)", () => {
       restoreOpen: false,
     } as const;
     const dm = dmWindows.get(PREFS_KIND);
-    const player = playerWindows.get(PREFS_KIND);
     expect(dm).toMatchObject({ ...same, title: "Settings" });
-    expect(player).toMatchObject({ ...same, title: "Preferences" });
     expect(dm?.launcher).toBeUndefined();
-    expect(player?.commands).toBeUndefined();
   });
 
   test("FR-SET-01 FR-SET-05 the tab row over the open tab; You holds today's Preferences sections, unchanged", () => {
@@ -364,12 +360,11 @@ describe("search (FR-SET-14, -15)", () => {
     settingsTab.reset();
   });
 
-  test("FR-SET-15 a window's commands reach the palette's list: no keys, ids unique across both sources; players' windows bring none", () => {
+  test("FR-SET-15 a window's commands reach the palette's list: no keys, ids unique across both sources", () => {
     const own = windowCommands(dmWindows);
     expect(own.map((c) => c.id)).toEqual(commands.map((c) => c.id));
     expect(own.some((c) => c.keys)).toBe(false);
     const ids = [...COMMANDS, ...own].map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(windowCommands(playerWindows)).toEqual([]);
   });
 });
