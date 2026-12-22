@@ -199,6 +199,12 @@ DM picks #351 (ADR-0069), #355–#356 (Gilt & Stone default, Simple Dark; kit pa
 |---|---|---|---|
 | [Session timeline](session-timeline.md) | TLINE | complete (#491) | spec-session-timeline |
 
+## In-game calendar (2026-12-22)
+
+| Spec | Prefix | Status | Owner |
+|---|---|---|---|
+| [In-game calendar](calendar.md) | CAL | complete (#493) | spec-calendar |
+
 ## Post-MVP
 
 Stubs only. Not to be claimed during MVP spec phase.
@@ -207,7 +213,7 @@ Stubs only. Not to be claimed during MVP spec phase.
 |---|---|---|
 | [World builder](post-mvp/world-builder.md) | WORLD | Incl. location ↔ scenes. **Next big feature:** linked notes with backlinks; then the quest log (#413) |
 | [Dice extras](post-mvp/dice-extras.md) | DICEX | No remaining scope: whispers removed, tier F (#413); the rest is in [dice-extras](dice-extras.md) |
-| [Campaign manager](post-mvp/campaign-manager.md) | CMGR | Calendar and session timeline: tier A, right after linked notes (#413) |
+| [Campaign manager](post-mvp/campaign-manager.md) | CMGR | The [calendar](calendar.md) (#493) and [session timeline](session-timeline.md) (#491) are their own specs; the rest stays a stub |
 | [Compendium expansion](post-mvp/compendium-expansion.md) | CMPX | 5etools import: books, replaced entries, token art; complete (#395), [ADR-0074](../architecture/adr/0074-user-supplied-sources.md) |
 | [Levelling workflows](post-mvp/levelling.md) | LVL | Tier B (#413; was A) |
 | [Agent / MCP API](agent-api.md) | AGENT | Expanded (#378), complete (#379); [ADR-0072](../architecture/adr/0072-agent-mcp-server.md) |

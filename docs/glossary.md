@@ -262,6 +262,9 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: �
 | **Note** | A shared page of text in the Notes window, written and co-edited live by everyone at the table, the DM included; nothing in notes is private ([linked-notes](specs/linked-notes.md)). Not a handout, and not session-recap's "share note". | Handout |
 | **Note category** | One of Session, NPC, Quest, Location, Item, Faction, Player, Other; every note has one, and the Notes list groups by it ([linked-notes](specs/linked-notes.md) FR-NOTES-25). Not a roll category. | Tag, folder |
 | **Recap note** | A Session note with the date it was played: the table's own recap of that day, shown in the Party Manager's Sessions tab and in Notes ([session-timeline](specs/session-timeline.md)). | Session recap (computed) |
+| **Calendar** | A campaign's in-game months, weekdays, year suffix and today's date, shown in the Calendar window; an optional feature, off by default ([calendar](specs/calendar.md)). | Table session (real dates) |
+| **Calendar event** | A title on an in-game day, once or every year, DM only until the DM shows it to players ([calendar](specs/calendar.md)). Never just "event". | Domain event, WS event |
+| **In-game date** | The calendar's today: one date for the whole table, moved only by the DM ([calendar](specs/calendar.md)). | — |
 | **Note link** | A link to a note by title, stored as `[[Title]]` and shown as a chip; inserted from the `@` picker or typed by hand; follows a rename. | Notation link |
 | **Backlink** | A note listed under "Linked from" because it links to the open note. | — |
 | **Recycle bin** | Where a deleted note waits, with no expiry, until anyone restores it. | — |

@@ -283,6 +283,6 @@ Every row: **Decided: orchestrator pick under [#489](../decisions-log.md), for t
 
 ## 16. Out of scope
 
-- An in-game date on a recap note: the calendar spec of this sprint.
+- An in-game date on a recap note or session: later ([calendar](calendar.md#16-out-of-scope), OQ-CAL-08, [#493](../decisions-log.md)).
 - Dates and rename from Notes itself, sorting Notes by date, a palette command: later, if missed.
 - MCP tools for recaps: [agent-api](agent-api.md).

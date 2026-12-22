@@ -94,6 +94,7 @@ The ⋯ menus of Initiative, Encounters, Scenes, Props, Reminders and Stronghold
 |---|---|---|---|---|---|
 | 10 | `camp.name` | Campaign | Name, **Rename…** | "The name everyone sees at the top." | `PATCH /api/campaigns/:id` |
 | 20 | `camp.features` | Optional features | One Switch per registered feature | The feature's own description | `camp.setFeature` |
+| 25 | `cal.calendar` | Calendar *(added 2026-12-22, [#493](../decisions-log.md); only while the feature is on)* | **Edit calendar…** | "The in-game date, months and weekdays. Everyone sees the date; only you change it." | Opens the [calendar](calendar.md)'s form |
 | 30 | `fog.party-vision` | Party vision | Switch | "Every player sees what any player sees, on every scene." | `fog.setPartyVision` |
 | 40 | `scn.diagonals` | Diagonals | 5/10/5 · 5 ft | What the chosen option means, e.g. "Every second diagonal counts 10 ft. Used by the ruler, templates and sight." | `scn.setDiagonalRule` |
 | 50 | `dice.public` | Rolls players see | 9 checkboxes, one per kind of roll | "Ticked kinds show in the players' Game log. New rolls only." | `dice.setCategoryPublic` |
