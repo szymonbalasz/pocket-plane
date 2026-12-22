@@ -29,6 +29,7 @@ import {
   SheetStatus,
 } from "@shared/events/character-sheet";
 import { SpellRowFx, SpellRowFxRecord } from "@shared/spell-fx/fx";
+import { OnSuccess } from "@shared/traps/outcome";
 import { z } from "zod";
 
 export const CREATURE_SHEET_TYPE = "creature-sheet";
@@ -60,6 +61,8 @@ const spellFields = {
   roll: SpellRoll.default("none"),
   /** Iff `roll: save`. */
   saveAbility: Ability.optional(),
+  /** FR-AREA-06: what a success does; only with `roll: save`. Absent = from the spell's text. */
+  onSuccess: OnSuccess.optional(),
   /** Entities' damage grammar (`NdM±K`). */
   damage: Damage.optional(),
   effect: SpellEffect.default("damage"),
@@ -67,9 +70,9 @@ const spellFields = {
   notes: text(200).default(""),
 };
 
-/** `saveAbility` iff `roll: save`; `roll: attack` ⇒ `effect: damage`. */
+/** `saveAbility` iff, `onSuccess` only with `roll: save`; `roll: attack` ⇒ `effect: damage`. */
 function spellRules(
-  s: { roll: SpellRoll; saveAbility?: Ability; effect: SpellEffect },
+  s: { roll: SpellRoll; saveAbility?: Ability; onSuccess?: OnSuccess; effect: SpellEffect },
   c: z.RefinementCtx,
 ) {
   if ((s.roll === "save") !== (s.saveAbility !== undefined)) {
@@ -78,6 +81,9 @@ function spellRules(
       path: ["saveAbility"],
       message: s.roll === "save" ? "Pick the save ability" : "Save ability only for save spells",
     });
+  }
+  if (s.roll !== "save" && s.onSuccess !== undefined) {
+    c.addIssue({ code: "custom", path: ["onSuccess"], message: "Only for save spells" });
   }
   if (s.roll === "attack" && s.effect !== "damage") {
     c.addIssue({ code: "custom", path: ["effect"], message: "An attack spell deals damage" });

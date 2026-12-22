@@ -1,6 +1,7 @@
 // Pure combat rules shared by the server (authoritative) and the clients (previews, hints).
 import { parseExpression, type Term, toNotation } from "@shared/dice-roll-log/grammar";
 import { numberedName } from "@shared/scenes-map/geometry";
+import { type OnSuccess, outcomeAmount, type SaveStep } from "@shared/traps/outcome";
 import type {
   CombatantKind,
   DamageCardTargetOutcome,
@@ -452,6 +453,31 @@ export function rawDamage(hit: boolean, damageTotal: number, m: DamageMultiplier
   return hit ? Math.floor(damageTotal * MULTIPLIER_FACTOR[m]) : 0;
 }
 
+/**
+ * FR-AREA-18: a part's raw damage on a save card, the save step first, then the defense, rounded
+ * down at each (28 → 14 → 7). No save step (every other card) = `rawDamage`.
+ */
+export function steppedDamage(
+  hit: boolean,
+  total: number,
+  save: SaveStep | undefined,
+  m: DamageMultiplier,
+): number {
+  if (save === undefined || save === "full") return rawDamage(hit, total, m);
+  return hit ? outcomeAmount(total, save, m) : 0;
+}
+
+/**
+ * FR-AREA-20: the words after a target's damage: today's " (half)"; with a save step " (half on a
+ * save)", " (none on a save)", and with a defense too " (half on a save, then half)". Nothing is
+ * left to change after "none".
+ */
+export function stepSuffix(m: DamageMultiplier, save?: OnSuccess): string {
+  if (!save) return MULTIPLIER_SUFFIX[m];
+  const defense = save === "none" || m === "normal" ? "" : `, then ${m}`;
+  return ` (${save} on a save${defense})`;
+}
+
 // ---------- undo unit (FR-CBT-35) ----------
 
 export interface UndoRow {
@@ -483,13 +509,13 @@ const MULTIPLIER_SUFFIX: Record<DamageMultiplier, string> = {
 /**
  * FR-CBT-42 player resolved view: one part per target, apply order, joined " · ". Hit → "Hit
  * Goblin: 6" (+ multiplier unless normal), miss → "Miss Goblin"; a null (hidden) name → "Hit: 6"
- * / "Miss".
+ * / "Miss". FR-AREA-20: a save step the player may read, "Hit Goblin: 14 (half on a save)".
  */
 export function resolutionText(targets: readonly DamageCardTargetOutcome[]): string {
   return targets
     .map((t) => {
       const name = t.targetName === null ? "" : ` ${t.targetName}`;
-      return t.hit ? `Hit${name}: ${t.applied}${MULTIPLIER_SUFFIX[t.multiplier]}` : `Miss${name}`;
+      return t.hit ? `Hit${name}: ${t.applied}${stepSuffix(t.multiplier, t.save)}` : `Miss${name}`;
     })
     .join(" · ");
 }

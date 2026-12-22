@@ -14,7 +14,9 @@ import { linePartSegments } from "@shared/effect-modifiers/combat-parts";
 import { modSegments } from "@shared/effect-modifiers/line";
 import { PartDamageType } from "@shared/effect-modifiers/schemas";
 import { EXTRA_DAMAGE_MAX } from "@shared/entities/schemas";
+import { OnSuccess } from "@shared/traps/outcome";
 import { z } from "zod";
+import { stepSuffix } from "./rules";
 import {
   CardDie,
   LOG_KIND_ATTACK,
@@ -121,6 +123,11 @@ export const AttackLogPayload = z.strictObject({
   /** Damage dealt before HP clamping (`raw`). */
   damage: z.int(),
   multiplier: Multiplier,
+  /**
+   * FR-AREA-20: the save step of every damage part, before its multiplier; only where the saves
+   * line would list this creature for players, else `dmPayload.save`. Absent = full / no save.
+   */
+  save: OnSuccess.optional(),
   crit: z.boolean(),
   /** FR-CBT-53 (a), #171: physical-dice flags, shown as "physical" to everyone. Old rows: absent. */
   manual: z.strictObject({ toHit: z.boolean(), damage: z.boolean() }).optional(),
@@ -246,6 +253,8 @@ export const AttackLogDmPayload = z.strictObject({
   rollIds: z.array(z.string().min(1).max(64)).min(1).max(TRIGGER_PARTS_MAX).optional(),
   acMods: z.array(AcModPart).min(1).max(6).optional(),
   defense: DefenseFact.optional(),
+  /** FR-AREA-20: the save step where players may not read it (`payload.save` is then absent). */
+  save: OnSuccess.optional(),
   /**
    * FR-MOD-58 (sprint 4): the defense preset behind each extra part's multiplier, by type (only
    * the parts a defense applies to). Absent = none.
@@ -304,8 +313,6 @@ function calloutSegments(
   }
   return out;
 }
-
-const MULT_TEXT = { normal: "", half: " (half)", none: " (none)", double: " (double)" } as const;
 
 const PHYSICAL: LineSegment[] = [{ text: " " }, { text: "physical", style: "badge" }];
 
@@ -375,6 +382,8 @@ function damageSegments(
 ): LineSegment[] {
   const type = p.damageType ? ` ${p.damageType}` : "";
   const extra = p.damageParts ?? [];
+  // FR-AREA-20: every part took the save step; the DM's line always says so.
+  const save = p.save ?? dm?.save;
   const sum = (xs: readonly { value: number }[]) => xs.reduce((s, x) => s + x.value, 0);
   const weapon = p.damage - sum(p.parts ?? []) - sum(extra);
   const baseDm: LineSegment[] = [];
@@ -385,11 +394,14 @@ function damageSegments(
   baseDm.push(...includedRun(dm?.rolls?.damage, dm?.mods?.damage));
   const out: LineSegment[] = [];
   if (extra.length === 0) {
-    out.push({ text: `${weapon}${type} damage${MULT_TEXT[p.multiplier]}${suffix}` }, ...baseDm);
+    out.push(
+      { text: `${weapon}${type} damage${stepSuffix(p.multiplier, save)}${suffix}` },
+      ...baseDm,
+    );
   } else {
-    out.push({ text: `${weapon}${type}${MULT_TEXT[p.multiplier]}` }, ...baseDm);
+    out.push({ text: `${weapon}${type}${stepSuffix(p.multiplier, save)}` }, ...baseDm);
     extra.forEach((x, i) => {
-      out.push({ text: ` + ${x.value} ${x.type}${MULT_TEXT[x.multiplier ?? "normal"]}` });
+      out.push({ text: ` + ${x.value} ${x.type}${stepSuffix(x.multiplier ?? "normal", save)}` });
       const r = dm?.rolls?.extra?.[i];
       if (r?.set) out.push({ text: ` (DM set; rolled ${r.rolled})`, style: "muted" });
       // FR-CBT-84 / FR-MOD-57: the part's dice labelled with its name ("Flame Tongue fire").

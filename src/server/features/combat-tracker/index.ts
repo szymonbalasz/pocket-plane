@@ -1,16 +1,18 @@
 // combat-tracker (CBT): encounters (REST), combat intents, record types `encounter`,
-// `encounter-folder` (FR-CBT-183), `encounter-entry`, `combatant`, `hp-change`, `hit-ruling` (sprint 5); token-changed and definition-changed hooks
+// `encounter-folder` (FR-CBT-183), `encounter-entry`, `combatant`, `hp-change`, `hit-ruling` (sprint 5),
+// `card-saves` (FR-AREA-13); token-changed and definition-changed hooks
 // (registered in scenes-map's / entities' append-only registries); the combat rule hook list
 // (FR-CBTX-01, ADR-0035) that start / turns / end run; the apply hook list (FR-MOD-38,
 // ADR-0043) that apply / undo run.
 import type { CommandDef } from "../../commands/commands";
 import type { Feature } from "../../services";
+import { spellTextsOf } from "../compendium/spell-texts";
 import { rollAbility } from "./abilities";
 import { ApplyHooks, applyHooks, bindApplyHooks } from "./apply-hooks";
 import { attackCommand } from "./attack";
 import { clearDamageCommand } from "./clear-damage";
 import { setCompanionCommand } from "./companions";
-import { rollDamageCommand } from "./damage";
+import { rollDamageCommandWith } from "./damage";
 import { dismissCommand } from "./dismiss";
 import {
   createEncounterFolder,
@@ -28,6 +30,7 @@ import { endCommandWith, startCommandWith } from "./lifecycle";
 import { undoMoveCommand } from "./move-undo";
 import { combatRecordTypes } from "./records";
 import { bindCombatRuleHooks, CombatRuleHooks, combatRuleHooks } from "./rule-hooks";
+import { rollSaves } from "./saves";
 import { setSideCommand } from "./sides";
 import { summonCommandWith } from "./summon";
 import { turnCommand } from "./turns";
@@ -60,11 +63,14 @@ export const combatTracker: Feature = {
       turnCommand("prev", hooks),
       setRemoved,
       attackCommand,
-      rollDamageCommand,
+      // FR-AREA-07: a save card reads the spell's texts, as its roller may.
+      rollDamageCommandWith(spellTextsOf(r.services.db)),
       applyCardWith(apply),
       applyHp,
       undoCommandWith(apply),
       rollAbility,
+      // FR-AREA-10: every monster's save against a save card, one press.
+      rollSaves,
       applyHitCommand,
       setSideCommand,
       setCompanionCommand,
