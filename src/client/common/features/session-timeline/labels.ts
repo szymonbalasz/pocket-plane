@@ -2,7 +2,7 @@
 // session a time belongs to. "The burnt ledger · 12 Dec", "12 Dec", or one of three texts that
 // aren't links. Pure, plus the hook that feeds them.
 import { NOTE_TYPE, type NoteRecord, recapDay } from "@shared/linked-notes/schemas";
-import { dayText } from "@shared/session-timeline/days";
+import { dayText, recapTitle } from "@shared/session-timeline/days";
 import { lootPlace } from "@shared/session-timeline/loot-ranges";
 import { useMemo, useState } from "react";
 import { type LazyRecords, useLazyRecords } from "../../sync/store";
@@ -51,7 +51,9 @@ export interface LabelSource {
 export function labelOfDay(day: string, src: Omit<LabelSource, "list">): SessionLabel {
   const date = dayText(day, src.thisYear);
   const recap = src.recaps.get(day)?.[0];
-  return { key: day, text: recap ? `${recap.title} · ${date}` : date, day };
+  // A default title only says the date again ("Session 21 Dec 2026 · 21 Dec").
+  const named = recap && recap.title !== recapTitle(day);
+  return { key: day, text: named ? `${recap.title} · ${date}` : date, day };
 }
 
 /** The label of the session a time belongs to (FR-TLINE-16). */

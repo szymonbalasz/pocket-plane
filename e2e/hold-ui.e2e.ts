@@ -154,7 +154,7 @@ test("FR-PARTY-76 the Party Manager's tab labels stay whole at the default width
   for (const page of [await dmPage(browser), await playerPage(browser, "Player 1")]) {
     const board = await openWindow(page, "party.board");
     const wide = await stripCheck(board);
-    expect(wide.labels.slice(-2)).toEqual(["Strongholds", "Sessions"]);
+    expect(wide.labels.at(-1)).toBe("Strongholds");
     expect(wide.cut).toEqual([]);
     console.log(
       `FR-PARTY-76 strip at the default width: ${wide.stripW} px, labels ${wide.contentW} px`,

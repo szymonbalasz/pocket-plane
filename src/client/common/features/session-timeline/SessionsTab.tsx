@@ -338,6 +338,7 @@ function Row({
       )}
       {open && day !== null && (
         <DayStats
+          day={day}
           sessions={row.sessions}
           list={list}
           inView={inView}

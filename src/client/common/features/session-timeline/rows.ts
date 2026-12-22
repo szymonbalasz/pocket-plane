@@ -133,5 +133,16 @@ export function severalText(sessions: readonly TimelineSession[]): string | null
   return `${sessions.length} sessions this day. Stats are from the longest, ${clock(s.from)}–${clock(s.to)}`;
 }
 
-/** FR-TLINE-11: a dated recap's day without a table session. */
-export const NO_SESSION_TEXT = "No session was played on this date";
+/**
+ * FR-TLINE-11: a dated recap's day without a table session. Days before a cut list (FR-TLINE-02)
+ * aren't known, so nothing is claimed about them.
+ */
+export function noSessionText(
+  day: string,
+  list: { sessions: readonly TimelineSession[]; olderTo: string | null },
+): string {
+  const oldest = list.sessions[0]?.day;
+  return list.olderTo !== null && oldest !== undefined && day < oldest
+    ? "Stats go back 200 sessions"
+    : "No session was played on this date";
+}

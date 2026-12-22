@@ -1271,14 +1271,14 @@
 :root[data-theme="gilt"] [data-slot="sheet-tabs"] [data-slot="tabs-list"] {
   box-shadow: none;
 }
-:root[data-theme="gilt"] :is([data-testid="charx-tabs-prev"], [data-testid="charx-tabs-next"]) {
+:root[data-theme="gilt"] [data-slot="tabs-arrow"] {
   color: var(--gold);
   background-image: var(--panel-grain), linear-gradient(var(--gs-tool-stone), var(--gs-stone-lo));
   --accent: var(--gs-tool-stone);
   --foreground: var(--gs-label-hover);
 }
 @layer base {
-  :root[data-theme="gilt"] :is([data-testid="charx-tabs-prev"], [data-testid="charx-tabs-next"]) {
+  :root[data-theme="gilt"] [data-slot="tabs-arrow"] {
     border-color: var(--frame-rule);
   }
 }

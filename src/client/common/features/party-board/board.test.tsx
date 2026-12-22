@@ -72,8 +72,16 @@ describe.each([
     const html = render(you);
     // RS1 Reminders for everyone; RS2 (FR-PARTY-72): Strongholds for the DM always (this player
     // sees no stronghold); Sessions (FR-TLINE-05) for everyone.
-    const rs = you.role === "dm" ? ["strongholds", "sessions"] : ["sessions"];
-    expect(tabsOf(html)).toEqual(["status", "handouts", "inventory", "loot", "reminders", ...rs]);
+    const rs = you.role === "dm" ? ["strongholds"] : [];
+    expect(tabsOf(html)).toEqual([
+      "status",
+      "handouts",
+      "inventory",
+      "loot",
+      "sessions",
+      "reminders",
+      ...rs,
+    ]);
     expect(html).toContain(">Party status<");
     expect(html).not.toContain(">Companions<");
     // No entry: Party status shows (its body mounted), Handouts not yet.

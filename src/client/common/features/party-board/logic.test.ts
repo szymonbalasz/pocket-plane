@@ -181,9 +181,9 @@ describe("FR-PARTY-60 tab memory", () => {
       ["handouts", "Handouts"],
       ["inventory", "Inventory"],
       ["loot", "Loot"],
+      ["sessions", "Sessions"], // FR-TLINE-05
       ["reminders", "Reminders"], // RS1 (FR-PARTY-71)
       ["strongholds", "Strongholds"], // RS2 (FR-PARTY-71)
-      ["sessions", "Sessions"], // FR-TLINE-05
     ]);
     const ids = partyTabs().map((t) => t.id);
     const warnings: string[] = [];
