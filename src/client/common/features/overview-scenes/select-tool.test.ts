@@ -214,6 +214,23 @@ describe("FR-OVW-18 group move", () => {
     expect(seen).toHaveBeenCalledWith("Item is locked");
   });
 
+  test("FR-OVW-18 the moved record landing before the ack doesn't add the drag a second time", async () => {
+    let ack = () => {};
+    const intent = () => new Promise<void>((r) => (ack = r));
+    tool.down?.(at(110, 110, { item: a, intent }));
+    tool.move?.(at(150, 50, { intent }));
+    tool.up?.(at(150, 50, { intent }));
+    const moved = item("a", { x: 140, y: 40 });
+    publishItems("o", [locked, moved, b]);
+    expect(previewOf(gesture() as Parameters<typeof previewOf>[0], moved)).toEqual({
+      x: 140,
+      y: 40,
+    });
+    ack();
+    await flush();
+    expect(gesture()).toBeNull();
+  });
+
   test("FR-OVW-47 not live: selection works, a drag isn't started, the drop isn't sent", () => {
     const intent = mock(() => Promise.resolve());
     tool.down?.(at(120, 120, { item: a, live: false }));

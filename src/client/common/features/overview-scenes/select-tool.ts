@@ -229,9 +229,10 @@ export const selectPointer: OverviewPointerHandlers = {
         setGesture(null);
         return;
       }
-      const held = { ...g, dx, dy, sending: true };
-      setGesture(held);
       const moves = items.map((i) => ({ itemId: i.id, ...movedBy(i, dx, dy) }));
+      const to = new Map(moves.map(({ itemId, x, y }) => [itemId, { x, y }]));
+      const held = { ...g, dx, dy, sending: true, to };
+      setGesture(held);
       settle(e.intent(OVW_INTENTS.moveItems, { overviewId: e.overviewId, moves }), held);
       // After the intent: receivers drop the preview on its event, or on this if nothing changed.
       endDrag();

@@ -268,6 +268,30 @@ test("FR-OVW-47 not live: pan, zoom and Fit still work; ping and laser are off",
   await player.context().close();
 });
 
+/** Whether a press on this item's centre reaches it: false until the canvas has drawn it. */
+const pressable = (page: Page, id: string) =>
+  page.evaluate((id) => {
+    type KNode = {
+      id(): string;
+      getClientRect(): { x: number; y: number; width: number; height: number };
+      findAncestor(s: string, self: boolean): KNode | undefined;
+    };
+    type KStage = {
+      findOne(s: string): KNode | undefined;
+      getIntersection(p: { x: number; y: number }): KNode | null;
+    };
+    const stage = (window as unknown as { Konva: { stages: KStage[] } }).Konva.stages[0];
+    const r = stage?.findOne(`#${id}`)?.getClientRect();
+    const hit = r && stage?.getIntersection({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+    return hit?.findAncestor(".ovw-item", true)?.id() === id;
+  }, id);
+/** An item's own lock, as drawn. */
+const isLocked = (page: Page, id: string) =>
+  page.evaluate((id) => {
+    type KStage = { findOne(s: string): { attrs: { locked?: boolean } } | undefined };
+    const stage = (window as unknown as { Konva: { stages: KStage[] } }).Konva.stages[0];
+    return stage?.findOne(`#${id}`)?.attrs.locked === true;
+  }, id);
 /** The stage pointer on a canvas node's centre. */
 const centre = async (page: Page, name: string, id?: string) => {
   const [n] = await konvaNodes(page, name, id);
@@ -360,6 +384,7 @@ test("FR-OVW-22 FR-OVW-23 FR-OVW-20 add an image, resize it, hide it, reveal it 
   await expect.poll(() => itemIds(dm)).toHaveLength(7);
   const scroll = recordId("ovw-sword-coast", "overview-item", 4);
   await expect(dm.getByTestId("ovw-tool-fit")).toBeVisible();
+  await expect.poll(() => pressable(dm, scroll)).toBe(true);
   const at = await centre(dm, "ovw-item", scroll);
   await dm.mouse.click(at.x, at.y, { button: "right" });
   const menu = dm.getByTestId("ovw-item-menu");
@@ -434,19 +459,7 @@ test("FR-OVW-18 FR-OVW-16 FR-OVW-21 box, group move on every client, lock then p
       type KStage = { x(): number };
       return (window as unknown as { Konva: { stages: KStage[] } }).Konva.stages[0]?.x() ?? 0;
     });
-  await expect
-    .poll(() =>
-      dm.evaluate(
-        (id) =>
-          (
-            window as unknown as {
-              Konva: { stages: { findOne(s: string): { attrs: { locked?: boolean } } }[] };
-            }
-          ).Konva.stages[0]?.findOne(`#${id}`).attrs.locked,
-        phandalin,
-      ),
-    )
-    .toBe(true);
+  await expect.poll(() => isLocked(dm, phandalin)).toBe(true);
   const panFrom = await stageX();
   await drag(dm, moved, { x: moved.x + 50, y: moved.y + 30 });
   await expect(canvas).toHaveAttribute("data-camera", "moved");
@@ -462,6 +475,8 @@ test("FR-OVW-18 FR-OVW-16 FR-OVW-21 box, group move on every client, lock then p
   await dm.mouse.click(here.x, here.y, { button: "right" });
   await menu.getByTestId("ovw-item-menu-lock").click();
   await expect(menu).toHaveCount(0);
+  await expect.poll(() => isLocked(dm, phandalin)).toBe(false);
+  await expect.poll(() => isLocked(dm, neverwinter)).toBe(false);
 
   // Deleting more than one asks first.
   await canvas.focus();
@@ -737,6 +752,7 @@ test.describe("miniatures", () => {
 
     // Its own Name works: an unlinked miniature; the new one is selected, its menu acts on it alone.
     await expect(dm.getByTestId("ovw-canvas")).toHaveAttribute("data-tool", "select");
+    await expect.poll(async () => (await konvaNodes(dm, "ovw-item-selected")).length).toBe(1);
     const [selected] = await konvaNodes(dm, "ovw-item-selected");
     if (!selected) throw new Error("nothing selected");
     await dm.mouse.click(selected.x, selected.y - selected.height / 4, { button: "right" });
@@ -744,6 +760,7 @@ test.describe("miniatures", () => {
     await menu.getByTestId("ovw-item-menu-name").click();
     await dm.getByTestId("ovw-miniature-name-input").fill("The Galley");
     await dm.getByTestId("ovw-miniature-name-submit").click();
+    await expect(dm.getByTestId("ovw-miniature-name-dialog")).toHaveCount(0);
     await expect
       .poll(async () => (await konvaNodes(player, "ovw-miniature-name")).map((n) => n.text))
       .toContain("The Galley");
@@ -769,9 +786,11 @@ test.describe("miniatures", () => {
     await player.mouse.move(shipNode.x + 30, y + 30, { steps: 4 });
     await player.mouse.up();
     await expect(player.getByTestId("ovw-canvas")).toHaveAttribute("data-camera", "fitted");
+    // All the way, not a frame of the drag: the next press aims at where it stands.
+    const end = onDm.x + (30 * onDm.width) / shipNode.width;
     await expect
-      .poll(async () => (await konvaNodes(dm, "ovw-item", ship))[0]?.x)
-      .toBeGreaterThan(onDm.x + 5);
+      .poll(async () => Math.abs(((await konvaNodes(dm, "ovw-item", ship))[0]?.x ?? 0) - end))
+      .toBeLessThan(2);
 
     // One server per bundle: the tests after this one count the Sword Coast's items.
     const [moved] = await konvaNodes(dm, "ovw-item", ship);
@@ -873,7 +892,7 @@ test("FR-OVW-36 a name wider than its miniature is drawn whole, centred, and its
   await size.fill("310");
   await size.press("Enter");
   await expect.poll(() => lines(player, "Thorn")).toEqual(["Thorn"]);
-  expect(await lines(dm, "Thorn")).toEqual(["Thorn"]);
+  await expect.poll(() => lines(dm, "Thorn")).toEqual(["Thorn"]);
 
   // Centred on the miniature; the outline holds all of it.
   await expect.poll(async () => (await nameRect(dm, "Thorn")).width).toBeGreaterThan(art.width);
@@ -896,6 +915,7 @@ test("FR-OVW-36 a name wider than its miniature is drawn whole, centred, and its
 
   // F1's repro: the long name at the default size, on every client.
   const long = "Neverwinter Merchant Guild";
+  const known = await itemIds(dm);
   await dm.getByTestId("ovw-tool-add-miniature").click();
   await dm.getByTestId("ovw-add-miniature-name").fill(long);
   await dm.getByTestId("ovw-add-miniature-choose").click();
@@ -903,11 +923,15 @@ test("FR-OVW-36 a name wider than its miniature is drawn whole, centred, and its
   await picker.getByTestId("asset-picker-item").first().click();
   await picker.getByTestId("asset-picker-select").click();
   await expect.poll(() => lines(player, long)).toEqual([long]);
-  expect(await lines(dm, long)).toEqual([long]);
+  await expect.poll(() => lines(dm, long)).toEqual([long]);
 
-  // One server per bundle: the tests after this one count the Sword Coast's items.
-  const [outlined] = await konvaNodes(dm, "ovw-item-selected");
-  if (!outlined) throw new Error("nothing selected");
+  // One server per bundle: the tests after this one count the Sword Coast's items. The new one must
+  // be the selection first: until then it's still Thorn, and Delete would take him.
+  const added = (await itemIds(dm)).filter((id) => !known.includes(id));
+  expect(added).toHaveLength(1);
+  await expect
+    .poll(async () => (await konvaNodes(dm, "ovw-item-selected")).map((n) => n.id))
+    .toEqual(added);
   await canvas.focus();
   await dm.keyboard.press("Delete");
   await expect.poll(() => itemIds(player)).toHaveLength(5);
@@ -1122,7 +1146,8 @@ test.describe("place labels", () => {
     await dm.keyboard.type("Conyberry");
 
     // The palette's Esc closes the palette; the field keeps its text, and focus comes back to it.
-    await dm.keyboard.press("Control+k");
+    // The app's own binding: Ctrl-K, ⌘K on a Mac.
+    await dm.keyboard.press("ControlOrMeta+k");
     const palette = dm.getByTestId("ui-palette");
     await expect(palette).toBeVisible();
     await dm.keyboard.press("Escape");
