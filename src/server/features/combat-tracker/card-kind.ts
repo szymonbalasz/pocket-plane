@@ -20,7 +20,7 @@ import { jsonBytes, type NotificationRecord, TEXT_MAX } from "@shared/notificati
 import type { FeatureTrace } from "../../ws/records";
 import type { Roll } from "../dice-roll-log";
 import { defineNotificationKind } from "../notifications/kind";
-import { hitRulingChange, rulingOfCard } from "./rows";
+import { cardSavesChange, hitRulingChange, rulingOfCard, savesOfCard } from "./rows";
 
 /** Per-kind payload cap (FR-NOTE-03, #163): ASCII worst ≈ 950 B; 3-byte names ≈ 1.3 KB. */
 export const DAMAGE_CARD_PAYLOAD_MAX_BYTES = 4096;
@@ -35,11 +35,15 @@ export const damageCardKind = defineNotificationKind({
   genericResolve: false,
   // FR-CBT-59: pending cards are dismissed when their encounter ends.
   endRule: DAMAGE_CARD_END_RULE,
-  // FR-CBT-91 (sprint 5): a dismissed card (`note.dismiss`, End) takes its hit ruling off the
-  // wire; the row stays.
+  // FR-CBT-91 (sprint 5), FR-AREA-13: a dismissed card (`note.dismiss`, End) takes its hit ruling
+  // and its rolled saves off the wire; the rows stay.
   onClose: (env, row) => {
     const ruling = rulingOfCard(env.tx, row.id);
-    return ruling ? [hitRulingChange(ruling, null)] : [];
+    const saves = savesOfCard(env.tx, row.id);
+    return [
+      ...(ruling ? [hitRulingChange(ruling, null)] : []),
+      ...(saves ? [cardSavesChange(saves, null)] : []),
+    ];
   },
   // FR-GEM-05 / FR-CBT-131 (sprint 7, OQ-GEM-21 B): gems off → no `maxed` / `diceMaxed`.
   traces: [gemsCardTrace()],

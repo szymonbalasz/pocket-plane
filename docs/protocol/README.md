@@ -4905,3 +4905,20 @@ From [area-spells](../specs/area-spells.md) §6, §8, §9 (#492). Shapes: `@shar
 | `char.putRow` spell `onSuccess?` | `half` \| `none`, only with `roll: "save"` (`invalid`); absent = from the spell's text | As the sheet | FR-AREA-06 |
 
 **Who may read a creature's save** (`saveReaders`, `combat-tracker/saves.ts`; one rule for the words above and the saves line): the DM shows saving throws, neither the attacker nor the creature is hidden from players (`combatantVisibility`), and the roll guard doesn't keep the creature back (`creatureGuard`: hidden by its token or fog, or renamed). Decided when the command runs.
+
+**Roll saves** (`cbt.rollSaves`, DM; `combat-tracker/saves.ts`)
+
+| Name | Shape | Visibility | FR |
+|---|---|---|---|
+| `cbt.rollSaves` | `{cardId, targets: 1–20 × {targetId, mode: "normal" \| "advantage", replaces?}}`, targets unique → `{entryId \| null, skipped: targetId[]}`. Rolls `1d20 + save bonus` per target (overrides and active effects count); success = total ≥ the card's DC. Every target without ability scores → `skipped`, `entryId` null, nothing written | DM (`forbidden` for players) | FR-AREA-10, -11 |
+| Refusals, before any die | `not_found`: card, unknown or removed target. `conflict`: "Encounter has ended", "No longer pending", "Saves were just rolled". `invalid`: "This card has no save", a PC, the attacker, a target twice | | FR-AREA-11 |
+| `replaces` | **One save per target.** The roll id of the save the popup shows for it; a stored save not named there → "Saves were just rolled". The new roll takes its place (`asked` = the switch it was rolled with, `mode` = the mode actually rolled); nothing keeps the old one but the log | | FR-AREA-11, -15 |
+| record `card-saves` | `{id, campaignId, encounterId, cardId, targets: 1–40 × {targetId, rollId, asked, mode, total, success}, createdAt}`. Snapshot: pending cards of the started encounter. Live: upsert on `SavesRolled`; delete on the last `AttackApplied` of its card or on `NotificationDismissed`; upsert on the last `CombatEntryUndone` | **DM only** (`hidden` for players) | FR-AREA-13 |
+| event `SavesRolled` | `{cardId, encounterId, entryId}`; logged, not undoable. Changes: `card-saves`, the `game-log-entry` | Per record | FR-AREA-10 |
+| log kind `cbt.saves` payload | `{attackName, ability, saves: 0–20 × {name, total, success}}`: only creatures players may know of (`creatureListed`), whatever `public` is | Players iff saving throws are shown, the attacker isn't hidden and the list isn't empty | FR-AREA-21, -22 |
+| `cbt.saves` dmPayload | `{dc, saves: 1–20 × {name, total, success, mode, expression, dice, constant, mods?}, rollIds?}`: everyone rolled; `rollIds` = the left-out creatures' d20s and every bonus die | DM | FR-AREA-22, -23 |
+| `cbt.saves` `rollIds` | The listed creatures' d20s only (≤ 20) | As the entry | FR-AREA-23 |
+| `dice.setEntryHidden` | Revealing a saves line that lists nobody → `conflict` "No creature players may see", with or without `confirmGuarded` | DM | FR-AREA-22 |
+| `GET /api/encounters/:id/magic-resistance` | `{combatantIds}`: monsters with a trait named "Magic Resistance" (case and a trailing bracket ignored): an imported one's compendium entry, a custom one's Features rows, else the creature it derives from. Another campaign's encounter → 404 | DM | FR-AREA-14 |
+
+The rule for who may read a save has two layers in `saves.ts`: `creatureListed` (per creature: not hidden, not guarded) fills the line's `payload`; `savesShown` (per line: saving throws shown, attacker not hidden) decides `public`. The words at Apply need both (`saveReaders`).

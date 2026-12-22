@@ -53,6 +53,7 @@ import { ApplyHooks } from "./apply-hooks";
 import { activeCombatant, statsOf } from "./guards";
 import {
   campaignOf,
+  cardSavesChange,
   getCombatant,
   hitRulingChange,
   hpChangeChange,
@@ -60,6 +61,7 @@ import {
   readEncounter,
   readHpChange,
   rulingOfCard,
+  savesOfCard,
   startedEncounter,
   toHpChangeRecord,
 } from "./rows";
@@ -185,6 +187,7 @@ export const applyCardWith = (hooks: ApplyHooks) =>
       // FR-CBT-91 (sprint 5): a ruled card takes its to-hit from the hit ruling and applies only
       // ruled hits; the ruling leaves the wire with its card (the row stays).
       const ruling = rulingOfCard(env.tx, card.id);
+      const saves = savesOfCard(env.tx, card.id);
       if (ruling) {
         if (input.toHitTotal !== undefined) throw invalid("Hit already applied: no to-hit total");
         const hits = new Set(ruling.targets.filter((t) => t.hit).map((t) => t.targetId));
@@ -505,11 +508,17 @@ export const applyCardWith = (hooks: ApplyHooks) =>
           hooked.triggerParts,
           damageParts,
         );
-        const rulingGone = ruling && last ? [hitRulingChange(ruling, null)] : [];
+        // FR-CBT-91, FR-AREA-13: the ruling and the rolled saves leave with the last target.
+        const cardGone = last
+          ? [
+              ...(ruling ? [hitRulingChange(ruling, null)] : []),
+              ...(saves ? [cardSavesChange(saves, null)] : []),
+            ]
+          : [];
         emitWithCards(env, AttackApplied.type, hp, row, facts, [
           entry,
           ...hooked.changes,
-          ...rulingGone,
+          ...cardGone,
         ]);
         hpChangeIds.push(row.id);
         // #138: the rolling player sees each outcome; a hidden target's name never. #315:
@@ -649,6 +658,8 @@ export const undoCommandWith = (hooks: ApplyHooks) =>
       const notRestored: string[] = [];
       // FR-CBT-91 (sprint 5): the reopened card's hit ruling comes back with it.
       const ruling = last.cardId ? rulingOfCard(env.tx, last.cardId) : null;
+      // FR-AREA-13: and its rolled saves, so nobody rolls twice.
+      const saves = last.cardId ? savesOfCard(env.tx, last.cardId) : null;
       for (const [i, row] of unit.entries()) {
         const target = readCombatant(env.tx, row.targetId);
         // I2: the inverse delta, clamped; it restores only this entry's own change. FR-CBTX-22:
@@ -673,6 +684,7 @@ export const undoCommandWith = (hooks: ApplyHooks) =>
             entry,
             ...hookChanges,
             ...(ruling && i === unit.length - 1 ? [hitRulingChange(null, ruling)] : []),
+            ...(saves && i === unit.length - 1 ? [cardSavesChange(null, saves)] : []),
           ],
         });
         // FR-CBTX-22: this row's pending concentration cards close `undone` after its event.

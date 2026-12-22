@@ -2208,6 +2208,7 @@ export const schema = {
   combatant,
   hpChange,
   hitRuling,
+  cardSaves,
   lootEntry,
   handout,
   partyItem,

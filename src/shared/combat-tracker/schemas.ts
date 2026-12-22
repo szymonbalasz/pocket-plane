@@ -48,6 +48,8 @@ export const attackPhrase = (name: string): string =>
 export const LOG_KIND_HP = "cbt.hp";
 /** Sprint 5 (#252, FR-CBT-99): "Goblin 2 is now an ally". */
 export const LOG_KIND_SIDE = "cbt.side";
+/** FR-AREA-21: "Fireball, DEX saves: Goblin 1 ✗ 9 · Goblin 2 ✓ 17". */
+export const LOG_KIND_SAVES = "cbt.saves";
 
 /** FR-CBT-01 limits. */
 export const ENCOUNTER_NAME_MAX = 60;

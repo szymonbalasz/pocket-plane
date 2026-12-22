@@ -1,8 +1,9 @@
 // area-spells leak scan over real sockets (§13): the bytes both players receive, live and after a
-// reconnect, for the outcome words (FR-AREA-20). Hidden Wolf, renamed "Cloaked figure" (a goblin).
+// reconnect, for the outcome words (FR-AREA-20) and the saves line (FR-AREA-22). Hidden Wolf, renamed "Cloaked figure" (a goblin).
 import { afterEach, describe, expect, test } from "bun:test";
+import type { CardSavesRecord, CardSaveTarget } from "@shared/combat-tracker/schemas";
 import { eq } from "drizzle-orm";
-import { player } from "../../db/schema";
+import { cardSaves, player } from "../../db/schema";
 import { startTestServer, type TestClient, type TestServer } from "../../testing/harness";
 import { TEST_SECRET } from "../../testing/services";
 import { type AreaSetup, areaSetup, CLOAKED } from "./area-testing";
@@ -98,5 +99,104 @@ describe("FR-AREA-20 save words on players' sockets", () => {
       expect(raw).not.toContain("save");
       expect(raw).not.toContain("dmPayload");
     }
+  });
+});
+
+describe("FR-AREA-22 the saves line on players' sockets", () => {
+  /** What must never reach a player: the record, the DM's parts, who was left out. */
+  const hiddenNames = (t: AreaSetup) => ["Wolf", CLOAKED, t.id("Wolf")];
+  const DM_ONLY = ["card-saves", "dmPayload", "advantage", '"dc":11,"saves"', "constant", "1d20"];
+  const press = (t: AreaSetup) => {
+    const cardId = t.cast(t.fireball, 28);
+    const targets = ["Goblin", CLOAKED, "Wolf"].map((n) => ({
+      targetId: t.id(n),
+      mode: n === "Goblin" ? "advantage" : "normal",
+    }));
+    return { cardId, input: { cardId, targets } };
+  };
+  const stored = (t: AreaSetup) =>
+    t.s.db.select().from(cardSaves).all()[0]?.targets as CardSaveTarget[];
+  /** The frames of this press only (snapshots name the cloaked token itself on the map). */
+  const expectClean = (t: AreaSetup, raw: string) => {
+    for (const s of [...DM_ONLY, ...hiddenNames(t)]) expect(raw).not.toContain(s);
+    for (const s of stored(t).slice(1)) expect(raw).not.toContain(s.rollId);
+  };
+
+  test("FR-AREA-22 shown: the visible goblin's name, total and result, nothing of the others", async () => {
+    const t = areaSetup();
+    const { input } = press(t);
+    const s = await serve(t);
+    const { got } = await s.act("cbt.rollSaves", input);
+    const goblin = stored(t)[0];
+    for (const raw of got) {
+      expect(raw).toContain(
+        `"saves":[{"name":"Goblin","total":${goblin?.total},"success":${goblin?.success}}]`,
+      );
+      expectClean(t, raw);
+    }
+    // A fresh snapshot: no record of the rolled saves, no roll ids of the left-out two.
+    for (const raw of await s.again()) {
+      expect(raw).toContain("cbt.saves");
+      expect(raw).not.toContain("card-saves");
+      expect(raw).not.toContain("Wolf");
+      for (const x of stored(t).slice(1)) expect(raw).not.toContain(x.rollId);
+    }
+  });
+
+  test("FR-AREA-22 saving throws hidden: no frame at all; after the DM reveals it, only the goblin", async () => {
+    const t = areaSetup();
+    t.savesShown(false);
+    const { input } = press(t);
+    const s = await serve(t);
+    const { got } = await s.act("cbt.rollSaves", input);
+    for (const raw of got) {
+      expect(raw).not.toContain("saves");
+      expect(raw).not.toContain("SavesRolled");
+      expectClean(t, raw);
+    }
+    const entryId = t.entries().at(-1)?.id;
+    const shown = await s.act("dice.setEntryHidden", { entryId, hidden: false });
+    for (const raw of shown.got) {
+      expect(raw).toContain('"saves":[{"name":"Goblin"');
+      expectClean(t, raw);
+    }
+  });
+
+  test("FR-AREA-22 hidden attacker, or nobody listed: no line for players", async () => {
+    const t = areaSetup();
+    const { cardId } = press(t);
+    const s = await serve(t);
+    const nobody = await s.act("cbt.rollSaves", {
+      cardId,
+      targets: [{ targetId: t.id("Wolf"), mode: "normal" }],
+    });
+    for (const raw of nobody.got) expect(raw).not.toContain("saves");
+    t.run("map.setTokenHidden", { tokenId: t.tokens.mira, hidden: true });
+    const attacker = await s.act("cbt.rollSaves", {
+      cardId,
+      targets: [{ targetId: t.id("Goblin"), mode: "normal" }],
+    });
+    for (const raw of attacker.got) expect(raw).not.toContain("cbt.saves");
+  });
+
+  test("FR-AREA-13 the rolled saves come back to the DM after a restart, never to a player", async () => {
+    const t = areaSetup();
+    const { input } = press(t);
+    const s = await serve(t);
+    await s.act("cbt.rollSaves", input);
+    await server?.restart();
+    const dm = await server?.live({ role: "dm", secret: TEST_SECRET });
+    const [rec] = Object.values(dm?.store.records["card-saves"] ?? {}) as CardSavesRecord[];
+    expect(rec?.targets).toEqual(stored(t));
+    for (const raw of await s.again()) expect(raw).not.toContain("card-saves");
+  });
+
+  test("FR-AREA-10 players can't roll saves", async () => {
+    const t = areaSetup();
+    const { input } = press(t);
+    const s = await serve(t);
+    s.players[0]?.intent("cbt.rollSaves", input);
+    await s.players[0]?.next("reject", 3000);
+    expect(t.s.db.select().from(cardSaves).all()).toEqual([]);
   });
 });

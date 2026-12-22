@@ -4,6 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { resolutionText, steppedDamage, stepSuffix } from "@shared/combat-tracker/rules";
 import { rtSetup } from "../effect-modifiers/trigger-testing";
+import { applyHooksOf } from "./apply-hooks";
 import { areaSetup, CLOAKED } from "./area-testing";
 import { rollDamageCommand } from "./damage";
 import { applyCard } from "./hp";
@@ -103,6 +104,24 @@ describe("FR-AREA-19 cbt.applyCard with a save step", () => {
     const line = t.entries().at(-1);
     expect(line?.payload).not.toHaveProperty("save");
     expect(line?.dmPayload).not.toHaveProperty("save");
+  });
+
+  test("FR-AREA-19 apply hooks get the save step and the amount after it", () => {
+    const t = areaSetup();
+    const seen: unknown[] = [];
+    applyHooksOf(t.s).register({
+      id: "test.saw",
+      beforeTarget(_env, a) {
+        seen.push([a.input.save, a.weaponRaw]);
+        return { extraRaw: 0, parts: [], dm: {}, changes: [] };
+      },
+    });
+    const cardId = t.cast(t.fireball, 21);
+    t.apply(cardId, [t.to("Goblin", "half", "half"), t.to("Wolf", "none")]);
+    expect(seen).toEqual([
+      ["half", 5],
+      ["none", 0],
+    ]);
   });
 
   test("FR-AREA-18 a rule-trigger part takes the save step, then its own defense", () => {

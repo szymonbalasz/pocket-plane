@@ -1,5 +1,7 @@
 // Row ↔ record converters and loaders for combat-tracker. Campaign = `actor.campaignId`.
 import {
+  CARD_SAVES_TYPE,
+  type CardSavesRecord,
   COMBATANT_TYPE,
   type CombatantRecord,
   ENCOUNTER_ENTRY_TYPE,
@@ -16,6 +18,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { conflict, notFound } from "../../commands/errors";
 import type { Tx } from "../../db/client";
 import {
+  cardSaves,
   combatant,
   encounter,
   encounterEntry,
@@ -56,6 +59,7 @@ export const toHpChangeRecord = ({
   ...(saveStep ? { saveStep } : {}),
 });
 
+export const toCardSavesRecord = (r: typeof cardSaves.$inferSelect): CardSavesRecord => ({ ...r });
 export const toHitRulingRecord = (r: typeof hitRuling.$inferSelect): HitRulingRecord => ({ ...r });
 
 export function campaignOf(actor: Actor): string {
@@ -77,6 +81,8 @@ export const combatantChange = (b: CombatantRecord | null, a: CombatantRecord | 
   change(COMBATANT_TYPE, b, a);
 export const hpChangeChange = (b: HpChangeRecord | null, a: HpChangeRecord | null) =>
   change(HP_CHANGE_TYPE, b, a);
+export const cardSavesChange = (b: CardSavesRecord | null, a: CardSavesRecord | null) =>
+  change(CARD_SAVES_TYPE, b, a);
 export const hitRulingChange = (b: HitRulingRecord | null, a: HitRulingRecord | null) =>
   change(HIT_RULING_TYPE, b, a);
 
@@ -96,6 +102,24 @@ export function pendingRulings(env: { tx: Read }, encounterId: string): HitRulin
 export function rulingOfCard(tx: Read, cardId: string): HitRulingRecord | null {
   const r = tx.select().from(hitRuling).where(eq(hitRuling.cardId, cardId)).get();
   return r ? toHitRulingRecord(r) : null;
+}
+
+/** FR-AREA-13: the encounter's rolled saves whose card is pending (the `card-saves` snapshot). */
+export function pendingSaves(env: { tx: Read }, encounterId: string): CardSavesRecord[] {
+  return env.tx
+    .select({ s: cardSaves })
+    .from(cardSaves)
+    .innerJoin(notification, eq(notification.id, cardSaves.cardId))
+    .where(and(eq(cardSaves.encounterId, encounterId), eq(notification.state, "pending")))
+    .orderBy(asc(notification.seq))
+    .all()
+    .map(({ s }) => toCardSavesRecord(s));
+}
+
+/** The card's rolled saves (FR-AREA-13), or null. */
+export function savesOfCard(tx: Read, cardId: string): CardSavesRecord | null {
+  const r = tx.select().from(cardSaves).where(eq(cardSaves.cardId, cardId)).get();
+  return r ? toCardSavesRecord(r) : null;
 }
 
 export function readEncounter(tx: Read, id: string): EncounterRecord {
