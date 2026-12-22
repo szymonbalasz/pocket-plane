@@ -108,7 +108,7 @@ phase: post-mvp-9
 | FR-GEM-33 | **Log action** (FR-DICE-68): "Inspiration" on an eligible line, for the owner and the DM, while ≥ 1 held. |
 | FR-GEM-34 | **Card action** (FR-CBT-130): "Combat gem" on the owner's pending card and in the DM's popup while eligible; a die picker up to the level limit. |
 | FR-GEM-35 | **Look** *(OQ-GEM-03)*: lucide `sparkles`, `coins`, `swords`, `eye`, `zap` in `text.primary`; name in Tooltip and `aria-label`. |
-| FR-GEM-36 | **Campaign options** (FR-CAMP-42): "Gems (homebrew)" Switch; off asks once ("Hide gems? Counts are kept"). |
+| FR-GEM-36 | **Campaign options** (FR-CAMP-42): "Gems (homebrew)" Switch; off asks once ("Hide gems? Counts are kept"). *Amended 2026-12-22 ([#490](../decisions-log.md), [settings](settings.md)): "Campaign options" now reads Settings → Campaign (FR-SET-09).* |
 
 ### Edge rules
 
