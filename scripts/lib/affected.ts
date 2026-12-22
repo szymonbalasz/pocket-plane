@@ -24,6 +24,10 @@ const SPECIFIER =
 export const GLOBAL_FILES =
   /^(package\.json|bun\.lock|tsconfig\.json|bunfig\.toml|biome\.json|src\/server\/db\/test-preload\.ts)$/;
 
+/** Product updates are data no test imports: their one test reads the folder (FR-UPD-04). */
+const UPDATE_FILE = /^updates\//;
+export const UPDATES_TEST = "scripts/lib/updates.test.ts";
+
 export type Git = (args: string[]) => string;
 
 export const git: Git = (args) => {
@@ -49,6 +53,15 @@ export function mergeBase(run: Git, base?: string): string {
 export function changedFiles(run: Git, base: string): string[] {
   const lines = [
     ...run(["diff", "--name-only", "--no-renames", base]).split("\n"),
+    ...run(["ls-files", "--others", "--exclude-standard"]).split("\n"),
+  ];
+  return [...new Set(lines.map((l) => l.trim()).filter(Boolean))].sort();
+}
+
+/** Files new since `base`, untracked ones included, posix paths, sorted. */
+export function addedFiles(run: Git, base: string): string[] {
+  const lines = [
+    ...run(["diff", "--name-only", "--no-renames", "--diff-filter=A", base]).split("\n"),
     ...run(["ls-files", "--others", "--exclude-standard"]).split("\n"),
   ];
   return [...new Set(lines.map((l) => l.trim()).filter(Boolean))].sort();
@@ -126,9 +139,10 @@ export interface Selection {
 }
 
 /**
- * Test files affected by `changed`: changed tests and the tests in a changed file's folder
- * (distance 0), then the tests importing a changed file at distance 1, 2, …, whole layers while
- * the total stays within `max` (distance ≤ 1 always included).
+ * Test files affected by `changed`: changed tests, the tests in a changed file's folder and, for a
+ * product update, the updates test (distance 0), then the tests importing a changed file at
+ * distance 1, 2, …, whole layers while the total stays within `max` (distance ≤ 1 always
+ * included).
  */
 export function selectTests(
   changed: string[],
@@ -139,8 +153,11 @@ export function selectTests(
   const isTest = new Set(tests);
   const global = changed.filter((f) => GLOBAL_FILES.test(f));
   const dirs = new Set(changed.map((f) => path.posix.dirname(f)));
+  const updates = changed.some((f) => UPDATE_FILE.test(f));
   const layer0 = tests.filter(
-    (t) => isTest.has(t) && (changed.includes(t) || dirs.has(path.posix.dirname(t))),
+    (t) =>
+      isTest.has(t) &&
+      (changed.includes(t) || dirs.has(path.posix.dirname(t)) || (updates && t === UPDATES_TEST)),
   );
   const picked = new Set(layer0);
   const seen = new Set(changed);

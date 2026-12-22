@@ -108,6 +108,7 @@ One package, no workspaces ([ADR-0002](docs/architecture/adr/0002-single-package
 | `e2e/` | — | Playwright specs; `e2e/support/` helpers | anything |
 | `src/mcp/` | `@mcp/*` | MCP server ([ADR-0072](docs/architecture/adr/0072-agent-mcp-server.md)): stdio entry `index.ts`, `server.ts` (tool list), `tools/` (`registry.ts` + one module per tool group), `client.ts` (REST + WS caller), `lock.ts`, `errors.ts`, `plan.ts` | `@shared`; `@server/config` and `@server/runtime/lock` only; `import type { AppType } from "@server/app"` |
 | `scripts/` | — | Bun scripts behind `bun run` ([§9.4](#94-commands-and-scripts)) | anything |
+| `updates/` | — | Product updates, one JSON file each, read by the server at start; never imported by a client | nothing |
 
 - **Import boundaries**, enforced by a `bun test` boundary test and Biome restricted imports:
   - `@ui` must not import `@dm` or `@player`. `@dm` and `@player` must not import each other.
@@ -295,6 +296,7 @@ Decided by the DM ([decisions #368](docs/decisions-log.md)). The repo is public 
 - [ ] Test IDs on all interactive UI.
 - [ ] `bun run check` (targeted) green locally, the feature's own e2e spec green (`bun run e2e <spec>`); pushed, and no red CI on the branch (§9.4.1).
 - [ ] Spec §13 walkthrough PASSed by a test agent; evidence path in the report.
+- [ ] People at the table will notice the change? One file `updates/<yyyy-mm-dd>-<slug>.json` in the same branch: `{"title", "text", "kind": "new" | "changed", "audience": "all" | "dm"}`. Title ≤ 60 characters, text ≤ 160, one or two plain sentences for a player, no numbers of requirements or decisions, no code words. `dm` = only the DM will notice. One file per change people see, not per slice; a fix nobody noticed needs none. Never rename a file that is on `main` ([product-updates](docs/specs/product-updates.md)).
 - [ ] Shared files changed only per §9.9. Rebased on `main`. One commit per slice. No `.env`, `data/`, `.verify/`.
 
 ### 9.9 Shared files
