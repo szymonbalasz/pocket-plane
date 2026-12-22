@@ -9,6 +9,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import sharp from "sharp";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
+import { docText, expandGroups } from "./support/notes";
 import { openWindow } from "./support/shell";
 import { storedTheme } from "./support/theme";
 
@@ -27,20 +28,6 @@ async function setup(browser: Parameters<typeof rolePage>[0]) {
   await p2.goto(link("Player 2"));
   await live(p2);
   return { dm, p1, p2 };
-}
-
-/** N8: opens every closed category fold-out of the list (their state is per browser). */
-async function expandGroups(win: Locator) {
-  // The list has loaded: a fold-out, a Recent row or "No notes yet".
-  await expect(
-    win
-      .locator(
-        '[data-testid="notes-group"], [data-testid="notes-list"] [data-testid="notes-list-item"], [data-testid="notes-empty"]',
-      )
-      .first(),
-  ).toBeVisible();
-  const closed = win.locator('[data-testid="notes-group"][data-state="closed"]');
-  while ((await closed.count()) > 0) await closed.first().click();
 }
 
 /** N8: + New with a title and a category; the new note opens. */
@@ -63,21 +50,9 @@ async function openNote(page: Page, title: string): Promise<Locator> {
   return win;
 }
 
-/**
- * The note's text as the editor holds it (N5: the live preview draws it differently per caret,
- * so the drawn lines aren't the text). CodeMirror's own back-reference on its content element
- * (`cmTile.root.view`, as `EditorView.findFromDOM`; the version is pinned by the lockfile).
- */
-const docText = (win: Locator) =>
-  win.getByTestId("notes-editor").evaluate((el) => {
-    type Doc = { toString(): string };
-    const content = el.querySelector(".cm-content") as
-      | (Element & { cmTile?: { root?: { view?: { state: { doc: Doc } } } } })
-      | null;
-    const view = content?.cmTile?.root?.view;
-    if (!view) throw new Error("no editor view");
-    return view.state.doc.toString();
-  });
+/** The caret to the end of the text (CodeMirror's key differs on a Mac). */
+const docEnd = (page: Page) =>
+  page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
 
 /** Types at the end of line `line` (1-based), as a person would. */
 async function typeAtLine(page: Page, win: Locator, line: number, text: string) {
@@ -135,7 +110,7 @@ test("FR-NOTES-14 FR-NOTES-15 FR-NOTES-16 FR-NOTES-17 three people type into Bur
 
   // FR-NOTES-17: Player 1's undo removes only Player 1's typing, for everyone.
   await p1Win.locator(".cm-content").click();
-  for (let i = 0; i < 3; i++) await p1.keyboard.press("Control+z");
+  for (let i = 0; i < 3; i++) await p1.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => docText(p2Win), { timeout: 5_000 }).not.toContain("[p1-line-2]");
   const after = await docText(p2Win);
   expect(after).toContain("[dm-line-1]");
@@ -158,8 +133,42 @@ test("FR-NOTES-18 a player typing offline sees Offline, then catches up on recon
   await live(p1);
   await expect(p1Win.getByTestId("notes-status")).toHaveText("Saved", { timeout: 15_000 });
   await expect.poll(() => docText(dmWin), { timeout: 10_000 }).toContain("(typed offline)");
-  expect(await docText(p1Win)).toBe(await docText(dmWin));
-  expect(await docText(p1Win)).toContain("(DM meanwhile)");
+  // The DM's last keys may still be on their way when Player 1 is back.
+  await expect.poll(() => docText(p1Win)).toContain("(DM meanwhile)");
+  await expect.poll(async () => (await docText(p1Win)) === (await docText(dmWin))).toBe(true);
+});
+
+test("FR-TLINE-09 typing left offline when Notes closes: opening the note again picks it up; left again, it arrives after the reconnect", async ({
+  browser,
+}) => {
+  const { dm, p1 } = await setup(browser);
+  // Its own note: the other tests read what Quest log says.
+  const dmWin = await openWindow(dm, "notes.main");
+  await newNote(dm, dmWin, "Left offline");
+  const p1Win = await openNote(p1, "Left offline");
+  const start = await docText(dmWin);
+  await p1.context().setOffline(true);
+  await expect(p1Win.getByTestId("notes-status")).toHaveText("Offline", { timeout: 15_000 });
+  await typeAtLine(p1, p1Win, 1, " (left offline)");
+  await p1Win.getByTestId("ui-window-close").click();
+  await expect(p1Win).toHaveCount(0);
+
+  // The same note again, still offline: the text is there.
+  await openWindow(p1, "notes.main");
+  await expandGroups(p1Win);
+  await p1Win.getByTestId("notes-list-item").filter({ hasText: "Left offline" }).first().click();
+  await expect.poll(() => docText(p1Win)).toContain("(left offline)");
+  await typeAtLine(p1, p1Win, 1, " (and more)");
+  await p1Win.getByTestId("ui-window-close").click();
+  await expect(p1Win).toHaveCount(0);
+  expect(await docText(dmWin)).toBe(start);
+
+  await p1.context().setOffline(false);
+  await live(p1);
+  await expect.poll(() => docText(dmWin), { timeout: 10_000 }).toContain("(left offline)");
+  await expect.poll(() => docText(dmWin)).toContain("(and more)");
+  // Sent, then closed: only the DM is still in the note.
+  await expect(dmWin.getByTestId("notes-here")).toHaveCount(1);
 });
 
 test("FR-NOTES-04 FR-NOTES-05 FR-NOTES-20 delete while another reads it: their banner, the Recycle bin, Restore brings it back intact", async ({
@@ -230,7 +239,7 @@ test("r1 FR-NOTES-13 the editor is framed, scrolls inside itself and is named af
   expect(await editor.evaluate((el) => getComputedStyle(el).borderTopWidth)).not.toBe("0px");
   await expect(win.locator(".cm-content")).toHaveAttribute("aria-label", "Burnt Ledger");
   await win.locator(".cm-content").click();
-  await p1.keyboard.press("Control+End");
+  await docEnd(p1);
   for (let i = 0; i < 40; i++) await p1.keyboard.press("Enter");
   await p1.keyboard.type("bottom line");
   const scroll = await win.locator(".cm-scroller").evaluate((el) => ({
@@ -335,7 +344,7 @@ async function newLine(page: Page, win: Locator) {
     .locator(".cm-line")
     .first()
     .click({ position: { x: 3, y: 6 } });
-  await page.keyboard.press("Control+End");
+  await docEnd(page);
   await page.keyboard.press("Enter");
 }
 
@@ -564,9 +573,9 @@ test("polish r1 (Gilt & Stone and Simple Dark): unfocused preview, redo, list te
     .click({ position: { x: 3, y: 6 } });
   await p1.keyboard.press("End");
   await p1.keyboard.type(" R1", { delay: 20 });
-  await p1.keyboard.press("Control+z");
+  await p1.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => docText(p1Win)).not.toContain(" R1");
-  await p1.keyboard.press("Control+Shift+Z");
+  await p1.keyboard.press("ControlOrMeta+Shift+Z");
   await expect.poll(() => docText(p1Win)).toContain(" R1");
 
   // A typist's name tag is on top of the text in both themes.
@@ -755,8 +764,8 @@ test("N8 FR-NOTES-25 FR-NOTES-26 FR-NOTES-27 FR-NOTES-28 FR-NOTES-30 categories:
   // r1: picked and enabled read differently from not picked and disabled (Gilt here).
   await expect(save).toBeEnabled();
   await p2.mouse.move(0, 0);
-  expect(await look(pick("npc"))).not.toBe(offLook);
-  expect(await look(save)).not.toBe(createOff);
+  await expect.poll(() => look(pick("npc"))).not.toBe(offLook);
+  await expect.poll(() => look(save)).not.toBe(createOff);
   await save.click();
   await expect(p2Win.getByTestId("notes-title")).toHaveText("Harbour master");
   await expect(p2Win.getByTestId("notes-category")).toHaveAttribute("data-category", "npc");
@@ -836,7 +845,7 @@ test("N8 FR-NOTES-25 FR-NOTES-26 FR-NOTES-27 FR-NOTES-28 FR-NOTES-30 categories:
   // r1: at 1280 × 720 the category step still shows all eight, reachable.
   await p1.setViewportSize({ width: 1280, height: 720 });
   await p1Win.locator(".cm-content").click();
-  await p1.keyboard.press("Control+End");
+  await docEnd(p1);
   await p1.keyboard.type(" @Keelhaul", { delay: 20 });
   await expect(p1.getByTestId("notes-picker-create")).toHaveText('Create note "Keelhaul"');
   await p1.keyboard.press("Enter");

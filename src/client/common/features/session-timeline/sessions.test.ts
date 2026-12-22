@@ -186,6 +186,13 @@ describe("session labels", () => {
     });
     expect(labelOfDay("2026-12-05", src).text).toBe("5 Dec");
     expect(labelOfDay("2025-12-05", src).text).toBe("5 Dec 2025");
+    // A title that is only the default for its date isn't repeated; one for another date is a title.
+    const plain = source([
+      note("a", "Session 12 Dec 2026", "2026-12-12"),
+      note("b", "Session 12 Dec 2026", "2026-12-05"),
+    ]);
+    expect(labelOfDay("2026-12-12", plain).text).toBe("12 Dec");
+    expect(labelOfDay("2026-12-05", plain).text).toBe("Session 12 Dec 2026 · 5 Dec");
   });
 
   test("FR-TLINE-19 the three texts aren't links", () => {

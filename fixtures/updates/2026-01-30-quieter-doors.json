@@ -1,0 +1,6 @@
+{
+  "title": "Quieter doors",
+  "text": "Opening a door no longer moves everyone's view of the map.",
+  "kind": "changed",
+  "audience": "all"
+}

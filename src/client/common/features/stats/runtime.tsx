@@ -9,12 +9,14 @@
 //   Highlights (preference "Open the fight summary at End"); the DM's own End first minimises
 //   Initiative (FR-CBT-60, on the ack after this frame), so its open waits for that (≤ 2 s).
 // *(Sprint 8, TT4)* Under the pause card (players, seams S10, FR-SHELL-127): no kill feed (dropped,
-// not replayed); the awards and fight-summary opens wait for resume (`pauseGate`).
+// not replayed); the awards and fight-summary opens wait for resume (`pauseGate`). Neither opens over
+// a person who is typing: their Toast's Open does (`openShown`).
 import type { EventFrame } from "@shared/protocol/frames";
 import { useEffect, useRef, useState } from "react";
 import { useEventFrame, useSync } from "../../sync/store";
 import { showCallout } from "../notifications/toasts";
 import { type PauseGate, pauseGate } from "../pause/gate";
+import { openShown } from "../play-shell/open-shown";
 import { useShellState } from "../play-shell/ShellContext";
 import {
   createFeed,
@@ -90,6 +92,7 @@ export interface StatsFrameDeps {
   initiative: string | undefined;
   gate?: Pick<PauseGate, "paused" | "deferUntilResume">;
   seen?: Set<string>;
+  typing?: () => boolean;
 }
 
 /** One live frame: the kill feed, the awards open, the fight-summary open. */
@@ -99,12 +102,17 @@ export function onStatsFrame(frame: EventFrame, d: StatsFrameDeps): void {
   if (d.prefs.feed && !gate.paused()) d.feed.push(feedLinesOf(frame, d.role));
   const awards = awardsOpenOf(frame);
   if (awards && firstOpen(awards.notificationId, d.seen)) {
-    gate.deferUntilResume("stats.awards", () => d.openAwards(awards.fromN));
+    gate.deferUntilResume("stats.awards", () => {
+      openShown(() => d.openAwards(awards.fromN), d.typing);
+    });
   }
   const summary = summaryOpenOf(frame);
   if (summary && firstOpen(summary.notificationId, d.seen) && d.prefs.openSummary) {
     if (summaryWaits(d.role, frame, d.initiative)) d.wait(summary.encounterId);
-    else gate.deferUntilResume("stats.summary", () => d.openFight(summary.encounterId));
+    else
+      gate.deferUntilResume("stats.summary", () => {
+        openShown(() => d.openFight(summary.encounterId), d.typing);
+      });
   }
 }
 
@@ -133,13 +141,13 @@ export function StatsRuntime() {
     if (!waiting) return;
     if (initiative !== "open") {
       setWaiting(null);
-      openFightRef.current(waiting.encounterId);
+      openShown(() => openFightRef.current(waiting.encounterId));
       return;
     }
     const t = setTimeout(
       () => {
         setWaiting(null);
-        openFightRef.current(waiting.encounterId);
+        openShown(() => openFightRef.current(waiting.encounterId));
       },
       Math.max(0, waiting.since + SUMMARY_WAIT_MS - Date.now()),
     );

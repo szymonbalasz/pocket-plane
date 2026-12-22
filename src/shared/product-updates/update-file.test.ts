@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
 import {
-  notPlain,
-  parseUpdateFile,
+  ProductUpdatesPayload,
   SHOW_MAX,
   SHOW_PAYLOAD_BYTES_MAX,
   UPDATE_BYTES_MAX,
   UPDATE_TEXT_MAX,
   UPDATE_TITLE_MAX,
-} from "./update-file";
+} from "./schemas";
+import { notPlain, parseUpdateFile } from "./update-file";
 
 const good = {
   title: "Blind rolls",
@@ -74,6 +74,7 @@ test("FR-UPD-02 rules: 260 bytes as stored pass, 261 don't, and 20 such updates 
   const payload = {
     updates: Array.from({ length: SHOW_MAX }, () => ({ title, text, kind: "changed" })),
   };
+  expect(ProductUpdatesPayload.safeParse(payload).success).toBe(true);
   expect(new TextEncoder().encode(JSON.stringify(payload)).length).toBeLessThanOrEqual(
     SHOW_PAYLOAD_BYTES_MAX,
   );

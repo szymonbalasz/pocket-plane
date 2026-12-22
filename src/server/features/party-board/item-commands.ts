@@ -6,6 +6,7 @@
 // entries that add / remove them), a `stores-coin` change per Stores end.
 import type { CharacterRecord } from "@shared/entities/schemas";
 import { ItemMoved, PartyItemEdited, PartyItemRemoved } from "@shared/events/party-board";
+import { keepNewest, knownTimes } from "@shared/party-board/award-times";
 import { canMoveItem, editKeyClash, mergeConflictMessage } from "@shared/party-board/items";
 import {
   EditItemIntent,
@@ -27,7 +28,7 @@ import { LOOT_ENTRY_TYPE } from "@shared/party-loot/schemas";
 import { eq } from "drizzle-orm";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { conflict, forbidden, invalid, notFound } from "../../commands/errors";
-import { partyItem } from "../../db/schema";
+import { partyItem, partyItemSeqNext } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
 import {
   addSheetItem,
@@ -37,6 +38,7 @@ import {
   writeSheetItems,
 } from "../character-sheet/sheet-items";
 import { getRow, toEntityRecord } from "../entities/rows";
+import { lastAward } from "../party-loot/award-read";
 import { insertItemEntry } from "../party-loot/item-entries";
 import {
   requireStores,
@@ -45,7 +47,14 @@ import {
   storesIds,
 } from "../party-loot/stores";
 import { campaignOf, getItem, PARTY_INTENTS } from "./commands";
-import { type HolderEnd, holderOf, putToHolder, takeFromHolder } from "./holders";
+import {
+  type HolderEnd,
+  holderOf,
+  putToHolder,
+  takeFromHolder,
+  timesLeaving,
+  timesOnArrival,
+} from "./holders";
 import { holderItems } from "./rows";
 
 const WORLD = { kind: "world" } as const;
@@ -66,7 +75,9 @@ const values = (r: { name: string; qty: number; notes: string }) => ({
 /**
  * FR-PARTY-20: full replacement, no log row, no notification; another row with the new key →
  * `conflict`; same values → `ack`, no event. *(S9)* Keys per holder; `dmOnly` on Stores rows only
- * (absent = kept; on a party row → `invalid`), FR-LOOT-37.
+ * (absent = kept; on a party row → `invalid`), FR-LOOT-37. FR-TLINE-22: an item that stops being DM
+ * only counts as awarded and created now, in a hidden Stores too: the entry that stashed it stays
+ * hidden from players when the stronghold is shown.
  */
 export const editItem = defineCommand({
   name: PARTY_INTENTS.editItem,
@@ -80,9 +91,22 @@ export const editItem = defineCommand({
     if (sameValues(before, input, nextDmOnly)) return;
     const rows = holderItems(env.tx, cid, end.kind === "stores" ? end.strongholdId : null);
     if (editKeyClash(rows, itemId, input, nextDmOnly)) throw conflict(ITEM_CLASH_MESSAGE);
+    const now = env.ctx.clock.iso();
+    const revealed = before.dmOnly === true && !nextDmOnly;
+    const known = knownTimes(before);
     env.tx
       .update(partyItem)
-      .set({ ...input, dmOnly: nextDmOnly, updatedAt: env.ctx.clock.iso() })
+      .set({
+        ...input,
+        dmOnly: nextDmOnly,
+        // FR-TLINE-22: in a DM-only Stores it isn't awarded yet; showing that awards it.
+        awardedAt: revealed
+          ? timesOnArrival(env, end, false)
+          : known && keepNewest(known, input.qty),
+        // Players receive both: neither may tell when the DM stashed it.
+        ...(revealed ? { createdAt: now, seq: partyItemSeqNext } : {}),
+        updatedAt: now,
+      })
       .where(eq(partyItem.id, itemId))
       .run();
     const after = getItem(env, cid, itemId);
@@ -191,15 +215,18 @@ export const moveItem = defineCommand({
     const sheetOf = (e: ItemEnd & { kind: "character" }) =>
       readSheetItems(env, chars.get(e.characterId) as CharacterRecord);
 
-    // Source side: what moves (name, notes) and its change.
+    // Source side: what moves (name, notes, award times) and its change.
     let item: { name: string; notes: string };
-    let dmOnlyItem = false;
+    let times: readonly string[] | null = [];
+    let staysHidden = false;
     const itemChanges: RecordChange[] = [];
     let fromSheet: { s: SheetItems; items: SheetItems["items"] } | null = null;
     if (from.kind !== "character") {
       const row = sourceRow(env, cid, from, input.itemId as string);
       item = { name: row.name, notes: row.notes };
-      dmOnlyItem = row.dmOnly === true;
+      staysHidden = row.dmOnly === true && to.kind === "stores";
+      // To a sheet they aren't kept (FR-TLINE-22).
+      if (to.kind !== "character") times = timesLeaving(env, row, qty, to, staysHidden);
       itemChanges.push(takeFromHolder(env, row, qty));
     } else {
       const s = sheetOf(from);
@@ -207,15 +234,15 @@ export const moveItem = defineCommand({
       if (take.kind === "gone") throw notFound(ITEM_GONE_MESSAGE);
       if (take.kind === "short") throw conflict(onlyLeftMessage(take.held));
       item = isItemTableEnd(to) ? cleanItem(take.row.name, take.row.notes) : take.row;
+      if (isItemTableEnd(to)) times = lastAward(env.tx, cid, item.name);
       fromSheet = { s, items: take.items };
     }
 
     // Target side: merge by key or append; caps name the full side.
     const moving = { name: item.name, notes: item.notes, qty };
-    const staysHidden = dmOnlyItem && to.kind === "stores";
     let toSheet: { s: SheetItems; items: SheetItems["items"] } | null = null;
     if (to.kind !== "character") {
-      itemChanges.push(putToHolder(env, cid, to, moving, staysHidden).change);
+      itemChanges.push(putToHolder(env, cid, to, moving, times, staysHidden).change);
     } else {
       const s = sheetOf(to);
       const put = addSheetItem(s.items, moving, () => env.ctx.ids.next());

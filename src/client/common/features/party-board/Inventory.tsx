@@ -8,9 +8,11 @@
 // Take / Move… to the Party or a character, Give… into it, the DM's Add to Stores and "DM only"
 // rows (eye-off; OQ-HOLD-12 A, FR-LOOT-36, -37). *(S10 H4, BL-96)* A party row's Take / Move… also
 // goes into the Stores the viewer may use (players: shown strongholds, FR-LOOT-33). FR-CMP-84: a
-// row's name links to the compendium item of that name (as a sheet's, FR-CMP-77).
+// row's name links to the compendium item of that name (as a sheet's, FR-CMP-77). FR-TLINE-21: a row
+// names the latest session it was awarded in; its tooltip lists every one.
 import { CREATURE_SHEET_TYPE, type CreatureSheetRecord } from "@shared/character-sheet/sheet";
 import { ENTITY_TYPE } from "@shared/entities/schemas";
+import { awardTimes } from "@shared/party-board/award-times";
 import { PARTY_ITEM_TYPE, type PartyItemRecord } from "@shared/party-board/schemas";
 import { EyeOffIcon } from "lucide-react";
 import {
@@ -38,6 +40,9 @@ import { useLazyRecords, useRecords, useSync } from "../../sync/store";
 import { CompendiumNameLinks, LinkedName } from "../compendium/name-links";
 import { useStores } from "../party-loot/LootLog";
 import { submitEnabled } from "../party-loot/logic";
+import { type SessionLabel, useSessionLabels } from "../session-timeline/labels";
+import { SessionLabelText } from "../session-timeline/SessionLabelText";
+import { useInView } from "./in-view";
 import {
   addPayload,
   canTakeOrGive,
@@ -549,6 +554,29 @@ function GivePanel({
   );
 }
 
+/** FR-TLINE-21: the sessions a stack was awarded in, newest first; none → no line. */
+function ItemSession({ itemId, labels }: { itemId: string; labels: SessionLabel[] }) {
+  const latest = labels[0];
+  if (!latest) return null;
+  const every = (
+    <span className="flex flex-col">
+      {labels.map((l) => (
+        <span key={l.key}>{l.text}</span>
+      ))}
+    </span>
+  );
+  return (
+    <p
+      data-testid="party-item-session"
+      data-record-id={itemId}
+      data-day={latest.key}
+      className="pb-1.5 text-xs text-muted-foreground"
+    >
+      <SessionLabelText label={latest} tip={every} />
+    </p>
+  );
+}
+
 interface CharacterRecordLike extends InvCharacter {
   kind: string;
 }
@@ -587,6 +615,7 @@ export function InventoryTab({
     [sorted],
   );
   const stores = useStores();
+  const sessions = useSessionLabels({ inView: useInView() });
   const [open, setOpen] = useState<Open>(null);
   const campaignId = you?.campaignId ?? null;
   // A campaign switch closes any open form.
@@ -696,6 +725,7 @@ export function InventoryTab({
                 {i.notes}
               </p>
             )}
+            {sessions.ready && <ItemSession itemId={i.id} labels={sessions.of(awardTimes(i))} />}
             {isOpen("take", i.id) && (
               <TakeForm
                 item={i}

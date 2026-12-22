@@ -79,3 +79,6 @@ DM decision [#489](../decisions-log.md): build the whole [next features](../road
 | 2026-12-22 | F1 and F2 specs landed (#490). S1 campaign safety (#494), F3 slice 1 with its spec (#491) and F2 slice 1 landed together |
 | 2026-12-22 | F1 DM and campaign options landed: the gear opens Settings, 11 of 11 walkthrough steps, headings and order improved after it |
 | 2026-12-22 | F5 area spells landed: Fireball on 11 targets in 4 clicks for the DM, every amount checked, two crashes survived; its walkthrough's four suggestions are in |
+| 2026-12-22 | F3 Sessions tab and F2 What's new landed together: both walkthroughs passed, no text lost in nine tries including a crash; what the DM shows no longer opens over a player who is typing |
+| 2026-12-22 | F4 loot by session landed: treasure under its session, every item names its session; finding a hidden stronghold counts as the award, so no player learns when things were stashed |
+| 2026-12-22 | S5 the map component landed in small parts (1,541 to 343 lines): identical render counts in 30 steps, 41 map browser tests and the speed checks the same before and after; it also fixed an overview item jumping when dropped |

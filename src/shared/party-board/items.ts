@@ -18,9 +18,12 @@ export interface ItemLike {
   qty: number;
 }
 
+/** An item name as the merge key compares it: trimmed, case-insensitive. */
+export const itemNameFold = (name: string): string => name.trim().toLowerCase();
+
 /** FR-PARTY-18 merge key: `name` trimmed, case-insensitive; `notes` exact. */
 export function itemKey(item: { name: string; notes: string }): string {
-  return JSON.stringify([item.name.trim().toLowerCase(), item.notes]);
+  return JSON.stringify([itemNameFold(item.name), item.notes]);
 }
 
 export function sameItemKey(

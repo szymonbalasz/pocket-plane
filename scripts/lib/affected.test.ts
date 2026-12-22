@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
   addedFiles,
   changedFiles,
+  FOLDER_TESTS,
   type Git,
   resolveImport,
   reverseGraph,
@@ -125,6 +126,19 @@ test("FR-UPD-04 affected: a changed product update picks the test that reads the
   const update = "updates/2026-12-20-encounter-folders.json";
   expect(selectTests([update], tests, new Map(), 80).tests).toEqual([UPDATES_TEST]);
   expect(selectTests(["docs/updates/x.json"], tests, new Map(), 80).tests).toEqual([]);
+});
+
+test("affected: a source change picks the house rules that read the source tree", () => {
+  const rules = FOLDER_TESTS.flatMap(([, tests]) => tests);
+  for (const f of rules) expect(existsSync(path.join(import.meta.dir, "../..", f))).toBe(true);
+  const tests = [...new Set(rules), "src/other/x.test.ts"];
+  const pick = (file: string) => selectTests([file], tests, new Map(), 80).tests;
+  expect(pick("src/server/x/y.ts")).toEqual(["src/boundaries.test.ts"]);
+  const client = pick("src/client/dm/x/Y.tsx");
+  expect(client).toContain("src/boundaries.test.ts");
+  expect(client).toContain("src/client/common/components/ui/tooltip-titles.test.ts");
+  expect(client).not.toContain(UPDATES_TEST);
+  expect(pick("docs/x.md")).toEqual([]);
 });
 
 test("FR-UPD-21 affected: added files = new since the base plus untracked", () => {

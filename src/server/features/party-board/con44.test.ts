@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { library } from "@fixtures/index";
 import { CREATURE_SHEET_TYPE } from "@shared/character-sheet/sheet";
 import {
+  AWARD_TIMES_MAX,
   HANDOUT_BODY_MAX,
   HANDOUT_BODY_TYPE,
   HANDOUT_TITLE_MAX,
@@ -126,6 +127,10 @@ describe("CON-44 with PARTY sprint-3 rows (PARTY §12, #208)", () => {
           name: x(ITEM_NAME_MAX, `Item ${i} `),
           qty: ITEM_QTY_MAX,
           notes: x(ITEM_NOTES_MAX, `Notes ${i} `),
+          // FR-TLINE-22: the most times a row keeps.
+          awardedAt: Array.from({ length: AWARD_TIMES_MAX }, (_, n) =>
+            new Date(Date.parse(AT) - n * 86_400_000).toISOString(),
+          ),
           createdAt: AT,
           updatedAt: AT,
         })

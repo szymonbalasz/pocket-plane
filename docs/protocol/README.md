@@ -4944,7 +4944,52 @@ From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, 
 | `useInView()` (`party-board/in-view.ts`) | The surrounding tab is the chosen one and the window isn't minimised. Board provides `TabChosen`; another tabbed window wraps its tabs in `TabChosen.Provider` |
 | `useSessionList({inView, tab?})` | The page's one session list: `{status, sessions (oldest first, null until the first answer), olderTo, ranges, retry}`. Asks when a consumer is first in view, after each snapshot, and when a public line or loot entry falls outside every range; with `tab` in view any public line asks, at most once a minute |
 | `useSessionLabels({inView})` | `{ready, at(time), of(times)}` → `{key, text, day}`: `key` = the day or `since` / `before` / `earlier`, `day` null = not a link; `of` = each session once, newest first. Loads the `note` rows (no bodies) once in view. Not `ready` → show no labels |
-| `useOpenSession()` → `(day)` | Stores the target day (`sessionTarget`), then opens Party Manager on tab `sessions`. Until slice 3 lands it shows Party status |
+| `useOpenSession()` → `(day)` | Stores the target day (`sessionTarget`), then opens Party Manager on tab `sessions`. |
+
+**A note open twice (slice 2, amends [§197](#197-linked-notes-co-writing-buildnotes-collab)).** No new intent, signal or record.
+
+| Intent | Change | FR |
+|---|---|---|
+| `notes.open` | Adds an **editor** (`clientId`) to the connection; its other editors of the note stay. ≤ 8 **editors** per connection over all notes, a re-opened one counted once. An editor ID on another connection of the same person moves here, alone; anyone else's → `invalid` as before | FR-TLINE-23 |
+| `notes.push` | Goes by the editor ID of its updates: one of this connection's editors, all updates from that one. No editor of the note here → "Open the note first"; another ID, or two at once → "Not this connection's editor" | FR-TLINE-24 |
+| `notes.close` | `{noteId, clientId?}`: that editor; without `clientId` (a page from before this) all of the connection's editors of the note. Someone else's or an unknown ID → ack, nothing changes | FR-TLINE-24 |
+
+- **Signals** `notes.updates` / `here` / `backlinks` / `closed` go once per **connection**, whatever its number of editors; the page hands them to each. `here` keeps one entry per editor. `notes.cursor` never comes back to the page that sent it, so your other editor shows no caret.
+- **Client rules** (`linked-notes/session.ts`): a refused push re-opens from its version and pushes once more; refused again, the note reloads with Copy my text (FR-TLINE-25). A refused open shows its reason with Retry (`notes-open-retry`). A closed editor always sends `notes.close`, even before its open was answered: the server takes both in order (FR-TLINE-26).
+- **Leaving with unsent typing** (`leaving.ts`, `page-notes.ts`; FR-TLINE-09): the session stays in page memory, pushes at once or after the next snapshot, then closes. The same note opened again on the page picks it up, undo included. Gone, full or refused by then → a toast with Copy my text.
+- **`NotePane`** (default export, holds CodeMirror; outside the Notes window load it with `lazyChunk`): `{noteId, note, gone, live, fit: "window" | "text", heading?, actions?, headSlot?, bannerSlot?, coveredTop?, autoFocus?, backlinks?, openNote}`. `headSlot` / `bannerSlot`: elements of the host's own (pinned) header for who is here + status, and the banner; `coveredTop()` = the pixels it covers, so the caret stays below.
+
+## 218. Loot by session (build/loot-sessions)
+
+From [session-timeline](../specs/session-timeline.md) FR-TLINE-04, -19 – -22 (#491). **Built by `build/loot-sessions` (slice 4)**: award times on items, session labels in Loot, Inventory and Stores. No intent, event, record type, signal or snapshot byte. Column: [data model §167](../data-model/README.md#167-loot-by-session-buildloot-sessions).
+
+**Record `party-item`** (lazy) gains `awardedAt?`: ISO times, newest first, at most 10 and never more than `qty`, equal ones once. Absent = not awarded yet (in a DM-only Stores, or a DM-only item: the DM only), or on a row players see: from before the column. Read it with `awardTimes` (`@shared/party-board/award-times`): a party row from before → its `createdAt`, any other → none, no label. Visible as the row is.
+
+| Command | `awardedAt` | Where |
+|---|---|---|
+| `party.addItem` | Gains now. Into a DM-only Stores, or as a DM-only item: **not awarded yet** (absent); a row that has times keeps them as they are | `timesOnArrival`, `putToHolder` |
+| `party.moveItem`, `hold.delete` | The moved part's newest times join the target's, a DM-only Stores' too; what stays keeps its newest | `timesLeaving`, `putToHolder`, `takeFromHolder` (`party-board/holders.ts`) |
+| The same, out of a DM-only Stores, or a DM-only item moved out | The moved part counts as awarded **only now**; into another DM-only Stores: not awarded yet | `timesLeaving` |
+| `party.moveItem` from a character's sheet | The newest loot entry **players can see** that brought an item of that name in, else `[]` | `lastAward` (`party-loot/award-read.ts`) |
+| `party.editItem` | Cut to the new quantity. `dmOnly` true → false: only now, or not awarded yet while its Stores is DM only; `createdAt` = now and a new `seq` either way | `item-commands.ts` |
+| `party.removeItem` | Cut to what is left | `takeFromHolder` |
+| `hold.update {dmOnly: false}` (shown) | Finding a hideout is the award. Every item of its Stores: `createdAt` = `updatedAt` = now, a new `seq`. Not awarded yet → now; a DM-only item stays not awarded; times are kept | `strongholds/flip.ts` |
+| `hold.update {dmOnly: true}` (hidden) | Times are kept. A row players saw without times → `[]`, "seen, day unknown", so hiding by mistake makes no new find | `strongholds/flip.ts` |
+
+**Stores entries of the log** (amends FR-LOOT-32's flip). An entry players could never read while its Stores was DM only (`world` / Stores ↔ Stores) stays the DM's when the stronghold is shown: it gets `itemHidden`. A hide marks what players could read (`loot_entry.seen_before_hide`, not on the wire), and a show brings exactly those back. Entries with a party side flip to the stronghold's name as before. So a found Stores can hold items and coins that no line explains to players.
+
+**No frame tells a player when the DM stashed something**, also not once the stronghold is shown. Stashed items have no time, a show dates the rows anew, and `lastAward` reads the log through `lootEntryVisibility` / `redactLootEntry`, so neither a label nor its absence says anything. Tested on raw frames: `party-board/award-leak.test.ts`.
+
+**Client** (rules: [§217](#217-session-timeline-buildsession-timeline)'s labels)
+
+| Part | Does |
+|---|---|
+| `SessionLabelText {label, tip?}` (`session-timeline/`) | A day: a link (`tline-label` + `data-day`) to `openSession(day)`. The three texts: plain |
+| Loot (`LootLog.tsx`) | `bySession` puts the rows under `loot-session` headings (+ `data-day` = the day, `since`, `before` or `earlier`). Headings are `section-label`s, larger than the rows. One flat list, so a row being edited keeps its typing when its heading changes. No clock time: the full date and time is the tooltip of `loot-entry-text`. No session list → no headings |
+| Inventory and Stores (`Inventory.tsx`) | `party-item-session` (+ `data-record-id`, `data-day`): the latest session, every one in the tooltip. No times, or no session list → no line |
+| `StrongholdWindow.tsx` | Provides `TabChosen`, so its Stores tab asks for sessions only while it is in view |
+
+**Fixture:** bundle `sessions-loot-e2e` (= `sessions`, e2e only: the spec starts a new session).
 
 ## 219. Settings (build/settings)
 
@@ -4968,6 +5013,24 @@ Test IDs: `set-window` (`data-value` = tab id), `set-tab` (`data-value`), `set-s
 Test IDs: `set-log-category` (`data-value` = kind), `set-party-vision`, `set-diagonals` (`data-value` = rule), `set-diagonals-<rule>`.
 
 **Fixtures**: unit `settings-second-gems` (gems on in "Second Campaign"); bundle `settings` = `base` + `images`, `char-mira`, `town`, `audio-chime`, `campaign-second`, `settings-second-gems`; `settings-e2e` = the same for the e2e spec.
+
+## 220. Product updates (build/product-updates)
+
+From [product-updates](../specs/product-updates.md) §6, §9 (#490). One DM route, one intent, one notification kind; no record type, event, signal or snapshot field. Table: [data model §168](../data-model/README.md#168-product-updates-buildproduct-updates).
+
+| Surface | Who | Shape | Rule |
+|---|---|---|---|
+| `GET /api/updates` | DM secret; anything else, a player link included → 401 | `{updates: [{id, title, text, kind: "new" \| "changed", audience: "all" \| "dm", firstRunAt, firstRunDay}], lastSession: {day, from, to} \| null}` (`UpdatesResponse`, `@shared/product-updates/schemas`), `no-store` | Newest first run first, at most 500. `firstRunDay` and `day` = the server's local dates; up to 06:00 the morning after the update's own date `firstRunDay` is that date, so a backdated one doesn't read a day late. `lastSession` = the active campaign's newest table session ([§217](#217-session-timeline-buildsession-timeline)) of at least an hour whose last line players see is 6 h old; no active campaign → null (FR-UPD-09) |
+| `upd.show {ids}` → `{notificationId}` | DM; player → `forbidden` | 1–20 different ids | The server looks each up in what it read at start: unknown → `not_found`; DM only → `invalid`, nothing sent. Texts never come from the client (FR-UPD-16) |
+| Notification kind `product-updates` | Audience `all`, state `info`, no action | Payload `{updates: [{title, text, kind}]}`, newest first, ≤ 6 KB; text "What's new: 5 updates", or "What's new: ‹title›" for one | Made only by `upd.show`, logged through `NotificationCreated`. The texts stay as shown (OQ-UPD-05) |
+
+- **Start step `upd.recordRuns`** (`r.onStart`, not an intent, not logged, no event): reads `updates/*.json` of the checkout (test mode: `fixtures/updates/`), keeps the valid ones in memory and stores each new id's first run. The first start of all counts from 06:00 the morning after the update's own day, never later than now (FR-UPD-06, -07). It never stops the server: one warning per file, folder or write that failed (FR-UPD-08).
+- **Shared rules** (`src/shared/product-updates/`, pure): `update-file` (`parseUpdateFile`, the plain-words check; also read by `scripts/lib/updates.test.ts`), `last-session` (`lastSessionOf`), `ranges` (`rowsInRange`, `tickedAtFirst`, `copiedText`), `first-run` (`firstRunOf`).
+- **Fixtures**: loader-only command `upd.seedRuns {ids}` (no route, no intent) writes first runs at the fixture's clock, and the mark. Bundle `product-updates` ([spec §13](../specs/product-updates.md#13-test-plan)): `upd-runs-oldest` (40 days ago), `upd-runs-older` (10 days ago), `upd-session-open` / `-close` (3 days ago, 2 h), `upd-prep` (yesterday, one hidden roll); alias `product-updates-e2e`. Names and times: `upd.ts`. Load and start with `PP_TEST_MODE=1`.
+- **Client**: Settings tab `upd.news` "What's new" (`src/client/dm/features/product-updates/`, DM only) reads the route each time it opens and after a reconnect. Window `upd.shown` "What's new" (`@ui/features/product-updates/`, both clients, no launcher, `restoreOpen: false`) shows one notification's payload and asks the server for nothing. Its companion opens it on players' screens on the live `NotificationCreated` frame only, once per notification, after the resume while paused (`pauseGate` key `upd.show`, the newest Show wins); the DM sees only the tab's "Shown to players" (the notification's own Toast is hidden). The notification's Open button opens it any time (FR-UPD-17, -18).
+- **What the DM shows never opens over typing**: `openShown(open)` (`play-shell/open-shown.ts`) runs `open` unless the focus is in a text field or editor anywhere on the page. Callers: `upd.shown`, a shared recap, awards and the fight summary (`stats.board`), a shown handout and Compendium entry (`party-board/held-present.ts`: held per present until its sticky Toast's Open, `party-present-toast` / `cmp-present-toast`; page memory). `WindowDef.mapReturns` (`upd.shown`, `recap.session`): the map such a window moved goes back when it ends, as for the Dice tray (FR-MAP-125).
+- **Test IDs**: `upd-tab`, `upd-range`, `upd-row` (+ `data-record-id`, `data-value` `all` \| `dm`), `upd-tick`, `upd-copy`, `upd-show`, `upd-empty`, `upd-last-30`, `upd-error`, `upd-retry`, `upd-window`, `upd-shown-row`, `note-product-updates-open`.
+- **Size** (measured): a Show of 20 of the longest updates = 6,013 B of payload; ten of them on the realistic-heavy session: DM snapshot 760 KB, players' largest 323 KB, both under their ceilings.
 
 ## 221. Area spells (build/area-spells)
 

@@ -168,7 +168,7 @@ describe("FR-THEME-09 meaning colours untouched", () => {
     for (const s of unlayered) {
       expect({
         s,
-        ok: /sheet-box|sheet-ability|sheet-shield|sheet-roll|charx-tabs|tabs-trigger|placeholder/.test(
+        ok: /sheet-box|sheet-ability|sheet-shield|sheet-roll|tabs-arrow|tabs-trigger|placeholder/.test(
           s,
         ),
       }).toEqual({ s, ok: true });

@@ -60,7 +60,19 @@ export function withHide(h: LocalHides, presentId: string, generation: number): 
 /** One per page: the presents this page closed (client memory only). */
 export const presentHides = createStore<{ hides: LocalHides }>(() => ({ hides: {} }));
 
+/** Presents this page met: shown, or `held` behind a Toast (`held-present.ts`). */
+export const presentOpens = createStore<{ opens: Readonly<Record<string, "open" | "held">> }>(
+  () => ({ opens: {} }),
+);
+
+export function setPresentOpen(presentId: string, state: "open" | "held" | null) {
+  presentOpens.setState(({ opens: { [presentId]: _, ...rest } }) => ({
+    opens: state ? { ...rest, [presentId]: state } : rest,
+  }));
+}
+
 export function hidePresent(presentId: string, generation: number) {
+  setPresentOpen(presentId, null); // still there after the next snapshot: decided again
   presentHides.setState((s) => ({ hides: withHide(s.hides, presentId, generation) }));
 }
 

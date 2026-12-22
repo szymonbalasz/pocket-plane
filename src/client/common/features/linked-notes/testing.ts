@@ -60,8 +60,21 @@ export class FakeAuthority {
   pushes: { bytes: number; updates: number }[] = [];
   /** Next push answers `not_found` (binned meanwhile). */
   gone = false;
+  /** The next `times` answers to this intent are refused (FR-TLINE-25, -26). */
+  refuse: { name: string; code: string; message: string; times: number } | null = null;
+  /** Every intent received, in order. */
+  readonly asked: string[] = [];
   /** While set, every answer waits for it (a slow server). */
   held: Promise<void> | null = null;
+
+  /** Counts an intent; throws when it is to be refused. */
+  check(name: string): void {
+    this.asked.push(name);
+    const r = this.refuse;
+    if (r?.name !== name || r.times <= 0) return;
+    r.times--;
+    throw new Rejected(r.code, r.message);
+  }
 
   /** Holds every answer until the returned release is called. */
   pause(): () => void {
@@ -167,6 +180,7 @@ export class FakeEditor implements NoteHost {
         await Promise.resolve();
         if (auth.held) await auth.held;
         if (!this.live) throw new Rejected("offline", "Not connected");
+        auth.check(name);
         const bytes = new TextEncoder().encode(JSON.stringify(payload)).length;
         const p = payload as { version?: number; updates: NoteUpdate[] };
         if (name === "notes.open") return auth.open(this, p);

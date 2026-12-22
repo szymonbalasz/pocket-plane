@@ -143,6 +143,11 @@ import loot1 from "./party-loot/loot-1";
 import lootSecond from "./party-loot/loot-second";
 import lootWallets from "./party-loot/loot-wallets";
 import winLayout from "./play-shell/win-layout";
+import updPrep from "./product-updates/upd-prep";
+import updRunsOlder from "./product-updates/upd-runs-older";
+import updRunsOldest from "./product-updates/upd-runs-oldest";
+import updSessionClose from "./product-updates/upd-session-close";
+import updSessionOpen from "./product-updates/upd-session-open";
 import propxCanopy from "./prop-tools/canopy";
 import remMiraCharm from "./reminders/rem-mira-charm";
 import remParty from "./reminders/rem-party";
@@ -441,6 +446,12 @@ export const units: readonly Fixture[] = [
   tlineLastOpen,
   tlineLastClose,
   tlineFirstJob,
+  // Product updates (build/product-updates)
+  updRunsOldest,
+  updRunsOlder,
+  updSessionOpen,
+  updSessionClose,
+  updPrep,
   // Area spells (build/area-spells)
   areaSpellTexts,
   areaQuasit,

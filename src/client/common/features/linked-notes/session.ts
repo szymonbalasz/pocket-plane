@@ -15,13 +15,13 @@ import { history } from "@codemirror/commands";
 import {
   type ChangeDesc,
   ChangeSet,
+  Compartment,
   EditorState,
   type Extension,
   Transaction,
   type TransactionSpec,
 } from "@codemirror/state";
 import {
-  NOTE_NOT_OPEN,
   NOTES_CURSOR_RANGES_MAX,
   NOTES_CURSOR_SIGNAL,
   type NoteBacklink,
@@ -47,20 +47,28 @@ export const SAVING_AFTER_MS = 1_000;
 /** FR-NOTES-21: "Note is full" stays this long after the cap refused input. */
 export const FULL_SHOWN_MS = 3_000;
 
-/** `none`: a deleted / gone banner speaks for the note; `full`: the cap refused input. */
+/** `none`: a deleted / gone / refused banner speaks for the note; `full`: the cap refused input. */
 export type NoteStatus = "loading" | "saved" | "saving" | "offline" | "full" | "none";
 
 /**
  * A banner over the editor (FR-NOTES-20, -21): `deleted` (binned while open: Restore), `gone`
  * (not found: another campaign, or binned while away), `full` (the server refused a push over
  * 32 KiB) and `reload` (our version's changes are no longer kept): the last two reload the note.
- * `text` = what this tab had, for Copy my text.
+ * FR-TLINE-25: `unsaved` (a push was refused twice, so the note reloaded). FR-TLINE-26: `refused`
+ * (the server refused to open it: `reason`, Retry). `text` = what this tab had, for Copy my text.
  */
 export type NoteBanner =
   | { kind: "deleted"; text: string }
   | { kind: "gone"; text: string }
   | { kind: "full"; text: string }
-  | { kind: "reload"; text: string };
+  | { kind: "reload"; text: string }
+  | { kind: "unsaved"; text: string }
+  | { kind: "refused"; text: string; reason: string };
+
+/** The banners of a note that isn't open: nothing can be typed or sent under them. */
+const SHUT: ReadonlySet<NoteBanner["kind"]> = new Set(["deleted", "gone", "refused"]);
+/** Refusals that are the connection's, not the server's: the next snapshot re-opens. */
+const DROPPED: ReadonlySet<string | undefined> = new Set(["disconnected", "offline"]);
 
 /** Someone else's caret and selections (FR-NOTES-15), as received. */
 export interface RemoteCursor {
@@ -139,6 +147,17 @@ interface Rejection {
   message?: string;
 }
 
+/** Holds a session's text while no view shows it (FR-TLINE-09). */
+class OffScreen implements NoteHost {
+  constructor(public state: EditorState) {}
+  dispatch(tr: Transaction | TransactionSpec): void {
+    this.state = "startState" in tr ? (tr as Transaction).state : this.state.update(tr).state;
+  }
+  setState(state: EditorState): void {
+    this.state = state;
+  }
+}
+
 export class NoteSession {
   readonly noteId: string;
   readonly clientId: string;
@@ -166,10 +185,16 @@ export class NoteSession {
   /** When the cap last refused input. */
   private blockedAt = Number.NEGATIVE_INFINITY;
   private closed = false;
+  /** An open went out: the server may hold this editor, answered or not (FR-TLINE-26). */
+  private asked = false;
+  /** Pushes refused in a row (FR-TLINE-25). */
+  private refusals = 0;
   private readonly t: NoteTransport;
-  private readonly host: NoteHost;
-  private readonly extensions: Extension;
-  private readonly changed: () => void;
+  private host: NoteHost;
+  /** The view's own extensions, replaced when another view (or none) takes the text over. */
+  private readonly look = new Compartment();
+  private extensions: Extension;
+  private changed: () => void;
 
   constructor(o: NoteSessionOptions) {
     this.noteId = o.noteId;
@@ -188,7 +213,7 @@ export class NoteSession {
         collab({ startVersion: version, clientID: this.clientId }),
         history(),
         typingCap(() => this.blocked()),
-        this.extensions,
+        this.look.of(this.extensions),
       ],
     });
   }
@@ -202,20 +227,61 @@ export class NoteSession {
   get isOpen(): boolean {
     return this.opened;
   }
-  /** Typing allowed: opened once and not deleted or gone (offline typing carries on). */
+  /** Typing allowed: opened once and not deleted, gone or refused (offline typing carries on). */
   get editable(): boolean {
-    return this.everOpened && this.banner?.kind !== "deleted" && this.banner?.kind !== "gone";
+    return this.everOpened && !this.shut;
+  }
+  private get shut(): boolean {
+    return this.banner !== null && SHUT.has(this.banner.kind);
+  }
+  /** Typing the server doesn't have yet and may still take (FR-TLINE-09). */
+  get unsent(): boolean {
+    return !this.shut && this.unconfirmed > 0;
+  }
+
+  /**
+   * FR-TLINE-09: a view takes this session over (its text, undo and unsent typing kept). Mount
+   * the returned state in it.
+   */
+  attach(o: Pick<NoteSessionOptions, "host" | "extensions" | "onChange">): EditorState {
+    this.extensions = o.extensions ?? [];
+    const { state } = this.host.state.update({
+      effects: this.look.reconfigure(this.extensions),
+    });
+    this.host = o.host;
+    this.changed = o.onChange;
+    return state;
+  }
+
+  /** FR-TLINE-09: the view goes; the session carries on off screen, its caret gone for others. */
+  detach(onChange: () => void): void {
+    this.host = new OffScreen(this.host.state.update({ effects: this.look.reconfigure([]) }).state);
+    this.extensions = [];
+    this.changed = onChange;
+    this.cursorShown = false;
+    if (this.cursorTimer !== null) this.t.clearTimeout(this.cursorTimer);
+    this.cursorTimer = null;
+    this.hideCursor();
+    // A reload banner from before belongs to text already offered.
+    if (!this.shut) this.banner = null;
+  }
+
+  /** Pushes what waits now instead of at the end of the batch. */
+  flush(): void {
+    if (this.pushTimer !== null) this.t.clearTimeout(this.pushTimer);
+    this.pushTimer = null;
+    void this.push();
   }
 
   /**
    * The status line (r1): "Saving…" only once unconfirmed text has waited `SAVING_AFTER_MS`, else
    * "Saved"; "Note is full" for `FULL_SHOWN_MS` after the cap refused input; nothing while a
-   * deleted / gone banner shows. Re-checks itself when the next change of label is due.
+   * deleted / gone / refused banner shows. Re-checks itself when the next change of label is due.
    */
   private refresh(): void {
     if (this.closed) return;
     const now = this.t.now();
-    const gone = this.banner?.kind === "deleted" || this.banner?.kind === "gone";
+    const gone = this.shut;
     const pending =
       !gone && (this.inflight || this.unconfirmed > 0 || (!this.opened && this.everOpened));
     if (!pending) this.pendingSince = null;
@@ -257,6 +323,7 @@ export class NoteSession {
   async open(): Promise<void> {
     if (this.closed || this.opening || !this.t.live()) return this.refresh();
     this.opening = true;
+    this.asked = true;
     const first = !this.everOpened;
     const payload = first
       ? { noteId: this.noteId, clientId: this.clientId }
@@ -276,9 +343,9 @@ export class NoteSession {
       this.backlinks = r.backlinks ?? [];
       this.opened = true;
       this.everOpened = true;
-      if (this.banner?.kind === "gone" || this.banner?.kind === "deleted") this.banner = null;
+      if (this.shut) this.banner = null;
     } catch (err) {
-      this.rejected(err as Rejection);
+      this.openRefused(err as Rejection);
     } finally {
       this.opening = false;
     }
@@ -323,12 +390,13 @@ export class NoteSession {
         updates,
       })) as PushNoteResult;
       if (this.closed) return;
-      if (!r.accepted) {
+      if (r.accepted) this.refusals = 0;
+      else {
         if ("reload" in r) await this.reload("reload");
         else this.receive(version, r.updates);
       }
     } catch (err) {
-      this.rejected(err as Rejection);
+      this.pushRefused(err as Rejection);
     } finally {
       this.inflight = false;
     }
@@ -337,7 +405,7 @@ export class NoteSession {
   }
 
   /** Drop to the server's text, keeping ours for Copy my text (FR-NOTES-21, ADR-0078). */
-  private async reload(kind: "full" | "reload"): Promise<void> {
+  private async reload(kind: "full" | "reload" | "unsaved"): Promise<void> {
     this.banner = { kind, text: this.host.state.doc.toString() };
     this.opened = false;
     this.past = [];
@@ -352,21 +420,43 @@ export class NoteSession {
       this.backlinks = r.backlinks ?? [];
       this.opened = true;
     } catch (err) {
-      this.rejected(err as Rejection);
+      this.openRefused(err as Rejection);
     }
   }
 
-  private rejected(e: Rejection): void {
+  /** FR-TLINE-26: a refused open shows its reason with Retry; nothing asks again by itself. */
+  private openRefused(e: Rejection): void {
+    if (this.closed || DROPPED.has(e.code)) return;
+    const text = this.host.state.doc.toString();
+    this.opened = false;
+    this.banner =
+      e.code === "not_found"
+        ? { kind: "gone", text }
+        : { kind: "refused", text, reason: e.message ?? "Couldn't open the note" };
+  }
+
+  /**
+   * FR-TLINE-25: a refused push never loops. Gone and full have their own answer; anything else
+   * re-opens from our version and pushes once more, and refused again the note reloads.
+   */
+  private pushRefused(e: Rejection): void {
+    if (this.closed || DROPPED.has(e.code)) return;
     if (e.code === "not_found") {
-      this.opened = false;
-      this.banner = { kind: "gone", text: this.host.state.doc.toString() };
-    } else if (e.code === "invalid" && e.message === NOTE_BODY_TOO_BIG) {
-      void this.reload("full").then(() => this.refresh());
-    } else if (e.code === "invalid" && e.message === NOTE_NOT_OPEN) {
-      this.opened = false;
-      void this.open();
+      this.openRefused(e);
+      return;
     }
-    // `disconnected` / `offline`: the next snapshot re-opens and the push follows.
+    if (e.code === "invalid" && e.message === NOTE_BODY_TOO_BIG) {
+      void this.reload("full").then(() => this.refresh());
+      return;
+    }
+    this.opened = false;
+    this.refusals++;
+    if (this.refusals < 2) {
+      void this.open();
+      return;
+    }
+    this.refusals = 0;
+    void this.reload("unsaved").then(() => this.refresh());
   }
 
   /** Updates from version `from` (a signal, a re-open or a stale answer); skips those we have. */
@@ -535,19 +625,27 @@ export class NoteSession {
     this.refresh();
   }
 
-  /** Leaving the note: `left` cursor, `notes.close` (best effort). */
+  /** Our caret goes for the others. */
+  private hideCursor(): void {
+    if (!this.opened || !this.t.live()) return;
+    this.t.signal(NOTES_CURSOR_SIGNAL, {
+      noteId: this.noteId,
+      clientId: this.clientId,
+      version: this.version,
+      ranges: [],
+      left: true,
+    } satisfies NoteCursorSignal);
+  }
+
+  /**
+   * Leaving the note: `left` cursor, `notes.close` (best effort). It goes out even while an open
+   * waits for its answer: the server takes both in order, so no editor is left (FR-TLINE-26).
+   */
   close(): void {
     if (this.closed) return;
-    if (this.opened && this.t.live()) {
-      this.t.signal(NOTES_CURSOR_SIGNAL, {
-        noteId: this.noteId,
-        clientId: this.clientId,
-        version: this.version,
-        ranges: [],
-        left: true,
-      } satisfies NoteCursorSignal);
-      this.t.send("notes.close", { noteId: this.noteId }).catch(() => {});
-    }
+    this.hideCursor();
+    if (this.asked && this.t.live())
+      this.t.send("notes.close", { noteId: this.noteId, clientId: this.clientId }).catch(() => {});
     this.closed = true;
     if (this.pushTimer !== null) this.t.clearTimeout(this.pushTimer);
     if (this.cursorTimer !== null) this.t.clearTimeout(this.cursorTimer);
