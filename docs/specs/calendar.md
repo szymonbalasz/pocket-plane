@@ -43,10 +43,10 @@ phase: post-mvp
 | ID | Requirement |
 |---|---|
 | FR-CAL-01 | Campaign feature **`calendar`** "In-game calendar" ([ADR-0058](../architecture/adr/0058-feature-switches.md)), off by default: "One date for the whole table, with a month view and coming events. You move it on, players read along." Turning it off asks "Hide the calendar? Dates and events are kept and come back when you turn it on". Records and log lines carry the feature's tag: while it is off nobody receives them, the DM included, and every command is refused. |
-| FR-CAL-02 | Window **`cal.calendar`** "Calendar", both clients, launcher order 61 (after Notes), there only while the feature is on. 400 × 560, useful 400 × 400, min 320 × 280, closed by default. The search finds it like any window. Closing it, or a campaign switch, resets it: today's month, no day picked, no form open. The body is keyed by campaign ID: no form saves into another campaign. |
+| FR-CAL-02 | Window **`cal.calendar`** "Calendar", both clients, launcher order 61 (after Notes), there only while the feature is on. 400 × 560, useful 400 × 400, min 320 × 280, closed by default. The search finds it like any window. Closing it, or a campaign switch, resets it: today's month, no day picked, no form open. The body is keyed by campaign ID: no form saves into another campaign. *Note (built):* beside other windows and tokens the placer may open it smaller than 400 × 400, never under its minimum. |
 | FR-CAL-03 | **Header:** weekday and date, "Tuesday 14 Deepfrost 1492". A month of one day (a festival) reads without its number: "Lantern Night 1492". |
 | FR-CAL-04 | **Month grid:** one column per weekday, today marked, a dot on days with an event (DM-only ones in the usual hidden styling). ‹ › change the month, **Today** comes back. A click on a day lists its events under the grid, headed by its date and "in 12 days" or "12 days ago". |
-| FR-CAL-05 | **Coming up**, while no day is picked: the next 10 events the viewer has, today's first, each with its date and "today", "tomorrow" or "in 12 days". A click shows its day. **Show all** lists every event the viewer has, past ones too, in date order (a yearly one on its next day), from the first coming one, rendered as you scroll. Dots and lists use only the records this client holds. |
+| FR-CAL-05 | **Coming up**, while no day is picked: the next 10 events the viewer has, today's first, each with its date and "today", "tomorrow" or "in 12 days". A click shows its day. **Show all** lists every event the viewer has, past ones too, in date order (a yearly one on its next day), from the first coming one, rendered as you scroll. Dots and lists use only the records this client holds. *Note (built):* Show all takes the grid's place and its button then reads **Back**; "yesterday" too; the DM's empty list adds "Pick a day to add an event." A cut title shows whole on hover. A DM-only title is muted text with the crossed-out eye. |
 
 **The date (DM)**
 
@@ -54,15 +54,15 @@ phase: post-mvp
 |---|---|
 | FR-CAL-06 | **+1 day**, **+1 week** (as many days as there are weekdays), **Set date…** (day, month, year; and **Pass days**: a number from 1 to 9,999 with **Pass** and **Go back**), and on a picked day **Move to this day** / **Go back to this day**. |
 | FR-CAL-07 | `cal.move {by}` or `{to, rev}`: the new date, one log line and one domain event in one transaction. Same day → ack, nothing written. Outside the years −99,999 to 99,999 → `invalid`. |
-| FR-CAL-08 | **Log line** (kind `cal.move`), always public, whatever "Rolls players see" says: "3 days pass. It is 14 Deepfrost 1492." or "The date goes back 3 days. It is …". Its payload holds the finished texts, so later changes to the months never rewrite an old line. |
-| FR-CAL-09 | Moving **on** names the shared events after the old date up to and including the new one, by date then title: at most 5, then "+2 more"; one before the new date has its date in brackets; a yearly one is named once, on the latest day reached, and sorts by it. The DM's line adds "DM only: …" with its own 5 and its own "more", from `dmPayload`, which players never get. Copying the line, from the row menu or by selecting it, copies the public part, for the DM too. Moving back names nothing. |
+| FR-CAL-08 | **Log line** (kind `cal.move`), always public, whatever "Rolls players see" says: "3 days pass. It is 14 Deepfrost 1492." or "The date goes back 3 days. It is …". Its payload holds the finished texts, so later changes to the months never rewrite an old line. *Note (built):* an event from another year than the new date names its year; one day back reads "The date goes back a day." The line wraps in the Game log instead of being cut, in both clients. |
+| FR-CAL-09 | Moving **on** names the shared events after the old date up to and including the new one, by date then title: at most 5, then "+2 more"; one before the new date has its date in brackets; a yearly one is named once, on the latest day reached, and sorts by it. The DM's line adds "DM only: …" with its own 5 and its own "more", from `dmPayload`, which players never get. Copying the line, from the row menu or by selecting it, copies the public part, for the DM too. Moving back names nothing. **Amended after the walkthrough (2026-12-22):** the new date's own events come first, then the others by date and title; the most and "+2 more" stay. |
 | FR-CAL-10 | **A date change isn't play.** `cal.move` lines never start, lengthen or bridge a session, nor lengthen a fight left running. So downtime moved midweek makes no empty session in Stats, Recap or loot (OQ-CAL-05). |
 
 **Events (DM)**
 
 | ID | Requirement |
 |---|---|
-| FR-CAL-11 | Title (1–60), day, optional plain text (≤ 500), **Every year** tick (from its own year on), **Shown to players** switch, **off** for a new event, as on DM map notes. The form has day, month and year, filled in from the picked day, within FR-CAL-07's years; it also edits, moves and deletes. At most 300 per campaign → `conflict` "Event limit reached (300)". |
+| FR-CAL-11 | Title (1–60), day, optional plain text (≤ 500), **Every year** tick (from its own year on), **Shown to players** switch, **off** for a new event, as on DM map notes. The form has day, month and year, filled in from the picked day, within FR-CAL-07's years; it also edits, moves and deletes. At most 300 per campaign → `conflict` "Event limit reached (300)". **Added after the walkthrough (2026-12-22):** an edit sends the event as its form was opened on it (`was`); if another tab changed it since, nothing is saved, so an old form can't share a hidden event again: `conflict` "This event changed. Close this form and open it again." The form says so at once and Save is off. A new day number after a month change isn't a change. |
 | FR-CAL-12 | A player's record has no `dmOnly`; no viewer's record has a creation time or a counter. Showing an event sends it to players; hiding it removes it from them at once. A line already in the log keeps its name; the DM can hide the line itself ([FR-DICE-99](dice-roll-log.md#6-functional-requirements)). |
 | FR-CAL-13 | No notifications, and single events aren't in the search. Nothing players see counts or hints at hidden events. |
 
@@ -70,9 +70,9 @@ phase: post-mvp
 
 | ID | Requirement |
 |---|---|
-| FR-CAL-14 | First open with the feature on: the DM gets the **set-up form**, players "The DM hasn't set up the calendar yet". The form: preset, months (name ≤ 30, 1–100 days; add, remove, move up or down; 1–24, no two alike), weekdays (1–10 names ≤ 20), the year's suffix (≤ 12, may be empty), today's date and weekday. Later **Edit calendar…** opens it again, without today's date; the weekday is then that of the day the form was opened on, so a date moved meanwhile shifts nothing. Saving writes no log line. |
+| FR-CAL-14 | First open with the feature on: the DM gets the **set-up form**, players "The DM hasn't set up the calendar yet". The form: preset, months (name ≤ 30, 1–100 days; add, remove, move up or down; 1–24, no two alike), weekdays (1–10 names ≤ 20), the year's suffix (≤ 12, may be empty), today's date and weekday. Later **Edit calendar…** opens it again, without today's date; the weekday is then that of the day the form was opened on, so a date moved meanwhile shifts nothing. Saving writes no log line. *Note (built):* today's date stands above the months; the form opens filled in with Simple, on the first day of year 1. A stale one reads "The calendar changed. Close this form and open it again."; for a date move or an event the older "Try again" stays, since that works there. |
 | FR-CAL-15 | **Presets** fill the form: **Simple** (Early Spring, Mid Spring … Late Winter, 12 × 30 days; Ploughday, Millday, Forgeday, Roadday, Bellday, Lampday, Hearthday) and **Like ours** (January to December, February always 28; Monday to Sunday). A preset renames the first months in place and keeps their IDs, so events stay by position. |
-| FR-CAL-16 | Changing the months keeps every date by the table below, today's included. Above Save the form lists what will move, today first: "Today: 30 → 28 Deepfrost. Moves 2 events: Harvest fair, 31 → 30 Deepfrost …". The server works it out again and answers with the list, to the DM alone. |
+| FR-CAL-16 | Changing the months keeps every date by the table below, today's included. Above Save the form lists what will move, today first: "Today: 30 → 28 Deepfrost. Moves 2 events: Harvest fair, 31 → 30 Deepfrost …". The server works it out again and answers with the list, to the DM alone. *Note (built):* the answer holds finished texts, and a toast says what moved. |
 
 | Change | A date in that month |
 |---|---|
@@ -132,9 +132,9 @@ No REST. All four intents are DM only.
 
 | Intent | Validation | Result |
 |---|---|---|
-| `cal.save {rev \| null, months: [{id?, name, days}], weekdays, weekdayOf: {day, weekday}, suffix, today?}` | FR-CAL-14. No month `id` = new; unknown or repeated → `invalid`. `weekdayOf.day` counts in the stored months (first save: the new ones) and is remapped before it is pinned. `today` with the first save only. Another `rev` → `conflict` "The calendar changed. Try again" | `{moved: [{title, from, to}], today?: {from, to}}` |
+| `cal.save {rev \| null, months: [{id?, name, days}], weekdays, weekdayOf: {day, weekday}, suffix, today?}` | FR-CAL-14. No month `id` = new; unknown or repeated → `invalid`. `weekdayOf.day` counts in the stored months (first save: the new ones) and is remapped before it is pinned. `today` with the first save only. Another `rev` → `conflict` "The calendar changed. Close this form and open it again." | `{moved: [{title, from, to}], today?: {from, to}}` |
 | `cal.move {by}` / `{to, rev}` | FR-CAL-07; not set up → `conflict` | — |
-| `cal.saveEvent {id?, rev, day, title, text, yearly, dmOnly}` | FR-CAL-11; no `id` = new | `{eventId}` |
+| `cal.saveEvent {id?, was?, rev, day, title, text, yearly, dmOnly}` | FR-CAL-11; no `id` = new. With an `id`, `was` = the fields the form was opened on; the stored event is another → `conflict` | `{eventId}` |
 | `cal.deleteEvent {id}` | Unknown → `not_found` | — |
 
 | Domain event (logged, not undoable) | Changes | Visibility |
@@ -168,7 +168,7 @@ No REST. All four intents are DM only.
 Estimates; slice 1 measures them.
 
 - **Snapshot:** 0 B for the records. On: `"calendar"` in the feature list, and the lines among the newest 100 (≈ 200 B each, at most ≈ 900 B). Re-run the CON-44 tests.
-- **Load when the window opens:** calendar ≈ 1 KB, events ≈ 200 B each: 10 KB at 50, at most ≈ 230 KB at 300 with full texts. Changing the months sends it all again in one frame: nearly every day number changes.
+- **Load when the window opens:** calendar ≈ 1 KB, events ≈ 200 B each: 10 KB at 50, 290 KB measured at 300 with full texts. Changing the months sends it all again in one frame: nearly every day number changes.
 
 ## 13. Test plan
 

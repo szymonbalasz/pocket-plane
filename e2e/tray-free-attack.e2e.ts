@@ -38,7 +38,8 @@ test("FR-CBT-172 FR-DICEX-99 FR-DICEX-101 free Attack then Damage as Brakka → 
   const before = new Set(await cardIds());
   const lines = (re: RegExp) => p1Log.getByTestId("dice-log-entry").filter({ hasText: re });
   const ATTACK_LINE = /Brakka — attack: /i;
-  const DAMAGE_LINE = /Brakka — damage: \d+( \+ \d+)+ slashing/i;
+  // A natural 20 marks the damage: "Damage (critical): …" (FR-CBT-16).
+  const DAMAGE_LINE = /Brakka — damage( \(critical\))?: \d+( \+ \d+)+ slashing/i;
   const attacks = await lines(ATTACK_LINE).count();
   const damages = await lines(DAMAGE_LINE).count();
 

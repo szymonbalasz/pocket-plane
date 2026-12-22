@@ -49,7 +49,7 @@ graph LR
 
 ## Next features (2026-12-22)
 
-From the DM's project review ([#489](decisions-log.md)). **Approved to build on 2026-12-22, in this order.** The DM left the open points to the orchestrator's picks; each pick is recorded in the feature's spec.
+From the DM's project review ([#489](decisions-log.md)). **Approved to build on 2026-12-22, in this order; all six landed the same day.** The DM left the open points to the orchestrator's picks; each pick is recorded in the feature's spec: [settings](specs/settings.md), [product updates](specs/product-updates.md), [Sessions tab and loot by session](specs/session-timeline.md), [area spells](specs/area-spells.md), [calendar](specs/calendar.md). The last column is what was open when the list was made.
 
 | # | Work | What it should do | Still open |
 |---|---|---|---|
