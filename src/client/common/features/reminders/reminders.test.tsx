@@ -361,6 +361,7 @@ describe("FR-PARTY-71 Reminders tab", () => {
       ["loot", 40],
       ["reminders", 50],
       ["strongholds", 60], // RS2 (FR-PARTY-71)
+      ["sessions", 70], // FR-TLINE-05
     ]);
     expect(PARTY_TAB_ENTRIES.find((t) => t.id === REMINDERS_TAB)?.visible).toBeUndefined();
     for (const you of [DM, P1]) {

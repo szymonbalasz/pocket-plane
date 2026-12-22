@@ -252,7 +252,7 @@ describe("Party Manager tab (FR-PARTY-71, -72, -75)", () => {
     const hold = PARTY_TAB_ENTRIES.find((t) => t.id === "strongholds");
     expect(hold?.order).toBe(60);
     expect(hold?.label).toBe("Strongholds");
-    expect(tabs.at(-1)?.id).toBe("strongholds");
+    expect(tabs.map((t) => t.id).slice(-2)).toEqual(["strongholds", "sessions"]);
   });
 
   test("FR-PARTY-72 strongholds tab per viewer: DM always; a player only with a stronghold-index row; a stored `strongholds` with none falls back to Party status", () => {

@@ -4,6 +4,7 @@
 // window's chunk it is loaded lazily.
 import { NOTE_ROLL_LABEL, type NoteCategory, type NoteRecord } from "@shared/linked-notes/schemas";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button";
 import { onlineDot } from "../../sync/presence";
@@ -102,9 +103,13 @@ export interface NotePaneProps {
   /** `window`: the editor fills the pane. `text`: as tall as its text (FR-TLINE-08). */
   fit: "window" | "text";
   /** Left of the who-is-here chips and the status. */
-  heading: ReactNode;
+  heading?: ReactNode;
   /** The note's own buttons. */
-  actions: ReactNode;
+  actions?: ReactNode;
+  /** The chips and the status go into this element of the host's own header instead. */
+  headSlot?: HTMLElement | null;
+  /** Puts the cursor in the text once the note opens (after Write recap, FR-TLINE-12). */
+  autoFocus?: boolean;
   /** The Linked from box (FR-NOTES-12). */
   backlinks?: boolean;
   /** A link, a new linked note or a backlink was followed. */
@@ -120,6 +125,8 @@ export default function NotePane({
   fit,
   heading,
   actions,
+  headSlot,
+  autoFocus = false,
   backlinks = false,
   openNote,
 }: NotePaneProps) {
@@ -162,43 +169,54 @@ export default function NotePane({
     const s = editor.current?.session;
     if (!binned && (s?.banner?.kind === "deleted" || s?.banner?.kind === "gone")) s.resynced();
   }, [binned]);
+  const head = (
+    <>
+      <fieldset className="m-0 flex items-center gap-1 border-0 p-0" aria-label="Who is here">
+        {chips.map((c) => {
+          const p = person(c);
+          return (
+            <button
+              type="button"
+              key={c.key}
+              data-testid="notes-here"
+              data-player-id={c.key}
+              aria-label={c.you ? "You" : `Go to ${p.label}'s cursor`}
+              onClick={() => editor.current?.jumpTo(c.key)}
+              className="rounded-full border px-2 py-0.5 text-xs font-medium"
+              style={{ borderColor: p.color, color: p.color }}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+      </fieldset>
+      <span
+        className={`text-xs ${session?.status === "full" ? "font-medium text-destructive" : "text-muted-foreground"}`}
+        data-testid="notes-status"
+        data-state={session?.status ?? "loading"}
+        aria-live="polite"
+      >
+        {STATUS_TEXT[session?.status ?? "loading"]}
+      </span>
+    </>
+  );
   return (
     <div
       className={`flex min-w-0 flex-col ${fit === "window" ? "min-h-0 flex-1" : ""}`}
       data-testid="notes-pane"
       data-record-id={noteId}
     >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2">
-        {heading}
-        <fieldset className="m-0 flex items-center gap-1 border-0 p-0" aria-label="Who is here">
-          {chips.map((c) => {
-            const p = person(c);
-            return (
-              <button
-                type="button"
-                key={c.key}
-                data-testid="notes-here"
-                data-player-id={c.key}
-                aria-label={c.you ? "You" : `Go to ${p.label}'s cursor`}
-                onClick={() => editor.current?.jumpTo(c.key)}
-                className="rounded-full border px-2 py-0.5 text-xs font-medium"
-                style={{ borderColor: p.color, color: p.color }}
-              >
-                {p.label}
-              </button>
-            );
-          })}
-        </fieldset>
-        <span
-          className={`text-xs ${session?.status === "full" ? "font-medium text-destructive" : "text-muted-foreground"}`}
-          data-testid="notes-status"
-          data-state={session?.status ?? "loading"}
-          aria-live="polite"
-        >
-          {STATUS_TEXT[session?.status ?? "loading"]}
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-1 px-3 py-1">{actions}</div>
+      {headSlot === undefined ? (
+        <>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2">
+            {heading}
+            {head}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 px-3 py-1">{actions}</div>
+        </>
+      ) : (
+        headSlot && createPortal(head, headSlot)
+      )}
       {banner && (
         <div
           role="alert"
@@ -263,6 +281,7 @@ export default function NotePane({
           titlesKey={links.titlesKey}
           person={person}
           fit={fit}
+          autoFocus={autoFocus}
           onSession={() => setTick((n) => n + 1)}
         />
       </div>

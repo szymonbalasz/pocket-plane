@@ -5,7 +5,7 @@ import { NOTE_TYPE, type NoteRecord, recapDay } from "@shared/linked-notes/schem
 import { dayText } from "@shared/session-timeline/days";
 import { lootPlace } from "@shared/session-timeline/loot-ranges";
 import { useMemo, useState } from "react";
-import { useLazyRecords } from "../../sync/store";
+import { type LazyRecords, useLazyRecords } from "../../sync/store";
 import { type SessionListState, useSessionList } from "./sessions";
 
 export interface SessionLabel {
@@ -78,15 +78,20 @@ export interface SessionLabels {
   of(times: readonly string[]): SessionLabel[];
 }
 
+/** The `note` rows (titles, dates; no bodies), loaded from the first time the caller is in view. */
+export function useNoteRows(inView: boolean): LazyRecords<NoteRecord> {
+  const [seen, setSeen] = useState(inView);
+  if (inView && !seen) setSeen(true);
+  return useLazyRecords<NoteRecord>(NOTE_TYPE, seen ? undefined : NONE);
+}
+
 /**
  * Labels for a consumer in view or not (`useInView`). The session list and the `note` rows (titles
  * only, once per snapshot) load when one is first in view (TLINE §12).
  */
 export function useSessionLabels(o: { inView: boolean }): SessionLabels {
   const list = useSessionList(o);
-  const [seen, setSeen] = useState(o.inView);
-  if (o.inView && !seen) setSeen(true);
-  const { rows } = useLazyRecords<NoteRecord>(NOTE_TYPE, seen ? undefined : NONE);
+  const { rows } = useNoteRows(o.inView);
   const { sessions, ranges, olderTo } = list;
   return useMemo(() => {
     const src: LabelSource = {

@@ -205,6 +205,7 @@ describe("FR-PARTY-41 companions in Party status", () => {
       "loot",
       "reminders",
       "strongholds", // RS2 (FR-PARTY-72): the DM's
+      "sessions", // FR-TLINE-05
     ]);
     expect(html).not.toContain(">Companions<");
     expect(html).toContain('data-testid="party-status"');
@@ -314,7 +315,7 @@ describe("FR-PARTY-46 layout", () => {
     const triggers = [...html.matchAll(/<button[^>]*data-testid="party-tab"[^>]*>/g)].map(
       (m) => m[0],
     );
-    expect(triggers).toHaveLength(5);
+    expect(triggers).toHaveLength(6);
     for (const t of triggers) {
       expect(t).toContain("shrink-0");
       expect(t).toContain("whitespace-nowrap");

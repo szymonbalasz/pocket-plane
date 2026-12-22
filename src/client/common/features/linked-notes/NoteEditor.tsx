@@ -45,6 +45,8 @@ export interface NoteEditorProps {
   person(c: { role: "dm" | "player"; playerId: string | null }): { color: string; label: string };
   /** `window`: fills its box and scrolls inside. `text`: as tall as its text (FR-TLINE-08). */
   fit?: "window" | "text";
+  /** Puts the cursor at the end of the text once the note opens (FR-TLINE-12). */
+  autoFocus?: boolean;
   onSession(): void;
 }
 
@@ -70,7 +72,18 @@ const textHeight = EditorView.theme({
 });
 
 export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function NoteEditor(
-  { noteId, title, visible, presenceKey, links, titlesKey, person, fit = "window", onSession },
+  {
+    noteId,
+    title,
+    visible,
+    presenceKey,
+    links,
+    titlesKey,
+    person,
+    fit = "window",
+    autoFocus = false,
+    onSession,
+  },
   ref,
 ) {
   const store = useContext(SyncContext);
@@ -84,6 +97,8 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
   visibleRef.current = visible;
   const titleRef = useRef(title);
   titleRef.current = title;
+  /** Still to do: once per mount. */
+  const focusRef = useRef(autoFocus);
   const redraw = useRef<(() => void) | null>(null);
   const linksRef = useRef(links);
   linksRef.current = links;
@@ -148,6 +163,11 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
           named.reconfigure(nameAttr(titleRef.current)),
         ],
       });
+      if (focusRef.current && canEdit) {
+        focusRef.current = false;
+        view.dispatch({ selection: { anchor: view.state.doc.length } });
+        view.focus();
+      }
       bump();
       onSessionRef.current();
     };
