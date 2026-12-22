@@ -20,7 +20,7 @@ phase: post-mvp
 
 - The window, its tab registry and the campaign section registry.
 - Seven campaign sections; the Players window's **Options** button and its Dialog go.
-- "Campaign settings…" in the campaign menu; the search finds Settings and each campaign option by name.
+- "Campaign settings…" in the campaign menu; the search finds Settings and each of its sections, also by an option's name.
 
 ### The review: every option that is campaign-wide or the DM's own
 
@@ -77,17 +77,17 @@ The ⋯ menus of Initiative, Encounters, Scenes, Props, Reminders and Stronghold
 | ID | Requirement | Notes |
 |---|---|---|
 | FR-SET-01 | On the DM client, window type **`shell.prefs`** is titled **Settings** and shows a tab row over the tab's body. Kind, sizes (360 × 560, min 320 × 280, `minOpenH` 400), position, `restoreOpen: false` and "no launcher entry" don't change, so **stored layouts carry over as they are** and the layout goldens stay green. | OQ-SET-02 |
-| FR-SET-02 | **Tab registry** `src/client/dm/settings-tabs.ts` (append-only): `{id: "<prefix>.<name>", title, order, Component, options?}`. This spec registers `set.campaign` "Campaign" 10 and `set.you` "You" 20. Product updates adds `upd.news` "What's new" 30. | One line for a later tab |
-| FR-SET-03 | The gear opens Settings on **Campaign**. While the window is open or minimised it keeps its tab; closing it resets to Campaign ([FR-SHELL-200](play-shell.md#6-functional-requirements)). The gear's click rule (open, restore, close when on top) is unchanged. | OQ-SET-01 |
-| FR-SET-04 | The DM's gear Tooltip reads "Settings"; the search lists "Settings" and "Open Settings" in place of "Preferences", and still finds them by "preferences". Players: "Preferences" everywhere, as today. | |
+| FR-SET-02 | **Tab registry** `src/client/dm/settings-tabs.ts` (append-only): `{id: "<prefix>.<name>", title, order, Component, sections?}`; `sections` lists the tab's sections for the search (FR-SET-14). This spec registers `set.campaign` "Campaign" 10 and `set.you` "You" 20. Product updates adds `upd.news` "What's new" 30. | One line for a later tab |
+| FR-SET-03 | The gear opens Settings on **Campaign**. While the window is open or minimised it keeps its tab; closing it resets to Campaign ([FR-SHELL-200](play-shell.md#6-functional-requirements)), and so does a campaign switch, which closes it without running `onClose`. The gear's click rule (open, restore, close when on top) is unchanged. | OQ-SET-01 |
+| FR-SET-04 | The DM's gear Tooltip reads "Settings"; the search lists "Settings" and "Open Settings" in place of "Preferences", and still finds both by "preferences". Players: "Preferences" everywhere, as today. | |
 | FR-SET-05 | **You** renders today's `PreferencesWindow` with `dmPrefSections`: same sections, order, IDs, storage and offline behaviour. | |
 
 **Campaign tab**
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-SET-06 | **Section registry** `src/client/dm/campaign-sections.ts` (append-only): a [`PrefSection`](play-shell.md#6-functional-requirements) plus `options: {label, keywords?}[]`. Sections stack in `order` under their headings. Ids follow FR-SHELL-75 (`<spec prefix>.<name>`, unique); the same test checks them. | The calendar adds its line here |
-| FR-SET-07 | Every option has a label, its control, and **one line (at most 120 characters)** saying what it does. A section with a single option may carry the line for it. | Texts below |
+| FR-SET-06 | **Section registry** `src/client/dm/campaign-sections.ts` (append-only): a [`PrefSection`](play-shell.md#6-functional-requirements) plus `line?` (FR-SET-07) and `keywords?` (its options' names, FR-SET-14). Sections stack in `order` under their headings. Ids follow FR-SHELL-75 (`<spec prefix>.<name>`, unique); the same test checks them. | The calendar adds its line here |
+| FR-SET-07 | Every option has a label and its control. Every section has **one line (at most 120 characters)** saying what it does; Optional features has one per feature instead. | Texts below |
 | FR-SET-08 | A change applies **at once**, with no Save, except the campaign name (Dialog) and the reference folder (path field), as today. Controls follow the stored record, so a refused change leaves the control as it was and shows the reason. | |
 
 | Order | Section id | Heading | Rows | Line | Sends (exists) |
@@ -97,12 +97,12 @@ The ⋯ menus of Initiative, Encounters, Scenes, Props, Reminders and Stronghold
 | 30 | `dice.public` | Rolls players see | 9 checkboxes, one per kind of roll | "Ticked kinds show in the players' Game log. New rolls only." | `dice.setCategoryPublic` |
 | 40 | `fog.party-vision` | Party vision | Switch | "Every player sees what any player sees, on every scene." | `fog.setPartyVision` |
 | 50 | `scn.diagonals` | Diagonals | 5/10/5 · 5 ft | "How distance counts on diagonals: ruler, templates and sight." | `scn.setDiagonalRule` |
-| 60 | `camp.sounds` | Alert sounds | 4 Selects with Test, **Upload sound…** | "What everyone hears at these moments." | `camp.setAlertSound`, `POST /api/assets` |
-| 70 | `camp.reference` | Reference folder | Path, Save, Clear, status | Today's text | `PUT …/reference-dir` |
+| 60 | `camp.sounds` | Alert sounds | 4 Selects with Test, **Upload sound…** | "What players hear at these moments. Their own mute and volume still apply." | `camp.setAlertSound`, `POST /api/assets` |
+| 70 | `camp.reference` | Reference folder | Path, Save, Clear, status | "A folder with this campaign's notes. Your assistant reads it; players never see it." | `PUT …/reference-dir` |
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-SET-09 | **Moved as they are:** optional features (off still asks once in the row), alert sounds and the reference folder keep their behaviour and test IDs (FR-CAMP-42, -49, -55). The Players window's **Options** button and its Dialog are removed. | |
+| FR-SET-09 | **Moved as they are:** optional features (off still asks once in the row), alert sounds and the reference folder keep their behaviour and test IDs (FR-CAMP-42, -49, -55). Alert sounds and the reference folder lose their own heading, text and top rule: the section draws them. The Players window's **Options** button and its Dialog are removed. | |
 | FR-SET-10 | **Second places stay in step:** the fog bar's Party vision, the Ruler panel's Diagonals and the Game log's gear keep working. Both places read the same record and send the same intent, so a change shows in the other within a second, in every DM tab. | No copy of the value |
 | FR-SET-11 | A second place has **its own element and test IDs** (`set-*`): both may be on screen together. The shared control takes its IDs from its caller. | `fog-party-vision` is fixed today |
 | FR-SET-12 | Party vision and Diagonals work here with **no scene open**. | Both are campaign-wide on the server |
@@ -112,7 +112,7 @@ The ⋯ menus of Initiative, Encounters, Scenes, Props, Reminders and Stronghold
 | ID | Requirement | Notes |
 |---|---|---|
 | FR-SET-13 | The campaign menu ends with **Campaign settings…** (after Rename…, only with an active campaign): opens Settings on Campaign, or brings it to the front there. | Amends FR-KIT-11 |
-| FR-SET-14 | **Search:** one command per option, "Settings: ‹label›", generated from the two registries (tabs' and sections' `options`; optional features from the feature list). Running it opens the tab, scrolls the section into view and focuses its first control. DM only. It changes no setting by itself. | OQ-SET-04 |
+| FR-SET-14 | **Search:** one command **per section**, "Settings: ‹heading›", generated from the tabs' `sections` (`campaign-sections.ts`, `dmPrefSections`); a tab without sections gets one for itself. The single options are keywords ("gems", "attack", "your turn"). Running it opens the tab, scrolls the section into view and focuses its first control. DM only. It changes no setting by itself. | OQ-SET-04. Sixteen commands; with many map variants `>` alone (40 rows) may cut the last few, typing finds them |
 | FR-SET-15 | A window type may carry **`commands`** (`WindowDef`, optional): the palette adds those of this client's registered windows to `COMMANDS`. So the shared client code never imports DM code. | One optional field in `play-shell/registry.ts`. They carry no shortcut keys; ids stay unique across both sources (test) |
 
 ## 7. UI/UX notes
@@ -164,7 +164,7 @@ No table, column or record type. Each option stays in its owner's storage.
 - **Player disconnect / reconnect:** no effect.
 - **DM disconnect / reconnect:** the window stays on its tab; values come back with the snapshot. An unsaved folder path stays while the window is open.
 - **Optional feature switched:** the forced resync keeps the window, tab and scroll (FR-CAMP-40).
-- **Campaign switched:** the window stays and shows the new campaign's values; a half-typed folder path is dropped, never saved to the other campaign (the row is keyed by campaign).
+- **Campaign switched:** Settings closes, like every window that isn't restored (FR-SHELL-16, -42); opened again it shows Campaign with the new campaign's values. A half-typed folder path is dropped, never saved to the other campaign (the row is keyed by campaign).
 - **Server crash mid-action:** each change is one command, as today.
 - **Concurrent edits:** two DM tabs, or two places in one tab: the last change wins and both show it.
 - **Invalid / malicious input:** the existing commands' checks. A player sending any of them → `forbidden`.
@@ -181,13 +181,13 @@ Bundle **`settings`** (new, on `base`): two campaigns (`campaign-second` with ge
 
 | Level | What |
 |---|---|
-| Unit | `FR-SET-01 window` (kind, sizes, title per client); `FR-SET-02 / -06 registries` (unique ids, known prefixes, order); `FR-SET-07 one line each` (every section and option, ≤ 120); `FR-SET-14 a command per option` (none for players); `FR-SET-11 no shared id` (both Party vision controls in one static render) |
+| Unit | `FR-SET-01 window` (kind, sizes, title per client); `FR-SET-02 / -06 registries` (unique ids, known prefixes, order); `FR-SET-03 tab` (kept while minimised; reset by a close and by a campaign switch); `FR-SET-07 one line each` (every section and feature, ≤ 120); `FR-SET-14 a command per section` (found by an option's name; none for players); `FR-SET-11 no shared id` (both Party vision controls in one static render) |
 | Integration | `FR-SET-10 two places, one record`; `FR-SET-12 no scene`; the moved sections' tests (FR-CAMP-42, -49, -55) stay green in their new home |
 | E2E | `settings.e2e.ts`: gear → Campaign → gems on → the player's sheet shows gems; Party vision flipped in Settings follows on the fog bar; search "diagonals" → focused |
-| Unit updated | `prefs.test.tsx` (DM title, sections in You), `campaign-options.test.tsx` (moves with the sections) |
+| Unit updated | `prefs.test.tsx` (DM title, sections in You), `palette/commands.test.ts` ("Settings" for the DM), `campaign-options.test.tsx`, `alert-sounds-section.test.tsx`, `reference-folder-section.test.tsx` (move with the sections) |
 | E2E updated | `prefs-window`, `gems-ui`, `campaign-reference`, `alert-sounds` (Options → Settings); `colour-picker*`, `theme-switch`, `theme-geometry`, `kit-round3`, `animated-tokens`, `template-looks`, `play-shell` where the DM opens Preferences (one helper, `openYou`) |
 
-**Leak check:** player frames, acks and snapshot hold no reference folder path; the built player bundle holds no `set-` test ID and no text from a campaign section.
+**Leak check:** player frames, acks and snapshot hold no reference folder path; the built player bundle holds no `set-window`, `set-section` or `camp-reference`, nor the lines of Rolls players see and Reference folder. (Feature texts and roll kind names are shared code and there today; neither is secret.)
 
 **Walkthrough** (DM A, player B; bundle `settings`):
 
@@ -200,7 +200,7 @@ Bundle **`settings`** (new, on `base`): two campaigns (`campaign-second` with ge
 7. A: Players window → no Options button. Campaign menu → Campaign settings… → Settings in front.
 8. A: Ctrl+K, "party" → "Settings: Party vision" → the switch has the focus.
 9. A: You tab → colour, dice, layout, Log out as before. Close, reopen → Campaign.
-10. A: switch to the second campaign → gems read on there. Reload with a layout stored before this feature → no window lost.
+10. A: switch to the second campaign → Settings closes; the gear → Campaign, gems read on. Reload with a layout stored before this feature → no window lost.
 11. Stop the server → live controls grey out.
 
 ## 14. Dependencies
@@ -208,7 +208,7 @@ Bundle **`settings`** (new, on `base`): two campaigns (`campaign-second` with ge
 | On | What we need | Status |
 |---|---|---|
 | [campaign-management](campaign-management.md) | **Amends** FR-CAMP-42 (Dialog → section), FR-CAMP-49, FR-CAMP-55; **reverses** the picks of OQ-CAMP-33 (A) and OQ-CAMP-35 (A) | complete |
-| [play-shell](play-shell.md) | **Amends** FR-SHELL-70 (Tooltip), -71 (title, tabs on the DM client), -72 (registry in the You tab), -75 (campaign-wide rules now have a home: campaign sections), -184 / -186 (commands from windows, "Settings" for the DM), OQ-SHELL-49 (one shared window). FR-SHELL-73, -74, -76 unchanged | complete |
+| [play-shell](play-shell.md) | **Amends** FR-SHELL-70 (Tooltip), -71 (title, tabs on the DM client), -72 (registry in the You tab), -75 (campaign-wide rules now have a home: campaign sections), -184 / -186 (commands from windows, "Settings" for the DM), -185 (the window's row is also found by "preferences"), OQ-SHELL-49 (one shared window). FR-SHELL-73, -74, -76 unchanged | complete |
 | [ADR-0067](../architecture/adr/0067-command-registry.md) | **Amends** by a dated note, decision 3: a command may also come with its window (`WindowDef.commands`), because `commands.ts` can't import DM code. Still one palette, one dispatcher, client only | accepted |
 | [kit-parity](post-mvp/kit-parity.md) | **Amends** FR-KIT-11 (one more menu item) | complete |
 | [gems](gems.md), [assets-pipeline](assets-pipeline.md) | FR-GEM-36, FR-ASSET-67: "Campaign options" now reads "Settings → Campaign" | complete |
@@ -219,8 +219,8 @@ Bundle **`settings`** (new, on `base`): two campaigns (`campaign-second` with ge
 
 | Slice | What | Files | Shared files |
 |---|---|---|---|
-| S1 Frame | Tabs, both registries, `WindowDef.commands`, Tooltip, "Settings" command; sections `camp.name`, `camp.features`. Tests that open the gear on the DM client: `prefs.test.tsx`, the `openYou` helper and its e2e specs (§13) | `src/client/dm/features/settings/`, `campaign-management/` (sections), those tests | `src/client/dm/{windows,settings-tabs,campaign-sections}.ts`; `play-shell/{registry.ts,IdentityChip.tsx,palette/context.ts,palette/launch.tsx}`; protocol §219 |
-| S2 Moves | `camp.sounds`, `camp.reference`; Options button and Dialog removed; menu item. Tests: `gems-ui`, `campaign-reference`, `alert-sounds`, `campaign-options.test.tsx` | `campaign-management/{CampaignBar,PlayersPanel,AlertSoundsSection,ReferenceFolderSection}.tsx`, `CampaignOptions.tsx` (deleted) | — |
+| S1 Frame | Tabs, both registries, `WindowDef.commands`, Tooltip, "Settings" command; sections `camp.name`, `camp.features`. Tests: `prefs.test.tsx`, `palette/commands.test.ts`, the `openYou` helper and its e2e specs (§13) | `src/client/dm/features/settings/`, `campaign-management/` (sections), those tests | `src/client/dm/{windows,settings-tabs,campaign-sections}.ts`; `play-shell/{registry.ts,IdentityChip.tsx,palette/context.ts,palette/launch.tsx,palette/rank.ts}`; protocol §219 |
+| S2 Moves | `camp.sounds`, `camp.reference`; Options button and Dialog removed; menu item. Tests: `gems-ui`, `campaign-reference`, `alert-sounds`, and the three section tests (§13) | `campaign-management/{CampaignBar,PlayersPanel,AlertSoundsSection,ReferenceFolderSection}.tsx`, `CampaignOptions.tsx` (deleted) | — |
 | S3 Second places | `dice.public`, `fog.party-vision`, `scn.diagonals`; bundle, e2e | the three controls (IDs from the caller), `fixtures/bundles/settings*.ts`, `e2e/settings.e2e.ts` | `fixtures/bundles/index.ts` |
 
 After S1 is on `main`, product updates and the calendar can add their lines side by side.
@@ -234,7 +234,7 @@ Each one: **Decided: orchestrator pick under #489, for the DM's review.** None b
 | OQ-SET-01 | Which tab the gear opens | **A. Campaign, every time** · B. The last one used · C. You | It is what the DM asked to find; predictable, and You is one click | FR-SET-03 |
 | OQ-SET-02 | A new window or the old one grown | **A. Keep kind `shell.prefs`** · B. A new kind that takes over the old one's place | Stored layouts, the gear and the tests carry over with no migration | FR-SET-01 |
 | OQ-SET-03 | Options that live in `.env` or commands | **A. Not in Settings** · B. Shown read-only | They need a restart, and the Players and Compendium windows already show the two that matter | §2 |
-| OQ-SET-04 | How the search lists options | **A. Commands "Settings: ‹option›"** · B. A new group | No change to the fixed groups; `>` finds them too | FR-SET-14 |
+| OQ-SET-04 | How the search lists options | **A. One command per section, its options as keywords** · B. One per option · C. A new group | The search shows 8 rows a group and 40 in all, so B would crowd out other commands; no change to the fixed groups | FR-SET-14 |
 | OQ-SET-05 | Rename… in the campaign menu | **A. Stays, and in Settings too** · B. Settings only | The menu already names the campaign | FR-SET-13 |
 | OQ-SET-06 | The DM colour in the Players window | **A. Stays** · B. Only in You | It sits beside the players' colours, where you compare them | §2 |
 | OQ-SET-07 | Glossary | **A. Add "Settings"** (the DM's window: Campaign, You, What's new); **"Preferences"** becomes the players' window and the DM's You tab; "Campaign options" retired · B. Keep the old terms | One name per thing | glossary |

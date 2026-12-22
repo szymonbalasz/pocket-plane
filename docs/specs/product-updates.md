@@ -52,9 +52,9 @@ phase: post-mvp
 | ID | Requirement | Notes |
 |---|---|---|
 | FR-UPD-01 | One file per change: **`updates/<date>-<slug>.json`** at the repo root, e.g. `updates/2026-12-20-encounter-folders.json`. The file name without `.json` is the update's **id** (at most 60 characters, kebab-case) and carries its date. | Two branches never touch the same file (OQ-UPD-01) |
-| FR-UPD-02 | Content: **`{"title", "text", "kind": "new" \| "changed", "audience": "all" \| "dm"}`**, nothing else. Title: 1–60 characters, no full stop at the end. Text: 1–160 characters, one or two sentences. Both on one line, trimmed. | |
+| FR-UPD-02 | Content: **`{"title", "text", "kind": "new" \| "changed", "audience": "all" \| "dm"}`**, nothing else. Title: 1–60 characters, no full stop at the end. Text: 1–160 characters, one or two sentences. Both on one line, trimmed. Together at most 260 bytes as stored (UTF-8, JSON escapes counted). | So 20 always fit in a Show (FR-UPD-16) |
 | FR-UPD-03 | **Plain words.** Title and text are refused when they hold: a requirement, question, ADR or backlog number (`FR-CBT-12`, `ADR-0016`, `BL-7`); a decision number (`#489`); code marks (backtick, `_`, `{`, `}`, `<`, `>`, `\`, `()`, `--`); a dotted name (`camp.setFeature`, `play.ts`); a camelCase word (except macOS, iPad, iPhone); one of these in capitals: API, CI, DB, MCP, REST, WS ("a long rest" is fine); or one of these words: endpoint, fixture, intent, payload, refactor, schema, slice, snapshot, websocket. | One shared check, used by the test and the server |
-| FR-UPD-04 | A test reads **every** file in `updates/` and fails with the file's name and the reason (FR-UPD-01–03, a date that doesn't exist, a second file with the same title). | `src/shared/product-updates/updates.test.ts`. CI runs it; `bun run check` picks it when a file in `updates/` changed (one rule in `affected.ts`) |
+| FR-UPD-04 | A test reads **every** file in `updates/` and fails with the file's name and the reason (FR-UPD-01–03, a date that doesn't exist, a second file with the same title). | `scripts/lib/updates.test.ts`: tests in `src/shared/` may not read files. CI runs it; `bun run check` picks it when a file in `updates/` changed (one rule in `affected.ts`) |
 | FR-UPD-05 | A file is **never renamed** once on `main` (it would count as a new update). Its text may be corrected. A deleted file leaves the list; what was already shown stays as it was shown. | Convention, in AGENTS |
 
 **First run**
@@ -69,14 +69,14 @@ phase: post-mvp
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-UPD-09 | **Last session** = the newest finished session of the active campaign. Sessions are derived as in [stats](stats.md) (`extendSessions`, a gap of 6 h or more). **Finished** = its last line is at least 6 h old. **Counts** only if it lasted at least an hour and holds a line by a player. | So a test roll while preparing isn't "last session" (OQ-UPD-02) |
-| FR-UPD-10 | **Since last session** = updates first run **after that session's last line**. An evening still going on doesn't move it. No such session → this choice reads "No session yet" and shows the last 30 days. | |
+| FR-UPD-09 | **Last session** = the active campaign's newest finished **table session** of at least an hour. A table session is session-timeline's (FR-TLINE-01): a session from its first to its last line **players see**. **Finished** = that last line is at least 6 h old. | One rule with the Sessions tab, one shared function. A hidden test roll while preparing isn't "last session" (OQ-UPD-02) |
+| FR-UPD-10 | **Since last session** = updates first run **after the last line players saw** in it. An evening still going on doesn't move it. No such session → this choice reads "No session yet" and shows the last 30 days. | |
 
 **What's new tab** (DM, `upd.news` in [Settings](settings.md#6-functional-requirements))
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-UPD-11 | A Select: **Since last session (14 Dec)** (default, with that session's day), **Last 30 days**, **All**. Both ranges go by first run. | |
+| FR-UPD-11 | A Select: **Since last session (14 Dec)** (default, with the day that session started, server's local time), **Last 30 days**, **All**. Both ranges go by first run. | |
 | FR-UPD-12 | Rows, newest first: title, text, the day it first ran here, a badge **New** or **Changed**, and **DM only** where it applies. The Tooltip on the day gives the update's own date when it differs. | OQ-UPD-04 |
 | FR-UPD-13 | A checkbox on every row for everyone, **all ticked** when the tab opens or the range changes; a DM-only row has none. Above 20, the newest 20 are ticked and the rest can't be until one is freed ("20 at most"). | |
 | FR-UPD-14 | **Copy as text**: the ticked updates as below, then the Toast "Copied". A DM-only update is never in it. | Works offline |
@@ -194,6 +194,7 @@ Storing first runs is a server start step (`upd.recordRuns`): not an intent, not
 - **Server crash mid-action:** Show is one transaction: nobody has it, or everybody does. A crash while storing first runs stores none; the next start does it.
 - **Backup restored:** updates first run after that backup count as new at the next start, so some show twice. Better than missing one.
 - **Older checkout started again:** unknown ids in the table are ignored; their time is kept for when they come back.
+- **Restart in the middle of a session:** what first runs then counts as before that session's end, so it isn't in Since last session afterwards; Last 30 days has it.
 - **Another campaign:** first runs are the server's, the last session is the active campaign's: each table sees what is new since it last played.
 - **Concurrent:** two DM tabs both Show → two notifications; players' window shows the newest.
 - **Invalid / malicious input:** strict check of ids (pattern, 1–20, no repeats). Ids never touch the file system: the server looks them up in memory. Titles and texts render as plain text.
@@ -206,19 +207,19 @@ Storing first runs is a server start step (`upd.recordRuns`): not an intent, not
 
 ## 13. Test plan
 
-In test mode the server reads **`fixtures/updates/`** instead of `updates/`: five updates, of which one is DM only with the marker word "Obsidian lantern". A loader-only command, `upd.seedRuns` (no route, no intent, as strongholds' fixture commands), writes first runs and the mark: start steps don't run while fixtures load. Bundle **`product-updates`** (on `base`, with `player-2`): a two-hour session three days ago with player rolls; a lone DM roll yesterday; the first-start mark set and first runs stored for two updates (40 and 10 days ago), so the other three first run at the server's start. E2E alias `product-updates-e2e`.
+In test mode the server reads **`fixtures/updates/`** instead of `updates/`: five updates, of which one is DM only with the marker word "Obsidian lantern". A loader-only command, `upd.seedRuns` (no route, no intent, as strongholds' fixture commands), writes first runs at the fixture's own time, and the mark: start steps don't run while fixtures load. Past times come from **`agoMinutes`**, the per-fixture clock of session-timeline's slice 1; without it a whole load is one instant. Bundle **`product-updates`** (on `base`, with `player-2`), oldest first: first runs of two updates (40 and 10 days ago) and the mark; a two-hour session three days ago with player rolls; a hidden DM roll yesterday. The other three updates first run at the server's start. E2E alias `product-updates-e2e`.
 
 | Level | What |
 |---|---|
-| Unit | `FR-UPD-02 / -03 rules` (each refused pattern; "D&D", "5e", "long rest", "macOS" pass); `FR-UPD-04 every file in updates/`; `FR-UPD-09 last session` (still going on, under an hour, no player line, none); `FR-UPD-10 / -11 ranges`; `FR-UPD-14 copied text`; `FR-UPD-21 reminder` |
+| Unit | `FR-UPD-02 / -03 rules` (each refused pattern; 261 bytes refused, 20 updates of 260 fit the payload cap; "D&D", "5e", "long rest", "macOS" pass); `FR-UPD-04 every file in updates/`; `FR-UPD-09 last session` (still going on, under an hour, only lines players don't see, hidden lines after the last seen one, across midnight, none); `FR-UPD-10 / -11 ranges`; `FR-UPD-14 copied text`; `FR-UPD-21 reminder` |
 | Integration | `FR-UPD-06 / -07 first run` (first start backdates, never into the future; second start keeps; a new file gets now); `FR-UPD-08 bad file, no folder → starts`; `FR-UPD-16 show` (one row, texts from the server, DM only → `invalid`, unknown → `not_found`, 21 → `invalid`, player → `forbidden`, crash before / after commit); `upgrade:check` |
-| E2E | `product-updates.e2e.ts`: tab shows three → untick one → Show → the player's window has the right ones; a player who joins later opens it from notifications |
+| E2E | `product-updates.e2e.ts`: tab shows three → untick one → Show → the player's window has the right ones; a player who joins later opens it from notifications. Not the 30-day range: e2e loads at a fixed date (FR-FIX-29), so units and the walkthrough check it |
 
 **Leak check:** "Obsidian lantern" is in no player frame, ack, snapshot or notification, not in the built player bundle, and `GET /api/updates` with a player link → 401. No client file imports from `updates/`.
 
-**Walkthrough** (DM A, players B and C; bundle `product-updates`, B connected, C not yet):
+**Walkthrough** (DM A, players B and C; bundle `product-updates`, B connected, C not yet; **`PP_TEST_MODE=1`** for load and start, or the server reads the real `updates/`):
 
-1. A: gear → What's new → "Since last session" with the day three days ago (not yesterday's lone roll); three rows, one of them DM only without a checkbox, the others ticked.
+1. A: gear → What's new → "Since last session" with the day three days ago (not yesterday's hidden roll); three rows, one of them DM only without a checkbox, the others ticked.
 2. A: Last 30 days → four rows; All → five.
 3. A: back to Since last session, Copy as text → the clipboard holds the two titles and texts, no DM-only one.
 4. A: untick one → Show to players → Toast. B: the What's new window opens with one update.
@@ -234,10 +235,10 @@ In test mode the server reads **`fixtures/updates/`** instead of `updates/`: fiv
 |---|---|---|
 | [settings](settings.md) | The tab registry (`settings-tabs.ts`, FR-SET-02) | in review |
 | [notifications](notifications.md) | A new info kind, own size cap; one line in `kinds.ts` and in both `notification-views.ts` | complete |
-| [stats](stats.md) | Its session list (`SessionCache`, `extendSessions`), unchanged | complete |
+| [stats](stats.md) | Its session list (`SessionCache`), unchanged | complete |
 | [session-recap](session-recap.md) | The Share pattern (window, pause, history) | complete |
 | [play-shell](play-shell.md) | Window `upd.shown` in both `windows.ts`, size-table row, goldens | complete |
-| session-timeline (being written) | The same idea of a session that counts (OQ-UPD-02) | open |
+| session-timeline (`spec/session-timeline`) | From its slice 1: the table-session function (FR-TLINE-01, -02) and the fixture clock `agoMinutes`. **U2 waits for it** | in review |
 | [single-executable](post-mvp/single-executable.md) | Later: the update files must ship inside the program | unclaimed |
 | AGENTS §9.1, §9.8, §9.9 | **Amended** with the texts in §7; `updates/` is nobody's shared file: anyone adds their own | orchestrator |
 
@@ -245,8 +246,8 @@ In test mode the server reads **`fixtures/updates/`** instead of `updates/`: fiv
 
 | Slice | What | Files | Shared files |
 |---|---|---|---|
-| U1 Files | Schema and word check, the test, the backfill, the reminder. Needs nothing, can start before Settings | `updates/*.json`, `src/shared/product-updates/`, `scripts/lib/update-note.ts` | `scripts/check.ts`, `scripts/lib/affected.ts`; AGENTS (orchestrator) |
-| U2 Server | Table, first runs, `GET /api/updates`, `upd.show`, the kind; bundle | `src/server/features/product-updates/` (`fixture-commands.ts` too), `fixtures/units/product-updates/`, `fixtures/updates/` | `db/schema.ts`, `app.ts`, `features/index.ts`, `notifications/kinds.ts`, `fixtures/bundles/index.ts`, protocol §220, data model §168 |
+| U1 Files | Schema and word check, the test, the backfill, the reminder. Needs nothing, can start before Settings | `updates/*.json`, `src/shared/product-updates/`, `scripts/lib/{updates.test,update-note}.ts` | `scripts/check.ts`, `scripts/lib/affected.ts`; AGENTS (orchestrator) |
+| U2 Server | Table, first runs, `GET /api/updates`, `upd.show`, the kind; bundle. Needs session-timeline's slice 1 on `main` | `src/server/features/product-updates/` (`fixture-commands.ts` too), `fixtures/units/product-updates/`, `fixtures/updates/` | `db/schema.ts`, `app.ts`, `features/index.ts`, `notifications/kinds.ts`, `fixtures/bundles/index.ts`, protocol §220, data model §168 |
 | U3 Clients | What's new tab, `upd.shown` window, notification views, e2e. Needs Settings S1 on `main` | `src/client/dm/features/product-updates/`, `src/client/common/features/product-updates/` | `settings-tabs.ts`, both `windows.ts` and `notification-views.ts`, `size-table.ts`, goldens |
 
 **Backfill** (written in U1; ids are file names, wording final)
@@ -281,7 +282,7 @@ Each one: **Decided: orchestrator pick under #489, for the DM's review.** None b
 | ID | Question | Options (pick marked) | Reason | Affects |
 |---|---|---|---|---|
 | OQ-UPD-01 | Folder and format | **A. `updates/`, JSON, date in the file name** · B. Markdown with front matter · C. Under `docs/` | No parser needed; the folder sorts by date; pushes that touch only `docs/` skip CI, so a bad file there would go unseen | FR-UPD-01 |
-| OQ-UPD-02 | Which evenings count as a session here | **A. At least an hour, with a line by a player** · B. Any derived session | With B, one test roll while preparing would empty "Since last session" the next day. Session-timeline should use the same rule for its "Write recap" | FR-UPD-09 |
+| OQ-UPD-02 | Which evenings count as a session here | **A. A table session of at least an hour, as in the Sessions tab** · B. Any derived session · C. At least an hour, with a line by a player | One rule for both features. With B, one test roll while preparing would empty "Since last session" the next day; C needs data the session list doesn't hold | FR-UPD-09, -10 |
 | OQ-UPD-03 | A date compared with a time of day | **A. End of that day** · B. Its start | With B, an update from the day you played would be missed; seeing one twice is harmless | FR-UPD-07 |
 | OQ-UPD-04 | Which day a row shows | **A. The day it first ran here** · B. The update's own date | It is what "since last session" goes by, so the list never looks wrong | FR-UPD-12 |
 | OQ-UPD-05 | What a Show keeps | **A. The texts as shown** · B. Only the ids, read again on open | Later edits don't change what players were told, and players need no way to ask the server for updates | FR-UPD-16, -19 |
