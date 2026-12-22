@@ -16,7 +16,6 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "r
 import { Group, Layer, Stage } from "react-konva";
 import { SyncContext, useSendSignal } from "../../sync/store";
 import { FogBlindChip } from "../fog-of-war/BlindChip";
-import { pauseGate } from "../pause/gate";
 import { setFitPort, useFreeArea } from "../play-shell/free-area";
 import type { Rect } from "../play-shell/geometry";
 import {
@@ -26,7 +25,6 @@ import {
   type CameraMode,
   cameraOn,
   createResizeRefit,
-  createRevealRefit,
   createSettledRefit,
   createSizeCameras,
   dryFitScene,
@@ -40,11 +38,8 @@ import {
   isFullFit,
   layoutKey,
   placerSettled,
-  refitsOnReveal,
   rememberYield,
-  revealRefit,
   type SizeCamera,
-  visibleArea,
   type YieldMemory,
   yieldBack,
 } from "./camera";
@@ -55,7 +50,6 @@ import { canvasTools } from "./canvas-tools";
 import { createPreviewStore, type TokenDrag } from "./drag-preview";
 import { DragProbe } from "./drag-probe";
 import { useLive, useMapIntent } from "./intents";
-import { tokenIdAt } from "./label-hit";
 import type { LaserSender } from "./laser";
 import {
   type LayerContextMenu,
@@ -74,6 +68,7 @@ import { activeTool, isDrawing, type PointerIntent, stagePans, type ToolPointer 
 import { useGestures } from "./use-gestures";
 import { useLongPress } from "./use-long-press";
 import { useMapSignals } from "./use-map-signals";
+import { useRevealRefit } from "./use-reveal-refit";
 import { useShownTokens } from "./use-shown-tokens";
 import { useTokenHandlers } from "./use-token-handlers";
 import { useTokenMoves } from "./use-token-moves";
@@ -626,68 +621,7 @@ export function MapCanvas(props: MapCanvasProps) {
       }),
     [onCamera],
   );
-  // FR-MAP-82 (players only): a frame that newly draws tokens off-screen or under a window (or
-  // the toast box) refits once while `fitted`, after the frame is applied; a burst coalesces.
-  const [reveal] = useState(() => createRevealRefit(() => onCamera("reveal")));
-  useEffect(() => () => reveal.dispose(), [reveal]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a scene switch drops a pending refit
-  useEffect(() => reveal.dispose(), [reveal, scene.id]);
-  useEffect(() => {
-    const prev = drawn.current;
-    // A scene switch, or tokens before this scene's first fit has framed: that fit takes the
-    // baseline (FR-MAP-89 (3)), so a token arriving after it counts as a reveal.
-    if (!prev || prev.scene !== scene.id) return;
-    drawn.current = { scene: scene.id, ids: new Set(tokens.map((t) => t.id)) };
-    if (!refitsOnReveal(client)) return;
-    const next = tokens.flatMap((t) => {
-      const box = footprintBox([t], gridRef.current);
-      return box ? [{ id: t.id, box }] : [];
-    });
-    const area = visibleArea(sizeRef.current);
-    const mode = cameraModeRef.current;
-    if (revealRefit(prev.ids, next, camRef.current, obstaclesRef.current, area, mode)) {
-      // FR-SHELL-127: under the pause card the refit waits for resume.
-      pauseGate.deferUntilResume("map.reveal", () => reveal.reveal());
-    }
-  }, [tokens, scene.id, client, reveal]);
-  /**
-   * FR-MAP-82: a press on the canvas (capture phase, before Konva and the tools). The user wins:
-   * a pan gesture (middle button; left on empty canvas where the stage pans) marks the camera
-   * `moved` at its start and cancels a pending reveal refit; a press on a token or for a tool
-   * cancels it and re-arms it at the release (the drop), the camera still `fitted`.
-   */
-  revealPress.current = (e, intent) => {
-    if (!refitsOnReveal(client) || intent === "ignore") return;
-    if (intent === "pan") {
-      reveal.gesture();
-      onCamera("pan");
-      return;
-    }
-    if (e.button !== 0) return;
-    const stage = stageRef.current;
-    let onToken = false;
-    if (stage) {
-      stage.setPointersPositions(e);
-      const p = stage.getPointerPosition();
-      // FR-MAP-89 (1): the token or its label row (name, marker, badges).
-      onToken = p !== null && tokenIdAt(stage, p) !== null;
-    }
-    if (intent === "canvas" && !onToken && stagePans(tool, spaceRef.current)) {
-      reveal.gesture();
-      onCamera("pan");
-    } else {
-      reveal.press();
-    }
-  };
-  useEffect(() => {
-    const up = () => reveal.release();
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
-    return () => {
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-    };
-  }, [reveal]);
+  const reveal = useRevealRefit({ client, scene, tokens, tool }, camera, now, revealPress);
 
   // ---- the tokens as drawn (FR-MAP-15, -40) and what the layers read (FR-FOG-36) ----
   const drawnTokens = useShownTokens({ client, scene, tokens, myPlayerId }, previews, probe);
