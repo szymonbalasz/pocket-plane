@@ -227,7 +227,7 @@ describe("FR-AREA-13 card-saves life cycle", () => {
     expect([ids[0], ids.at(-1)]).toEqual(["old-2", t.id("Wolf")]);
   });
 
-  test("area-spells §11 crash before commit → no roll, record or line", () => {
+  test("FR-AREA-10 crash before commit (§11) → no roll, record or line", () => {
     const t = areaSetup();
     const cardId = t.cast(t.fireball, 28);
     const before = [rolls(t), t.entries().length, stored(t).length];

@@ -2,6 +2,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { closeDb } from "@server/db/client";
 import { aoeTemplate, combatant, creatureSheet, effect, encounter } from "@server/db/schema";
 import { magicResistantCombatants } from "@server/features/combat-tracker/magic-resistance";
+import { spellTextsOf } from "@server/features/compendium/spell-texts";
+import { onSuccessOfTexts } from "@shared/compendium/on-success";
 import { asc } from "drizzle-orm";
 import { loadBundle } from "../../index";
 
@@ -47,6 +49,11 @@ describe("area-spells fixtures (AREA §13)", () => {
       expect(db.select().from(aoeTemplate).all()).toMatchObject([
         { label: "Fog Cloud", shape: "sphere", size: 5, x: 11, y: 5 },
       ]);
+      // FR-AREA-07: both cards read what a success does from the SRD's own words.
+      const read = spellTextsOf(db);
+      const viewer = { role: "dm" as const, campaignId: enc?.campaignId ?? "", playerId: null };
+      expect(onSuccessOfTexts(read(viewer, "Fireball"))).toBe("half");
+      expect(onSuccessOfTexts(read(viewer, "Sacred Flame"))).toBe("none");
     } finally {
       closeDb(db);
     }

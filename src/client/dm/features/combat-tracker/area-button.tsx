@@ -102,7 +102,12 @@ export function TargetsInArea({
   return (
     <Popover open={open && picked === null && !disabled} onOpenChange={setOpen}>
       <PopoverAnchor asChild>{button}</PopoverAnchor>
-      <PopoverContent align="start" className="max-h-56 w-72 overflow-auto p-1">
+      <PopoverContent
+        align="start"
+        className="max-h-56 w-72 overflow-auto p-1"
+        // Esc closes the list, not the popup under it (its own Esc bubbles through the portal).
+        onKeyDown={(e) => e.key === "Escape" && e.stopPropagation()}
+      >
         <ul aria-label="Templates on this scene">
           {open &&
             templates.map((t) => {

@@ -312,6 +312,15 @@ describe("FR-AREA-16 the popup on a save card", () => {
     expect(html).toContain("30 → 30");
   });
 
+  test("FR-AREA-14 only a spell's card: a save card no spell made starts every monster without advantage", () => {
+    const { spellId: _, ...trap } = FIREBALL;
+    Object.assign(magic, { key: null, ids: [] });
+    const html = render(trap as DamageCardPayload);
+    expect(value(html, "area-adv", "q")).toBe("off");
+    // Nothing to read, so nothing to wait for.
+    expect(tag(html, "area-roll-saves")).not.toContain('disabled=""');
+  });
+
   test("FR-AREA-12 Roll saves waits for the Magic Resistance read", () => {
     const button = (html: string) => tag(html, "area-roll-saves");
     expect(button(render(FIREBALL))).not.toContain('disabled=""');

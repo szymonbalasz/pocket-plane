@@ -113,10 +113,20 @@ export function SaveLine({
         value={onSuccess}
         onValueChange={(v) => v && onChange(v as OnSuccess)}
       >
-        <ToggleGroupItem value="half" className={ITEM}>
+        <ToggleGroupItem
+          value="half"
+          data-testid="area-on-success-option"
+          data-value="half"
+          className={ITEM}
+        >
           Half
         </ToggleGroupItem>
-        <ToggleGroupItem value="none" className={ITEM}>
+        <ToggleGroupItem
+          value="none"
+          data-testid="area-on-success-option"
+          data-value="none"
+          className={ITEM}
+        >
           Nothing
         </ToggleGroupItem>
       </ToggleGroup>
@@ -252,7 +262,13 @@ export function SaveCells({
         onValueChange={(v) => v && onSave(v as SaveStep)}
       >
         {SAVES.map(([v, label]) => (
-          <ToggleGroupItem key={v} value={v} className="h-6 px-1 text-[11px]">
+          <ToggleGroupItem
+            key={v}
+            value={v}
+            data-testid="area-save-option"
+            data-value={v}
+            className="h-6 px-1 text-[11px]"
+          >
             {label}
           </ToggleGroupItem>
         ))}
@@ -267,7 +283,8 @@ export function SaveCells({
         >
           <SelectValue>{MULTIPLIER_LABEL[defense]}</SelectValue>
         </SelectTrigger>
-        <SelectContent>
+        {/* Esc closes the list, not the popup under it (its own Esc bubbles through the portal). */}
+        <SelectContent onKeyDown={(e) => e.key === "Escape" && e.stopPropagation()}>
           {DEFENSES.map((m) => (
             <SelectItem
               key={m}

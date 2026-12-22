@@ -66,7 +66,7 @@ const taken = (total: number, save: string, defense: string) =>
       (defense === "half" ? 0.5 : 1),
   );
 
-test("FR-AREA-01 to -04 / -12 / -13 / -17 / -21 player-1's sphere → Targets in area → Roll saves → presets as rolled → Apply → HP → Undo → the saves still there", async ({
+test("FR-AREA-01 FR-AREA-02 FR-AREA-03 FR-AREA-04 FR-AREA-12 FR-AREA-13 FR-AREA-17 FR-AREA-21 player-1's sphere → Targets in area → Roll saves → presets as rolled → Apply → HP → Undo → the saves still there", async ({
   browser,
 }) => {
   const { secret, link } = e2eEnv();
@@ -167,6 +167,117 @@ test("FR-AREA-01 to -04 / -12 / -13 / -17 / -21 player-1's sphere → Targets in
   await dm.context().close();
 });
 
+test("FR-AREA-02 FR-AREA-07 FR-AREA-09 FR-AREA-15 FR-AREA-17 FR-AREA-18 the DM's own hand: a template from the list, adv on a rolled row, Nothing on a success, Save and Defense set; Sacred Flame reads Nothing", async ({
+  browser,
+}) => {
+  const { secret, link, recordId } = e2eEnv();
+  const dm = await rolePage(browser);
+  await dm.setViewportSize({ width: 1440, height: 900 });
+  await loginDm(dm, secret);
+  await live(dm);
+  await expect(dm.getByTestId("map-canvas")).toHaveAttribute("data-loading", "false");
+  const smoke = (await dmIntent(dm, secret, "scn.placeTemplate", {
+    sceneId: recordId("area-hall", "scene"),
+    shape: "sphere",
+    x: 5,
+    y: 11,
+    size: 5,
+    angle: 0,
+    label: "Smoke",
+  })) as { templateId: string };
+  const player = await rolePage(browser);
+  await player.goto(link("Player 1"));
+  await live(player);
+  const sheet = await miraSheet(player);
+  await rollSpell(sheet, "Fireball");
+  const init = await openWindow(dm, "cbt.initiative");
+  await init.getByTestId("cbt-init-card").last().click();
+  const popup = dm.getByTestId("cbt-popup");
+  const rows = popup.getByTestId("cbt-popup-target-row");
+  const rowOf = (name: string) =>
+    rows.filter({ has: dm.locator("[data-target-name]").getByText(name, { exact: true }) });
+  const pick = (scope: Locator, id: string, value: string) =>
+    scope.locator(`[data-testid="${id}"][data-value="${value}"]`).click();
+  const roll = popup.getByTestId("area-roll-saves");
+
+  // Two templates, neither hers nor named Fireball: the list. Esc closes it, not the popup.
+  const options = dm.getByTestId("area-template-option");
+  await popup.getByTestId("area-targets").click();
+  await expect(options).toHaveCount(2);
+  await dm.screenshot({ path: test.info().outputPath("list.png") });
+  await dm.keyboard.press("Escape");
+  await expect(options).toHaveCount(0);
+  await expect(popup).toBeVisible();
+  await popup.getByTestId("area-targets").click();
+  const fog = options.filter({ hasText: "Fog Cloud" });
+  await expect(fog).toContainText("5 ft radius · by DM · 2 creatures");
+  await fog.click();
+  await expect(rows).toHaveCount(2);
+  for (const name of ["Quasit", "Thorn"]) {
+    await popup.getByTestId("cbt-popup-target-add").click();
+    await dm.getByTestId("cbt-popup-target-option").filter({ hasText: name }).click();
+  }
+  await expect(rows).toHaveCount(4);
+  await roll.click();
+  await expect(roll).toHaveText("Saves rolled");
+  await popup.getByTestId("cbt-popup-damage").fill("8");
+
+  // adv on a rolled row: its save isn't current, and is again once switched back.
+  const quasit = rowOf("Quasit");
+  const result = quasit.getByTestId("area-save-result");
+  const first = await result.textContent();
+  await quasit.getByTestId("area-adv").click();
+  await expect(result).toHaveText("—");
+  await expect(roll).toHaveText("Roll saves (1)");
+  await quasit.getByTestId("area-adv").click();
+  await expect(result).toHaveText(first ?? "");
+  await expect(roll).toHaveText("Saves rolled");
+  await quasit.getByTestId("area-adv").click();
+  await roll.click();
+  await expect(roll).toHaveText("Saves rolled");
+  await expect(quasit.getByTestId("area-adv")).toHaveAttribute("data-value", "off");
+
+  // Thorn by hand; Nothing re-presets the others only.
+  const thorn = rowOf("Thorn");
+  await pick(thorn, "area-save-option", "half");
+  await expect(thorn.getByTestId("cbt-popup-target-preview")).toHaveText("10 → 6");
+  await pick(popup, "area-on-success-option", "none");
+  const states = await rows.evaluateAll((els) =>
+    els.map((e) =>
+      ["area-save-result", "area-save"].map((id) =>
+        e.querySelector(`[data-testid="${id}"]`)?.getAttribute("data-value"),
+      ),
+    ),
+  );
+  for (const [saved, save] of states) {
+    if (saved !== "none") expect(save).toBe(saved === "success" ? "none" : "full");
+  }
+  await expect(thorn.getByTestId("area-save")).toHaveAttribute("data-value", "half");
+
+  // Defense after the save: 8 → 4 → 2. Esc in its list leaves the popup.
+  await thorn.getByTestId("cbt-popup-target-mult").click();
+  const defenses = dm.getByTestId("cbt-popup-target-mult-option");
+  await expect(defenses).toHaveCount(4);
+  await dm.keyboard.press("Escape");
+  await expect(defenses).toHaveCount(0);
+  await expect(popup).toBeVisible();
+  await thorn.getByTestId("cbt-popup-target-mult").click();
+  await pick(dm.locator("body"), "cbt-popup-target-mult-option", "half");
+  await expect(thorn.getByTestId("cbt-popup-target-preview")).toHaveText("10 → 8");
+  await popup.getByTestId("cbt-popup-dismiss").click();
+  await expect(popup).toHaveCount(0);
+
+  // The SRD's Sacred Flame: a success does nothing.
+  await rollSpell(sheet, "Sacred Flame");
+  await init.getByTestId("cbt-init-card").last().click();
+  await expect(popup.getByTestId("area-on-success")).toHaveAttribute("data-value", "none");
+  await popup.getByTestId("cbt-popup-dismiss").click();
+  await expect(popup).toHaveCount(0);
+  await dmIntent(dm, secret, "scn.deleteTemplate", { templateId: smoke.templateId });
+  await player.context().close();
+  await dm.context().close();
+});
+
 test("FR-AREA-24 the DM's own sphere stays while the popup is open; Later brings back the AoE tool with it", async ({
   browser,
 }) => {
@@ -220,7 +331,7 @@ test("FR-AREA-24 the DM's own sphere stays while the popup is open; Later brings
   await dm.context().close();
 });
 
-test("FR-AREA-05 / -16 sec. 7 20 rows at 1280×720: one line each, the list scrolls, buttons and Apply in view, no player's token covered; a 21st turns both off", async ({
+test("FR-AREA-05 FR-AREA-16 (sec. 7) 20 rows at 1280×720: one line each, the list scrolls, buttons and Apply in view, no player's token covered; a 21st turns both off", async ({
   browser,
 }) => {
   const { secret, link, recordId } = e2eEnv();
@@ -230,11 +341,12 @@ test("FR-AREA-05 / -16 sec. 7 20 rows at 1280×720: one line each, the list scro
   await loginDm(dm, secret);
   await live(dm);
   await expect(dm.getByTestId("map-canvas")).toHaveAttribute("data-loading", "false");
-  // The party beside the fight, so the map has a free spot of the popup's height.
+  // Mira low on the left: clear of the popup as it opens there (even with one more row), under it
+  // once its list is full, unless it was placed for that height.
   await dmIntent(dm, secret, "map.teleportToken", {
     tokenId: recordId("area-hall", "token", 0),
-    col: 12,
-    row: 10,
+    col: 3,
+    row: 13,
   });
   await dmIntent(dm, secret, "cbtx.addCombatants", {
     encounterId,
