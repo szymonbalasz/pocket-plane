@@ -2,13 +2,15 @@
 // `{ id, label, order, visible?(viewer), render }`: rendered in `order`, visible ones only;
 // `visible` (absent = always) is re-read on store changes; `render(parts)` gets the client's parts
 // (each board window passes its own). PM2: Party status 10, Handouts 20, Inventory 30, Loot 40;
-// RS appends Reminders 50, Strongholds 60. Tab memory accepts any registered id; one not
+// RS appends Reminders 50, Strongholds 60; TLINE Sessions 45. Tab memory accepts any registered id; one not
 // registered or not visible shows Party status (FR-PARTY-60).
 import type { RecordStore } from "@shared/protocol/store";
 import { STRONGHOLD_INDEX_TYPE } from "@shared/strongholds/schemas";
 import { createElement, type ReactNode } from "react";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { LootLog } from "../party-loot/LootLog";
+import { SessionsTab } from "../session-timeline/LazySessionsTab";
+import { SESSIONS_TAB } from "../session-timeline/open";
 import { RemindersWithLinks } from "../strongholds/links";
 import { HOLD_PARTY_TAB, holdTabVisible } from "../strongholds/logic";
 import { StrongholdsTab } from "../strongholds/StrongholdsTab";
@@ -78,6 +80,9 @@ export const PARTY_TAB_ENTRIES: readonly PartyTabEntry[] = [
       holdTabVisible(v, Object.keys(v.store.records[STRONGHOLD_INDEX_TYPE] ?? {}).length),
     render: () => createElement(StrongholdsTab),
   },
+  // TLINE (FR-TLINE-05): the campaign's sessions with their recap notes and stats. Right after
+  // Loot, so it shows without scrolling at the narrow default width.
+  { id: SESSIONS_TAB, label: "Sessions", order: 45, render: () => createElement(SessionsTab) },
 ];
 
 /** The registered tabs in `order` (FR-PARTY-67). */

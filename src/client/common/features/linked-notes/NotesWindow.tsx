@@ -1,33 +1,19 @@
-// The Notes window body (NOTES §7, FR-NOTES-01 – -06, -13 – -21, -25 – -28; slices N3, N8), one
-// lazy chunk with the editor. Left: + New (title and category), the Recent toggle, the live notes
-// in category fold-outs (or one Recent list) and the Recycle bin fold-out (newest first,
-// Restore). Right: the open note: title, who-is-here chips, status, category, Rename, Delete,
-// banners, the editor, the Linked from box. Narrow (< 520 px): the list becomes a dropdown. DM
-// view = player view. The search box is ./NotesSearch.tsx (N4).
-
-import type { PlayerRecord } from "@shared/campaign-management/schemas";
 import {
   NOTE_CATEGORIES,
   NOTE_CATEGORY_LABEL,
-  NOTE_ROLL_LABEL,
   NOTE_TYPE,
   type NoteCategory,
   type NoteRecord,
   type RestoreNoteResult,
 } from "@shared/linked-notes/schemas";
-import { isNoteTitle, NOTE_TITLE_MAX } from "@shared/linked-notes/titles";
 import { ChevronRightIcon, ClockIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useStore } from "zustand";
 import { Button } from "../../components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "../../components/ui/controls";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../components/ui/menus";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogTitle,
   Select,
   SelectContent,
@@ -37,34 +23,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/overlays";
-import { Input, Skeleton } from "../../components/ui/primitives";
+import { Skeleton } from "../../components/ui/primitives";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Tip } from "../../components/ui/tip";
-import { onlineDot } from "../../sync/presence";
-import { useLazyRecords, usePresence, useSync } from "../../sync/store";
-import { useColorOf } from "../campaign-management/colors";
-import { toastIntentError } from "../combat-tracker/store";
-import { notationRequest } from "../dice-extras/DiceText";
-import { stageTray } from "../dice-extras/store";
-import { usePhysicalDice } from "../dice-roll-log/physical";
+import { useLazyRecords } from "../../sync/store";
 import { relativeTime } from "../notifications/logic";
-import { intentFailure } from "../party-board/logic";
-import { type PickTitle, titlesByFold } from "./link-state";
-import type { LinkHost } from "./link-view";
-import {
-  bannerText,
-  binnedNotes,
-  deletedParts,
-  groupNotes,
-  hereChips,
-  liveNotes,
-  nameOf,
-  recentNotes,
-  renamedAliases,
-  STATUS_TEXT,
-  withAliases,
-} from "./logic";
-import { type EditorHandle, NoteEditor } from "./NoteEditor";
+import { Count } from "./Count";
+import { DeleteDialog, TitleDialog } from "./dialogs";
+import { useIntent, useLive, usePlayers } from "./intent";
+import { binnedNotes, deletedParts, groupNotes, liveNotes, nameOf, recentNotes } from "./logic";
+import NotePane from "./NotePane";
 import {
   NarrowNoteSearch,
   NoteSearchBox,
@@ -83,222 +51,6 @@ import {
 } from "./prefs";
 import { useNoteSearch } from "./search";
 import { notesUi } from "./ui";
-
-const LOST = "Connection lost — check the note before trying again";
-
-function useLive(): boolean {
-  return useSync((s) => s.state === "live");
-}
-
-function usePlayers(): Record<string, PlayerRecord> {
-  return (useSync((s) => s.store.records.player) ?? {}) as Record<string, PlayerRecord>;
-}
-
-/** One intent at a time per form; a reject shows inline, a lost one toasts. */
-function useIntent() {
-  const connection = useSync((s) => s.connection);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  /** `{result}` on an ack (a void ack too), undefined after a failure (already shown). */
-  const send = async <R,>(name: string, payload: unknown): Promise<{ result: R } | undefined> => {
-    if (busy) return undefined;
-    setBusy(true);
-    setError(null);
-    try {
-      return { result: (await connection.sendIntent(name, payload)) as R };
-    } catch (err) {
-      const f = intentFailure(err, LOST);
-      if (f.kind === "toast") toast.error(f.message);
-      else setError(f.message);
-      return undefined;
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, error, setError, send };
-}
-
-/**
- * New note / Rename: a title (FR-NOTES-02), refused inline on a clash or a cap. New also asks for
- * one of the eight categories, none picked first (FR-NOTES-25).
- */
-function TitleDialog({
-  open,
-  onOpenChange,
-  note,
-}: {
-  open: boolean;
-  onOpenChange(o: boolean): void;
-  /** Rename this note; absent → New note. */
-  note?: NoteRecord;
-}) {
-  const live = useLive();
-  const intent = useIntent();
-  const [title, setTitle] = useState(note?.title ?? "");
-  const [category, setCategory] = useState<NoteCategory | null>(null);
-  /** r1: Enter in the title with no category picked says so. */
-  const [askCategory, setAskCategory] = useState(false);
-  useEffect(() => {
-    if (open) {
-      setTitle(note?.title ?? "");
-      setCategory(null);
-      setAskCategory(false);
-      intent.setError(null);
-    }
-  }, [open, note?.title, intent.setError]);
-  const clean = title.trim();
-  const valid = isNoteTitle(clean) && (note !== undefined || category !== null);
-  const save = async () => {
-    if (note) {
-      if (await intent.send("notes.rename", { noteId: note.id, title: clean })) onOpenChange(false);
-      return;
-    }
-    const r = await intent.send<{ noteId: string }>("notes.create", { title: clean, category });
-    if (r) {
-      notesUi.getState().select(r.result.noteId);
-      onOpenChange(false);
-    }
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="max-w-sm"
-        data-testid={note ? "notes-rename-dialog" : "notes-new-dialog"}
-      >
-        <DialogTitle>{note ? "Rename note" : "New note"}</DialogTitle>
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (valid) void save();
-          }}
-        >
-          <Input
-            data-testid={note ? "notes-title-input" : "notes-new-title"}
-            aria-label="Title"
-            placeholder="Title"
-            autoFocus
-            value={title}
-            maxLength={NOTE_TITLE_MAX + 20}
-            onChange={(e) => {
-              setTitle(e.target.value);
-              intent.setError(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !note && category === null) {
-                e.preventDefault();
-                setAskCategory(true);
-              }
-            }}
-          />
-          {clean !== "" && !isNoteTitle(clean) && (
-            <p className="text-xs text-muted-foreground">
-              1–{NOTE_TITLE_MAX} characters, no [[, ]], | or line break
-            </p>
-          )}
-          {/* r1: the kit's segmented control (its on / off looks in every theme): one Tab stop,
-              the arrows move between the eight; none picked first. */}
-          {!note && (
-            <ToggleGroup
-              type="single"
-              aria-label="Category"
-              className="grid w-full grid-cols-4"
-              data-testid="notes-new-categories"
-              value={category ?? ""}
-              onValueChange={(v) => {
-                if (v === "") return; // the picked one stays picked
-                setCategory(v as NoteCategory);
-                setAskCategory(false);
-                intent.setError(null);
-              }}
-            >
-              {NOTE_CATEGORIES.map((c) => (
-                <ToggleGroupItem
-                  key={c}
-                  value={c}
-                  className="rounded-none px-1"
-                  data-testid="notes-category-pick"
-                  data-category={c}
-                >
-                  {NOTE_CATEGORY_LABEL[c]}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          )}
-          {!note && askCategory && category === null && (
-            <p role="alert" className="text-xs text-destructive" data-testid="notes-category-hint">
-              Pick a category
-            </p>
-          )}
-          {intent.error && (
-            <p role="alert" className="text-xs text-destructive" data-testid="notes-title-error">
-              {intent.error}
-            </p>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              data-testid="notes-title-save"
-              disabled={!live || intent.busy || !valid || clean === note?.title}
-            >
-              {note ? "Rename" : "Create"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** FR-NOTES-04: Delete asks first; the note goes to the Recycle bin. */
-function DeleteDialog({
-  note,
-  open,
-  onOpenChange,
-}: {
-  note: NoteRecord;
-  open: boolean;
-  onOpenChange(o: boolean): void;
-}) {
-  const live = useLive();
-  const intent = useIntent();
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent role="alertdialog" className="max-w-sm" data-testid="notes-delete-dialog">
-        <DialogTitle>Delete note</DialogTitle>
-        <DialogDescription>
-          “{note.title}” moves to the Recycle bin. Anyone can restore it from there.
-        </DialogDescription>
-        {intent.error && (
-          <p role="alert" className="text-xs text-destructive" data-testid="notes-delete-error">
-            {intent.error}
-          </p>
-        )}
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            data-testid="notes-delete-confirm"
-            disabled={!live || intent.busy}
-            onClick={async () => {
-              if (await intent.send("notes.delete", { noteId: note.id })) {
-                onOpenChange(false);
-                if (notesUi.getState().selected === note.id) notesUi.getState().select(null);
-              }
-            }}
-          >
-            Delete
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function NoteRow({
   note,
@@ -337,15 +89,6 @@ function NoteRow({
         {nameOf(note.updatedBy, players)} · {relativeTime(note.updatedAt, now)}
       </span>
     </button>
-  );
-}
-
-/** r1: a count in lining figures (Gilt's label face draws old-style "1" as "ı"). */
-function Count({ n }: { n: number }) {
-  return (
-    <span className="tabular-nums" data-slot="notes-count">
-      ({n})
-    </span>
   );
 }
 
@@ -512,320 +255,67 @@ function NarrowBin({ rows, now }: { rows: NoteRecord[]; now: number }) {
   );
 }
 
-/** The open note: header, chips, status, banner, editor. Keyed by note (a fresh session each). */
-/**
- * N5: what the editor's links, picker and die buttons call. Follow opens the note with that
- * folded title; a missing one is made with the category the chip asked for (FR-NOTES-10, -25:
- * `ifMissing`, so a note someone created meanwhile opens); a die click rolls labelled "Note" (FR-NOTES-23), or goes to the dice
- * tray on Alt+click or in physical-dice mode (FR-DICE-07, FR-DICEX-06).
- */
-function useLinkHost(live: readonly NoteRecord[]): { host: LinkHost; titlesKey: string } {
-  const connection = useSync((s) => s.connection);
-  const [physical] = usePhysicalDice();
-  const titles = useMemo(() => live.map((n) => ({ id: n.id, title: n.title })), [live]);
-  // N6: a renamed note's record can land a moment before its links' rewrite: its old title keeps
-  // resolving for a few seconds, so those chips stay solid.
-  const aliases = useRef(new Map<string, { note: PickTitle; until: number }>());
-  const previous = useRef(new Map<string, string>());
-  const byFold = useMemo(() => {
-    const now = Date.now();
-    renamedAliases(previous.current, titles, now, aliases.current);
-    previous.current = new Map(titles.map((t) => [t.id, t.title]));
-    return withAliases(titlesByFold(titles), aliases.current, now);
-  }, [titles]);
-  const titlesKey = titles.map((t) => `${t.id}:${t.title}`).join("|");
-  const create = async (title: string, category: NoteCategory): Promise<string | null> => {
-    try {
-      const r = (await connection.sendIntent("notes.create", {
-        title,
-        category,
-        ifMissing: true,
-      })) as { noteId: string };
-      return r.noteId;
-    } catch (err) {
-      toast.error(intentFailure(err, LOST).message);
-      return null;
-    }
-  };
-  const host: LinkHost = {
-    titles: () => titles,
-    byFold: () => byFold,
-    follow: (link) => {
-      const hit = byFold.get(link.fold);
-      if (hit) notesUi.getState().select(hit.id);
-      return hit !== undefined;
-    },
-    create: async (title, category) => (await create(title, category)) !== null,
-    createAndOpen: (title, category) => {
-      void create(title, category).then((id) => {
-        if (id) notesUi.getState().select(id);
-      });
-    },
-    roll: (expression, e) => {
-      const request = notationRequest(expression, { label: NOTE_ROLL_LABEL }, e, undefined);
-      if (physical || e.altKey) {
-        stageTray(request);
-        return;
-      }
-      connection
-        .sendIntent("dice.roll", {
-          expression,
-          mode: request.mode,
-          category: "other",
-          label: NOTE_ROLL_LABEL,
-        })
-        .catch(toastIntentError);
-    },
-  };
-  return { host, titlesKey };
-}
-
-function NotePane({
-  note,
-  gone,
-  live: liveRows,
-}: {
-  note: NoteRecord | null;
-  gone: boolean;
-  live: readonly NoteRecord[];
-}) {
-  const links = useLinkHost(liveRows);
-  const selected = useStore(notesUi, (s) => s.selected) as string;
-  const you = useSync((s) => s.store.you);
+/** The open note's category, Rename and Delete (FR-NOTES-02, -04, -25). */
+function NoteActions({ note }: { note: NoteRecord | null }) {
   const live = useLive();
-  const waiting = useSync((s) => s.state === "waiting");
-  const players = usePlayers();
-  const colorOf = useColorOf();
-  const presence = usePresence();
-  // FR-NOTES-16: a player live-sync shows offline has no chip and no caret. Presence reaches the
-  // DM only (FR-SYNC-23); a player's client relies on the server's `notes.here` pruning.
-  const visible = (c: { role: "dm" | "player"; playerId: string | null }) =>
-    me.role !== "dm" || c.role === "dm" || onlineDot(presence, c.playerId ?? "") !== "offline";
-  const presenceKey = presence.known ? [...presence.online].sort().join(",") : "?";
-  const editor = useRef<EditorHandle | null>(null);
-  const [, setTick] = useState(0);
+  const recategorize = useIntent();
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const restore = useIntent();
-  const recategorize = useIntent();
-  const me = { role: (you?.role ?? "player") as "dm" | "player", playerId: you?.playerId ?? null };
-  const person = (c: { role: "dm" | "player"; playerId: string | null }) => {
-    const mine = c.role === me.role && (c.role === "dm" || c.playerId === me.playerId);
-    return {
-      color: colorOf(c) ?? "var(--foreground)",
-      label: mine ? "You" : nameOf(c, players),
-    };
-  };
-  const session = editor.current?.session ?? null;
-  const chips = hereChips(session?.here ?? [], me).filter((c) => c.you || visible(c));
-  const sessionBanner = session?.banner ?? null;
-  // A campaign switch (players wait, FR-SYNC-07) or a note this campaign doesn't have.
-  const banner =
-    sessionBanner ??
-    (waiting || (gone && note === null) ? ({ kind: "gone", text: "" } as const) : null);
-  const deleted =
-    banner?.kind === "deleted" || (banner?.kind === "gone" && note?.deletedAt != null);
-  const text = banner?.text ?? "";
-  // FR-NOTES-05: restored (here or by someone else) while we show it binned → open it again.
-  const binned = note?.deletedAt != null;
-  useEffect(() => {
-    const s = editor.current?.session;
-    if (!binned && (s?.banner?.kind === "deleted" || s?.banner?.kind === "gone")) s.resynced();
-  }, [binned]);
   return (
-    <div
-      className="flex min-h-0 min-w-0 flex-1 flex-col"
-      data-testid="notes-pane"
-      data-record-id={selected}
-    >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2">
-        <h3 className="min-w-0 flex-1 truncate font-semibold" data-testid="notes-title">
-          {note?.title ?? ""}
-        </h3>
-        <fieldset className="m-0 flex items-center gap-1 border-0 p-0" aria-label="Who is here">
-          {chips.map((c) => {
-            const p = person(c);
-            return (
-              <button
-                type="button"
-                key={c.key}
-                data-testid="notes-here"
-                data-player-id={c.key}
-                aria-label={c.you ? "You" : `Go to ${p.label}'s cursor`}
-                onClick={() => editor.current?.jumpTo(c.key)}
-                className="rounded-full border px-2 py-0.5 text-xs font-medium"
-                style={{ borderColor: p.color, color: p.color }}
-              >
-                {p.label}
-              </button>
-            );
-          })}
-        </fieldset>
-        <span
-          className={`text-xs ${session?.status === "full" ? "font-medium text-destructive" : "text-muted-foreground"}`}
-          data-testid="notes-status"
-          data-state={session?.status ?? "loading"}
-          aria-live="polite"
-        >
-          {STATUS_TEXT[session?.status ?? "loading"]}
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-1 px-3 py-1">
-        {/* FR-NOTES-25: anyone changes the category here; it reaches everyone (FR-NOTES-30). */}
-        <Select
-          value={note?.category ?? ""}
-          disabled={!live || !note || note.deletedAt !== null || recategorize.busy}
-          onValueChange={(v) => {
-            if (note && v !== note.category)
-              void recategorize.send("notes.setCategory", { noteId: note.id, category: v });
-          }}
-        >
-          <SelectTrigger
-            className="h-7 w-auto min-w-24 gap-1 text-xs"
-            aria-label="Category"
-            data-testid="notes-category"
-            data-category={note?.category ?? ""}
-          >
-            <SelectValue placeholder="Category" />
-          </SelectTrigger>
-          <SelectContent>
-            {NOTE_CATEGORIES.map((c) => (
-              <SelectItem key={c} value={c} data-testid="notes-category-option" data-category={c}>
-                {NOTE_CATEGORY_LABEL[c]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-7"
-          data-testid="notes-rename"
-          disabled={!live || !note || note.deletedAt !== null}
-          onClick={() => setRenaming(true)}
-        >
-          Rename
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-7"
-          data-testid="notes-delete"
-          disabled={!live || !note || note.deletedAt !== null}
-          onClick={() => setDeleting(true)}
-        >
-          Delete
-        </Button>
-        {recategorize.error && (
-          <span
-            role="alert"
-            className="text-xs text-destructive"
-            data-testid="notes-category-error"
-          >
-            {recategorize.error}
-          </span>
-        )}
-      </div>
-      {banner && (
-        <div
-          role="alert"
-          data-testid="notes-banner"
-          data-kind={deleted ? "deleted" : banner.kind}
-          className="mx-3 mb-1 flex flex-wrap items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm"
-        >
-          <span className="flex-1">{bannerText(deleted ? { kind: "deleted", text } : banner)}</span>
-          {text !== "" && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7"
-              data-testid="notes-copy-text"
-              onClick={() => {
-                void navigator.clipboard
-                  ?.writeText(text)
-                  .then(() => toast.success("Copied your text"))
-                  .catch(() => toast.error("Couldn't copy"));
-              }}
-            >
-              Copy my text
-            </Button>
-          )}
-          {deleted && note && (
-            <Button
-              size="sm"
-              className="h-7"
-              data-testid="notes-restore"
-              data-record-id={note.id}
-              disabled={!live || restore.busy}
-              onClick={async () => {
-                if (await restore.send("notes.restore", { noteId: note.id }))
-                  editor.current?.session?.resynced();
-              }}
-            >
-              Restore
-            </Button>
-          )}
-        </div>
-      )}
-      {/* r1: the editor keeps about three lines; the Linked from box gives way first. */}
-      <div className="min-h-[4.75rem] flex-1" data-testid="notes-editor-box">
-        <NoteEditor
-          key={selected}
-          ref={editor}
-          noteId={selected}
-          title={note?.title ?? ""}
-          visible={visible}
-          presenceKey={presenceKey}
-          links={links.host}
-          titlesKey={links.titlesKey}
-          person={person}
-          onSession={() => setTick((n) => n + 1)}
-        />
-      </div>
-      {/* FR-NOTES-12, -28: the live notes linking here, refreshed live, in a titled box four rows
-          tall (the same when empty), scrolling past that. r1: in a short window it shrinks to its
-          title and one row (scrolling) before the editor gives up its last three lines. */}
-      <section
-        className="mx-3 mb-2 flex min-h-[3.25rem] shrink flex-col overflow-hidden rounded-md border"
-        aria-label="Linked from"
-        data-testid="notes-backlinks"
-        data-count={session?.backlinks.length ?? 0}
+    <>
+      {/* FR-NOTES-25: anyone changes the category here; it reaches everyone (FR-NOTES-30). */}
+      <Select
+        value={note?.category ?? ""}
+        disabled={!live || !note || note.deletedAt !== null || recategorize.busy}
+        onValueChange={(v) => {
+          if (note && v !== note.category)
+            void recategorize.send("notes.setCategory", { noteId: note.id, category: v });
+        }}
       >
-        {/* r1: the kit's section heading (`section-label`). */}
-        <h4
-          data-slot="section-label"
-          className="m-0 flex shrink-0 items-center gap-1 border-b px-2 py-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-          data-testid="notes-backlinks-title"
+        <SelectTrigger
+          className="h-7 w-auto min-w-24 gap-1 text-xs"
+          aria-label="Category"
+          data-testid="notes-category"
+          data-category={note?.category ?? ""}
         >
-          Linked from <Count n={session?.backlinks.length ?? 0} />
-        </h4>
-        <ul
-          className="m-0 h-24 min-h-6 shrink list-none overflow-y-auto p-0"
-          data-testid="notes-backlinks-list"
-        >
-          {(session?.backlinks ?? []).length === 0 && (
-            <li className="flex h-6 items-center px-2 text-xs text-muted-foreground">
-              No links here yet
-            </li>
-          )}
-          {(session?.backlinks ?? []).map((b) => (
-            <li key={b.id} className="h-6">
-              <button
-                type="button"
-                className="flex h-6 w-full items-center truncate px-2 text-left text-xs hover:bg-accent hover:underline"
-                data-testid="notes-backlink"
-                data-record-id={b.id}
-                onClick={() => notesUi.getState().select(b.id)}
-              >
-                <span className="truncate">{b.title}</span>
-              </button>
-            </li>
+          <SelectValue placeholder="Category" />
+        </SelectTrigger>
+        <SelectContent>
+          {NOTE_CATEGORIES.map((c) => (
+            <SelectItem key={c} value={c} data-testid="notes-category-option" data-category={c}>
+              {NOTE_CATEGORY_LABEL[c]}
+            </SelectItem>
           ))}
-        </ul>
-      </section>
+        </SelectContent>
+      </Select>
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-7"
+        data-testid="notes-rename"
+        disabled={!live || !note || note.deletedAt !== null}
+        onClick={() => setRenaming(true)}
+      >
+        Rename
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-7"
+        data-testid="notes-delete"
+        disabled={!live || !note || note.deletedAt !== null}
+        onClick={() => setDeleting(true)}
+      >
+        Delete
+      </Button>
+      {recategorize.error && (
+        <span role="alert" className="text-xs text-destructive" data-testid="notes-category-error">
+          {recategorize.error}
+        </span>
+      )}
       {note && <TitleDialog open={renaming} onOpenChange={setRenaming} note={note} />}
       {note && <DeleteDialog note={note} open={deleting} onOpenChange={setDeleting} />}
-    </div>
+    </>
   );
 }
 
@@ -1020,7 +510,21 @@ export default function NotesWindow() {
           {list}
         </aside>
         {selected ? (
-          <NotePane note={current} gone={loaded && current === null} live={live_} />
+          <NotePane
+            noteId={selected}
+            note={current}
+            gone={loaded && current === null}
+            live={live_}
+            fit="window"
+            backlinks
+            openNote={(id) => notesUi.getState().select(id)}
+            heading={
+              <h3 className="min-w-0 flex-1 truncate font-semibold" data-testid="notes-title">
+                {current?.title ?? ""}
+              </h3>
+            }
+            actions={<NoteActions note={current} />}
+          />
         ) : (
           <div className="flex flex-1 items-center justify-center p-4 text-sm text-muted-foreground">
             {loaded && live_.length === 0 ? "No notes yet" : "Pick a note, or make a new one"}

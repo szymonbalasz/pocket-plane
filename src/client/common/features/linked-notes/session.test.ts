@@ -5,7 +5,13 @@
 import { describe, expect, test } from "bun:test";
 import { undo } from "@codemirror/commands";
 import { EditorSelection } from "@codemirror/state";
-import { NOTES_CURSOR_SIGNAL, NOTES_PUSH_FRAME_BYTES } from "@shared/linked-notes/collab";
+import {
+  NOTE_EDITOR_MISMATCH,
+  NOTE_NOT_OPEN,
+  NOTE_OPEN_LIMIT,
+  NOTES_CURSOR_SIGNAL,
+  NOTES_PUSH_FRAME_BYTES,
+} from "@shared/linked-notes/collab";
 import { NOTE_BODY_MAX_BYTES } from "@shared/linked-notes/schemas";
 import { docBytes, FULL_SHOWN_MS, PUSH_DELAY_MS, SAVING_AFTER_MS, TAG_MS } from "./session";
 import { FakeAuthority, FakeClock, FakeEditor } from "./testing";
@@ -373,5 +379,112 @@ describe("linked-notes NoteSession (N3)", () => {
     await clock.advance(10);
     expect(b.subscribed).toBe(false);
     expect(b.sent.at(-1)).toMatchObject({ name: NOTES_CURSOR_SIGNAL, data: { left: true } });
+  });
+
+  test("FR-TLINE-09 FR-NOTES-18 a drop while a push is out: stored or lost, the text arrives exactly once after the reconnect", async () => {
+    for (const stored of [true, false]) {
+      const { clock, auth, eds } = await table(2, "");
+      const [a, b] = eds as [FakeEditor, FakeEditor];
+      a.type("end", "one ");
+      if (stored) await clock.advance(PUSH_DELAY_MS);
+      const release = auth.pause();
+      a.type("end", "two");
+      await clock.advance(PUSH_DELAY_MS);
+      a.disconnect();
+      release();
+      await clock.advance(500);
+      b.type("end", stored ? "B" : "C");
+      await clock.advance(500);
+      a.reconnect();
+      await clock.advance(1_000);
+      expect([...auth.text.toString()].sort().join("")).toBe(
+        [...`one two${stored ? "B" : "C"}`].sort().join(""),
+      );
+      expect([a.doc, b.doc]).toEqual([auth.text.toString(), auth.text.toString()]);
+      expect(a.session.status).toBe("saved");
+    }
+  });
+
+  for (const message of [NOTE_EDITOR_MISMATCH, NOTE_NOT_OPEN, "Internal error"]) {
+    const code = message === "Internal error" ? "internal" : "invalid";
+
+    test(`FR-TLINE-25 a push refused once ("${message}"): re-opened from its version, pushed once more, nothing lost`, async () => {
+      const { clock, auth, eds } = await table(1);
+      const [a] = eds as [FakeEditor];
+      a.type("end", " kept");
+      auth.refuse = { name: "notes.push", code, message, times: 1 };
+      await clock.advance(1_000);
+      expect(auth.text.toString()).toBe(`${START} kept`);
+      expect(a.session.banner).toBeNull();
+      expect(a.session.status).toBe("saved");
+      expect(auth.asked).toEqual(["notes.open", "notes.push", "notes.open", "notes.push"]);
+    });
+
+    test(`FR-TLINE-25 a push refused again and again ("${message}") stops after two: the note reloads, with Copy my text`, async () => {
+      const { clock, auth, eds } = await table(1);
+      const [a] = eds as [FakeEditor];
+      a.type("end", " kept");
+      auth.refuse = { name: "notes.push", code, message, times: Number.POSITIVE_INFINITY };
+      await clock.advance(20_000);
+      expect(auth.asked.filter((n) => n === "notes.push")).toHaveLength(2);
+      expect(auth.asked.filter((n) => n === "notes.open")).toHaveLength(3);
+      expect(a.session.banner).toEqual({ kind: "unsaved", text: `${START} kept` });
+      expect(a.doc).toBe(START);
+      expect(a.session.status).toBe("saved");
+      // The refusals over: typing goes through again.
+      auth.refuse = null;
+      a.type("end", "!");
+      await clock.advance(1_000);
+      expect(auth.text.toString()).toBe(`${START}!`);
+    });
+  }
+
+  test("FR-TLINE-26 an editor closed before its open was answered is closed on the server too", async () => {
+    const clock = new FakeClock();
+    const auth = new FakeAuthority("n1", START);
+    const release = auth.pause();
+    const eds = Array.from({ length: 10 }, (_x, i) => new FakeEditor(auth, clock, `tab-${i}`));
+    for (const e of eds) {
+      void e.session.open();
+      e.session.close();
+    }
+    release();
+    await clock.advance(1_000);
+    expect(auth.asked.filter((n) => n === "notes.open")).toHaveLength(10);
+    expect(auth.here()).toEqual([]);
+  });
+
+  test("FR-TLINE-26 a refused open says why, with Retry; the retry opens it", async () => {
+    const clock = new FakeClock();
+    const auth = new FakeAuthority("n1", START);
+    const e = new FakeEditor(auth, clock, "tab");
+    auth.refuse = { name: "notes.open", code: "conflict", message: NOTE_OPEN_LIMIT, times: 1 };
+    await e.session.open();
+    await clock.advance(5_000);
+    expect(e.session.banner).toEqual({ kind: "refused", text: "", reason: NOTE_OPEN_LIMIT });
+    expect([e.session.status, e.session.editable]).toEqual(["none", false]);
+    // Nothing asks again by itself.
+    expect(auth.asked).toEqual(["notes.open"]);
+    await e.session.open();
+    expect([e.session.banner, e.session.status, e.doc]).toEqual([null, "saved", START]);
+  });
+
+  test("FR-TLINE-26 a re-open refused after a reconnect keeps the unsent text; Retry sends it", async () => {
+    const { clock, auth, eds } = await table(1);
+    const [a] = eds as [FakeEditor];
+    a.disconnect();
+    a.type("end", " offline");
+    auth.refuse = { name: "notes.open", code: "conflict", message: NOTE_OPEN_LIMIT, times: 1 };
+    a.reconnect();
+    await clock.advance(1_000);
+    expect(a.session.banner).toEqual({
+      kind: "refused",
+      text: `${START} offline`,
+      reason: NOTE_OPEN_LIMIT,
+    });
+    await a.session.open();
+    await clock.advance(1_000);
+    expect(auth.text.toString()).toBe(`${START} offline`);
+    expect(a.session.banner).toBeNull();
   });
 });

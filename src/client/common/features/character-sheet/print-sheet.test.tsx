@@ -22,6 +22,7 @@ import { emptyStore } from "@shared/protocol/store";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createStore } from "zustand";
 import { TooltipProvider } from "../../components/ui/overlays";
+import { fadeOf, TAB_ARROW_STEP_PX, tabArrows, wheelScroll } from "../../components/ui/tab-strip";
 import { SyncContext, type SyncState } from "../../sync/store";
 import { rollButtonTip, STAGE_HINT } from "../dice-roll-log/roll-control";
 import { NO_PREVIEW } from "../effect-modifiers/roll-preview";
@@ -34,7 +35,7 @@ import { PublicRolls, PublicRollsMenu } from "./PublicMenu";
 import { rollRoutes } from "./roll-routes";
 import { ROLL_HINT, rollHint } from "./rolls";
 import type { RollRoute } from "./routing";
-import { DERIVE_HINT, fadeOf, SheetView } from "./SheetView";
+import { DERIVE_HINT, SheetView } from "./SheetView";
 import { SheetContext, type SheetCtx, SheetWide } from "./sheet-context";
 import {
   breakdownText,
@@ -45,9 +46,6 @@ import {
   pinnedPart,
   type SeenFull,
   skillRows,
-  TAB_ARROW_STEP_PX,
-  tabArrows,
-  wheelScroll,
 } from "./view-model";
 
 const testRoutes = rollRoutes as RollRoute[];

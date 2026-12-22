@@ -2,10 +2,10 @@
 // session a time belongs to. "The burnt ledger · 12 Dec", "12 Dec", or one of three texts that
 // aren't links. Pure, plus the hook that feeds them.
 import { NOTE_TYPE, type NoteRecord, recapDay } from "@shared/linked-notes/schemas";
-import { dayText } from "@shared/session-timeline/days";
+import { dayText, recapTitle } from "@shared/session-timeline/days";
 import { lootPlace } from "@shared/session-timeline/loot-ranges";
 import { useMemo, useState } from "react";
-import { useLazyRecords } from "../../sync/store";
+import { type LazyRecords, useLazyRecords } from "../../sync/store";
 import { type SessionListState, useSessionList } from "./sessions";
 
 export interface SessionLabel {
@@ -51,7 +51,9 @@ export interface LabelSource {
 export function labelOfDay(day: string, src: Omit<LabelSource, "list">): SessionLabel {
   const date = dayText(day, src.thisYear);
   const recap = src.recaps.get(day)?.[0];
-  return { key: day, text: recap ? `${recap.title} · ${date}` : date, day };
+  // A default title only says the date again ("Session 21 Dec 2026 · 21 Dec").
+  const named = recap && recap.title !== recapTitle(day);
+  return { key: day, text: named ? `${recap.title} · ${date}` : date, day };
 }
 
 /** The label of the session a time belongs to (FR-TLINE-16). */
@@ -78,15 +80,20 @@ export interface SessionLabels {
   of(times: readonly string[]): SessionLabel[];
 }
 
+/** The `note` rows (titles, dates; no bodies), loaded from the first time the caller is in view. */
+export function useNoteRows(inView: boolean): LazyRecords<NoteRecord> {
+  const [seen, setSeen] = useState(inView);
+  if (inView && !seen) setSeen(true);
+  return useLazyRecords<NoteRecord>(NOTE_TYPE, seen ? undefined : NONE);
+}
+
 /**
  * Labels for a consumer in view or not (`useInView`). The session list and the `note` rows (titles
  * only, once per snapshot) load when one is first in view (TLINE §12).
  */
 export function useSessionLabels(o: { inView: boolean }): SessionLabels {
   const list = useSessionList(o);
-  const [seen, setSeen] = useState(o.inView);
-  if (o.inView && !seen) setSeen(true);
-  const { rows } = useLazyRecords<NoteRecord>(NOTE_TYPE, seen ? undefined : NONE);
+  const { rows } = useNoteRows(o.inView);
   const { sessions, ranges, olderTo } = list;
   return useMemo(() => {
     const src: LabelSource = {

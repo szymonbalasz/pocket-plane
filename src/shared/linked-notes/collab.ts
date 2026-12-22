@@ -11,7 +11,7 @@ export const NOTES_CURSOR_SIGNAL = "notes.cursor";
 /** N5: server signal, an open note's backlinks changed (FR-NOTES-12). */
 export const NOTES_BACKLINKS_SIGNAL = "notes.backlinks";
 
-/** FR-NOTES-13: notes one connection may have open at once. */
+/** FR-NOTES-13, FR-TLINE-23: editors one connection may have open at once. */
 export const NOTES_OPEN_MAX = 8;
 /** ADR-0078: a push frame carries a prefix of the unconfirmed updates of at most this size. */
 export const NOTES_PUSH_FRAME_BYTES = 48 * 1024;
@@ -90,8 +90,11 @@ export type PushNoteResult =
   | { accepted: false; updates: NoteUpdate[] }
   | { accepted: false; reload: true };
 
-/** `notes.close` (FR-NOTES-16). */
-export const CloseNoteIntent = z.strictObject({ noteId: Id });
+/**
+ * `notes.close` (FR-NOTES-16, FR-TLINE-24): that editor; without `clientId` (a page from before
+ * it) every editor this connection has on the note.
+ */
+export const CloseNoteIntent = z.strictObject({ noteId: Id, clientId: NoteClientId.optional() });
 
 /** Server signal `notes.updates`: accepted updates starting at version `from`. */
 /** An update as the server sends it: any editor ID, "server" included (N6's rename rewrite). */

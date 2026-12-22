@@ -359,6 +359,7 @@ describe("FR-PARTY-71 Reminders tab", () => {
       ["handouts", 20],
       ["inventory", 30],
       ["loot", 40],
+      ["sessions", 45], // FR-TLINE-05
       ["reminders", 50],
       ["strongholds", 60], // RS2 (FR-PARTY-71)
     ]);
