@@ -8,16 +8,16 @@ Scratch, overwritten as things change. Not history ([orchestrator prompt §4](or
 
 | Track | Branch | Agent | State |
 |---|---|---|---|
-| S1 Campaign safety | `fix/play-safety` | `safety` | starting |
+| S1 Campaign safety | `fix/play-safety` | `safety` | building: restore and backups done; crash log and error cards in test |
 | S2 Docs split | `fix/docs-split` | — | last, alone |
-| S3 Test signal | `fix/test-signal` | — | queued |
-| S4 Dependencies | `fix/deps-update` | `deps` | starting |
+| S3 Test signal | `fix/test-signal` | `test-signal` | building |
+| S4 Dependencies | — | — | **landed** 2026-12-22 (`4551740a`). Held back: Vite 8.4, radix-ui 1.8.2, Playwright 1.65, Biome 2.6 |
 | S5 Map canvas split | `fix/map-canvas-split` | — | queued, after S1 |
-| F1 DM and campaign options | `spec/settings` | `settings` | spec starting |
-| F2 Product updates | `build/product-updates` | — | spec with F1; build after F1 |
-| F3 Sessions tab | `spec/session-timeline` | `sessions` | spec starting |
-| F4 Loot by session | `build/loot-sessions` | — | spec with F3; build after F3's server part |
-| F5 Area spells | `spec/area-spells` | `area` | spec starting |
+| F1 DM and campaign options | `spec/settings` | `rev-settings` | spec in review |
+| F2 Product updates | `spec/settings` | `rev-settings` | spec in review; build after F1's frame |
+| F3 Sessions tab | `spec/session-timeline` | `rev-sessions` | spec in review |
+| F4 Loot by session | `spec/session-timeline` | `rev-sessions` | spec in review; build after F3's server part |
+| F5 Area spells | `spec/area-spells` | `rev-area` | spec in review |
 | F6 In-game calendar | `spec/calendar` | — | queued, after F1 |
 
 **Agents:** the new Herdr's `hc` (`hc --skill`), not the old `herdr` CLI. Workers are children of the orchestrator's terminal: `hc run --bg --name <name> --cwd <worktree> claude --permission-mode auto --strict-mcp-config "<brief>"` (test agents add `--mcp-config .mcp.json`, so the real campaign's MCP tools can't reach them). They report with `hc send`.
