@@ -22,7 +22,7 @@ import { PopupBody } from "./attack-popup";
 import { fullListHeight, popupPlacement, TARGET_LIST_H } from "./popup-placement";
 import { emptyDraft, useCombatDialogs } from "./popup-store";
 import { saveText, useMagicResistanceRead } from "./save-rows";
-import { rollSavesButton, saveRow, weaponRaw } from "./targets";
+import { rollSavesButton, saveRow, unsetSaves, weaponRaw } from "./targets";
 
 const stored = (o: Partial<CardSaveTarget> = {}): CardSaveTarget => ({
   targetId: "g1",
@@ -92,9 +92,22 @@ describe("FR-AREA-17 Save presets", () => {
       stored: null,
       current: null,
       save: "full",
+      unset: true,
       noScores: false,
     });
-    expect(row({ kind: "pc", draft: { save: "half" } }).save).toBe("half");
+    const set = row({ kind: "pc", draft: { save: "half" } });
+    expect([set.save, set.unset]).toEqual(["half", false]);
+    // Full picked by hand is a pick too; a monster's row is never "not set".
+    expect(row({ kind: "pc", draft: { save: "full" } }).unset).toBe(false);
+    expect(row().unset).toBe(false);
+  });
+
+  test("FR-AREA-17 whose Save the DM still has to set, by name", () => {
+    const pc = (name: string, unset: boolean) => ({ c: { name }, save: { unset } });
+    expect(unsetSaves([pc("Goblin", false), pc("Thorn", true), pc("Mira", true)])).toBe(
+      "Thorn, Mira",
+    );
+    expect(unsetSaves([pc("Thorn", false), { c: { name: "Mira" }, save: null }])).toBeNull();
   });
 });
 
@@ -281,7 +294,7 @@ describe("FR-AREA-16 the popup on a save card", () => {
       "half",
       "full",
       "full",
-      "full",
+      "unset",
     ]);
     expect(["g1", "g2", "q", PC].map((id) => value(html, "area-adv", id))).toEqual([
       "off",
@@ -294,6 +307,26 @@ describe("FR-AREA-16 the popup on a save card", () => {
     expect(html).toContain("30 → 2");
     expect(html).toContain("Roll saves (1)");
     expect(html).toContain("Apply 28");
+  });
+
+  test("FR-AREA-17 a player's row nobody set: no Save picked, named beside Apply, Apply on; set by hand: gone", () => {
+    const html = render(FIREBALL);
+    const options = (h: string) => {
+      const at = h.indexOf(tag(h, "area-save", PC));
+      return [...h.slice(at, at + 3000).matchAll(/<button[^>]*area-save-option[^>]*>/g)]
+        .slice(0, 3)
+        .map((m) => /data-state="(\w+)"/.exec(m[0])?.[1]);
+    };
+    expect(options(html)).toEqual(["off", "off", "off"]);
+    expect(tag(html, "area-unset-saves")).toContain('title="Thorn: set the save"');
+    expect(tag(html, "cbt-popup-apply")).not.toContain('disabled=""');
+    expect(html).toContain("30 → 2");
+    initial.drafts = {
+      n1: { ...emptyDraft(), added: ["g1", PC], area: { rows: { [PC]: { save: "full" } } } },
+    };
+    const set = render(FIREBALL);
+    expect(options(set)).toEqual(["on", "off", "off"]);
+    expect(set).not.toContain("area-unset-saves");
   });
 
   test("FR-AREA-09 Nothing on this card: a success presets None, a hand-set Save stays", () => {

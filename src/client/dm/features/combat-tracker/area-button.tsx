@@ -21,6 +21,8 @@ import {
   type AreaToken,
   drawnTemplates,
   pickTemplate,
+  type TakenTemplate,
+  takenText,
   tokensInArea,
 } from "./area-targets";
 
@@ -40,7 +42,8 @@ export function TargetsInArea({
   disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const { sceneId } = useMapSelection();
+  const [taken, setTaken] = useState<TakenTemplate | null>(null);
+  const { sceneId, tokenIds } = useMapSelection();
   const store = useSync((s) => s.store);
   const scene = useRecords<SceneRecord>(SCENE_TYPE).find((s) => s.id === sceneId);
   const kept = useRecords<TemplateRecordView>(AOE_TEMPLATE_TYPE);
@@ -71,7 +74,9 @@ export function TargetsInArea({
         })
       : [];
   const take = (t: AreaTemplate) => {
-    setMapSelection(inside(t));
+    const ids = inside(t);
+    setMapSelection(ids);
+    setTaken({ text: `${shapeName(t.template)}, by ${personName(store, t.who)}`, tokenIds: ids });
     setOpen(false);
   };
   const reason = layerOff
@@ -92,46 +97,61 @@ export function TargetsInArea({
       Targets in area
     </Button>
   );
+  const text = takenText(taken, tokenIds);
+  const line = text !== null && (
+    <p
+      data-testid="area-taken"
+      className="order-last basis-full truncate text-xs text-muted-foreground"
+    >
+      {text}
+    </p>
+  );
   if (reason !== null) {
     return (
-      <Tip content={reason} off>
-        {button}
-      </Tip>
+      <>
+        <Tip content={reason} off>
+          {button}
+        </Tip>
+        {line}
+      </>
     );
   }
   return (
-    <Popover open={open && picked === null && !disabled} onOpenChange={setOpen}>
-      <PopoverAnchor asChild>{button}</PopoverAnchor>
-      <PopoverContent
-        align="start"
-        className="max-h-56 w-72 overflow-auto p-1"
-        // Esc closes the list, not the popup under it (its own Esc bubbles through the portal).
-        onKeyDown={(e) => e.key === "Escape" && e.stopPropagation()}
-      >
-        <ul aria-label="Templates on this scene">
-          {open &&
-            templates.map((t) => {
-              const n = inside(t).length;
-              return (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    data-testid="area-template-option"
-                    data-record-id={t.id}
-                    className="flex w-full flex-col rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
-                    onClick={() => take(t)}
-                  >
-                    <span className="w-full truncate">{shapeName(t.template)}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {templateMeasures(t.template)} · by {personName(store, t.who)} · {n}{" "}
-                      {n === 1 ? "creature" : "creatures"}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-        </ul>
-      </PopoverContent>
-    </Popover>
+    <>
+      <Popover open={open && picked === null && !disabled} onOpenChange={setOpen}>
+        <PopoverAnchor asChild>{button}</PopoverAnchor>
+        <PopoverContent
+          align="start"
+          className="max-h-56 w-72 overflow-auto p-1"
+          // Esc closes the list, not the popup under it (its own Esc bubbles through the portal).
+          onKeyDown={(e) => e.key === "Escape" && e.stopPropagation()}
+        >
+          <ul aria-label="Templates on this scene">
+            {open &&
+              templates.map((t) => {
+                const n = inside(t).length;
+                return (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      data-testid="area-template-option"
+                      data-record-id={t.id}
+                      className="flex w-full flex-col rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+                      onClick={() => take(t)}
+                    >
+                      <span className="w-full truncate">{shapeName(t.template)}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {templateMeasures(t.template)} · by {personName(store, t.who)} · {n}{" "}
+                        {n === 1 ? "creature" : "creatures"}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+          </ul>
+        </PopoverContent>
+      </Popover>
+      {line}
+    </>
   );
 }

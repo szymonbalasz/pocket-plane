@@ -6,7 +6,13 @@ import { cancelAoe, endHeld, useAoe } from "@ui/features/scene-tools/aoe-store";
 import type { EphemeralTemplate, TemplateView } from "@ui/features/scene-tools/templates";
 import { useMapTool } from "@ui/features/scenes-map/tool-store";
 import { setTargeting } from "../scenes-map/selection";
-import { type AreaToken, drawnTemplates, pickTemplate, tokensInArea } from "./area-targets";
+import {
+  type AreaToken,
+  drawnTemplates,
+  pickTemplate,
+  takenText,
+  tokensInArea,
+} from "./area-targets";
 
 const SCENE = {
   id: "s1",
@@ -49,6 +55,18 @@ const eph = (id: string, playerId: string | null, o: Partial<EphemeralTemplate> 
   }) as EphemeralTemplate;
 const drawn = (o: Partial<Parameters<typeof drawnTemplates>[0]> = {}) =>
   drawnTemplates({ sceneId: "s1", kept: [], others: [], own: null, dmOnlyOff: false, ...o });
+
+test("FR-AREA-02 the template taken is named while the selection still has a token of it", () => {
+  const taken = { text: "Fog Cloud, by DM", tokenIds: ["a", "b"] };
+  expect(takenText(null, ["a"])).toBeNull();
+  expect(takenText(taken, ["a", "b"])).toBe("Fog Cloud, by DM");
+  expect(takenText(taken, ["b", "c"])).toBe("Fog Cloud, by DM");
+  expect(takenText(taken, ["c"])).toBeNull();
+  expect(takenText(taken, [])).toBeNull();
+  // One that held nobody says which it was, until the DM picks somebody.
+  const empty = { ...taken, tokenIds: [] };
+  expect([takenText(empty, []), takenText(empty, ["c"])]).toEqual(["Fog Cloud, by DM", null]);
+});
 
 describe("FR-AREA-01 the templates the map draws", () => {
   test("FR-AREA-01 kept, players', other DM tabs' and this tab's own, on the viewed scene only", () => {

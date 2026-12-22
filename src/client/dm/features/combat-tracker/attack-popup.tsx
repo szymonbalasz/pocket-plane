@@ -81,6 +81,7 @@ import {
 import { Badge, Input, Label } from "@ui/components/ui/primitives";
 import { SearchInput } from "@ui/components/ui/search-input";
 import { Tip } from "@ui/components/ui/tip";
+import { MoreFooter, useRowsBelow } from "@ui/features/combat-tracker/below-fold";
 import { CardActions, PartDice } from "@ui/features/combat-tracker/card-actions-row";
 import { medallionColour } from "@ui/features/combat-tracker/parts";
 import {
@@ -165,6 +166,7 @@ import {
   measurePlacement,
   type Placement,
   placementTiers,
+  TAKEN_LINE_H,
 } from "./popup-placement";
 import {
   type CardDraft,
@@ -174,7 +176,15 @@ import {
   type UseRollStep,
   useCombatDialogs,
 } from "./popup-store";
-import { RollSavesButton, SaveCells, SaveLine, useMagicResistance } from "./save-rows";
+import {
+  RollSavesButton,
+  SAVE_LINE,
+  SAVE_LIST,
+  SAVE_ROW,
+  SaveCells,
+  SaveLine,
+  useMagicResistance,
+} from "./save-rows";
 import {
   type AreaDraft,
   addAction,
@@ -190,6 +200,7 @@ import {
   saveRow,
   targetList,
   totalOf,
+  unsetSaves,
   weaponRaw,
 } from "./targets";
 
@@ -916,6 +927,25 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
     }
   };
 
+  const removeButton = (c: CombatantView) => (
+    <span className={ROW_HOVER_SLOT}>
+      <Tip content={`${ruling ? "Drop" : "Remove"} ${c.name}`}>
+        <Button
+          size="icon"
+          variant="ghost"
+          className={cn("size-6", ROW_HOVER)}
+          data-testid={ruling ? "cbt-popup-row-drop" : "cbt-popup-target-remove"}
+          data-record-id={c.id}
+          aria-label={`${ruling ? "Drop" : "Remove"} ${c.name}`}
+          onClick={() => remove(c)}
+        >
+          <XIcon className="size-3.5" />
+        </Button>
+      </Tip>
+    </span>
+  );
+  const unset = unsetSaves(rows);
+
   return (
     <div className="flex min-h-0 flex-col gap-3">
       {/* FR-CBT-76: the header drags the popup (handled by the panel). FR-KIT-62: a window title
@@ -1169,7 +1199,7 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
               : "Select tokens on the map (Ctrl / Shift to add, drag a box) or add a target."}
           </p>
         ) : (
-          <ul data-slot="card-targets" className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+          <TargetRows rowIds={rows.map((x) => x.c.id)} className={saveDc ? SAVE_LIST : undefined}>
             {rows.map((x) => (
               <li
                 key={x.c.id}
@@ -1177,17 +1207,21 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
                 data-record-id={x.c.id}
                 data-source={x.source}
                 data-slot="card-target"
-                className="group/target flex flex-col gap-1 rounded-md border px-1.5 py-1"
+                className={cn(
+                  "group/target rounded-md border px-1.5 py-1",
+                  x.save ? SAVE_ROW : "flex flex-col gap-1",
+                )}
               >
                 {/* FR-KIT-64: one compact line; K8 (K6 gap 7): it never wraps, a long name
                     truncates in its chip. */}
-                <div className="flex items-center gap-1.5 text-sm">
+                <div className={x.save ? SAVE_LINE : "flex items-center gap-1.5 text-sm"}>
                   {x.save ? (
                     <SaveCells
                       c={x.c}
                       colour={medallionColour(store, x.c)}
                       row={x.save}
                       defense={x.mult}
+                      remove={removeButton(x.c)}
                       onSave={(save) => setSave(x.c.id, { save })}
                       onAdv={(adv) => setSave(x.c.id, { adv })}
                       onDefense={(mult) => setRow(x.c.id, { mult })}
@@ -1287,21 +1321,7 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
                         ? previewText("", x.hp, x.raw).trimStart()
                         : String(x.raw)}
                   </span>
-                  <span className={ROW_HOVER_SLOT}>
-                    <Tip content={`${ruling ? "Drop" : "Remove"} ${x.c.name}`}>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className={cn("size-6", ROW_HOVER)}
-                        data-testid={ruling ? "cbt-popup-row-drop" : "cbt-popup-target-remove"}
-                        data-record-id={x.c.id}
-                        aria-label={`${ruling ? "Drop" : "Remove"} ${x.c.name}`}
-                        onClick={() => remove(x.c)}
-                      >
-                        <XIcon className="size-3.5" />
-                      </Button>
-                    </Tip>
-                  </span>
+                  {!x.save && removeButton(x.c)}
                 </div>
                 {x.save?.noScores && (
                   <p
@@ -1349,7 +1369,7 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
                 ))}
               </li>
             ))}
-          </ul>
+          </TargetRows>
         )}
         {/* FR-CBT-89: the damage step adds no target. */}
         {!ruling && (
@@ -1388,9 +1408,20 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
         >
           Dismiss
         </Button>
-        <div className="flex min-w-0 flex-1 justify-center">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
           {/* FR-CBT-130 (sprint 7): the card-action slot (gems' Combat gem); none → nothing. */}
           <CardActions card={card} client="dm" />
+          {unset !== null && (
+            // Players roll their own saves: a reminder, Apply stays on (the row goes as Full).
+            <p
+              data-testid="area-unset-saves"
+              className="ml-auto flex min-w-0 text-xs text-warning"
+              title={`${unset}: set the save`}
+            >
+              <span className="truncate">{unset}</span>
+              <span className="shrink-0">: set the save</span>
+            </p>
+          )}
         </div>
         {action === "apply-hit" ? (
           <Button
@@ -1510,6 +1541,34 @@ function PopupPanel({
   );
 }
 
+/** The target list: scrolls in its own box, with Initiative's "↓ N more" under it (FR-CBT-77). */
+function TargetRows({
+  rowIds,
+  className = "flex flex-col gap-1",
+  children,
+}: {
+  rowIds: readonly string[];
+  className?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLUListElement>(null);
+  const footerRef = useRef<HTMLButtonElement>(null);
+  const { more, scrollToMore } = useRowsBelow(ref, rowIds);
+  return (
+    <div data-slot="card-targets" className="flex max-h-72 flex-col gap-1">
+      <ul ref={ref} className={cn("min-h-0 overflow-y-auto", className)}>
+        {children}
+      </ul>
+      <MoreFooter
+        footerRef={footerRef}
+        more={more}
+        onClick={scrollToMore}
+        testId="cbt-popup-more"
+      />
+    </div>
+  );
+}
+
 /** The popup's panel: placed once per open, re-clamped, dragged by its header, Esc closes. */
 function PopupFrame({
   tiers,
@@ -1551,7 +1610,9 @@ function PopupFrame({
     const now = size();
     const listed = el.querySelector('[data-slot="card-targets"]')?.getBoundingClientRect().height;
     const counted =
-      fullList && listed !== undefined ? { ...now, h: fullListHeight(now.h, listed) } : now;
+      fullList && listed !== undefined
+        ? { ...now, h: fullListHeight(now.h, listed) + TAKEN_LINE_H }
+        : now;
     const at = measurePlacement(
       tiers,
       counted,

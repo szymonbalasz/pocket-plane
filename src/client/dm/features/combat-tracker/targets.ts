@@ -287,6 +287,8 @@ export interface SaveRow {
   current: CardSaveTarget | null;
   /** FR-AREA-17: Full on a fail or without a roll, `onSuccess` on a success; the DM's own wins. */
   save: SaveStep;
+  /** A player character whose Save nobody has set: applied as Full, shown as not set. */
+  unset: boolean;
   /** FR-AREA-11: a monster without ability scores; nothing to roll. */
   noScores: boolean;
 }
@@ -309,8 +311,17 @@ export function saveRow(o: {
     stored: o.stored,
     current,
     save: o.draft?.save ?? (current?.success ? o.onSuccess : "full"),
+    unset: pc && o.draft?.save === undefined,
     noScores: !pc && o.noScores,
   };
+}
+
+/** Beside Apply: whose Save is still the DM's to set ("Thorn", "Thorn, Mira"); null = nobody's. */
+export function unsetSaves(
+  rows: readonly { c: { name: string }; save: Pick<SaveRow, "unset"> | null }[],
+): string | null {
+  const names = rows.filter((x) => x.save?.unset).map((x) => x.c.name);
+  return names.length ? names.join(", ") : null;
 }
 
 /** What `cbt.rollSaves` sends per target (FR-AREA-10, -15). */

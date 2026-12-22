@@ -27,7 +27,7 @@ import {
 import { Tip } from "@ui/components/ui/tip";
 import { cn } from "@ui/lib/utils";
 import { EyeOffIcon } from "lucide-react";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { create } from "zustand";
 import { combatRest } from "./rest";
 import { rollSavesButton, type SaveRow } from "./targets";
@@ -199,12 +199,23 @@ function SaveResult({ id, row }: { id: string; row: SaveRow }) {
   );
 }
 
+/**
+ * FR-AREA-16: a save card's list is one grid, its rows subgrids, so Save and Defense start at the
+ * same place on every row whatever the names' lengths: name · result · adv · Save · Defense ·
+ * preview. Remove sits with the name, so hovering a row moves no column.
+ */
+export const SAVE_LIST =
+  "grid grid-cols-[minmax(0,1fr)_repeat(5,auto)] content-start gap-x-1.5 gap-y-1";
+export const SAVE_ROW = "col-span-full grid grid-cols-subgrid gap-y-1 [&>*]:col-span-full";
+export const SAVE_LINE = "grid grid-cols-subgrid items-center text-sm";
+
 /** FR-AREA-16: a save card's row up to its preview: no AC, no Hit / Miss (Save None says it). */
 export function SaveCells({
   c,
   colour,
   row,
   defense,
+  remove,
   onSave,
   onAdv,
   onDefense,
@@ -213,28 +224,35 @@ export function SaveCells({
   colour: string | null;
   row: SaveRow;
   defense: DamageMultiplier;
+  /** The row's Remove. */
+  remove: ReactNode;
   onSave(v: SaveStep): void;
   onAdv(v: boolean): void;
   onDefense(v: DamageMultiplier): void;
 }) {
   return (
     <>
-      <Tooltip content={c.name}>
-        <span
-          data-slot="card-target-chip"
-          className="inline-flex min-w-0 items-center gap-1.5 rounded-full border py-0.5 pr-2 pl-0.5"
-        >
-          <Medallion name={c.name} imageAssetId={c.imageAssetId} colour={colour} size="sm" />
-          <span data-target-name className="min-w-0 truncate font-medium">
-            {c.name}
+      <span className="flex min-w-0 items-center">
+        <Tooltip content={c.name}>
+          <span
+            data-slot="card-target-chip"
+            className="inline-flex min-w-0 items-center gap-1.5 rounded-full border py-0.5 pr-2 pl-0.5"
+          >
+            <Medallion name={c.name} imageAssetId={c.imageAssetId} colour={colour} size="sm" />
+            <span data-target-name className="min-w-0 truncate font-medium">
+              {c.name}
+            </span>
+            {c.hidden && (
+              <EyeOffIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Hidden" />
+            )}
           </span>
-          {c.hidden && (
-            <EyeOffIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Hidden" />
-          )}
-        </span>
-      </Tooltip>
+        </Tooltip>
+        {remove}
+      </span>
       <SaveResult id={c.id} row={row} />
-      {row.adv !== null && (
+      {row.adv === null ? (
+        <span />
+      ) : (
         <Tooltip content="Roll this save with advantage">
           <Button
             size="sm"
@@ -255,10 +273,11 @@ export function SaveCells({
         type="single"
         data-testid="area-save"
         data-record-id={c.id}
-        data-value={row.save}
-        aria-label={`${c.name}: save`}
+        // A player's Save nobody has set shows none picked (it applies as Full).
+        data-value={row.unset ? "unset" : row.save}
+        aria-label={row.unset ? `${c.name}: save, not set` : `${c.name}: save`}
         className="shrink-0"
-        value={row.save}
+        value={row.unset ? "" : row.save}
         onValueChange={(v) => v && onSave(v as SaveStep)}
       >
         {SAVES.map(([v, label]) => (

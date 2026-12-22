@@ -112,6 +112,26 @@ export function pickTemplate(o: {
   return null;
 }
 
+/** The template the DM took and the tokens it gave the selection. */
+export interface TakenTemplate {
+  /** "Fog Cloud, by DM". */
+  text: string;
+  tokenIds: readonly string[];
+}
+
+/**
+ * The line under the buttons: the template taken, while the selection still has a token of it (one
+ * that held nobody: until something is selected).
+ */
+export function takenText(taken: TakenTemplate | null, selected: readonly string[]): string | null {
+  if (!taken) return null;
+  const { tokenIds } = taken;
+  const current = tokenIds.length
+    ? tokenIds.some((id) => selected.includes(id))
+    : selected.length === 0;
+  return current ? taken.text : null;
+}
+
 /** The token facts FR-AREA-03 reads. */
 export interface AreaToken {
   id: string;

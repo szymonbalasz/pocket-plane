@@ -100,8 +100,11 @@ export const POPUP_W = 440;
  */
 export const TARGET_ROW_GROW = 84;
 
-/** The target list's height when full, px (`max-h-72`); longer lists scroll. */
+/** The target list's height when full, px (`max-h-72`, "↓ N more" included); longer ones scroll. */
 export const TARGET_LIST_H = 288;
+
+/** "Fog Cloud, by DM" under the buttons, which the same press adds: a line and its gap, px. */
+export const TAKEN_LINE_H = 22;
 
 /**
  * FR-AREA-01 (sec. 7), amends FR-NOTE-81: a card without a to-hit fills its list in one press, so
