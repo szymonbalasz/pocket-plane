@@ -12,7 +12,7 @@ Scratch, overwritten as things change. Not history ([orchestrator prompt §4](or
 | S2 Docs split | `fix/docs-split` | — | last, alone |
 | S3 Test signal | — | — | **landed** 2026-12-22 (`87d6fae1`, #495) |
 | S4 Dependencies | — | — | **landed** 2026-12-22 (`4551740a`). Held back: Vite 8.4, radix-ui 1.8.2, Playwright 1.65, Biome 2.6 |
-| S5 Map canvas split | `fix/map-canvas-split` | `map-split` | split done; browser comparison running |
+| S5 Map canvas split | `fix/map-canvas-split` | `map-split` | **landed** 2026-12-22; ⌘ on a Mac follows as a small fix |
 | F1 DM and campaign options | — | — | **landed** 2026-12-22 (#490) |
 | F2 Product updates | — | — | **landed** 2026-12-22 (#490) |
 | F3 Sessions tab | — | — | **landed** 2026-12-22 (#491) |
