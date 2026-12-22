@@ -61,7 +61,7 @@ bun run play
 ```
 
 - `play` keeps your campaign **outside the repo**, in your per-user data folder (Windows `%LOCALAPPDATA%\PocketPlane`, macOS `~/Library/Application Support/PocketPlane`, Linux `~/.local/share/pocket-plane`), apart from demo and test data. The fixture tools can never wipe it.
-- On each start it backs up the database and images first (newest 10 kept), builds the client, then starts the server on port 4090. If the backup fails, it doesn't start and says why.
+- On each start it backs up the database and images first (old ones are thinned out, see [Your data](#your-data)), builds the client, then starts the server on port 4090. If the backup fails, it doesn't start and says why.
 - Open the DM URL it prints and enter the DM secret.
 - First run: create a campaign, then add your players. Each player gets a private link; use **Copy link** in the player list and send it to them.
 - The database is created and upgraded automatically on start (with a `.pre-push-….bak` copy before any upgrade).
@@ -108,7 +108,21 @@ Pocket Plane can read the books you pick from your own copy of 5etools. Nothing 
 
 ### Your data
 
-Everything lives in the play data folder: the SQLite database (`pocket-plane.db`) and uploaded images (`assets/`). `play` backs both up on every start into `PP_PLAY_BACKUP_DIR` (default `<play folder>/backups`). To restore, stop the server and copy a backup `.db` over `pocket-plane.db`. Demo and test data live in the repo's git-ignored `data/` folder instead.
+Everything lives in the play data folder: the SQLite database (`pocket-plane.db`), uploaded images (`assets/`) and the logs (`logs/`). Demo and test data live in the repo's git-ignored `data/` folder instead.
+
+- **Backups:** `play` copies the database and the images on every start into `PP_PLAY_BACKUP_DIR` (default `<play folder>/backups`). `bun run play:backup` does the same any time, also while the server runs. Kept: the newest 10, plus the newest of each of the last 14 days and of each of the last 8 weeks that have one.
+- **Log:** `<play folder>/logs/play-<date>.log` holds what the terminal shows, crashes and errors from anyone's browser. Kept for 14 days; no secrets or player links in it.
+
+**Going back to a backup:** stop the server, then
+
+```bash
+bun run play:restore
+```
+
+- It lists the backups and asks which one. `bun run play:restore --latest` takes the newest, or name a file from the list.
+- The current data is saved first as `pocket-plane-before-restore-<date>.db` beside the backups (the newest 5 are kept), and the command to go back to it is printed.
+- Images missing in the play folder are copied back; none is deleted (`--no-assets` leaves them alone).
+- Don't copy a backup over `pocket-plane.db` by hand: the `-wal` file beside it would write newer changes into it, without an error, and can damage it.
 
 ### 5. Optional: edit content with Claude Code (MCP)
 

@@ -11,8 +11,15 @@ import { WORKTREE_ROOT } from "../../src/server/config";
 
 export const STOP_ON_STDIN_CLOSE = "--stop-on-stdin-close";
 
+const DRAIN_MS = 2_000;
+
 export interface ServerProcess {
   proc: Subprocess<"pipe", "pipe", "pipe">;
+  /**
+   * Resolves once every output line went to `onLine`. `proc.exited` can win that race, and the lines
+   * it would lose are the last ones: the stack of a crash. Bounded, should a stream stay open.
+   */
+  drained(): Promise<void>;
   /** Ask for a clean stop; hard-kill only after `graceMs`. Resolves with the exit code. */
   stop(graceMs?: number): Promise<number>;
 }
@@ -36,10 +43,16 @@ export function spawnServer(
   const onLine =
     opts.onLine ??
     ((line, stream) => (stream === "stderr" ? console.error(line) : console.log(line)));
-  void forwardLines(proc.stdout, (l) => onLine(l, "stdout"));
-  void forwardLines(proc.stderr, (l) => onLine(l, "stderr"));
+  const streams = Promise.all([
+    forwardLines(proc.stdout, (l) => onLine(l, "stdout")),
+    forwardLines(proc.stderr, (l) => onLine(l, "stderr")),
+  ]);
   return {
     proc,
+    async drained() {
+      await proc.exited;
+      await Promise.race([streams, Bun.sleep(DRAIN_MS)]);
+    },
     async stop(graceMs = 3_000) {
       if (proc.exitCode === null && proc.signalCode === null) {
         try {

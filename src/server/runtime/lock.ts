@@ -1,5 +1,6 @@
-// Data-dir lock `$PP_DATA_DIR/server.lock` (AGENTS §9.2, FR-FIX-27). Held by the server
-// or the fixture loader for its lifetime; a lock whose PID is dead is cleared with a notice.
+// Data-dir lock `$PP_DATA_DIR/server.lock` (AGENTS §9.2, FR-FIX-27). Held by the server,
+// the fixture loader or `play:restore` for its lifetime; a lock whose PID is dead is cleared with a
+// notice.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -7,12 +8,18 @@ import { z } from "zod";
 export const LOCK_FILE = "server.lock";
 
 export const LockInfo = z.object({
-  owner: z.enum(["server", "loader"]),
+  owner: z.enum(["server", "loader", "restore"]),
   pid: z.number().int(),
   port: z.number().int().nullable(),
   startedAt: z.string(),
 });
 export type LockInfo = z.infer<typeof LockInfo>;
+
+const WAIT_FOR: Record<LockInfo["owner"], string> = {
+  server: "Stop the server first.",
+  loader: "Wait for the load to finish.",
+  restore: "Wait for the restore to finish.",
+};
 
 export class LockHeldError extends Error {
   override name = "LockHeldError";
@@ -20,7 +27,7 @@ export class LockHeldError extends Error {
     super(
       `Data dir is locked by a running ${holder.owner} (pid ${holder.pid}${
         holder.port ? `, port ${holder.port}` : ""
-      }). ${holder.owner === "server" ? "Stop the server first." : "Wait for the load to finish."}`,
+      }). ${WAIT_FOR[holder.owner]}`,
     );
   }
 }
