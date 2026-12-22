@@ -9,7 +9,7 @@
 // (FR-MAP-71: node menus → token → tool menu → layer `contextMenu` → laser). No feature logic:
 // the server decides.
 import { DEFINITION_DRAG_MIME, DefinitionDragData } from "@shared/entities/schemas";
-import { cellToPx, overlapsMap, pxToCell, tokenDrawOrder } from "@shared/scenes-map/geometry";
+import { pxToCell, tokenDrawOrder } from "@shared/scenes-map/geometry";
 import { MAP_INTENTS, type SceneView, type TokenView } from "@shared/scenes-map/schemas";
 import type Konva from "konva";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -62,8 +62,7 @@ import {
   tokenIdsOf,
 } from "./drag-preview";
 import { DragProbe } from "./drag-probe";
-import { toastReject, useLive, useMapIntent } from "./intents";
-import { grownBy, ownKeyTarget, panToShow, useArrowSteps } from "./key-move";
+import { useLive, useMapIntent } from "./intents";
 import { tokenIdAt } from "./label-hit";
 import type { LaserSender } from "./laser";
 import {
@@ -80,9 +79,7 @@ import {
   emptyOverlay,
   isSnapshotStore,
   type MoveOverlay,
-  settleMove,
   shownCell,
-  startMove,
 } from "./overlay";
 import { createPointerStore } from "./pointers";
 import { stageHandlers } from "./stage-handlers";
@@ -94,6 +91,7 @@ import { useGestures } from "./use-gestures";
 import { useLongPress } from "./use-long-press";
 import { useMapSignals } from "./use-map-signals";
 import { useTokenHandlers } from "./use-token-handlers";
+import { useTokenMoves } from "./use-token-moves";
 import { useSpacePan, useToolDispatch } from "./use-tool-dispatch";
 
 export interface MapCanvasProps {
@@ -763,93 +761,15 @@ export function MapCanvas(props: MapCanvasProps) {
     layerStore,
   };
 
-  // ---- FR-MAP-28: a drag in progress when the connection drops snaps back, unsent ----
-  useEffect(() => {
-    if (live) return;
-    for (const n of stageRef.current?.find(".map-token") ?? []) {
-      if (n.isDragging()) n.stopDrag();
-    }
-    // Safety net: a drag whose `dragend` never reached `dragEnd` would repeat its preview frame
-    // forever once live again; end it here and put the token back on its cell.
-    const left = dragRef.current;
-    if (left) {
-      dragRef.current = null;
-      left.abort();
-      const node = stageRef.current?.find(".map-token").find((n) => n.id() === left.tokenId);
-      node?.position(cellToPx(gridRef.current, left.from.col, left.from.row));
-      previews.setState({ local: null });
-    }
-    pointers.setState({ drag: null });
-    probe.clear();
-    laser.current = null;
-    rightRef.current = null;
-  }, [live, pointers, previews, probe]);
-  // Unmount mid-drag: no more frames or checks from this canvas.
-  useEffect(
-    () => () => {
-      dragRef.current?.abort();
-      probe.clear();
-    },
-    [probe],
+  const { canMove, move, lastOwn } = useTokenMoves(
+    { client, sceneId: scene.id, myPlayerId, size, live, targeting },
+    { pointers, previews, probe },
+    camera,
+    drawnTokens,
+    now,
+    presses,
+    sendIntent,
   );
-
-  const canMove = useCallback(
-    (t: TokenView) =>
-      !targeting && (client === "dm" || (myPlayerId !== null && t.ownerPlayerId === myPlayerId)),
-    [client, myPlayerId, targeting],
-  );
-  const move = useCallback(
-    (t: TokenView, col: number, row: number) => {
-      const { overlay: next, key } = startMove(overlayRef.current, t.id, col, row);
-      overlayRef.current = next;
-      setOverlay(next);
-      const settle = () => setOverlay((o) => settleMove(o, t.id, key));
-      const sent = sendIntent(MAP_INTENTS.moveToken, { tokenId: t.id, col, row });
-      sent.then(settle, (err) => {
-        settle();
-        toastReject(err);
-      });
-      return sent;
-    },
-    [sendIntent],
-  );
-
-  // ---- FR-MAP-124: arrow keys move what a drag would, a cell a press ----
-  /** The own token a player last pressed; their keys move it (they have no selection). */
-  const lastOwn = useRef<string | null>(null);
-  const keyTargets = (): TokenView[] => {
-    const movable = tokensRef.current.filter(canMove);
-    if (client === "dm") return movable.filter((t) => selectedRef.current.has(t.id));
-    const own = ownKeyTarget(movable, lastOwn.current);
-    return own ? [own] : [];
-  };
-  useArrowSteps(
-    scene.id,
-    () => liveRef.current && useMapTool.getState().tool === "select" && keyTargets().length > 0,
-    (step) => {
-      if (!liveRef.current || useMapTool.getState().tool !== "select") return null;
-      if (dragRef.current || boxing.current) return null;
-      // The overlay holds the last step until the render showing its record.
-      const moved = keyTargets().map((t) => {
-        const at = shownCell(overlayRef.current, t);
-        return { t, col: at.col + step.dx, row: at.row + step.dy };
-      });
-      // At the map's edge nothing moves, and a group keeps its shape (FR-MAP-14).
-      if (moved.some((m) => !overlapsMap(sceneRef.current, m.col, m.row, m.t.size))) return null;
-      const grid = gridRef.current;
-      const seen = footprintBox(
-        moved.map((m) => ({ col: m.col, row: m.row, size: m.t.size })),
-        grid,
-      );
-      const next = seen ? panToShow(cam, grownBy(seen, grid.gridCellSize), visibleArea(size)) : cam;
-      if (next !== cam) {
-        setCam(next);
-        onCamera("pan");
-      }
-      return Promise.all(moved.map((m) => move(m.t, m.col, m.row)));
-    },
-  );
-
   // ---- FR-NOTES-29 / FR-MAP-18: a long-press on a token (touch) opens its token menu ----
   const { longPress, endPress } = useLongPress(props.onTokenMenu, live, now, presses);
 
