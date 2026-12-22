@@ -53,14 +53,14 @@ phase: post-mvp
 
 | ID | Requirement |
 |---|---|
-| FR-TLINE-05 | Seventh tab **Sessions**, id `sessions`, order 45 (right after Loot), both clients, always visible. One column, newest day first. |
+| FR-TLINE-05 | Seventh tab **Sessions**, id `sessions`, order 45 (right after Loot), both clients, always visible. One column, newest day first. Tabs that don't fit get the character sheet's ‹ › arrows. The whole tab is a lazy chunk. |
 | FR-TLINE-06 | **Rows:** one per dated recap note, and one "No recap yet" per day that has a table session of at least an hour and no recap note. A shorter session gets a row only while a loot label has it open. Two recap notes on one date are two rows, by title. |
-| FR-TLINE-07 | A row shows its date ("12 Dec", with the year when it isn't this year) and title. A title that is only the default for its own date isn't repeated. |
-| FR-TLINE-08 | **One row is open at a time.** It shows the live editor at full width, as tall as its text, with who is here, the status and the banners as in Notes, plus Rename, Date and Open in Notes. **Date** offers the days that read "No recap yet" (the newest 8) as one-click choices, and a date field. The newest recap opens the first time the tab is in view. Closing Party Manager resets this. |
-| FR-TLINE-09 | An open editor stays open while its tab is hidden, as Notes does when minimised. Leaving a row or closing the window sends unsent typing first, then closes the editor. Offline, the editor's session lives on in page memory, off screen; it sends at reconnect, then closes. Opening that note again on the page picks it up. If the text can't be sent by then (the note is gone or full), a toast offers Copy my text. Notes gets the same, since it shares the pane. |
+| FR-TLINE-07 | A row shows its date ("12 Dec", with the year when it isn't this year) and title. A title that is only the default for its own date isn't repeated: "Recap" in grey. |
+| FR-TLINE-08 | **One row is open at a time.** Its header, with who is here, the status and the banners, stays in view while a long text scrolls. It shows the live editor at full width, as tall as its text, plus Rename, Date and Open in Notes. **Date** offers the days that read "No recap yet" (the newest 8) as one-click choices, and a date field. The newest recap opens the first time the tab is in view. Closing Party Manager resets this. A new date keeps the open recap open; one binned while open keeps its row, with Restore. |
+| FR-TLINE-09 | An open editor stays open while its tab is hidden, as Notes does when minimised. Leaving a row or closing the window sends unsent typing first, then closes the editor. Offline, the editor's session lives on in page memory, off screen; it sends at reconnect, then closes. Opening that note again on the page picks it up. If the text can't be sent by then (the note is gone or full), a toast names the note and offers Copy my text. Notes gets the same, since it shares the pane. |
 | FR-TLINE-10 | **Stats** is a fold under the text, closed at first: "Stats · 3 fights". Open, it adds downs and net gold to that line and shows the Recap window's sections for that viewer (`RecapSections`), loot included. `recap.query` runs only while the tab is in view and the fold is open; it asks again when that session's loot range changes, or loot falls in it. |
-| FR-TLINE-11 | Stats attach by date. With several table sessions that day, the longest one's show (a tie: the later), with "2 sessions this day. Stats are from the longest, 18:02–23:40". No table session that day: "No session was played on this date". |
-| FR-TLINE-12 | **Write recap** shows on one row: the newest day with a table session of at least an hour and no recap note. Anyone may press it. `notes.writeRecap {playedOn}` creates the Session note "Session 12 Dec 2026", or returns the one that date already has; it then opens with the cursor in the text. |
+| FR-TLINE-11 | Stats attach by date. With several table sessions that day, the longest one's show (a tie: the later), with "2 sessions this day. Stats are from the longest, 18:02–23:40". No table session that day: "No session was played on this date"; a day older than the list: "Stats go back 200 sessions". |
+| FR-TLINE-12 | **Write recap** shows on the newest day with a table session of at least an hour and no recap note, and on any other day without one once its row is open. Anyone may press it. `notes.writeRecap {playedOn}` creates the Session note "Session 12 Dec 2026", or returns the one that date already has; it then opens with the cursor in the text. |
 | FR-TLINE-13 | `notes.setPlayedOn {noteId, playedOn \| null}` sets or clears the date of a live Session note, for anyone. Another category → `invalid`; binned → `not_found`; same value → ack, no write. A new date moves "who · when", as a category does; it doesn't refresh backlinks. Both commands add nothing to the game log or event log, and reach everyone ≤ 1 s. |
 | FR-TLINE-14 | Session notes without a date sit at the bottom as **No date**, by title, each with **Set date** (the same popover as Date, FR-TLINE-08). |
 | FR-TLINE-15 | `writeRecap` in detail: several notes on that date → the oldest. Title taken by an undated Session note → that note gets the date. Title taken by any other live note → "Session 12 Dec 2026 (2)", then (3). 1,000 live notes → refused as [FR-NOTES-03](linked-notes.md#6-functional-requirements). |
@@ -89,7 +89,7 @@ phase: post-mvp
 
 | ID | Requirement |
 |---|---|
-| FR-TLINE-19 | **Label** of a day: "The burnt ledger · 12 Dec" with a recap note (the first by title), else "12 Dec". A click opens Party Manager on Sessions with that day's row open and in view. The three texts in bold above aren't links. |
+| FR-TLINE-19 | **Label** of a day: "The burnt ledger · 12 Dec" with a recap note (the first by title), else, or when its title is only the default, "12 Dec". A click opens Party Manager on Sessions with that day's row open and in view. The three texts in bold above aren't links. |
 | FR-TLINE-20 | **Loot tab:** the log's rows sit under label headings, newest first, moves included. Two sessions on one day share a heading. Rows lose their clock time; the row's tooltip has the full date and time. If the session list can't load, the log shows without headings. |
 | FR-TLINE-21 | **Inventory and Stores rows** carry the label of the latest session the stack was awarded in. The tooltip lists every session, newest first. |
 | FR-TLINE-22 | A `party_item` row keeps **`awardedAt`**: the times its units were awarded, at most the newest 10 and never more than its quantity. Equal times are kept once. Labels come from these times through FR-TLINE-16. |
@@ -122,7 +122,7 @@ Kit and [visual-direction](../design/visual-direction.md) only: Collapsible, But
 
 ```text
 ┌─ Party Manager ──────────────────────────────────────────────────────┐
-│ Party status   Handouts   Inventory   Loot   …   Sessions            │
+│ Party status   Handouts   Inventory   Loot   Sessions   …            │
 ├──────────────────────────────────────────────────────────────────────┤
 │   19 Dec   No recap yet                                [Write recap] │
 │ ▼ 12 Dec   The burnt ledger              (M)(DM) Saved  [✎][Date][↗] │
@@ -144,7 +144,7 @@ Kit and [visual-direction](../design/visual-direction.md) only: Collapsible, But
 - Works at the useful width (440 px): a row's actions wrap under its title. The Date popover: the days (FR-TLINE-08), then a date field with Save and Clear.
 - **States:** empty "No sessions yet"; loading skeleton; "Couldn't load the sessions" with Retry; offline: the last rows, typing carries on, Write recap, Rename and Date disabled.
 - **DM view:** as players', with their own Stats (hidden rolls, names) and DM-only Stores rows. **Player view:** the same rows, days and labels.
-- **Test IDs:** `tline-tab`, `tline-row` (+ `data-record-id` = note ID, `data-day`), `tline-write`, `tline-set-date`, `tline-date-day` (+ `data-day`), `tline-date-input`, `tline-date-save`, `tline-date-clear`, `tline-rename`, `tline-open-notes`, `tline-stats`, `tline-stats-note`, `tline-label` (+ `data-day`), `loot-session` (+ `data-day`, or `since` / `before` / `earlier`), `party-item-session`.
+- **Test IDs:** `tline-tab`, `tline-row` (+ `data-record-id` = note ID, `data-day`), `tline-write`, `tline-set-date`, `tline-date-day` (+ `data-day`), `tline-date-input`, `tline-date-save`, `tline-date-clear`, `tline-rename`, `tline-open-notes`, `tline-stats`, `tline-stats-note`, `tline-label` (+ `data-day`), `tline-row-toggle`, `tline-loading`, `tline-empty`, `tline-retry`, `tline-stats-loading`, `tline-stats-retry`, `notes-open-retry`, `loot-session` (+ `data-day`, or `since` / `before` / `earlier`), `party-item-session`.
 
 ## 8. Data model
 
@@ -273,7 +273,7 @@ Every row: **Decided: orchestrator pick under [#489](../decisions-log.md), for t
 |---|---|---|---|
 | OQ-TLINE-01 | The [sprint plan's picks](../agents/sprint-16.md#picks) | **As listed there** | FR-11, -12, -16 |
 | OQ-TLINE-02 | Whose view decides sessions, days and loot | **What players see, for everyone** · All log lines. No hidden time leaks | FR-01 |
-| OQ-TLINE-03 | Days without a recap | **A row each, from an hour up; Write recap on the newest only** · Only the newest. Old sessions keep their stats | FR-06, -12 |
+| OQ-TLINE-03 | Days without a recap | **A row each, from an hour up; Write recap on the newest, and on any row you open** · Only the newest. Old sessions keep their stats | FR-06, -12 |
 | OQ-TLINE-04 | The closed Stats line | **Fights only** · Downs and gold too: up to 11 KB a row | FR-10 |
 | OQ-TLINE-05 | Date when the category changes | **Kept, ignored until it's Session again** · Cleared | §8 |
 | OQ-TLINE-06 | Title already taken | **Adopt an undated Session note, else add (2)** · Refuse | FR-15 |
