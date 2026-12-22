@@ -53,7 +53,7 @@ phase: post-mvp
 
 | ID | Requirement |
 |---|---|
-| FR-TLINE-05 | Seventh tab **Sessions**, id `sessions`, order 70, both clients, always visible. One column, newest day first. |
+| FR-TLINE-05 | Seventh tab **Sessions**, id `sessions`, order 45 (right after Loot), both clients, always visible. One column, newest day first. |
 | FR-TLINE-06 | **Rows:** one per dated recap note, and one "No recap yet" per day that has a table session of at least an hour and no recap note. A shorter session gets a row only while a loot label has it open. Two recap notes on one date are two rows, by title. |
 | FR-TLINE-07 | A row shows its date ("12 Dec", with the year when it isn't this year) and title. A title that is only the default for its own date isn't repeated. |
 | FR-TLINE-08 | **One row is open at a time.** It shows the live editor at full width, as tall as its text, with who is here, the status and the banners as in Notes, plus Rename, Date and Open in Notes. **Date** offers the days that read "No recap yet" (the newest 8) as one-click choices, and a date field. The newest recap opens the first time the tab is in view. Closing Party Manager resets this. |
@@ -244,7 +244,7 @@ Estimates; slice 1 measures them.
 | [session-recap](session-recap.md) | **Amends FR-RECAP-14** (range and test), **-29** (memo stamp), **§11** "Loot between sessions". Reuses `RecapSections`, `useRecapQuery` | complete |
 | [linked-notes](linked-notes.md) | **Amends FR-NOTES-13** (8 editors, not notes), **-14** (editor per connection and ID), **-24** (a new column, not only new tables), **-25** (Write recap picks Session by itself), **§8–9**, **§12** (`note` rows also load for Loot and Inventory) | complete |
 | [ADR-0078](../architecture/adr/0078-note-co-writing.md) | **Amends** "per subscriber its bound `clientId`" and `notes.open` / `push` / `close`: a connection may hold several editors of one note, and a closed one may send what was typed offline | accepted |
-| [party-board](party-board.md) | **Amends FR-PARTY-24, -77** (row label), **-67** (order 70, tabs told whether they're in view), **-76** (seven tabs), **§8** (`awardedAt`) | complete |
+| [party-board](party-board.md) | **Amends FR-PARTY-24, -77** (row label), **-67** (order 45, tabs told whether they're in view), **-76** (seven tabs), **§8** (`awardedAt`) | complete |
 | [party-loot](party-loot.md) | **Amends FR-LOOT-15, -21, -35** (headings, time in the tooltip), **-36 to -38** (`awardedAt` with Stores; `createdAt` moves when an item stops being DM only) | complete |
 | [fixtures-adapters](fixtures-adapters.md) | **Amends FR-FIX-08, -29** and [ADR-0068](../architecture/adr/0068-fixture-load-clock.md)'s "one instant for the whole load": `agoMinutes` | complete |
 | product-updates (in review, branch `spec/settings`) | Nothing; it takes its "last session" (FR-UPD-09) from the shared function below | in review |

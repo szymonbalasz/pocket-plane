@@ -62,7 +62,7 @@ phase: post-mvp
 | ID | Requirement | Notes |
 |---|---|---|
 | FR-UPD-06 | At start the server reads `updates/` of the checkout it runs from, keeps the valid updates in memory, and stores **the time it first ran each id** (`product_update_run`, one table for the whole server, not per campaign). A known id keeps its time. | Files changed while it runs count from the next start |
-| FR-UPD-07 | **The first start with this feature** (a stored mark says whether it happened): updates already there count as first run at the **end of their own date** (server's local time), never later than now. From then on: the time of the start. | OQ-UPD-03 |
+| FR-UPD-07 | **The first start with this feature** (a stored mark says whether it happened): updates already there count as first run at **06:00 the morning after their own date** (server's local time), never later than now, and show their own date in the list. From then on: the time of the start. | OQ-UPD-03. After midnight a game is still running; those updates belong to that evening |
 | FR-UPD-08 | **Never stops the server:** a missing folder, an unreadable or invalid file, or a failed write logs one warning and the server starts without that update. | A failing start step would otherwise refuse to start |
 
 **Since last session**
@@ -87,8 +87,8 @@ phase: post-mvp
 | ID | Requirement | Notes |
 |---|---|---|
 | FR-UPD-16 | **`upd.show {ids}`** (DM; 1–20 different ids). The server looks each one up itself: unknown → `not_found`; **DM only → `invalid`**, nothing sent. One transaction: one notification of kind **`product-updates`**, audience `all`, holding the titles, texts and kinds **as they read now**, newest first. | Never trusts text from the client |
-| FR-UPD-17 | The window **`upd.shown` "What's new"** opens on every connected player's screen, as a shared recap does ([FR-RECAP-21](session-recap.md#6-functional-requirements)): only on the live event, placed clear of characters, after resume while paused; two shows → the newest. The DM's own screen gets the Toast only. | |
-| FR-UPD-18 | It stays in everyone's notifications ("What's new: 5 updates", or the title when there is one) with **Open** (`note-product-updates-open`), so a player who was away reads it later. | |
+| FR-UPD-17 | The window **`upd.shown` "What's new"** opens on every connected player's screen, as a shared recap does ([FR-RECAP-21](session-recap.md#6-functional-requirements)): only on the live event, placed clear of characters, after resume while paused, and not over a player who is typing ([FR-SHELL-227](play-shell.md#6-functional-requirements)); two shows → the newest. When it closes, a map it moved goes back (FR-MAP-125). The DM's own screen gets one Toast only. | |
+| FR-UPD-18 | It stays in everyone's notifications ("What's new: 5 updates", or the title when there is one) with **Open** (`note-product-updates-open`), so a player who was away reads it later. It counts as unread for them, except on their very first visit in a browser, where what is already there counts as seen ([FR-NOTE-18](notifications.md#6-functional-requirements)). | |
 | FR-UPD-19 | **Players can open only what was shown.** No route, command or record gives a player the list. | Leak test |
 
 **Agents**
@@ -223,7 +223,7 @@ In test mode the server reads **`fixtures/updates/`** instead of `updates/`: fiv
 2. A: Last 30 days → four rows; All → five.
 3. A: back to Since last session, Copy as text → the clipboard holds the two titles and texts, no DM-only one.
 4. A: untick one → Show to players → Toast. B: the What's new window opens with one update.
-5. C joins → no window; the bell shows one unread; Open → the same update.
+5. C, who has been here before, joins → no window; the bell shows one unread; Open → the same update.
 6. B: close it, reload → closed; Notifications → Open → back.
 7. A: tick both again, pause, Show → B sees nothing yet; resume → the window opens.
 8. A: disconnect the network → Show greys out, Copy works.
@@ -283,7 +283,7 @@ Each one: **Decided: orchestrator pick under #489, for the DM's review.** None b
 |---|---|---|---|---|
 | OQ-UPD-01 | Folder and format | **A. `updates/`, JSON, date in the file name** · B. Markdown with front matter · C. Under `docs/` | No parser needed; the folder sorts by date; pushes that touch only `docs/` skip CI, so a bad file there would go unseen | FR-UPD-01 |
 | OQ-UPD-02 | Which evenings count as a session here | **A. A table session of at least an hour, as in the Sessions tab** · B. Any derived session · C. At least an hour, with a line by a player | One rule for both features. With B, one test roll while preparing would empty "Since last session" the next day; C needs data the session list doesn't hold | FR-UPD-09, -10 |
-| OQ-UPD-03 | A date compared with a time of day | **A. End of that day** · B. Its start | With B, an update from the day you played would be missed; seeing one twice is harmless | FR-UPD-07 |
+| OQ-UPD-03 | A date compared with a time of day | **A. 06:00 the next morning** · B. The end of that day · C. Its start | With C, an update from the day you played would be missed; with B, one after a game that ran past midnight. Seeing one twice is harmless | FR-UPD-07 |
 | OQ-UPD-04 | Which day a row shows | **A. The day it first ran here** · B. The update's own date | It is what "since last session" goes by, so the list never looks wrong | FR-UPD-12 |
 | OQ-UPD-05 | What a Show keeps | **A. The texts as shown** · B. Only the ids, read again on open | Later edits don't change what players were told, and players need no way to ask the server for updates | FR-UPD-16, -19 |
 | OQ-UPD-06 | A mark on updates already shown | **A. None** · B. "Shown 22 Dec" per campaign | The default range moves on by itself after each session; B needs a second table | FR-UPD-12 |
