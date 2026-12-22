@@ -73,6 +73,13 @@ export interface LogKindDef<P = unknown, D = unknown> {
   feature?: string;
   /** FR-DICE-69: other features' traces on this kind's entries (e.g. gems' supersede on `roll`). */
   traces?: readonly LogKindTrace[];
+  /**
+   * FR-CAL-10: lines of this kind aren't play: they never start, lengthen or bridge a session, nor
+   * lengthen a running fight (`logTimeline`, `lastEntryAt`). Absent = play.
+   */
+  offSession?: true;
+  /** FR-CAL-09: a copy of the line leaves out `dmPayload`, for the DM too. */
+  copyPublic?: true;
 }
 
 export type AnyLogKind = LogKindDef<unknown, unknown>;

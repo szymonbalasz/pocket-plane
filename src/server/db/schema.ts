@@ -2,6 +2,7 @@
 // Timestamps are ISO-8601 UTC strings from ctx.clock.
 
 import { ASSET_KINDS } from "@shared/assets-pipeline/audio";
+import type { CalendarMonth } from "@shared/calendar/dates";
 import type { AlertSounds, CampaignPause } from "@shared/campaign-management/table-state";
 import { CONDITIONS } from "@shared/combat-extras/conditions";
 import {
@@ -2144,6 +2145,48 @@ export const mapNote = sqliteTable(
   ],
 );
 
+/**
+ * In-game calendar (calendar, `calendar`, lazy `"all"`, CAL §8): one row per campaign, `id` = the
+ * campaign's, made by the first save. `today` and `calendar_event.day` are day numbers (0 = the
+ * first day of year 0, `@shared/calendar/dates`); `rev` +1 per saved change of the calendar itself.
+ */
+export const calendar = sqliteTable("calendar", {
+  id: text("id")
+    .primaryKey()
+    .references((): AnySQLiteColumn => campaign.id),
+  rev: integer("rev").notNull(),
+  /** **JSON leaf**: 1–24 months in order, IDs from `ctx.ids`, kept through renames. */
+  months: text("months", { mode: "json" }).$type<CalendarMonth[]>().notNull(),
+  /** **JSON leaf**: 1–10 names. */
+  weekdays: text("weekdays", { mode: "json" }).$type<string[]>().notNull(),
+  suffix: text("suffix").notNull(),
+  /** The weekday (index) of day 0. */
+  weekOffset: integer("week_offset").notNull(),
+  today: integer("today").notNull(),
+});
+
+/**
+ * Calendar event (calendar, `calendar-event`, lazy `"all"`, CAL §8). No creation time or counter
+ * (FR-CAL-12): the order is by day, then title. `dm_only` rows never reach a player. Cap 300 per
+ * campaign (the commands').
+ */
+export const calendarEvent = sqliteTable(
+  "calendar_event",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references((): AnySQLiteColumn => campaign.id),
+    /** Day number; a yearly event's first one. */
+    day: integer("day").notNull(),
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+    yearly: integer("yearly", { mode: "boolean" }).notNull(),
+    dmOnly: integer("dm_only", { mode: "boolean" }).notNull(),
+  },
+  (t) => [index("calendar_event_campaign_day").on(t.campaignId, t.day)],
+);
+
 /** CON-20: `seq` for map notes. */
 export const mapNoteSeqNext = sql<number>`(select coalesce(max(${mapNote.seq}), 0) + 1 from ${mapNote})`;
 
@@ -2215,4 +2258,6 @@ export const schema = {
   noteChange,
   noteLink,
   mapNote,
+  calendar,
+  calendarEvent,
 };

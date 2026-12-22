@@ -18,6 +18,9 @@ export interface FeatureDef {
 /** Gems (homebrew, #140 / #312): the first feature. */
 export const GEMS_FEATURE = "gems";
 
+/** In-game calendar (CAL, FR-CAL-01). */
+export const CALENDAR_FEATURE = "calendar";
+
 export const FEATURES: readonly FeatureDef[] = [
   {
     key: GEMS_FEATURE,
@@ -26,6 +29,14 @@ export const FEATURES: readonly FeatureDef[] = [
     offConfirm: "Hide gems? Counts are kept and come back when you turn gems on",
     ownerSpec: "GEM",
   }, // gems (GEM, fix/gems-core)
+  {
+    key: CALENDAR_FEATURE,
+    label: "In-game calendar",
+    description:
+      "One date for the whole table, with a month view and coming events. You move it on, players read along.",
+    offConfirm: "Hide the calendar? Dates and events are kept and come back when you turn it on",
+    ownerSpec: "CAL",
+  }, // calendar (CAL, build/calendar)
 ];
 
 const byKey = new Map(FEATURES.map((f) => [f.key, f]));

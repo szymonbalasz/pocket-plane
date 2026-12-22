@@ -100,6 +100,11 @@ const SAMPLES: Record<string, { payload: unknown; dmPayload: unknown | null }> =
     payload: { characterId: "c1", gem: "inspiration", count: 1, target: null },
     dmPayload: { target: { kind: "entry", id: "e1", label: S, from: N } },
   },
+  // FR-CAL-09: the DM-only events a date change reached are named only in `dmPayload`.
+  "cal.move": {
+    payload: { text: "A day passes. It is 14 Deepfrost 1492.", events: ["Harvest fair"], more: 0 },
+    dmPayload: { events: [S], more: N },
+  },
   // FR-CHARX-124: the rest line names the kind only.
   "char.rest": { payload: { characterId: "c1", kind: "long" }, dmPayload: null },
   // FR-CRES-12: a resource-use line; no DM-only part.

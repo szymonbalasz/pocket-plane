@@ -1,6 +1,7 @@
 // Feature registry. Append-only (AGENTS §9.9): add your feature's line; nothing else.
 import type { Feature } from "../services";
 import { assetsPipeline } from "./assets-pipeline";
+import { calendar } from "./calendar";
 import { campaignManagement } from "./campaign-management";
 import { characterSheet } from "./character-sheet";
 import { combatExtras } from "./combat-extras";
@@ -80,4 +81,6 @@ export const features: readonly Feature[] = [
   playerSwitches,
   // Map notes core (fix/mapn-core)
   mapNotes,
+  // In-game calendar (build/calendar)
+  calendar,
 ];

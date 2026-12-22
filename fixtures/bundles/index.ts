@@ -1,4 +1,5 @@
 // Bundle registry. Append-only (AGENTS §9.9): add your own lines.
+
 import type { Bundle } from "@server/features/fixtures-adapters/fixture-types";
 import agentApi from "./agent-api";
 import alertSounds from "./alert-sounds";
@@ -8,6 +9,8 @@ import assetAccess from "./asset-access";
 import assetLibrary from "./asset-library";
 import assetsWindowE2e from "./assets-window-e2e";
 import base from "./base";
+import calendar from "./calendar";
+import calendarE2e from "./calendar-e2e";
 import campaignSwitch from "./campaign-switch";
 import cbPartyE2e from "./cb-party-e2e";
 import cbReorderE2e from "./cb-reorder-e2e";
@@ -474,4 +477,7 @@ export const bundles: readonly Bundle[] = [
   mapCrashE2e,
   // Session timeline (build/session-timeline)
   sessions,
+  // In-game calendar (build/calendar)
+  calendar,
+  calendarE2e,
 ];

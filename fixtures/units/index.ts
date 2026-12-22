@@ -1,4 +1,5 @@
 // Fixture unit registry. Append-only (AGENTS §9.9): add your own lines.
+
 import type { Fixture } from "@server/features/fixtures-adapters/fixture-types";
 import animatedToken from "./assets-pipeline/animated-token";
 import audioChime from "./assets-pipeline/audio-chime";
@@ -6,6 +7,8 @@ import imageLarge from "./assets-pipeline/image-large";
 import imageTags from "./assets-pipeline/image-tags";
 import images from "./assets-pipeline/images";
 import imagesSecond from "./assets-pipeline/images-second";
+import calEvents from "./calendar/cal-events";
+import calSetUp from "./calendar/cal-set-up";
 import campAlertSounds from "./campaign-management/camp-alert-sounds";
 import campPaused from "./campaign-management/camp-paused";
 import campaign from "./campaign-management/campaign";
@@ -436,4 +439,7 @@ export const units: readonly Fixture[] = [
   tlineLastOpen,
   tlineLastClose,
   tlineFirstJob,
+  // In-game calendar (build/calendar)
+  calSetUp,
+  calEvents,
 ];

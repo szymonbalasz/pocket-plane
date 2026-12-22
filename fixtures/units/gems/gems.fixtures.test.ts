@@ -74,12 +74,12 @@ async function frames(bundle: string) {
 }
 
 describe("gems fixtures (GEM §13)", () => {
-  test("FR-GEM-01 bundles off: only gems-on / gems-hidden switch a feature (and Settings' second, inactive campaign); no other bundle loads gems-on", () => {
+  test("FR-GEM-01 bundles off: only gems-on / gems-hidden switch a feature (and Settings' second, inactive campaign; the calendar's own); no other bundle loads gems-on", () => {
     const switching = library.fixtures
       .filter((f) => f.kind === "setup" && f.steps.some((s) => s.command === SET_FEATURE_INTENT))
       .map((f) => f.key)
       .sort();
-    expect(switching).toEqual(["gems-hidden", "gems-on", "settings-second-gems"]);
+    expect(switching).toEqual(["cal-set-up", "gems-hidden", "gems-on", "settings-second-gems"]);
     const withGems = library.bundles
       .map((b) => b.name)
       .filter((n) => closure(n).includes("gems-on"))

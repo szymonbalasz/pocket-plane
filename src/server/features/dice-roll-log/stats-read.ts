@@ -4,9 +4,9 @@
 // (public only: `audiencePlayerId` lines count for the DM only); (b) feature-tagged kinds are
 // skipped while their feature is off; (c) `natural`, `category`, `rollIds`, `encounterId` and
 // `public` keep their meaning (a change needs a stats review).
-import { getLogKind } from "@shared/dice-roll-log/kinds";
+import { getLogKind, logKindNames } from "@shared/dice-roll-log/kinds";
 import type { StatsRole, StatsRoll, TimelineEntry } from "@shared/stats/rules";
-import { and, asc, desc, eq, gt, gte, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNotNull, notInArray, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client";
 import { gameLogEntry, roll } from "../../db/schema";
 
@@ -28,9 +28,16 @@ export function entryVisible(v: StatsViewer, e: { public: boolean; kind: string 
   return v.role === "dm" || e.public;
 }
 
+/** FR-CAL-10: the kinds that aren't play (`offSession`). */
+const offSessionKinds = logKindNames().filter((k) => getLogKind(k)?.offSession);
+/** FR-CAL-10: only entries that are play (no condition while every kind is). */
+const isPlay =
+  offSessionKinds.length > 0 ? notInArray(gameLogEntry.kind, offSessionKinds) : undefined;
+
 /**
  * FR-DICE-73: `{n, at, public, feature}` ascending after `afterN`, on the unique
- * `(campaign_id, n)` index (sessions are derived from it, FR-STATS-13).
+ * `(campaign_id, n)` index (sessions are derived from it, FR-STATS-13). Entries that aren't play
+ * (FR-CAL-10) are left out: no session starts, grows or is bridged by them.
  */
 export function logTimeline(db: Read, campaignId: string, afterN = 0): TimelineEntry[] {
   return db
@@ -41,7 +48,7 @@ export function logTimeline(db: Read, campaignId: string, afterN = 0): TimelineE
       kind: gameLogEntry.kind,
     })
     .from(gameLogEntry)
-    .where(and(eq(gameLogEntry.campaignId, campaignId), gt(gameLogEntry.n, afterN)))
+    .where(and(eq(gameLogEntry.campaignId, campaignId), gt(gameLogEntry.n, afterN), isPlay))
     .orderBy(asc(gameLogEntry.n))
     .all()
     .map((r) => ({ n: r.n, at: r.at, public: r.public, feature: featureOfKind(r.kind) }));
@@ -147,13 +154,16 @@ export function rollFacts(
   return [...byId.values()];
 }
 
-/** The newest entry's time (a started fight's duration runs to it: facts, never the clock). */
+/**
+ * The newest entry's time (a started fight's duration runs to it: facts, never the clock), among
+ * those that are play (FR-CAL-10).
+ */
 export function lastEntryAt(db: Read, campaignId: string): string | null {
   return (
     db
       .select({ at: gameLogEntry.at })
       .from(gameLogEntry)
-      .where(eq(gameLogEntry.campaignId, campaignId))
+      .where(and(eq(gameLogEntry.campaignId, campaignId), isPlay))
       .orderBy(desc(gameLogEntry.n))
       .limit(1)
       .get()?.at ?? null

@@ -1,6 +1,7 @@
 // Log-entry kind registry (FR-DICE-18, protocol §26). APPEND-ONLY (AGENTS §9.9): a feature adds
 // one import and one line in the list for each of its kinds; nothing else changes here.
 
+import { calMoveKind } from "../calendar/log-kind";
 import { resourceUseLogKind } from "../character-sheet/resource-use-kind";
 import { charRestLogKind } from "../character-sheet/rest-kind";
 import { companionLogKind } from "../combat-tracker/companion-kind";
@@ -24,6 +25,7 @@ const kinds: AnyLogKind[] = [
   shareLogKind, // share.entry (log-share, FR-SHARE-05)
   resourceUseLogKind, // char.resourceUse (class-resources, FR-CRES-12)
   outcomeLogKind, // dicex.outcome (traps, FR-TRAP-09)
+  calMoveKind, // cal.move (calendar, FR-CAL-08; feature `calendar`, not play)
 ];
 
 const byKind = new Map<string, AnyLogKind>();

@@ -12,6 +12,7 @@ import { attackPhrase, LOG_KIND_ATTACK, LOG_KIND_HP } from "@shared/combat-track
 import type { RollCategory } from "@shared/events/dice-roll-log";
 import { LOG_KIND_SHARE, SharePayload } from "@shared/log-share/schemas";
 import type { LineSegment } from "./kind-types";
+import { getLogKind } from "./kinds";
 import { type EntryLike, formatEntry } from "./line";
 import { itemRuns, itemsAfterActor, ROLL_KIND, runName } from "./roll-kind";
 import { RollEntryPayload, type RollPayloadItem } from "./schemas";
@@ -231,3 +232,9 @@ export function rowBadges(segments: readonly LineSegment[]): string[] {
 /** FR-KIT-46: a line's copied text, as the line read before the row layout (FR-DICE-93). */
 export const copyText = (segments: readonly { text: string }[]): string =>
   segments.map((s) => s.text).join("");
+
+/** An entry's copied text; a `copyPublic` kind's leaves out the DM's part (FR-CAL-09). */
+export function entryCopyText(entry: EntryLike): string {
+  const shown = getLogKind(entry.kind)?.copyPublic ? { ...entry, dmPayload: null } : entry;
+  return copyText(formatEntry(shown).segments);
+}

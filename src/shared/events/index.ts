@@ -1,5 +1,6 @@
 // Domain event registry. Append-only (AGENTS §9.9): add your feature's events below.
 import * as assetsPipeline from "./assets-pipeline";
+import * as calendar from "./calendar";
 import * as campaignManagement from "./campaign-management";
 import * as characterSheet from "./character-sheet";
 import * as combatExtras from "./combat-extras";
@@ -73,6 +74,8 @@ export const domainEvents: readonly DomainEventDef[] = [
   ...Object.values<unknown>(playerSwitches).filter(isDomainEventDef),
   // map notes (fix/mapn-core).
   ...Object.values<unknown>(mapNotes).filter(isDomainEventDef),
+  // in-game calendar (build/calendar).
+  ...Object.values<unknown>(calendar).filter(isDomainEventDef),
 ];
 
 /** `cause.name` of presence changes (not a domain event, CON-07). */
