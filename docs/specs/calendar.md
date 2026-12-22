@@ -1,7 +1,7 @@
 ---
 title: In-game calendar
 prefix: CAL
-status: draft
+status: in-review
 owner: spec-calendar
 phase: post-mvp
 ---
@@ -18,7 +18,7 @@ phase: post-mvp
 
 ## 2. Scope
 
-- The campaign feature, the window on both clients, events, the calendar's own months, two presets, one Game log line per date change, a session's in-game dates.
+- The campaign feature, the window on both clients, events, the calendar's own months, two presets, one Game log line per date change.
 
 ## 3. Goals
 
@@ -42,9 +42,9 @@ phase: post-mvp
 
 | ID | Requirement |
 |---|---|
-| FR-CAL-01 | Campaign feature **`calendar`** "In-game calendar" ([ADR-0058](../architecture/adr/0058-feature-switches.md)), off by default. Turning it off asks "Hide the calendar? Dates and events are kept and come back when you turn it on". Records and log lines carry the feature's tag: while it is off nobody receives them, the DM included, and every command is refused. |
+| FR-CAL-01 | Campaign feature **`calendar`** "In-game calendar" ([ADR-0058](../architecture/adr/0058-feature-switches.md)), off by default: "One date for the whole table, with a month view and coming events. You move it on, players read along." Turning it off asks "Hide the calendar? Dates and events are kept and come back when you turn it on". Records and log lines carry the feature's tag: while it is off nobody receives them, the DM included, and every command is refused. |
 | FR-CAL-02 | Window **`cal.calendar`** "Calendar", both clients, launcher order 61 (after Notes), there only while the feature is on. 400 × 560, useful 400 × 400, min 320 × 280, closed by default. The search finds it like any window. Closing it goes back to today's month. |
-| FR-CAL-03 | **Header:** weekday and date, "Tuesday 14 Deepfrost 1492 DR". A month of one day (a festival) reads without its number: "Midwinter 1492 DR". |
+| FR-CAL-03 | **Header:** weekday and date, "Tuesday 14 Deepfrost 1492". A month of one day (a festival) reads without its number: "Lantern Night 1492". |
 | FR-CAL-04 | **Month grid:** one column per weekday, today marked, a dot on days with an event (DM-only ones in the usual hidden styling). ‹ › change the month, **Today** comes back. A click on a day lists its events under the grid. |
 | FR-CAL-05 | **Coming up**, while no day is picked: the next 10 events the viewer has, today's first, each with its date and "today", "tomorrow" or "in 12 days". A click shows its day. Dots and lists are made only from the records this client holds. |
 
@@ -54,7 +54,7 @@ phase: post-mvp
 |---|---|
 | FR-CAL-06 | **+1 day**, **+1 week** (as many days as there are weekdays), **Set date…** (day, month, year), and on a picked day **Move to this day** / **Go back to this day**. |
 | FR-CAL-07 | `cal.move {by}` or `{to, rev}`: the new date, one log line and one domain event in one transaction. Same day → ack, nothing written. Outside the years −99,999 to 99,999 → `invalid`. |
-| FR-CAL-08 | **Log line** (kind `cal.move`), always public, whatever "Rolls players see" says: "3 days pass. It is 14 Deepfrost 1492 DR." or "The date goes back 3 days. It is …". Its payload holds the finished texts, so later changes to the months never rewrite an old line. |
+| FR-CAL-08 | **Log line** (kind `cal.move`), always public, whatever "Rolls players see" says: "3 days pass. It is 14 Deepfrost 1492." or "The date goes back 3 days. It is …". Its payload holds the finished texts, so later changes to the months never rewrite an old line. |
 | FR-CAL-09 | Moving **on** names the shared events after the old date up to and including the new one, by date then title: at most 5, then "+2 more"; one before the new date has its date in brackets; a yearly one is named once. The DM's line adds "DM only: …" with its own 5 and its own "more", from `dmPayload`, which players never get. Moving back names nothing. |
 | FR-CAL-10 | **A date change isn't play.** `cal.move` lines never start, lengthen or bridge a session. So downtime moved on a Wednesday makes no empty session in Stats, Recap or loot (OQ-CAL-05). |
 
@@ -80,19 +80,13 @@ phase: post-mvp
 | Made shorter | Same day, or the month's new last day |
 | Removed | Last day of the nearest kept month before it (old order), same year; none before → first day of the year |
 
-**A session's dates**
-
-| ID | Requirement |
-|---|---|
-| FR-CAL-17 | The recap's header gains **`inGame {from, to}`** when the date changed in that session: "In game: 11 Deepfrost 1492 DR to 14 Deepfrost 1492 DR", or one date. Shown in the Recap window and at the top of the Sessions tab's **Stats** fold. It takes the first `from` and the last `to` of the public `cal.move` lines written between the start of the session's loot range ([FR-TLINE-16](session-timeline.md#6-functional-requirements)) and 6 h after its last line players see. Same for every viewer; absent while the feature is off. |
-
 ## 7. UI/UX notes
 
-[Visual-direction](../design/visual-direction.md) and the kit only: Button, Popover, Select, Input, Checkbox, Switch, Skeleton, ScrollArea, Tooltip.
+[Visual-direction](../design/visual-direction.md) and the kit only: Button, Popover, Select, Input, Checkbox, Switch, Skeleton, ScrollArea, Tooltip. The grid is kit Buttons: no date-picker library.
 
 ```text
 ┌ Calendar ──────────────────────────── – × ┐
-│ Tuesday 14 Deepfrost 1492 DR              │
+│ Tuesday 14 Deepfrost 1492                 │
 │ [+1 day] [+1 week] [Set date…]        [⋯] │  DM only
 │ ‹  Deepfrost 1492  ›              [Today] │
 │  Mon   Tue   Wed   Thu   Fri   Sat   Sun  │
@@ -109,7 +103,7 @@ phase: post-mvp
 - **States:** skeleton; "Couldn't load the calendar" with Retry; "Nothing coming up"; offline: readable, the DM's controls disabled.
 - **DM view:** as drawn; ⋯ holds Edit calendar…. **Player view:** without the button row and DM-only events.
 - **Settings → Campaign:** the switch is the feature's own row. While it is on, a section **Calendar** (`cal.calendar`, order 25) has one button, **Edit calendar…**, and the line "The in-game date, months and weekdays. Everyone sees the date; only you change it."
-- **Test IDs:** `cal-*` (AGENTS §9.5), among them `cal-date`, `cal-day` + `data-day`, `cal-event` + `data-record-id`, `cal-moves` (the form's list), `cal-in-game`.
+- **Test IDs:** `cal-*` (AGENTS §9.5), among them `cal-date`, `cal-day` + `data-day`, `cal-event` + `data-record-id`, `cal-moves` (the form's list).
 
 ## 8. Data model
 
@@ -130,7 +124,7 @@ Two new tables; nothing else changes (AGENTS §3).
 
 - **Day number:** 0 = first day of year 0; year length = the sum of the months, the same every year. So `day = year × length + day of the year`, also for negative years, and a yearly event falls on every later day with the same remainder.
 - **Pure functions** in `src/shared/calendar/dates.ts`: number → date, date → number, weekday, next occurrence, events reached, and `remap(old, new, day)` → day + moved (FR-CAL-16).
-- **Relations:** both belong to a campaign. **Runtime state:** none; the month on view is page memory.
+- **Derived:** the date's text, its weekday, an event's next day, Coming up. **Relations:** both belong to a campaign. **Runtime state:** none; the month on view is page memory.
 
 ## 9. API & events
 
@@ -150,7 +144,7 @@ No REST. All four intents are DM only.
 | `CalendarEventSaved`, `CalendarEventDeleted` | `calendar-event` | A DM-only event sends players no frame |
 
 - `calendar` and `calendar-event` are campaign scope, [lazy](../architecture/adr/0045-lazy-record-types.md) `"all"`, like `reminder`.
-- `recap.query` answers gain `inGame?` (FR-CAL-17). A log kind may say it isn't play (`offSession`, FR-CAL-10); the one reader sessions come from, `logTimeline`, skips such lines.
+- A log kind may say it isn't play (`offSession`, FR-CAL-10); the one reader sessions come from, `logTimeline`, skips such lines.
 
 ## 10. Permissions
 
@@ -175,7 +169,6 @@ Estimates; slice 1 measures them.
 
 - **Snapshot:** 0 B for the records. On: `"calendar"` in the campaign's feature list, and the lines among the newest 100 (≈ 200 B each, at most ≈ 900 B with five long titles). Re-run the CON-44 tests.
 - **Load when the window opens:** calendar ≈ 1 KB, events ≈ 200 B each: 10 KB at 50, at most ≈ 230 KB at 300 with full texts.
-- **Recap:** one read of the session's lines on the existing `(campaign, n)` index.
 
 ## 13. Test plan
 
@@ -184,24 +177,22 @@ Estimates; slice 1 measures them.
 | Level | What |
 |---|---|
 | Unit | `FR-CAL-07 dates`: there and back for negative years, both limits, one-day months. `FR-CAL-08 line`. `FR-CAL-09 reached`: old day out, new day in, yearly over several years. `FR-CAL-16 remap`: every table row, several at once, yearly, today, weekday kept |
-| Integration | `FR-CAL-01 off`: no record, line or load; commands refused. `FR-CAL-07`: move and line in one transaction, crash before commit → neither. `FR-CAL-08`: public with "Other" unticked. `FR-CAL-10`: a midweek move adds no session, bridges none. `FR-CAL-11` cap. Stale `rev`. `FR-CAL-17`: moves before the first roll and midweek, a hidden line, feature off. `upgrade:check` |
+| Integration | `FR-CAL-01 off`: no record, line or load; commands refused. `FR-CAL-07`: move and line in one transaction, crash before commit → neither. `FR-CAL-08`: public with "Other" unticked. `FR-CAL-10`: a midweek move adds no session, bridges none. `FR-CAL-11` cap. Stale `rev`. `upgrade:check` |
 | Client | Size table, both golden lists, replay sets of its own (as Notes), label thresholds; **launcher fit at 1280 px with the feature on** (FR-SHELL-43), since that test leaves out a window that isn't available |
 | **Leak check** | Raw frames, acks, snapshot and loads of a player: no "CAL-SECRET", `dmOnly` or `dmPayload`. A move that reaches only the DM-only event sends players **the same frame, IDs and times aside,** as one that reaches nothing. Adding, editing, deleting it, or moving it by a month change: no frame for it. Hidden after being shown: a delete, then nothing |
 | E2E | `calendar.e2e.ts` at 1280 × 720: the button is in the launcher or its ⋯ menu; the window shows its grid and the first Coming up row at 400 × 400; +1 week → header and line on both clients; an event shown, then hidden |
 
-**Walkthrough** (DM A, players B, C; bundle `calendar`, 1280 × 720):
+**Walkthrough** (DM A, player B; bundle `calendar`, 1280 × 720):
 
 1. A, B: open Calendar → "14 Early Winter 1492", today marked. A sees three events coming, B two; no dot on the 15th for B.
-2. A: +1 day → all read the 15th. Log for B: "A day passes. It is 15 Early Winter 1492." A's line adds the DM-only name.
-3. A: +1 day → the 16th; the line names Harvest fair for everyone.
+2. A: +1 day → both read the 15th. Log for B: "A day passes. It is 15 Early Winter 1492." A's line adds the DM-only name.
+3. A: +1 day → the 16th; the line names Harvest fair for both.
 4. A: pick the 14th → Go back to this day → "The date goes back 2 days. …", no names.
 5. A: add "Duke's wedding" on the 20th, Shown to players → B sees it within a second. Switch it off → gone for B. Move it to the 22nd, delete it.
 6. A: Edit calendar…, Early Winter to 28 days → the form lists Founding day, 30 → 28. Save → B sees it on the 28th; the old log lines don't change.
 7. A: Set date to year 1500 → at once; Founding day is named once.
-8. B: roll a die, A: +1 day → Recap shows "In game: … to …" for A and B.
-9. Hard kill and restart → same date and events.
-10. A: Settings → feature off → button, window and lines gone for all; on → everything back.
-11. A: switch to the second campaign, feature on → the set-up form; save "Like ours".
+8. Hard kill and restart → same date and events. A: feature off in Settings → button, window and lines gone for both; on → everything back.
+9. A: switch to the second campaign, feature on → the set-up form; save "Like ours".
 
 ## 14. Dependencies
 
@@ -210,8 +201,6 @@ Estimates; slice 1 measures them.
 | [settings](settings.md) | One more line in `campaign-sections.ts`; **amends** §6's section table (order 25, only while the feature is on) | complete, being built |
 | [dice-roll-log](dice-roll-log.md) | **Amends FR-DICE-18** (a kind may be `offSession`) and **FR-DICE-73** (`logTimeline` leaves those out) | complete |
 | [stats](stats.md) | **Amends FR-STATS-13**: a session is made of entries that are play | complete |
-| [session-recap](session-recap.md) | **Amends FR-RECAP-11** and the answer's header: `inGame?` | complete |
-| [session-timeline](session-timeline.md) | **Amends FR-TLINE-10**: the date line on top of the Stats fold. Uses its loot range | complete, being built |
 | [play-shell](play-shell.md) | **Amends** the size table in §7: one row | complete |
 
 **Build slices** (branch `build/calendar`; 1 and 2 merge together, so the switch never turns on nothing)
@@ -220,7 +209,6 @@ Estimates; slice 1 measures them.
 |---|---|---|---|
 | 1 | **Server:** dates, records, commands, log kind, bundle | New `src/shared/calendar/`, `src/server/features/calendar/`, `fixtures/units/calendar/`; `dice-roll-log/stats-read.ts` | `schema.ts` (two tables), `src/shared/events/{calendar,index}.ts`, `features.ts`, `kinds.ts`, `kind-types.ts` (`offSession`), `src/server/features/index.ts`, `fixtures/bundles/index.ts`, protocol §222, data model §170 |
 | 2 | **Window and Settings section.** Needs Settings S1 on `main` | New `src/client/common/features/calendar/`, `src/client/dm/features/calendar/`, `e2e/calendar.e2e.ts`; its product update | Both `windows.ts`, `campaign-sections.ts`, `size-table.ts`, `replay.ts`, both golden lists and label thresholds |
-| 3 | **A session's dates.** Needs session timeline slice 3 on `main` | `session-recap/{compose,commands}.ts`, `@shared/session-recap/schemas.ts`, `RecapWindow.tsx`, `SessionsTab.tsx` | Protocol §222 |
 
 ## 15. Open questions
 
@@ -233,11 +221,12 @@ Every row: **Decided: orchestrator pick under [#489](../decisions-log.md), for t
 | OQ-CAL-03 | Leap years | **None; February has 28 days** · A rule per calendar. Every year the same length keeps dates and yearly events simple | FR-15 |
 | OQ-CAL-04 | Festival days outside any month | **A month of one day** · A kind of their own. The week runs on through them | FR-03 |
 | OQ-CAL-05 | Does moving the date count as play? | **No** · Yes, like any line: a midweek move would make an empty session, and the Recap would open on it | FR-10 |
-| OQ-CAL-06 | Where a session shows its in-game dates | **In its recap and Stats fold** · On the closed row: the session list is already near its size limit | FR-17 |
-| OQ-CAL-07 | The first date, or changed months | **No log line** · A line. Nothing happened in the story | FR-14 |
-| OQ-CAL-08 | A shared event hidden later | **Its old log line stays; the DM can hide that line** · Rewrite the log | FR-12 |
+| OQ-CAL-06 | The first date, or changed months | **No log line** · A line. Nothing happened in the story | FR-14 |
+| OQ-CAL-07 | A shared event hidden later | **Its old log line stays; the DM can hide that line** · Rewrite the log | FR-12 |
+| OQ-CAL-08 | A session's in-game dates in the Sessions tab and recap | **Later** · Now. They need changes in two specs being built; the log lines already keep every date, so nothing is lost | §16 |
 | OQ-CAL-09 | Glossary | **Add "Calendar", "Calendar event" and "In-game date"** · Neither; "Event" alone already means a WS event | glossary |
 
 ## 16. Out of scope
 
-- Later, if missed: §4's first line, a date on a recap note, importing a calendar from a file, MCP tools ([agent-api](agent-api.md)).
+- Later: a session's in-game dates in the Sessions tab and its recap, read from the `cal.move` lines (OQ-CAL-08).
+- If missed: §4's first line, importing a calendar from a file, MCP tools ([agent-api](agent-api.md)).
