@@ -9,7 +9,6 @@
 // (FR-MAP-71: node menus → token → tool menu → layer `contextMenu` → laser). No feature logic:
 // the server decides.
 import { DEFINITION_DRAG_MIME, DefinitionDragData } from "@shared/entities/schemas";
-import { pxToVertex } from "@shared/scene-tools/geometry";
 import {
   cellToPx,
   dropCell,
@@ -37,7 +36,6 @@ import { blindStore, isBlind } from "../fog-of-war/blind";
 import { pauseGate } from "../pause/gate";
 import { setFitPort, useFreeArea } from "../play-shell/free-area";
 import type { Rect } from "../play-shell/geometry";
-import { isKeyboardFocus, spaceAction, trackFocusModality } from "../play-shell/keys";
 import { DM_ONLY_SWITCH, withoutDmOnly } from "../scene-tools/layer-switches";
 import { shownMirrorsOf, withMirrorTargets } from "../token-mirrors/mirror-store";
 import {
@@ -123,6 +121,7 @@ import {
   type ToolPointer,
   tokenTakesLeftPress,
 } from "./tools";
+import { useSpacePan, useToolDispatch } from "./use-tool-dispatch";
 
 export interface MapCanvasProps {
   client: "dm" | "player";
@@ -230,8 +229,6 @@ export function MapCanvas(props: MapCanvasProps) {
   spaceRef.current = space;
   /** The pointer is over the canvas (Space pans then even while a button has focus). */
   const overMap = useRef(false);
-  /** Space taken for a pan (from a focused control too): its keyup must not click it either. */
-  const spaceTaken = useRef(false);
   useEffect(() => useMapTool.setState({ client }), [client]);
   const sendIntent = useMapIntent();
   const sendIntentRef = useRef(sendIntent);
@@ -1135,87 +1132,16 @@ export function MapCanvas(props: MapCanvasProps) {
     return () => window.removeEventListener("keydown", on, true);
   }, [endBox]);
 
-  // ---- canvas tools: stage events → the active tool (FR-SCN-06, FR-FOG-17) ----
-  toolPointerRef.current = (evt) => {
-    const stage = stageRef.current;
-    if (!stage) return null;
-    stage.setPointersPositions(evt);
-    const p = stage.getRelativePointerPosition();
-    if (!p) return null;
-    const g = gridRef.current;
-    return {
-      x: p.x,
-      y: p.y,
-      cell: pxToCell(g, p.x, p.y),
-      vertex: pxToVertex(g, p.x, p.y),
-      screen: { x: evt.clientX, y: evt.clientY },
-      button: evt.button,
-      ctrl: evt.ctrlKey || evt.metaKey,
-      shift: evt.shiftKey,
-      alt: evt.altKey,
-      clicks: evt.detail,
-      client,
-      scene: sceneRef.current,
-      grid: g,
-      intent: sendIntent,
-      signal: sendSignal,
-    };
-  };
-  // Space + drag pans with any tool; typing in a field keeps Space. A focused control presses on
-  // Space when Tab put focus there or the pointer is off the map; focused by the pointer (e.g. a
-  // fog bar toggle just clicked) with the pointer over the map, Space pans and never presses it
-  // (FR-SHELL-83, #199, FR-FOG-17).
-  useEffect(() => {
-    trackFocusModality(document);
-    const down = (e: KeyboardEvent) => {
-      if (e.code !== "Space") return;
-      const opts = { keyboard: isKeyboardFocus(e.target), overMap: overMap.current };
-      if (spaceAction(e.target, opts) === "browser") return;
-      e.preventDefault();
-      spaceTaken.current = true;
-      if (!spaceRef.current) setSpace(true);
-    };
-    const up = (e: KeyboardEvent) => {
-      if (e.code !== "Space") return;
-      if (spaceTaken.current) e.preventDefault();
-      spaceTaken.current = false;
-      setSpace(false);
-    };
-    const blur = () => {
-      spaceTaken.current = false;
-      setSpace(false);
-    };
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", blur);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", blur);
-    };
-  }, []);
-  // A gesture in progress is dropped on a tool switch, a scene switch, leaving `live` and unmount
-  // (FR-SCN-34, FR-FOG-22).
-  useEffect(
-    () => () => {
-      toolPress.current = false;
-      toolDef?.pointer?.cancel?.("tool");
-    },
-    [toolDef],
+  // ---- canvas tools (FR-SCN-06, FR-FOG-17) ----
+  useSpacePan(setSpace, now, overMap);
+  useToolDispatch(
+    { client, sceneId: scene.id, toolDef, live },
+    now,
+    presses,
+    toolPointerRef,
+    sendIntent,
+    sendSignal,
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a scene switch drops the gesture.
-  useEffect(
-    () => () => {
-      toolPress.current = false;
-      toolDefRef.current?.pointer?.cancel?.("scene");
-    },
-    [scene.id],
-  );
-  useEffect(() => {
-    if (live) return;
-    toolPress.current = false;
-    toolDefRef.current?.pointer?.cancel?.("live");
-  }, [live]);
 
   const ctx: CanvasContextValue = {
     client,
