@@ -555,11 +555,13 @@ function SplitDialog({
 /** FR-TLINE-20: one session's heading in the log. */
 function SessionHeading({ label }: { label: SessionLabel }) {
   return (
-    <li className="pt-2 pb-1">
+    <li className="pt-4 pb-1.5">
       <h4
+        data-slot="section-label"
         data-testid="loot-session"
         data-day={label.key}
-        className="text-xs font-medium text-muted-foreground"
+        // The headings' colour: Gilt gives a section label's muted text its gold.
+        className="text-base font-semibold text-foreground [:root[data-theme=gilt]_&]:text-muted-foreground"
       >
         <SessionLabelText label={label} />
       </h4>

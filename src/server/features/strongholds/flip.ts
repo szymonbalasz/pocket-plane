@@ -3,22 +3,27 @@
 // event's changes carry the reminders, the Stores items (≤ 60), `stores-coin` and **only the loot
 // entries inside the current window** (newest 100; review ruling 8). Older rows a client holds
 // keep their earlier form until its next snapshot.
+//
+// Finding a hideout is the award (FR-TLINE-22): a show dates its items now, and an entry players never
+// could read stays the DM's. A hide notes what they had seen, so hiding by mistake changes nothing.
 
-import { PARTY_ITEM_TYPE } from "@shared/party-board/schemas";
+import { knownTimes } from "@shared/party-board/award-times";
+import { PARTY_ITEM_TYPE, type PartyItemRecord } from "@shared/party-board/schemas";
 import {
   LOOT_ENTRY_TYPE,
   LOOT_WINDOW,
   STORES_COIN_TYPE,
   type StoresCoinRecord,
 } from "@shared/party-loot/schemas";
+import { lootEntryVisibility } from "@shared/party-loot/visibility";
 import type { StrongholdRecord } from "@shared/strongholds/schemas";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { CommandEnv } from "../../commands/commands";
-import { lootEntry, partyItem, stronghold } from "../../db/schema";
+import { lootEntry, partyItem, partyItemSeqNext, stronghold } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
 import { getItem } from "../party-board/commands";
 import { holderItems } from "../party-board/rows";
-import { getEntry, storesCoinOf, storesEntries } from "../party-loot/rows";
+import { getEntry, storesCoinOf, storesEntries, toEntryRecord } from "../party-loot/rows";
 import { refreshLinkHidden } from "../reminders/rows";
 
 /** Ids of the campaign's loot window: the newest `LOOT_WINDOW` entries by `seq` (FR-LOOT-11). */
@@ -48,6 +53,22 @@ function hiddenNow(env: CommandEnv, ids: readonly string[]): Set<string> {
   );
 }
 
+/** What a flip writes on a Stores item besides its `storesHidden` copy (FR-TLINE-22). */
+function itemPatch(item: PartyItemRecord, shown: boolean, now: string) {
+  // Hidden: a row players saw without times (from before the column) is "seen, day unknown", [].
+  const known = knownTimes(item);
+  if (!shown) return { awardedAt: known && [...known] };
+  // Shown: nothing on the row may date the stash. A DM-only item isn't awarded yet.
+  return {
+    awardedAt: known ? [...known] : item.dmOnly ? null : [now],
+    seq: partyItemSeqNext,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+const PLAYER = { role: "player" } as const;
+
 /**
  * Runs after the stronghold row is written with its new `dmOnly`. `coinBefore` = its
  * `stores-coin` row read before the write.
@@ -60,11 +81,14 @@ export function flipChanges(
   const cid = after.campaignId;
   const changes: RecordChange[] = [...refreshLinkHidden(env, after)];
 
+  const shown = !after.dmOnly;
+  const now = env.ctx.clock.iso();
+
   // Stores items: the copy on every row (≤ 60), each a change.
   for (const item of holderItems(env.tx, cid, after.id)) {
     env.tx
       .update(partyItem)
-      .set({ storesHidden: after.dmOnly })
+      .set({ storesHidden: after.dmOnly, ...itemPatch(item, shown, now) })
       .where(eq(partyItem.id, item.id))
       .run();
     changes.push({
@@ -89,7 +113,17 @@ export function flipChanges(
       (r.toStrongholdId !== null && hidden.has(r.toStrongholdId));
     if (storesHidden === r.storesHidden) continue;
     const before = inWindow.has(r.id) ? getEntry(env.tx, cid, r.id) : null;
-    env.tx.update(lootEntry).set({ storesHidden }).where(eq(lootEntry.id, r.id)).run();
+    const readable = lootEntryVisibility(toEntryRecord(r), PLAYER) !== "hidden";
+    env.tx
+      .update(lootEntry)
+      .set({
+        storesHidden,
+        ...(!shown && readable ? { seenBeforeHide: true } : {}),
+        // Nobody of the party at either end, and players never saw it: the DM's for good.
+        ...(shown && !readable && !r.seenBeforeHide ? { itemHidden: true } : {}),
+      })
+      .where(eq(lootEntry.id, r.id))
+      .run();
     if (before)
       changes.push({
         type: LOOT_ENTRY_TYPE,

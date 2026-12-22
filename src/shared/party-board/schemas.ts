@@ -332,8 +332,8 @@ export type ItemEntryResult = z.infer<typeof ItemEntryResult>;
  * Record `party-item` (FR-PARTY-17, §8); DM and player full. *(S9)* A Stores row carries
  * `strongholdId` (FR-LOOT-36); DM-only keys `storesHidden` (FR-LOOT-32) and `dmOnly` (OQ-HOLD-12
  * A), on the wire only when true: a row with either is hidden from players. `awardedAt`
- * (FR-TLINE-22): when its units were awarded, newest first; absent on a row from before it. Read it
- * with `awardTimes`.
+ * (FR-TLINE-22): when its units were awarded, newest first; absent = not awarded yet (either DM-only
+ * key) or a row from before it. Read it with `awardTimes`.
  */
 export const PartyItemRecord = z.strictObject({
   id: z.string(),

@@ -133,15 +133,29 @@ test("FR-TLINE-20 FR-TLINE-21 FR-TLINE-19 FR-TLINE-04 Loot and Inventory name th
   await quiet.tab("stores");
   await expect.poll(quiet.asked).toBe(2);
 
-  // The Crown out of the DM's hidden Stores: today, for the player too.
+  // The Crown out of the DM's hidden Stores: not awarded there, so no label; then today for both.
   await boardOn(dm, "strongholds");
   await dmBoard.getByTestId("hold-row-open").first().click();
   const hold = shellWindow(dm, "hold.stronghold");
   await hold.locator('[data-testid="hold-tab"][data-value="stores"]').click();
-  await expect(itemSession(hold, "Crown")).toHaveAttribute("data-day", firstDay as string);
+  await expect(itemRow(hold, "Crown")).toBeVisible();
+  await expect(itemSession(hold, "Crown")).toHaveCount(0);
   await itemRow(hold, "Crown").getByTestId("party-item-take").click();
   await hold.getByTestId("party-item-submit").click();
   await expect(itemSession(p1Board, "Crown")).toHaveAttribute("data-day", today);
+
+  // The DM stocks the hideout, then shows it: players find the Idol today, and their log has no
+  // line about when it was put there.
+  await addItem(hold, "Idol");
+  await expect(itemSession(hold, "Idol")).toHaveCount(0);
+  await hold.getByTestId("hold-show").click();
+  await expect(itemSession(hold, "Idol")).toHaveAttribute("data-day", today);
+  await boardOn(p1, "loot");
+  await expect(p1Board.getByTestId("loot-entry").filter({ hasText: "Crown" })).toContainText(
+    "Stores",
+  );
+  await expect(p1Board.getByTestId("loot-entry").filter({ hasText: "Idol" })).toHaveCount(0);
+  await boardOn(p1, "inventory");
 
   // A click on a label opens that day in Sessions.
   await itemSession(p1Board, "Potion of healing").getByTestId("tline-label").click();

@@ -1,13 +1,16 @@
-// `party_item.awarded_at` (data model §167, FR-TLINE-22): a DB from before it gains the column
-// without losing anything, and its old rows still get the right session: the party's by their
-// creation date, a Stores row none.
+// `party_item.awarded_at` and `loot_entry.seen_before_hide` (data model §167, FR-TLINE-22): a DB from
+// before them gains the columns without losing anything. Its old rows still get the right session:
+// the party's by their creation date, a Stores row none; a hidden Stores tells nothing once shown.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { awardTimes } from "@shared/party-board/award-times";
-import { PartyItemRecord } from "@shared/party-board/schemas";
+import { PARTY_ITEM_TYPE, PartyItemRecord } from "@shared/party-board/schemas";
+import { LOOT_ENTRY_TYPE } from "@shared/party-loot/schemas";
 import { lootPlace, lootRanges } from "@shared/session-timeline/loot-ranges";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { listPartyItems } from "../features/party-board/rows";
+import { seedRs } from "../features/strongholds/testing";
+import { createTestServices } from "../testing/services";
 import { createSchema, pushSchema } from "./push";
 import * as schema from "./schema";
 
@@ -41,4 +44,28 @@ test("FR-TLINE-22 FR-TLINE-21 a database from before award times: old party item
   expect(places(lamp)).toEqual([]);
   expect((await pushSchema(db)).applied).toBe(0);
   db.close();
+});
+
+test("FR-TLINE-22 FR-LOOT-32 a database from before both columns with a stocked, hidden Stores: shown, its items are new and its old entries stay the DM's", async () => {
+  const s = createTestServices();
+  const t = seedRs(s);
+  const vault = t.hold("Vault");
+  const holder = { kind: "stores", strongholdId: vault };
+  t.run("party.addItem", { name: "Idol", qty: 1, notes: "", holder }, { actor: t.dm });
+  t.run("loot.move", { from: { kind: "world" }, to: holder, gp: 50 }, { actor: t.dm });
+  const db = s.db.$client;
+  db.run("UPDATE party_item SET created_at = ?, updated_at = ?", [DURING, DURING]);
+  db.run("UPDATE loot_entry SET created_at = ?", [DURING]);
+  db.run("ALTER TABLE party_item DROP COLUMN awarded_at");
+  db.run("ALTER TABLE loot_entry DROP COLUMN seen_before_hide");
+  expect((await pushSchema(db)).applied).toBeGreaterThan(0);
+
+  t.run("hold.update", { strongholdId: vault, dmOnly: false }, { actor: t.dm });
+  const [idol] = t.load(t.p1V, PARTY_ITEM_TYPE) as PartyItemRecord[];
+  expect(idol?.awardedAt).toEqual([idol?.createdAt as string]);
+  const player = JSON.stringify([idol, t.snapshot(t.p1V)]);
+  expect(player).toContain("Idol");
+  expect(player).not.toContain(DURING);
+  expect(t.snapshot(t.p1V)[LOOT_ENTRY_TYPE] ?? []).toEqual([]);
+  expect(t.snapshot(t.dmV)[LOOT_ENTRY_TYPE]).toHaveLength(2);
 });

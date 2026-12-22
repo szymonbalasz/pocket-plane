@@ -3160,14 +3160,15 @@ From [session-timeline](../specs/session-timeline.md#8-data-model) (#491). One *
 
 ## 167. Loot by session (build/loot-sessions)
 
-From [session-timeline](../specs/session-timeline.md#8-data-model) FR-TLINE-22 (#491). One **new nullable column**; nothing renamed or dropped. Wire shape and the rule per command: [protocol §218](../protocol/README.md#218-loot-by-session-buildloot-sessions).
+From [session-timeline](../specs/session-timeline.md#8-data-model) FR-TLINE-22 (#491). Two **new nullable columns**; nothing renamed or dropped. Wire shape and the rule per command: [protocol §218](../protocol/README.md#218-loot-by-session-buildloot-sessions).
 
 | Table | Column | Type | Rule | Source |
 |---|---|---|---|---|
-| `party_item` | `awarded_at` | JSON text, ISO[] \| null | When the row's units were awarded: newest first, each time once, at most 10 and never more than `qty`. Null = a row from before the column: a party row reads as its `created_at`, a Stores row as none. The first write to such a row stores that reading. `[]` = nothing known (back from a sheet) | FR-TLINE-22 |
+| `party_item` | `awarded_at` | JSON text, ISO[] \| null | When the row's units were awarded: newest first, each time once, at most 10 and never more than `qty`. Null in a DM-only Stores or on a DM-only item = not awarded yet. Null on a row players see = from before the column: a party row reads as its `created_at`, a Stores row as none; the first write stores that reading. `[]` = seen, day unknown (also back from a sheet) | FR-TLINE-22 |
+| `loot_entry` | `seen_before_hide` | boolean \| null | Set when a stronghold is made DM only, on its entries players could read until then. When it is shown again, an entry players can't read and without the mark gets `item_hidden`: the DM's for good. Null on every older row, so what was stocked in a hidden Stores before this build stays the DM's too | FR-LOOT-32, FR-TLINE-22 |
 
-- **`created_at`** of a Stores row moves to now, and **`seq`** to the next one, when the item stops being DM only: players receive both, and they told when the DM stashed the item.
-- **Visibility-relevant:** the column goes to players with the row, so no write may leave a time on it that belongs to a hidden Stores or a DM-only item.
+- **`created_at`** of a Stores row moves to now, and **`seq`** to the next one, when the item stops being DM only or its stronghold is shown (then `updated_at` too): players receive them, and they told when the DM stashed the item.
+- **Visibility-relevant:** `awarded_at` goes to players with the row, so no write may leave a time on it that belongs to a hidden Stores or a DM-only item.
 - **Derived (never stored):** which session a time belongs to, and its label.
 - **Snapshot size** (CON-44): 0 B (`party-item` is lazy). Load ack at the caps (60 rows, max text, ten times each): 23,522 → 39,710 B, ≈ 285 B a row (`con44.test.ts`).
 

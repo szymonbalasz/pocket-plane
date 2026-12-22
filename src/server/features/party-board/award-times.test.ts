@@ -2,7 +2,9 @@
 // (equal times are kept once, so a standing clock would hide a gain).
 import { describe, expect, test } from "bun:test";
 import type { ItemRow } from "@shared/character-sheet/sheet";
+import { awardTimes } from "@shared/party-board/award-times";
 import { PARTY_ITEM_TYPE, type PartyItemRecord } from "@shared/party-board/schemas";
+import { LOOT_ENTRY_TYPE, type LootEntryRecord } from "@shared/party-loot/schemas";
 import { eq } from "drizzle-orm";
 import { manualClock } from "../../commands/context";
 import { creatureSheet, partyItem } from "../../db/schema";
@@ -67,7 +69,11 @@ function world() {
   /** As a row from before the column. */
   const age = (id: string) =>
     t.s.db.update(partyItem).set({ awardedAt: null }).where(eq(partyItem.id, id)).run();
-  return { ...t, clock, mira, thorn, run, rows, row, need, add, move, edit, times, age };
+  const flip = (end: ReturnType<typeof stores>, dmOnly: boolean) =>
+    run("hold.update", { strongholdId: end.strongholdId, dmOnly }).at;
+  /** The log a page opened now gets, a player's unless told. */
+  const log = (v = t.p1V) => (t.snapshot(v)[LOOT_ENTRY_TYPE] ?? []) as LootEntryRecord[];
+  return { ...t, clock, mira, thorn, run, rows, row, need, add, move, edit, times, age, flip, log };
 }
 
 describe("FR-TLINE-22 awardedAt", () => {
@@ -124,49 +130,71 @@ describe("FR-TLINE-22 awardedAt", () => {
     const w = world();
     const vault = stores(w.hold("Vault"));
     const own = w.add("Crown", 1);
-    const stashed = w.add("Crown", 2, vault);
+    w.add("Crown", 2, vault);
     const moved = w.move("Crown", vault, PARTY);
     expect(w.times("Crown")).toEqual([moved, own]);
-    expect(w.times("Crown", vault)).toEqual([stashed]);
+    expect(w.need("Crown", vault)).not.toHaveProperty("awardedAt");
   });
 
-  test("FR-TLINE-22 out of a DM-only Stores into another: only now, so showing that one says nothing of the first", () => {
+  test("FR-TLINE-22 put into a DM-only Stores, or as a DM-only item: not awarded yet, no label for the DM", () => {
     const w = world();
-    const [first, second] = [stores(w.hold("First")), stores(w.hold("Second"))];
-    const stashed = w.add("Crown", 1, first);
-    const moved = w.move("Crown", first, second);
-    w.run("hold.update", { strongholdId: second.strongholdId, dmOnly: false });
-    const seen = w.row("Crown", second, w.p1V);
-    expect(seen).toMatchObject({ awardedAt: [moved], createdAt: moved });
-    expect(JSON.stringify([w.rows(w.p1V), w.snapshot(w.p1V)])).not.toContain(stashed);
+    const [vault, second] = [stores(w.hold("Vault")), stores(w.hold("Second"))];
+    const keep = stores(w.hold("Keep", true));
+    w.add("Crown", 2, vault);
+    w.add("Crown", 1, vault);
+    w.move("Crown", vault, second);
+    w.add("Orb", 1, keep, true);
+    w.move("Orb", keep, vault);
+    for (const r of [w.need("Crown", vault), w.need("Crown", second), w.need("Orb", vault)]) {
+      expect(r).not.toHaveProperty("awardedAt");
+      expect(awardTimes(r)).toEqual([]);
+    }
   });
 
-  test("FR-TLINE-22 a DM-only item: moved out it counts as awarded now; between Stores it keeps its times", () => {
+  test("FR-TLINE-22 from the party or a shown Stores into a DM-only one: the moved part keeps its times; what the DM adds changes none", () => {
+    const w = world();
+    const [vault, keep] = [stores(w.hold("Vault")), stores(w.hold("Keep", true))];
+    const a = w.add("Rope", 1);
+    const b = w.add("Rope", 1, keep);
+    w.move("Rope", PARTY, vault);
+    w.move("Rope", keep, vault);
+    expect(w.times("Rope", vault)).toEqual([b, a]);
+    w.add("Rope", 3, vault);
+    expect(w.times("Rope", vault)).toEqual([b, a]);
+    // The other way round: they join a stack that wasn't awarded yet.
+    w.add("Lamp", 1, vault);
+    const c = w.add("Lamp", 1);
+    w.move("Lamp", PARTY, vault);
+    expect(w.times("Lamp", vault)).toEqual([c]);
+    // Out again: only now, as anything out of a DM-only Stores.
+    const out = w.move("Rope", vault, PARTY);
+    expect(w.times("Rope")).toEqual([out]);
+  });
+
+  test("FR-TLINE-22 a DM-only item: moved out it counts as awarded now; no longer DM only in a shown Stores too, in place", () => {
     const w = world();
     const [keep, tower] = [stores(w.hold("Keep", true)), stores(w.hold("Tower", true))];
-    const stashed = w.add("Orb", 1, keep, true);
+    w.add("Orb", 2, keep, true);
     w.move("Orb", keep, tower);
-    expect(w.need("Orb", tower)).toMatchObject({ dmOnly: true, awardedAt: [stashed] });
     const out = w.move("Orb", tower, PARTY);
     expect(w.times("Orb")).toEqual([out]);
+    const at = w.edit(w.need("Orb", keep), { dmOnly: false });
+    expect(w.row("Orb", keep, w.p1V)).toMatchObject({ awardedAt: [at], createdAt: at });
+    // One players had seen keeps its times while it is DM only.
+    const a = w.add("Ring", 1, keep);
+    w.edit(w.need("Ring", keep), { dmOnly: true });
+    w.edit(w.need("Ring", keep), { notes: "cursed" });
+    expect(w.need("Ring", keep)).toMatchObject({ awardedAt: [a], createdAt: a });
   });
 
-  test("FR-TLINE-22 no longer a DM-only item: awarded and created now, in place; a hidden Stores shown later too", () => {
+  test("FR-TLINE-22 no longer a DM-only item in a DM-only Stores: still not awarded; showing the stronghold awards it", () => {
     const w = world();
-    for (const shown of [true, false]) {
-      const end = stores(w.hold(`Hold ${shown}`, shown));
-      const stashed = w.add("Orb", 1, end, true);
-      const at = w.edit(w.need("Orb", end), { dmOnly: false });
-      if (!shown) w.run("hold.update", { strongholdId: end.strongholdId, dmOnly: false });
-      expect(w.row("Orb", end, w.p1V)).toMatchObject({ awardedAt: [at], createdAt: at });
-      expect(JSON.stringify([w.rows(w.p1V), w.snapshot(w.p1V)])).not.toContain(stashed);
-    }
-    // Made DM only, the row keeps its times; another edit of a DM-only item changes nothing else.
-    const end = stores(w.hold("Third", true));
-    const a = w.add("Ring", 1, end);
-    w.edit(w.need("Ring", end), { dmOnly: true });
-    w.edit(w.need("Ring", end), { notes: "cursed" });
-    expect(w.need("Ring", end)).toMatchObject({ awardedAt: [a], createdAt: a });
+    const vault = stores(w.hold("Vault"));
+    w.add("Orb", 1, vault, true);
+    w.edit(w.need("Orb", vault), { dmOnly: false });
+    expect(w.need("Orb", vault)).not.toHaveProperty("awardedAt");
+    const shown = w.flip(vault, false);
+    expect(w.row("Orb", vault, w.p1V)?.awardedAt).toEqual([shown]);
   });
 
   test("FR-TLINE-22 a stronghold deleted: out of a shown one the times come along, out of a DM-only one only now", () => {
@@ -182,14 +210,97 @@ describe("FR-TLINE-22 awardedAt", () => {
     expect(w.need("Crown")).toMatchObject({ awardedAt: [second], createdAt: second });
   });
 
-  test("FR-TLINE-22 a DM-only stronghold shown to players: unchanged, its loot entries show the same times", () => {
+  test("FR-TLINE-22 a DM-only stronghold shown to players: its items count as awarded now, and nothing on them is older", () => {
     const w = world();
     const vault = stores(w.hold("Vault"));
-    const a = w.add("Shield", 1, vault);
-    expect(w.row("Shield", vault, w.p1V)).toBeUndefined();
-    w.run("hold.update", { strongholdId: vault.strongholdId, dmOnly: false });
-    expect(w.row("Shield", vault, w.p1V)?.awardedAt).toEqual([a]);
-    expect(JSON.stringify(w.snapshot(w.p1V))).toContain(a);
+    const known = w.add("Rope", 1);
+    w.add("Idol", 1, vault);
+    w.add("Gem", 1, vault, true);
+    w.move("Rope", PARTY, vault);
+    const later = w.add("Bread", 1);
+    const shown = w.flip(vault, false);
+    const fresh = { createdAt: shown, updatedAt: shown };
+    expect(w.row("Idol", vault, w.p1V)).toMatchObject({ ...fresh, awardedAt: [shown] });
+    // The party's own rope keeps its day.
+    expect(w.row("Rope", vault, w.p1V)).toMatchObject({ ...fresh, awardedAt: [known] });
+    // A DM-only item still isn't awarded.
+    expect(w.row("Gem", vault, w.p1V)).toBeUndefined();
+    expect(w.need("Gem", vault)).toMatchObject(fresh);
+    expect(w.need("Gem", vault)).not.toHaveProperty("awardedAt");
+    const seqs = ["Idol", "Gem", "Rope"].map((n) => w.need(n, vault).seq);
+    expect(new Set(seqs).size).toBe(3);
+    expect(Math.min(...seqs)).toBeGreaterThan(w.need("Bread").seq);
+    expect(later < shown).toBe(true);
+    const out = w.edit(w.need("Gem", vault), { dmOnly: false });
+    expect(w.times("Gem", vault)).toEqual([out]);
+  });
+
+  test("FR-TLINE-22 hidden and shown by mistake: labels and the players' log as before, but for what was stocked in between", () => {
+    const w = world();
+    const keep = stores(w.hold("Keep", true));
+    const a = w.add("Lamp", 1, keep);
+    w.add("Old rope", 1, keep);
+    w.age(w.need("Old rope", keep).id);
+    w.run("loot.move", { from: { kind: "world" }, to: keep, gp: 5 });
+    w.run("loot.move", { from: keep, to: PARTY, gp: 2 });
+    const log = w.log();
+    expect(log).toHaveLength(4);
+    w.flip(keep, true);
+    // Seen, day unknown: not a new find when it is shown again.
+    expect(w.times("Old rope", keep)).toEqual([]);
+    // What players could read of a move to the party stays; the rest is gone.
+    expect(w.log().map((e) => [e.from, e.to])).toEqual([[{ kind: "outside" }, PARTY]]);
+    w.add("Idol", 1, keep);
+    w.run("loot.move", { from: { kind: "world" }, to: keep, gp: 50 });
+    const shown = w.flip(keep, false);
+    expect([w.times("Lamp", keep), w.times("Old rope", keep), w.times("Idol", keep)]).toEqual([
+      [a],
+      [],
+      [shown],
+    ]);
+    expect(w.log()).toEqual(log);
+  });
+
+  test("FR-LOOT-32 stocked while hidden, shown, hidden and shown again: the DM's entries never appear, seen ones come back each time", () => {
+    const w = world();
+    const vault = stores(w.hold("Vault"));
+    w.add("Idol", 1, vault);
+    w.run("loot.move", { from: { kind: "world" }, to: vault, gp: 50 });
+    const found = w.flip(vault, false);
+    expect(w.log()).toEqual([]);
+    w.add("Lamp", 1, vault);
+    const log = w.log();
+    expect(log.map((e) => e.text)).toEqual(["Lamp"]);
+    for (let i = 0; i < 2; i++) {
+      w.flip(vault, true);
+      expect(w.log()).toEqual([]);
+      w.flip(vault, false);
+      expect(w.log()).toEqual(log);
+      expect(w.times("Idol", vault)).toEqual([found]);
+    }
+    // The DM's own log keeps every line.
+    expect(w.log(w.dmV)).toHaveLength(3);
+  });
+
+  test("FR-LOOT-32 both ends hidden, shown one after the other: the move between them stays the DM's; one with a party side gets the stronghold's name", () => {
+    const w = world();
+    const [first, second] = [stores(w.hold("First")), stores(w.hold("Second"))];
+    w.add("Crown", 2, first);
+    w.move("Crown", first, second);
+    const out = w.move("Crown", second, PARTY);
+    expect(w.log().map((e) => [e.from, e.to])).toEqual([[{ kind: "outside" }, PARTY]]);
+    const shown = [w.flip(first, false), w.flip(second, false)];
+    expect(w.log().map((e) => [e.from, e.to, e.createdAt])).toEqual([[second, PARTY, out]]);
+    expect(w.times("Crown", first)).toEqual([shown[0] as string]);
+    // A move between two shown ones, both hidden, then shown again: back once both are.
+    w.move("Crown", first, second);
+    const log = w.log();
+    expect(log).toHaveLength(2);
+    for (const end of [first, second]) w.flip(end, true);
+    w.flip(second, false);
+    expect(w.log()).toHaveLength(1);
+    w.flip(first, false);
+    expect(w.log()).toEqual(log);
   });
 
   test("FR-TLINE-22 back from a sheet: the newest time one came from the world, whatever its case or notes", () => {
@@ -210,6 +321,11 @@ describe("FR-TLINE-22 awardedAt", () => {
     const out = w.move("Crown", vault, w.mira);
     // The DM stashes more later: hidden, so not read.
     w.add("Crown", 1, vault);
+    w.move("Crown", w.mira, PARTY, 1, w.p1Actor);
+    expect(w.times("Crown")).toEqual([out]);
+    // The Stores found later: still the day it was handed over, on another trip to the sheet too.
+    w.flip(vault, false);
+    w.move("Crown", PARTY, w.mira, 1, w.p1Actor);
     w.move("Crown", w.mira, PARTY, 1, w.p1Actor);
     expect(w.times("Crown")).toEqual([out]);
     expect(JSON.stringify([w.rows(w.p1V), w.snapshot(w.p1V)])).not.toContain(stashed);

@@ -1,8 +1,10 @@
 // FR-TLINE-22 leak check over real sockets: a player never learns when the DM put something in a
-// DM-only Stores, or stashed a DM-only item. Each stash has a minute of its own that nothing else
-// uses, so the raw frames (live events, snapshots, `sync.load` acks) can be searched for it.
+// DM-only Stores, or stashed a DM-only item, also once the stronghold is shown. Everything the DM
+// does out of sight has a minute of its own that nothing else uses, so the raw frames (live events,
+// snapshots, `sync.load` acks) can be searched for it.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { PARTY_ITEM_TYPE, type PartyItemRecord } from "@shared/party-board/schemas";
+import { LOOT_ENTRY_TYPE, type PlayerLootEntryRecord } from "@shared/party-loot/schemas";
 import type { Credential } from "@shared/protocol/frames";
 import { eq } from "drizzle-orm";
 import { player } from "../../db/schema";
@@ -24,8 +26,11 @@ let t: RsSeed;
 let token: string;
 let dm: TestClient;
 let p1: TestClient;
-/** The minute of each stash, `YYYY-MM-DDTHH:MM`. */
+/** The minutes of what players must not learn, `YYYY-MM-DDTHH:MM`. */
 const stashed: string[] = [];
+const secretly = (minute: string) => {
+  stashed.push(minute);
+};
 
 const P1 = (): Credential => ({ role: "player", token });
 async function load(c: TestClient) {
@@ -51,11 +56,14 @@ function run(name: string, input: unknown, actor: Actor = t.dm): string {
   t.run(name, input, { actor });
   return h.clock.iso().slice(0, 16);
 }
-const stash = (name: string, strongholdId: string, dmOnly = false) => {
-  stashed.push(
-    run("party.addItem", { name, qty: 1, notes: "", holder: stores(strongholdId), dmOnly }),
-  );
-};
+const stash = (name: string, strongholdId: string, dmOnly = false) =>
+  secretly(run("party.addItem", { name, qty: 1, notes: "", holder: stores(strongholdId), dmOnly }));
+const show = (strongholdId: string, shown = true) =>
+  run("hold.update", { strongholdId, dmOnly: !shown });
+const log = (c: TestClient) =>
+  (Object.values(c.store.records[LOOT_ENTRY_TYPE] ?? {}) as PlayerLootEntryRecord[])
+    .map((e) => ({ text: e.text, gp: e.gp, from: e.from.kind, at: e.createdAt }))
+    .sort((a, b) => (a.at < b.at ? -1 : 1));
 const items = (c: TestClient) =>
   Object.values(c.store.records[PARTY_ITEM_TYPE] ?? {}) as PartyItemRecord[];
 const held = (c: TestClient, name: string) => items(c).find((i) => i.name === name);
@@ -113,16 +121,43 @@ describe("FR-TLINE-22 leak check", () => {
     await expectShown("Lens", reveal("Lens"));
     expectNewer("Lens");
 
-    // Through another DM-only Stores, and no longer DM only in it, before that one is shown.
+    // A hideout stocked out of sight, then found: an item, coins, one through another DM-only
+    // Stores, one no longer DM only, one corrected. Everything reads the minute it was shown.
+    stash("Idol", second);
+    secretly(run("loot.move", { from: { kind: "world" }, to: stores(second), gp: 50 }));
     stash("Chalice", vault);
-    const chalice = move("Chalice", vault, stores(second));
+    secretly(move("Chalice", vault, stores(second)));
     stash("Mask", second, true);
-    const mask = reveal("Mask");
-    expect([held(p1, "Chalice"), held(p1, "Mask")]).toEqual([undefined, undefined]);
-    run("hold.update", { strongholdId: second, dmOnly: false });
-    await expectShown("Chalice", chalice);
-    await expectShown("Mask", mask);
-    expectNewer("Mask");
+    secretly(reveal("Mask"));
+    stash("Rug", second);
+    secretly(run("party.editItem", { itemId: idOf("Rug"), name: "Rug", qty: 1, notes: "red" }));
+    await until(() => held(p1, "Before Mask") !== undefined);
+    const before = log(p1);
+    expect(["Idol", "Chalice", "Mask", "Rug"].filter((n) => held(p1, n))).toEqual([]);
+    const found = show(second);
+    for (const name of ["Idol", "Chalice", "Mask", "Rug"]) await expectShown(name, found);
+    for (const name of ["Idol", "Chalice", "Mask", "Rug"])
+      expect(held(p1, name)?.seq).toBeGreaterThan(held(p1, "Before Mask")?.seq as number);
+    expect(held(p1, "Rug")?.updatedAt.slice(0, 16)).toBe(found);
+    expect(p1.store.records["stores-coin"]?.[second]).toMatchObject({ gp: 50 });
+    expect(log(p1)).toEqual(before);
+
+    // Hidden, stocked, shown again: only the new thing is new, and the log is as it was.
+    run("party.addItem", { name: "Lamp", qty: 1, notes: "", holder: stores(second) });
+    await until(() => held(p1, "Lamp") !== undefined);
+    const seen = log(p1);
+    expect(seen).toHaveLength(before.length + 1);
+    show(second, false);
+    await until(() => held(p1, "Lamp") === undefined);
+    stash("Relic", second);
+    const again = show(second);
+    await until(() => held(p1, "Relic") !== undefined);
+    expect(["Relic", "Idol"].map((n) => held(p1, n)?.awardedAt?.[0]?.slice(0, 16))).toEqual([
+      again,
+      found,
+    ]);
+    expect(log(p1)).toEqual(seen);
+    expectClean(p1);
 
     // A DM-only stronghold deleted.
     stash("Sceptre", doomed);
@@ -157,6 +192,7 @@ describe("FR-TLINE-22 leak check", () => {
       const c = await h.live(P1());
       await load(c);
       expect(rows(c)).toEqual(mine);
+      expect(log(c)).toEqual(log(p1));
       expectClean(c);
     };
     await fresh();
@@ -164,7 +200,7 @@ describe("FR-TLINE-22 leak check", () => {
     await fresh();
 
     // The search finds what it looks for: the DM's frames hold every stash time.
-    expect(stashed).toHaveLength(7);
+    expect(stashed).toHaveLength(14);
     expect(stashed.filter((minute) => !dm.raw().includes(minute))).toEqual([]);
   });
 });

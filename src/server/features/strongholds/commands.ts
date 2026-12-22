@@ -371,7 +371,8 @@ export const deleteStronghold = defineCommand({
       env.tx.delete(partyItem).where(eq(partyItem.id, item.id)).run();
       changes.push({ type: PARTY_ITEM_TYPE, id: item.id, before: item, after: null });
       try {
-        changes.push(putToHolder(env, cid, PARTY, item, timesLeaving(env, item, item.qty)).change);
+        const times = timesLeaving(env, item, item.qty, PARTY);
+        changes.push(putToHolder(env, cid, PARTY, item, times).change);
       } catch (err) {
         if (err instanceof CommandError && err.message === PARTY_FULL_MESSAGE)
           throw conflict(PARTY_FULL_ON_DELETE);

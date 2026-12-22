@@ -6,7 +6,7 @@
 // entries that add / remove them), a `stores-coin` change per Stores end.
 import type { CharacterRecord } from "@shared/entities/schemas";
 import { ItemMoved, PartyItemEdited, PartyItemRemoved } from "@shared/events/party-board";
-import { awardTimes, keepNewest } from "@shared/party-board/award-times";
+import { keepNewest, knownTimes } from "@shared/party-board/award-times";
 import { canMoveItem, editKeyClash, mergeConflictMessage } from "@shared/party-board/items";
 import {
   EditItemIntent,
@@ -47,7 +47,14 @@ import {
   storesIds,
 } from "../party-loot/stores";
 import { campaignOf, getItem, PARTY_INTENTS } from "./commands";
-import { type HolderEnd, holderOf, putToHolder, takeFromHolder, timesLeaving } from "./holders";
+import {
+  type HolderEnd,
+  holderOf,
+  putToHolder,
+  takeFromHolder,
+  timesLeaving,
+  timesOnArrival,
+} from "./holders";
 import { holderItems } from "./rows";
 
 const WORLD = { kind: "world" } as const;
@@ -86,12 +93,16 @@ export const editItem = defineCommand({
     if (editKeyClash(rows, itemId, input, nextDmOnly)) throw conflict(ITEM_CLASH_MESSAGE);
     const now = env.ctx.clock.iso();
     const revealed = before.dmOnly === true && !nextDmOnly;
+    const known = knownTimes(before);
     env.tx
       .update(partyItem)
       .set({
         ...input,
         dmOnly: nextDmOnly,
-        awardedAt: revealed ? [now] : keepNewest(awardTimes(before), input.qty),
+        // FR-TLINE-22: in a DM-only Stores it isn't awarded yet; showing that awards it.
+        awardedAt: revealed
+          ? timesOnArrival(env, end, false)
+          : known && keepNewest(known, input.qty),
         // Players receive both: neither may tell when the DM stashed it.
         ...(revealed ? { createdAt: now, seq: partyItemSeqNext } : {}),
         updatedAt: now,
@@ -206,7 +217,7 @@ export const moveItem = defineCommand({
 
     // Source side: what moves (name, notes, award times) and its change.
     let item: { name: string; notes: string };
-    let times: readonly string[] = [];
+    let times: readonly string[] | null = [];
     let staysHidden = false;
     const itemChanges: RecordChange[] = [];
     let fromSheet: { s: SheetItems; items: SheetItems["items"] } | null = null;
@@ -214,7 +225,8 @@ export const moveItem = defineCommand({
       const row = sourceRow(env, cid, from, input.itemId as string);
       item = { name: row.name, notes: row.notes };
       staysHidden = row.dmOnly === true && to.kind === "stores";
-      times = timesLeaving(env, row, qty, staysHidden);
+      // To a sheet they aren't kept (FR-TLINE-22).
+      if (to.kind !== "character") times = timesLeaving(env, row, qty, to, staysHidden);
       itemChanges.push(takeFromHolder(env, row, qty));
     } else {
       const s = sheetOf(from);

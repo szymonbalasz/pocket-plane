@@ -1,6 +1,6 @@
 // FR-TLINE-22 the pure list rules of `awardedAt`.
 import { describe, expect, test } from "bun:test";
-import { awardTimes, joinTimes, keepNewest } from "./award-times";
+import { awardTimes, joinTimes, keepNewest, knownTimes } from "./award-times";
 import { AWARD_TIMES_MAX } from "./schemas";
 
 const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T18:00:00.000Z`;
@@ -27,4 +27,20 @@ describe("FR-TLINE-22 award times", () => {
     expect(awardTimes({ createdAt: at(1), awardedAt: [] })).toEqual([]);
     expect(awardTimes({ createdAt: at(1), awardedAt: [at(2)] })).toEqual([at(2)]);
   });
+});
+
+test("FR-TLINE-22 not awarded yet (null): stays so among its like, adds nothing to a stack that has times; read by who sees the row", () => {
+  const [a, b] = ["2026-01-01T00:00:00.000Z", "2026-01-02T00:00:00.000Z"];
+  expect(joinTimes(null, null, 5)).toBeNull();
+  expect(joinTimes(null, [a, b], 5)).toEqual([b, a]);
+  expect(joinTimes([a], null, 5)).toEqual([a]);
+  expect(joinTimes([], null, 5)).toEqual([]);
+  const row = { createdAt: a };
+  const stores = { ...row, strongholdId: "h1" };
+  expect(knownTimes(row)).toEqual([a]);
+  expect(knownTimes(stores)).toEqual([]);
+  expect(knownTimes({ ...stores, storesHidden: true })).toBeNull();
+  expect(knownTimes({ ...stores, dmOnly: true })).toBeNull();
+  expect(knownTimes({ ...stores, storesHidden: true, awardedAt: [b] })).toEqual([b]);
+  expect(awardTimes({ ...stores, storesHidden: true })).toEqual([]);
 });

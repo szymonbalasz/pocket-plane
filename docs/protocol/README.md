@@ -4963,26 +4963,29 @@ From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, 
 
 From [session-timeline](../specs/session-timeline.md) FR-TLINE-04, -19 – -22 (#491). **Built by `build/loot-sessions` (slice 4)**: award times on items, session labels in Loot, Inventory and Stores. No intent, event, record type, signal or snapshot byte. Column: [data model §167](../data-model/README.md#167-loot-by-session-buildloot-sessions).
 
-**Record `party-item`** (lazy) gains `awardedAt?`: ISO times, newest first, at most 10 and never more than `qty`, equal ones once. Absent = a row from before the column; read it with `awardTimes` (`@shared/party-board/award-times`): a party row → its `createdAt`, a Stores row → none. Visible as the row is.
+**Record `party-item`** (lazy) gains `awardedAt?`: ISO times, newest first, at most 10 and never more than `qty`, equal ones once. Absent = not awarded yet (in a DM-only Stores, or a DM-only item: the DM only), or on a row players see: from before the column. Read it with `awardTimes` (`@shared/party-board/award-times`): a party row from before → its `createdAt`, any other → none, no label. Visible as the row is.
 
 | Command | `awardedAt` | Where |
 |---|---|---|
-| `party.addItem` | Gains now | `putToHolder` |
-| `party.moveItem`, `hold.delete` | The moved part's newest times join the target's; what stays keeps its newest | `timesLeaving`, `putToHolder`, `takeFromHolder` (`party-board/holders.ts`) |
-| The same, out of a DM-only Stores (into another one too), or a DM-only item that becomes a normal one | The moved part counts as awarded **only now** | `timesLeaving` |
+| `party.addItem` | Gains now. Into a DM-only Stores, or as a DM-only item: **not awarded yet** (absent); a row that has times keeps them as they are | `timesOnArrival`, `putToHolder` |
+| `party.moveItem`, `hold.delete` | The moved part's newest times join the target's, a DM-only Stores' too; what stays keeps its newest | `timesLeaving`, `putToHolder`, `takeFromHolder` (`party-board/holders.ts`) |
+| The same, out of a DM-only Stores, or a DM-only item moved out | The moved part counts as awarded **only now**; into another DM-only Stores: not awarded yet | `timesLeaving` |
 | `party.moveItem` from a character's sheet | The newest loot entry **players can see** that brought an item of that name in, else `[]` | `lastAward` (`party-loot/award-read.ts`) |
-| `party.editItem` | Cut to the new quantity. `dmOnly` true → false: only now, `createdAt` = now and a new `seq`, in a hidden Stores too | `item-commands.ts` |
+| `party.editItem` | Cut to the new quantity. `dmOnly` true → false: only now, or not awarded yet while its Stores is DM only; `createdAt` = now and a new `seq` either way | `item-commands.ts` |
 | `party.removeItem` | Cut to what is left | `takeFromHolder` |
-| `hold.update {dmOnly}` | Unchanged | — |
+| `hold.update {dmOnly: false}` (shown) | Finding a hideout is the award. Every item of its Stores: `createdAt` = `updatedAt` = now, a new `seq`. Not awarded yet → now; a DM-only item stays not awarded; times are kept | `strongholds/flip.ts` |
+| `hold.update {dmOnly: true}` (hidden) | Times are kept. A row players saw without times → `[]`, "seen, day unknown", so hiding by mistake makes no new find | `strongholds/flip.ts` |
 
-**No frame tells a player when the DM stashed something.** A row's times never leave a hidden Stores with it, and `lastAward` reads the log through `lootEntryVisibility` / `redactLootEntry`, so neither a label nor its absence says anything. Tested on raw frames: `party-board/award-leak.test.ts`.
+**Stores entries of the log** (amends FR-LOOT-32's flip). An entry players could never read while its Stores was DM only (`world` / Stores ↔ Stores) stays the DM's when the stronghold is shown: it gets `itemHidden`. A hide marks what players could read (`loot_entry.seen_before_hide`, not on the wire), and a show brings exactly those back. Entries with a party side flip to the stronghold's name as before. So a found Stores can hold items and coins that no line explains to players.
+
+**No frame tells a player when the DM stashed something**, also not once the stronghold is shown. Stashed items have no time, a show dates the rows anew, and `lastAward` reads the log through `lootEntryVisibility` / `redactLootEntry`, so neither a label nor its absence says anything. Tested on raw frames: `party-board/award-leak.test.ts`.
 
 **Client** (rules: [§217](#217-session-timeline-buildsession-timeline)'s labels)
 
 | Part | Does |
 |---|---|
 | `SessionLabelText {label, tip?}` (`session-timeline/`) | A day: a link (`tline-label` + `data-day`) to `openSession(day)`. The three texts: plain |
-| Loot (`LootLog.tsx`) | `bySession` puts the rows under `loot-session` headings (+ `data-day` = the day, `since`, `before` or `earlier`). One flat list, so a row being edited keeps its typing when its heading changes. No clock time: the full date and time is the tooltip of `loot-entry-text`. No session list → no headings |
+| Loot (`LootLog.tsx`) | `bySession` puts the rows under `loot-session` headings (+ `data-day` = the day, `since`, `before` or `earlier`). Headings are `section-label`s, larger than the rows. One flat list, so a row being edited keeps its typing when its heading changes. No clock time: the full date and time is the tooltip of `loot-entry-text`. No session list → no headings |
 | Inventory and Stores (`Inventory.tsx`) | `party-item-session` (+ `data-record-id`, `data-day`): the latest session, every one in the tooltip. No times, or no session list → no line |
 | `StrongholdWindow.tsx` | Provides `TabChosen`, so its Stores tab asks for sessions only while it is in view |
 
