@@ -318,7 +318,8 @@ describe("FR-AREA-16 the popup on a save card", () => {
         .map((m) => /data-state="(\w+)"/.exec(m[0])?.[1]);
     };
     expect(options(html)).toEqual(["off", "off", "off"]);
-    expect(tag(html, "area-unset-saves")).toContain('title="Thorn: set the save"');
+    expect(tag(html, "area-unset-saves")).not.toBe("");
+    expect(html).toContain('<span class="truncate" title="Thorn">Thorn</span>');
     expect(tag(html, "cbt-popup-apply")).not.toContain('disabled=""');
     expect(html).toContain("30 → 2");
     initial.drafts = {

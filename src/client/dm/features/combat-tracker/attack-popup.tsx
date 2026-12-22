@@ -1413,12 +1413,10 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
           <CardActions card={card} client="dm" />
           {unset !== null && (
             // Players roll their own saves: a reminder, Apply stays on (the row goes as Full).
-            <p
-              data-testid="area-unset-saves"
-              className="ml-auto flex min-w-0 text-xs text-warning"
-              title={`${unset}: set the save`}
-            >
-              <span className="truncate">{unset}</span>
+            <p data-testid="area-unset-saves" className="ml-auto flex min-w-0 text-xs text-warning">
+              <span className="truncate" title={unset}>
+                {unset}
+              </span>
               <span className="shrink-0">: set the save</span>
             </p>
           )}
