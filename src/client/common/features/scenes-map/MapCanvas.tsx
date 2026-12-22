@@ -9,14 +9,13 @@
 // (FR-MAP-71: node menus → token → tool menu → layer `contextMenu` → laser). No feature logic:
 // the server decides.
 import { DEFINITION_DRAG_MIME, DefinitionDragData } from "@shared/entities/schemas";
-import { pxToCell, tokenDrawOrder } from "@shared/scenes-map/geometry";
+import { pxToCell } from "@shared/scenes-map/geometry";
 import { MAP_INTENTS, type SceneView, type TokenView } from "@shared/scenes-map/schemas";
 import type Konva from "konva";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Layer, Stage } from "react-konva";
-import { SyncContext, useEventFrame, useSendSignal, useSync } from "../../sync/store";
+import { SyncContext, useSendSignal } from "../../sync/store";
 import { FogBlindChip } from "../fog-of-war/BlindChip";
-import { blindStore, isBlind } from "../fog-of-war/blind";
 import { pauseGate } from "../pause/gate";
 import { setFitPort, useFreeArea } from "../play-shell/free-area";
 import type { Rect } from "../play-shell/geometry";
@@ -51,16 +50,9 @@ import {
 } from "./camera";
 import { CanvasContext, type CanvasContextValue, type EffectiveGrid } from "./canvas-context";
 import { canvasLayers } from "./canvas-layers";
-import type { CanvasNow, FitCamera, Presses, ShownTokens } from "./canvas-now";
+import type { CanvasNow, FitCamera, Presses } from "./canvas-now";
 import { canvasTools } from "./canvas-tools";
-import { subscribeOverlays } from "./decorations";
-import {
-  clearPreviews,
-  createPreviewStore,
-  prunePreviews,
-  type TokenDrag,
-  tokenIdsOf,
-} from "./drag-preview";
+import { createPreviewStore, type TokenDrag } from "./drag-preview";
 import { DragProbe } from "./drag-probe";
 import { useLive, useMapIntent } from "./intents";
 import { tokenIdAt } from "./label-hit";
@@ -74,22 +66,15 @@ import {
 } from "./layers";
 import { selfOf } from "./mark-colors";
 import { createMiddlePan, type MiddlePan } from "./middle-pan";
-import {
-  clearOverlay,
-  emptyOverlay,
-  isSnapshotStore,
-  type MoveOverlay,
-  shownCell,
-} from "./overlay";
 import { createPointerStore } from "./pointers";
 import { stageHandlers } from "./stage-handlers";
 import { useCanvasColors } from "./theme";
-import { tokenOverlays } from "./token-overlays";
 import { useLayerToggles, useMapFit, useMapTool } from "./tool-store";
 import { activeTool, isDrawing, type PointerIntent, stagePans, type ToolPointer } from "./tools";
 import { useGestures } from "./use-gestures";
 import { useLongPress } from "./use-long-press";
 import { useMapSignals } from "./use-map-signals";
+import { useShownTokens } from "./use-shown-tokens";
 import { useTokenHandlers } from "./use-token-handlers";
 import { useTokenMoves } from "./use-token-moves";
 import { useSpacePan, useToolDispatch } from "./use-tool-dispatch";
@@ -704,62 +689,9 @@ export function MapCanvas(props: MapCanvasProps) {
     };
   }, [reveal]);
 
-  // ---- optimistic move overlay (FR-MAP-15): any snapshot drops it ----
-  const [overlay, setOverlay] = useState<MoveOverlay>(emptyOverlay);
-  const overlayRef = useRef(overlay);
-  overlayRef.current = overlay;
-  const store = useSync((s) => s.store);
-  const storeRef = useRef(store);
-  storeRef.current = store;
-  const prevStore = useRef(store);
-  useEffect(() => {
-    if (isSnapshotStore(prevStore.current, store)) {
-      setOverlay(clearOverlay());
-      clearPreviews(previews);
-      probe.snapshot();
-    }
-    prevStore.current = store;
-  }, [store, previews, probe]);
-  // FR-FOG-36: a blind player draws no other placer's templates, pings or laser (fog-of-war).
-  const blind = client === "player" && isBlind(store, scene.id, myPlayerId);
-  const blindRef = useRef(blind);
-  blindRef.current = blind;
-  const layerStore = useMemo(
-    () => (blind ? blindStore(store, myPlayerId) : store),
-    [blind, store, myPlayerId],
-  );
-
-  // ---- drag previews (FR-MAP-40): dropped on a `token` change, a scene switch or 3 s silence ----
-  useEventFrame((f) => {
-    clearPreviews(previews, tokenIdsOf(f.changes));
-  });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a scene switch drops every preview.
-  useEffect(() => {
-    clearPreviews(previews);
-    probe.clear();
-  }, [scene.id, previews, probe]);
-  useEffect(() => {
-    const id = setInterval(() => prunePreviews(previews, performance.now()), 250);
-    return () => clearInterval(id);
-  }, [previews]);
-
-  // ---- FR-MAP-49: an overlay's client-only state (e.g. a cue timer) re-runs decorations ----
-  const [, setOverlayRev] = useState(0);
-  useEffect(() => subscribeOverlays(tokenOverlays, () => setOverlayRev((n) => n + 1)), []);
-
-  const shown = useMemo(
-    () => tokens.map((t) => shownCell(overlay, t)).sort(tokenDrawOrder),
-    [tokens, overlay],
-  );
-  const drawnTokens: ShownTokens = {
-    shown,
-    overlayRef,
-    setOverlay,
-    storeRef,
-    blind,
-    blindRef,
-    layerStore,
-  };
+  // ---- the tokens as drawn (FR-MAP-15, -40) and what the layers read (FR-FOG-36) ----
+  const drawnTokens = useShownTokens({ client, scene, tokens, myPlayerId }, previews, probe);
+  const { shown, blind, layerStore } = drawnTokens;
 
   const { canMove, move, lastOwn } = useTokenMoves(
     { client, sceneId: scene.id, myPlayerId, size, live, targeting },
