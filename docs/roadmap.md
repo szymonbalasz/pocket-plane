@@ -47,6 +47,26 @@ graph LR
   CBT --> MAP
 ```
 
+## Next features (2026-12-22)
+
+From the DM's project review ([#489](decisions-log.md)). **Approved to build on 2026-12-22, in this order.** The DM left the open points to the orchestrator's picks; each pick is recorded in the feature's spec.
+
+| # | Work | What it should do | Still open |
+|---|---|---|---|
+| 1 | **DM and campaign options** | One dedicated place for both, after a review of what exists. Today campaign-wide options sit in at least five places: Options in the Players window (gems, alert sounds, reference folder), the campaign menu (name), the Game log's gear (public rolls), the fog bar (Party vision) and the Ruler panel (Diagonals) | A new window, or a DM section in Preferences; which quick switches also stay on the map. Would reverse [OQ-CAMP-33](specs/campaign-management.md#15-open-questions) A (gems under Players) |
+| 2 | **Product updates** | A button with the options above that lists new and changed features, each a title and a brief description. Agents add an entry with every change people will notice, as data. The DM picks "since last session" and lets the players know | Where entries live; "since last session" by landing date or by when this server first ran the change; whether DM-only changes are left out for players; how players are told: shown in the app, or text the DM copies |
+| 3 | **Sessions tab** (was: session timeline) | A Party Manager tab: the sessions with their dates, a party-facing recap of a few paragraphs each, a "Write recap" prompt for the latest one, and the session's stats with the text | Whether a recap also shows in Notes; the fit with [ADR-0013](architecture/adr/0013-session-journal-scope.md)'s "no session entity" |
+| 4 | **Loot by session** | Recaps, the Loot tab and the Inventory tab say which session loot was awarded in. Today the Loot tab shows a clock time and Inventory shows no date | Loot handed out before the evening's first roll counts for the session before ([FR-RECAP-14](specs/session-recap.md#6-functional-requirements)); which session a stack from several sessions shows |
+| 5 | **Area spells against monsters** | Target the creatures inside an area template, roll their saves together, fill in full or half damage | Players in the area: in the first version or not; spells that do nothing on a save; creatures that save and also resist |
+| 6 | In-game calendar | Carried over from the list below | Not discussed in this review |
+
+**From the same review, approved with the list above**
+- **Campaign safety (first of all):** a restore command (a leftover `-wal` file can undo a restore without an error); daily and weekly backups beside the newest 10; crashes and browser errors written to a log.
+- **Tests:** the party item links browser test failed its first try in the last 10 green `main` runs (leftovers from the test before it); the nightly speed checks fail on window placement without failing the run; no macOS run.
+- **Code and docs:** split `MapCanvas.tsx` (mostly one 1,300-line function), `AGENTS.md` (42 KB, read in every session) and the protocol doc (1 MB).
+- **Dependencies:** a routine update (`bun audit`: 13 advisories, 2 critical, neither critical one in the game server).
+- **Window placement and map fit:** 18 of the 44 open [backlog](agents/backlog.md) rows; fix only what bothers the DM in play.
+
 ## Priority build list (2026-10-31)
 
 DM decisions [#413](decisions-log.md), [#416](decisions-log.md). Items 1–4 are [sprint 15](agents/sprint-15.md). Tiers: [feature tiers](feature-tiers.md).
@@ -57,10 +77,10 @@ DM decisions [#413](decisions-log.md), [#416](decisions-log.md). Items 1–4 are
 | 2 | Play fixes from session-sim-17 | BL-174, -175, -176, -164, -171, -151 | |
 | 3 | Window position memory and related placement bugs | BL-146, BL-143–145 | Approved in #381 |
 | 4 | **Linked notes with backlinks** | [world-builder](specs/post-mvp/world-builder.md), [ADR-0011](architecture/adr/0011-cross-references.md) | Next big feature |
-| 5 | Quest log | [world-builder](specs/post-mvp/world-builder.md) | Right after notes |
-| 6 | In-game calendar | [campaign-manager](specs/post-mvp/campaign-manager.md) | |
-| 7 | Session timeline | [campaign-manager](specs/post-mvp/campaign-manager.md) | The spec must settle how it fits [ADR-0013](architecture/adr/0013-session-journal-scope.md)'s "no session entity" |
-| 8 | NPC directory players build | [world-builder](specs/post-mvp/world-builder.md) | Builds on notes |
+| 5 | Quest log | [world-builder](specs/post-mvp/world-builder.md) | Off the list: linked notes cover it (DM, 2026-12-22) |
+| 6 | In-game calendar | [campaign-manager](specs/post-mvp/campaign-manager.md) | Now in [next features](#next-features-2026-12-22) |
+| 7 | Session timeline | [campaign-manager](specs/post-mvp/campaign-manager.md) | Now the Sessions tab in [next features](#next-features-2026-12-22). The spec must settle how it fits [ADR-0013](architecture/adr/0013-session-journal-scope.md)'s "no session entity" |
+| 8 | NPC directory players build | [world-builder](specs/post-mvp/world-builder.md) | Off the list: linked notes cover it (DM, 2026-12-22) |
 
 **After that (tier B, unordered):** journal entries, shared party notes and map pins (all need notes); character builder and guided level-up ([levelling](specs/post-mvp/levelling.md)).
 
@@ -74,7 +94,7 @@ DM decisions [#413](decisions-log.md), [#416](decisions-log.md). Items 1–4 are
 
 ## After MVP (v1 candidates, unordered)
 
-Historical: the original post-MVP list, mostly built. Current order: [priority build list](#priority-build-list-2026-10-31).
+Historical: the original post-MVP list, mostly built. Current list: [next features](#next-features-2026-12-22).
 
 | Stub | From original MVP list |
 |---|---|
