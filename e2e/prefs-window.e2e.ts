@@ -5,7 +5,7 @@
 // Log out lives in the Account section, not the top bar.
 import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
-import { shellWindow } from "./support/shell";
+import { openYou, shellWindow } from "./support/shell";
 
 const sectionIds = (page: Page) =>
   page
@@ -66,8 +66,9 @@ test("FR-SHELL-70/72, FR-CAMP-35 DM chip and Account: no Log out in the top bar;
   await expect(dm.getByTestId("ui-prefs-chip-dot")).toHaveAttribute("data-color", "#e69f00");
   await expect(dm.getByTestId("ui-topbar").getByTestId("camp-logout")).toHaveCount(0);
 
-  await chip.click();
-  await expect(dm.getByTestId("ui-prefs-window")).toBeVisible();
+  // FR-SET-01 / -05: the DM's gear opens Settings; Preferences is its You tab.
+  await expect(chip).toHaveAttribute("aria-label", "Settings");
+  await openYou(dm);
   expect(await sectionIds(dm)).toEqual([
     "camp.color",
     "theme.appearance",

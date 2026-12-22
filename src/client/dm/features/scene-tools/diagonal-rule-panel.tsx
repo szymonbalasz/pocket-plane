@@ -1,16 +1,47 @@
-// The DM Ruler tool's panel (SCN §7, FR-SCN-29): "Diagonals" 5/10/5 · 5 ft → `scn.setDiagonalRule`.
-// Shows the server's rule (the store's `map-settings` row, no row = 5/10/5); no optimistic value.
-// Off while not live (FR-SCN-34).
+// The campaign's "Diagonals" 5/10/5 · 5 ft → `scn.setDiagonalRule` (FR-SCN-29), in two places: the
+// DM Ruler tool's panel (SCN §7) and Settings → Campaign (FR-SET-10). Shows the server's rule (the
+// store's `map-settings` row, no row = 5/10/5); no optimistic value. Off while not live (FR-SCN-34).
 import { SCN_INTENTS } from "@shared/scene-tools/schemas";
 import { ToggleGroup, ToggleGroupItem } from "@ui/components/ui/menus";
 import { DIAGONAL_OPTIONS, diagonalRuleIn } from "@ui/features/scene-tools/diagonal-rule";
 import { toastReject, useLive, useMapIntent } from "@ui/features/scenes-map/intents";
 import { useSync } from "@ui/sync/store";
+import { defineCampaignSection, sectionHeadingId } from "../settings/types";
 
-export function DiagonalRulePanel() {
+/** The choice alone; `testId` is the caller's own (FR-SET-11), an option's is `<testId>-<rule>`. */
+export function DiagonalRuleToggle({ testId, labelledBy }: { testId: string; labelledBy: string }) {
   const rule = useSync((s) => diagonalRuleIn(s.store.records));
   const live = useLive();
   const send = useMapIntent();
+  return (
+    <ToggleGroup
+      type="single"
+      value={rule}
+      onValueChange={(v) => {
+        if (!v || v === rule) return;
+        send(SCN_INTENTS.setDiagonalRule, { rule: v }).catch(toastReject);
+      }}
+      aria-labelledby={labelledBy}
+      data-testid={testId}
+      data-value={rule}
+      disabled={!live}
+    >
+      {DIAGONAL_OPTIONS.map((o) => (
+        <ToggleGroupItem
+          key={o.rule}
+          value={o.rule}
+          aria-label={`${o.label}: ${o.hint}`}
+          data-testid={`${testId}-${o.rule}`}
+          className="w-auto px-2 text-xs"
+        >
+          {o.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+export function DiagonalRulePanel() {
   return (
     <div
       data-testid="scn-ruler-panel"
@@ -19,30 +50,19 @@ export function DiagonalRulePanel() {
       <span className="text-xs text-muted-foreground" id="scn-diagonal-rule-label">
         Diagonals
       </span>
-      <ToggleGroup
-        type="single"
-        value={rule}
-        onValueChange={(v) => {
-          if (!v || v === rule) return;
-          send(SCN_INTENTS.setDiagonalRule, { rule: v }).catch(toastReject);
-        }}
-        aria-labelledby="scn-diagonal-rule-label"
-        data-testid="scn-diagonal-rule"
-        data-value={rule}
-        disabled={!live}
-      >
-        {DIAGONAL_OPTIONS.map((o) => (
-          <ToggleGroupItem
-            key={o.rule}
-            value={o.rule}
-            aria-label={`${o.label}: ${o.hint}`}
-            data-testid={`scn-diagonal-rule-${o.rule}`}
-            className="w-auto px-2 text-xs"
-          >
-            {o.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      <DiagonalRuleToggle testId="scn-diagonal-rule" labelledBy="scn-diagonal-rule-label" />
     </div>
   );
 }
+
+export const diagonalsSection = defineCampaignSection({
+  id: "scn.diagonals",
+  title: "Diagonals",
+  order: 50,
+  inline: true,
+  line: "How distance counts on diagonals: ruler, templates and sight.",
+  keywords: [...DIAGONAL_OPTIONS.map((o) => o.label), "distance", "movement"],
+  Component: () => (
+    <DiagonalRuleToggle testId="set-diagonals" labelledBy={sectionHeadingId("scn.diagonals")} />
+  ),
+});

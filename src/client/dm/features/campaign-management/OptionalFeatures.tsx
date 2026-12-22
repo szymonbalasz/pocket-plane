@@ -1,39 +1,17 @@
-// Campaign options (FR-CAMP-42, OQ-CAMP-33 A): the Players window's "Options" Button opens a
-// Dialog "Campaign options — ‹campaign›" with one row per registered feature (label, description,
-// Switch). Turning a feature on sends `camp.setFeature` at once; turning it off asks once in the
-// row (`offConfirm` replaces the description, "Turn off" / "Cancel"). DM only; disabled unless
-// `live`. The server's resync after a switch keeps this Dialog open (FR-CAMP-40). *(Sprint 8)* The
-// "Alert sounds" section sits under the features (FR-CAMP-49, `AlertSoundsSection`); the
-// "Reference folder" section under it (FR-CAMP-55, REST, `ReferenceFolderSection`).
+// Settings → Campaign, "Optional features" (FR-CAMP-42, FR-SET-09): one row per registered feature
+// (label, description, Switch). Turning a feature on sends `camp.setFeature` at once; turning it
+// off asks once in the row (`offConfirm` replaces the description, "Turn off" / "Cancel"). DM only;
+// disabled unless `live`. The server's resync after a switch keeps the window open (FR-CAMP-40).
 import { FEATURES, type FeatureDef, hasFeature } from "@shared/campaign-management/features";
-import type { CampaignRecord } from "@shared/campaign-management/schemas";
 import { Button } from "@ui/components/ui/button";
 import { Switch } from "@ui/components/ui/menus";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@ui/components/ui/overlays";
 import { intentErrorText } from "@ui/features/character-sheet/routing";
 import { useSync } from "@ui/sync/store";
-import { Settings2Icon } from "lucide-react";
 import { useState } from "react";
-import { AlertSoundsSection } from "./AlertSoundsSection";
-import { ReferenceFolderSection } from "./ReferenceFolderSection";
+import { defineCampaignSection } from "../settings/types";
+import { useCampaign } from "./use-campaign";
 
 export const SET_FEATURE_INTENT = "camp.setFeature";
-
-/** The DM store's campaign row (the DM holds only the active one). */
-function useCampaign(): CampaignRecord | undefined {
-  return useSync((s) => {
-    const byId = s.store.records.campaign as Record<string, CampaignRecord> | undefined;
-    const id = s.store.you?.campaignId;
-    return (id ? byId?.[id] : undefined) ?? (byId ? Object.values(byId)[0] : undefined);
-  });
-}
 
 /** A Switch flip: on sends at once; off asks first when the feature has an `offConfirm`. */
 export const switchAction = (def: FeatureDef, next: boolean): "on" | "ask" | "off" =>
@@ -139,35 +117,10 @@ export function FeatureRows() {
   );
 }
 
-/** FR-CAMP-42: the "Options" Button and its Dialog. */
-export function CampaignOptions() {
-  const campaign = useCampaign();
-  const name = campaign?.name ?? "";
-  const [open, setOpen] = useState(false);
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-4 gap-1 px-1 text-xs"
-          data-testid="camp-options-open"
-        >
-          <Settings2Icon className="size-3" /> Options
-        </Button>
-      </DialogTrigger>
-      <DialogContent
-        data-testid="camp-options"
-        className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-md"
-      >
-        <DialogHeader>
-          <DialogTitle>Campaign options — {name}</DialogTitle>
-          <DialogDescription>Optional features for this campaign only</DialogDescription>
-        </DialogHeader>
-        <FeatureRows />
-        <AlertSoundsSection picks={campaign?.alertSounds} />
-        <ReferenceFolderSection />
-      </DialogContent>
-    </Dialog>
-  );
-}
+export const featuresSection = defineCampaignSection({
+  id: "camp.features",
+  title: "Optional features",
+  order: 20,
+  keywords: FEATURES.map((f) => f.label),
+  Component: FeatureRows,
+});

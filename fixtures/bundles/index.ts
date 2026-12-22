@@ -140,6 +140,8 @@ import sessionSim13 from "./session-sim-13";
 import sessionSim17 from "./session-sim-17";
 import sessionSim18 from "./session-sim-18";
 import sessions from "./sessions";
+import settings from "./settings";
+import settingsE2e from "./settings-e2e";
 import sheetLinks from "./sheet-links";
 import spPalette from "./sp-palette";
 import spPaletteE2e from "./sp-palette-e2e";
@@ -474,4 +476,7 @@ export const bundles: readonly Bundle[] = [
   // Product updates (build/product-updates)
   productUpdates,
   productUpdatesE2e,
+  // Settings (build/settings)
+  settings,
+  settingsE2e,
 ];

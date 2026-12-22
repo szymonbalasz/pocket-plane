@@ -39,10 +39,10 @@ function specPrefixes(): Set<string> {
   return out;
 }
 
-test("FR-SHELL-71 prefs window (DM): shell.prefs registered with no launcher entry, restoreOpen false, S3 numbers", () => {
+test("FR-SHELL-71 prefs window (DM): shell.prefs, titled Settings, registered with no launcher entry, restoreOpen false, S3 numbers", () => {
   const def = dmWindows.get(PREFS_KIND);
   expect(def).toMatchObject({
-    title: "Preferences",
+    title: "Settings", // FR-SET-01: Preferences is its You tab
     defaultSize: { w: 360, h: 560 },
     minOpenH: 400,
     minSize: { w: 320, h: 280 },

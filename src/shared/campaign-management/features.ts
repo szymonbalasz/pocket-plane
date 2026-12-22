@@ -5,9 +5,9 @@ import { z } from "zod";
 export interface FeatureDef {
   /** Kebab-case key: `campaign.features` entries, `feature:` tags, `featureOn` / `useFeature`. */
   key: string;
-  /** Campaign options row and the "‹label› is off in this campaign" reject. */
+  /** Settings → Campaign row and the "‹label› is off in this campaign" reject. */
   label: string;
-  /** ≤ 120 chars, under the label in Campaign options (FR-CAMP-42). */
+  /** ≤ 120 chars, under the label in Settings → Campaign (FR-CAMP-42). */
   description: string;
   /** Asked once when the DM turns the feature off (≤ 120 chars). */
   offConfirm?: string;

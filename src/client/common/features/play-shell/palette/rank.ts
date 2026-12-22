@@ -126,7 +126,8 @@ function commandEntries(commands: readonly PaletteCommand[], ctx: CommandCtx): L
 }
 
 /**
- * FR-SHELL-185: one row per window type of this client with a launcher entry, plus Preferences;
+ * FR-SHELL-185: one row per window type of this client with a launcher entry, plus Preferences
+ * (the DM's Settings);
  * "Open ‹title›", or "Go to ‹title›" when it is open or minimised (front; minimised → restored).
  * Matched on the title and launcher label. A window key's chip shows on its row.
  */
@@ -150,7 +151,13 @@ function windowEntries(commands: readonly PaletteCommand[], ctx: CommandCtx): Lo
         keys: keyOf.get(def.kind),
         run: () => ctx.shell.openWindow(def.kind),
       },
-      ["window", verb, def.launcher?.label ?? ""],
+      [
+        "window",
+        verb,
+        def.launcher?.label ?? "",
+        // FR-SET-04: the DM's is titled Settings and still found by its old name.
+        def.kind === PREFS_KIND ? "preferences" : "",
+      ],
       def.title,
     );
     out.push(e);
