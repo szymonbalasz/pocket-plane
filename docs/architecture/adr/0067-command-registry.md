@@ -26,7 +26,7 @@
 
 1. **Client-only.** A command does only what its UI does: open / focus a window, or send an intent that already exists (the server checks it as today). No new intent, event, record or snapshot field. Layout effects go through the shell (`openWindow` `by: "user"`), so window memory applies.
 2. **One dispatcher** for shortcuts, mounted by the palette overlay: never while a `blocksInput` overlay is up, never from a typing target or an open dialog / menu (except the palette chord), no repeats, exact modifiers; existing keys (Space, Escape, Ctrl+D, Ctrl+Z, Ctrl+Y, roll modifiers, list arrows, fog Backspace / Delete) are reserved and a test fails if a registry key uses one. Letters match by `e.key` case-insensitively with exact Ctrl / Alt / Meta; punctuation by `e.key` with Shift ignored (keyboard layouts).
-3. **Append-only**: features add their own lines (AGENTS §9.9); a key is assigned in play-shell's §7 table, changed only via the integrator.
+3. **Append-only**: features add their own lines (AGENTS §9.9); a key is assigned in play-shell's §7 table, changed only via the integrator. *(Amended 2026-12-22, [#490](../../decisions-log.md), [settings](../../specs/settings.md) FR-SET-15: a command may also come with its window, `WindowDef.commands`, because `commands.ts` can't import DM code. Those carry no keys; ids stay unique across both. Still one palette, one dispatcher, client only.)*
 4. **Feature switches** ([ADR-0058](0058-feature-switches.md)): an entry with `feature?` is hidden and its keys are dead while that campaign feature is off.
 5. **Single-key shortcuts can be switched off** (WCAG 2.1.4), per browser.
 
