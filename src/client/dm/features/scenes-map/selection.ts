@@ -1,6 +1,7 @@
 // DM selection + targeting API (FR-MAP-31–33; protocol §26). Client memory only: never persisted
 // or sent; a reload clears it. Features (combat's attack popup, FR-CBT-33) read and edit the
 // selection and switch targeting on while they pick targets.
+import { holdOwn } from "@ui/features/scene-tools/aoe-store";
 import {
   actedOnIds,
   emptySelection,
@@ -53,6 +54,7 @@ export function toggleMapSelection(id: string): void {
 /**
  * FR-MAP-33: while on, the tool is forced to Select (restored when off), the canvas shows a
  * crosshair and token drag is off; click, Ctrl/Shift-click and box still edit the selection.
+ * FR-AREA-24: this tab's ephemeral template is held through the switch and back.
  */
 export function setTargeting(on: boolean): void {
   const s = useSelectionStore.getState();
@@ -60,9 +62,11 @@ export function setTargeting(on: boolean): void {
   const tools = useMapTool.getState();
   if (on) {
     useSelectionStore.setState({ targeting: true, toolBefore: tools.tool });
+    holdOwn(true);
     tools.setTool("select");
   } else {
     useSelectionStore.setState({ targeting: false, toolBefore: null });
+    holdOwn(false, s.toolBefore ?? tools.tool);
     if (s.toolBefore) tools.setTool(s.toolBefore);
   }
 }

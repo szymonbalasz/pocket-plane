@@ -131,6 +131,7 @@ import {
   setTargeting,
   useMapSelection,
 } from "../scenes-map/selection";
+import { TargetsInArea } from "./area-button";
 import { useDefinitions } from "./data";
 import {
   blurField,
@@ -1132,16 +1133,24 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
           onChange={(v) => edit((d) => ({ area: { ...(d.area ?? NO_AREA), onSuccess: v } }))}
         />
       </div>
-      {saveDc && (
+      {p.toHit === null && (
         <div data-slot="card-area" className="flex flex-wrap items-center gap-1.5">
-          <RollSavesButton
-            cardId={card.id}
-            rows={rows.flatMap((x) => (x.save ? [{ id: x.c.id, ...x.save }] : []))}
-            tooMany={list.tooMany}
-            ready={magic.ready}
+          <TargetsInArea
+            card={p}
+            rollerPlayerId={card.audience === "player" ? card.audiencePlayerId : null}
+            combatants={combatants}
             disabled={disabled}
-            send={send}
           />
+          {saveDc && (
+            <RollSavesButton
+              cardId={card.id}
+              rows={rows.flatMap((x) => (x.save ? [{ id: x.c.id, ...x.save }] : []))}
+              tooMany={list.tooMany}
+              ready={magic.ready}
+              disabled={disabled}
+              send={send}
+            />
+          )}
         </div>
       )}
       <section aria-label="Targets" className="flex min-h-0 flex-col gap-1.5">

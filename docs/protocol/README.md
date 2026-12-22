@@ -4935,3 +4935,8 @@ The rule for who may read a save has two layers in `saves.ts`: `creatureListed` 
 - `GET /api/encounters/:id/magic-resistance` is read when a spell's save card opens and when the fight's monsters change; Roll saves waits for it, and a failed read counts as nobody.
 - `PopupRowView.save` (popup parts) = the row's save step; absent = no save card. Trigger parts default to the first row whose step isn't `none`.
 - A card without a to-hit is placed at the height of its **full** target list (`fullListHeight`), so filling the list never grows it over a player's token.
+
+**Targets in area** (FR-AREA-01 to -04, -24; `dm/features/combat-tracker/{area-targets.ts,area-button.tsx}`): DM client only, no intent, record or signal of its own.
+
+- Reads what the DM's map draws: kept `aoe-template` records, `useAoe().others` (`scn.template` signals) and this tab's `own`; the squares are `templateCells(…, {cut: true, rule})`, as drawn. It replaces the map selection; the rows follow (FR-CBT-33).
+- The popup's targeting (`setTargeting`) holds this tab's ephemeral (`holdOwn`): `cancelAoe("tool")` keeps it and its `scn.template` frames go on as before. `TemplatesLayer` ends a held one on a scene switch, unmount or leaving live (`endHeld`); released while another tool than AoE comes back, it ends too.
