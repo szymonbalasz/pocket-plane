@@ -96,12 +96,12 @@ phase: post-mvp
 
 | What happens to the item | `awardedAt` |
 |---|---|
-| Added by the DM (typed, or from the compendium), new row or merged | Gains now. Into a DM-only Stores: nothing, it isn't awarded yet |
-| Leaves a DM-only Stores (`hold.delete` too), or stops being a DM-only item, so players see it | **Only now**; the older times are dropped. Wins over the next row. A row that stays in place gets `createdAt` = now too, so no frame carries the time it was stashed |
+| Added by the DM (typed, or from the compendium), new row or merged | Gains now. Into a DM-only Stores, or as a DM-only item: nothing, it isn't awarded yet |
+| Leaves a DM-only Stores (`hold.delete` too), or stops being a DM-only item, so players see it (DM only switched off in a still hidden Stores: not yet, the show awards it) | **Only now**; the older times are dropped. Wins over the next row. A row that stays in place gets `createdAt` = now too, so no frame carries the time it was stashed |
 | Moved between two DM-only Stores | Nothing: still not awarded |
 | Moved between the party and Stores; `hold.delete` | The moved part takes the newest times, up to its quantity, and joins the target row's |
-| A DM-only stronghold is shown to players | **Finding it is the award:** an item the DM had put there reads **now**; one that has times keeps them. Every row gets `createdAt` = now and a new `seq`. The entries that stocked it stay the DM's ([FR-LOOT-32](party-loot.md#6-functional-requirements)), so no frame tells when anything was stashed |
-| A shown stronghold is hidden | Unchanged, so hiding it by mistake and showing it again changes no label |
+| A DM-only stronghold is shown to players | **Finding it is the award:** an item the DM had put there reads **now**; one that has times keeps them. Every row gets `createdAt` and `updatedAt` = now and a new `seq`. The entries that stocked it stay the DM's ([FR-LOOT-32](party-loot.md#6-functional-requirements)), so no frame tells when anything was stashed |
+| A shown stronghold is hidden | Unchanged (none on a row from before this build → an empty list, "seen, day unknown"), so hiding it by mistake and showing it again changes no label |
 | Part taken, moved or removed | What stays keeps the newest, up to the quantity left |
 | Edited | Kept, cut to the new quantity |
 | Comes back from a character's sheet | The time of the newest loot entry players can see that first brought an item of that name (folded) to them: from `world`, out of a DM-only stronghold's Stores, or out of a shown Stores they never saw it go into. None → an empty list, no label. Only entries players can see are read, so neither a label nor its absence gives anything away |
@@ -262,8 +262,6 @@ Estimates; slice 1 measures them.
 | 2 | **A note open twice**, and the note pane reusable at its text's height (same branch) | `linked-notes/{collab,collab-commands,signals}.ts`, `@shared/linked-notes/collab.ts`; client `session.ts`, `NoteEditor.tsx`, `NotesWindow.tsx` → new `NotePane.tsx`, a lazy chunk | Protocol §217 (`notes.close`) |
 | 3 | **Sessions tab** (same branch) | `session-timeline/SessionsTab.tsx` and parts; `session-recap/use-recap.ts` (an in-view input); `e2e/session-timeline.e2e.ts`; its product update says how to give old recaps their date | `party-tabs.ts` (one line); **screenshot baselines**: run the screenshots workflow on the branch |
 | 4 | **Loot by session** (`build/loot-sessions`) | `party-board/{holders,commands,item-commands,rows}.ts`, `@shared/party-board/schemas.ts`, `strongholds/commands.ts`; new `party-loot/award-read.ts`; `LootLog.tsx`, `Inventory.tsx`, `StrongholdWindow.tsx`, `StoresTab.tsx`; `e2e/loot-sessions.e2e.ts` | `schema.ts` (`party_item.awarded_at`), `fixtures/bundles/index.ts` (the alias), protocol §218, data model §167 |
-
-Until slice 3 lands, a label click shows Party status ([FR-PARTY-60](party-board.md#611-sprint-9-party-manager-track-pm)).
 
 ## 15. Open questions
 

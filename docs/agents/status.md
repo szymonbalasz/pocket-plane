@@ -16,7 +16,7 @@ Scratch, overwritten as things change. Not history ([orchestrator prompt §4](or
 | F1 DM and campaign options | — | — | **landed** 2026-12-22 (#490) |
 | F2 Product updates | — | — | **landed** 2026-12-22 (#490) |
 | F3 Sessions tab | — | — | **landed** 2026-12-22 (#491) |
-| F4 Loot by session | `build/loot-sessions` | `b-loot` | walkthrough passed; a reveal must not tell when things were stashed |
+| F4 Loot by session | — | — | **landed** 2026-12-22 (#491) |
 | F5 Area spells | — | — | **landed** 2026-12-22 (#492) |
 | F6 In-game calendar | `build/calendar` | `b-calendar` | built (#493); walkthrough next |
 
