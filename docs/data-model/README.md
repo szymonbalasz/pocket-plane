@@ -3160,7 +3160,7 @@ From [session-timeline](../specs/session-timeline.md#8-data-model) (#491). One *
 
 ## 168. Product updates (build/product-updates)
 
-From [product-updates](../specs/product-updates.md#8-data-model) (#490). One **new table**, server-wide (no campaign); nothing renamed or dropped, so `upgrade:check` has nothing to move (a DB without it starts, and its first start counts each update from the update's own day). Wire shapes and rules: [protocol §220](../protocol/README.md#220-product-updates-buildproduct-updates).
+From [product-updates](../specs/product-updates.md#8-data-model) (#490). One **new table**, server-wide (no campaign); nothing renamed or dropped, so `upgrade:check` has nothing to move (a DB without it starts, and its first start counts each update from 06:00 the morning after its own date). Wire shapes and rules: [protocol §220](../protocol/README.md#220-product-updates-buildproduct-updates).
 
 | Table | Column | Type | Rule | Source |
 |---|---|---|---|---|
