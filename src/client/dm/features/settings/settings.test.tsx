@@ -2,20 +2,22 @@
 // real shell controller, one line per section, and the search's command per section. Static renders
 // (no DOM in bun test); the clicks run in e2e/settings.e2e.ts. Later features append tabs and
 // sections: the registry tests check the rules and this spec's own rows, never the whole list.
-import { describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FEATURES } from "@shared/campaign-management/features";
 import { layoutKey } from "@shared/play-shell/layout";
 import type { You } from "@shared/protocol/frames";
+import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore, type RecordStore } from "@shared/protocol/store";
 import { TooltipProvider } from "@ui/components/ui/overlays";
 import { COMMANDS } from "@ui/features/play-shell/commands";
 import { PREFS_KIND, sectionIdProblems } from "@ui/features/play-shell/PreferencesWindow";
 import { forClient, localEntries, rankLocal, whenOf } from "@ui/features/play-shell/palette/rank";
 import { testCtx } from "@ui/features/play-shell/palette/test-env";
-import { windowCommands } from "@ui/features/play-shell/registry";
+import { createWindowRegistry, windowCommands } from "@ui/features/play-shell/registry";
+import { ShellProvider } from "@ui/features/play-shell/ShellContext";
 import { createShellController } from "@ui/features/play-shell/shell-store";
 import { createLayoutStorage } from "@ui/features/play-shell/storage";
 import { SyncContext, type SyncState } from "@ui/sync/store";
@@ -43,6 +45,22 @@ import { defineCampaignSection } from "./types";
 mock.module("../campaign-management/PlayersPanel", () => ({ PlayersPanel: () => null }));
 const { dmWindows } = await import("../../windows");
 
+// The shell reads the viewport, its title marker takes `document`: stubs do for a static render.
+const g = globalThis as { window?: unknown; document?: unknown };
+beforeAll(() => {
+  g.window = {
+    innerWidth: 1440,
+    innerHeight: 900,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  g.document = { title: "", hidden: false };
+});
+afterAll(() => {
+  delete g.window;
+  delete g.document;
+});
+
 const dmYou = (campaignId: string) => ({ campaignId, role: "dm", playerId: null }) as You;
 
 function dmStore(campaignId = "c1"): RecordStore {
@@ -59,13 +77,15 @@ function render(node: ReactNode, state = "live"): string {
       ({
         state,
         store: dmStore(),
+        viewAs: { loading: null },
+        lazy: lazyAfterSnapshot(0),
         connection: { sendIntent: () => Promise.resolve({}), onEvent: () => () => {} },
       }) as unknown as SyncState,
   );
   return renderToStaticMarkup(
     <SyncContext.Provider value={sync}>
       <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-        {node}
+        <ShellProvider registry={createWindowRegistry("dm", [])}>{node}</ShellProvider>
       </TooltipProvider>
     </SyncContext.Provider>,
   );
@@ -131,7 +151,7 @@ describe("registries (FR-SET-02, -06)", () => {
       ids.filter((id) => mine.includes(id));
     const tabIds = sortedTabs(settingsTabs).map((t) => t.id);
     expect(own(tabIds, [CAMPAIGN_TAB, YOU_TAB])).toEqual([CAMPAIGN_TAB, YOU_TAB]);
-    const mine = ["camp.name", "camp.features"];
+    const mine = ["camp.name", "camp.features", "camp.sounds", "camp.reference"];
     expect(own(sectionIds(render(<CampaignTab sections={campaignSections} />)), mine)).toEqual(
       mine,
     );
@@ -148,7 +168,9 @@ describe("registries (FR-SET-02, -06)", () => {
       expect(f.description.length > 0 && f.description.length <= 120).toBe(true);
     }
     const html = render(<CampaignTab sections={campaignSections} />);
-    for (const s of campaignSections) if (s.line) expect(html).toContain(s.line);
+    for (const s of campaignSections) {
+      if (s.line) expect(html).toContain(s.line.replaceAll("'", "&#x27;"));
+    }
   });
 
   test("FR-SET-08 the campaign's name and Rename…; Rename works while disconnected, live controls are off", () => {

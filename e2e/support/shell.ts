@@ -71,6 +71,15 @@ export async function openYou(page: Page): Promise<Locator> {
   return win;
 }
 
+/** The DM's Settings on its Campaign tab, from the campaign menu (FR-SET-13). */
+export async function openCampaignSettings(page: Page): Promise<Locator> {
+  await page.getByTestId("camp-campaign-switcher").click();
+  await page.getByTestId("camp-campaign-settings").click();
+  const win = shellWindow(page, "shell.prefs");
+  await win.locator('[data-testid="set-window"][data-value="set.campaign"]').waitFor();
+  return win;
+}
+
 /** What takes a click at the centre of `el` now: the element on top, or why nothing covers it. */
 async function hitAt(el: Locator): Promise<string> {
   return el

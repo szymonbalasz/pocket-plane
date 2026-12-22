@@ -1,4 +1,4 @@
-// Reference folder in Campaign options (FR-CAMP-55): one path field, Save / Clear, and whether the
+// Settings → Campaign, "Reference folder" (FR-CAMP-55, FR-SET-09): one path field, Save / Clear, and whether the
 // server sees the folder. REST (`PUT /api/campaigns/:id/reference-dir`), not WS: the path is on no
 // sync record, so it never reaches a player. Typed or pasted: a browser can't hand over a real
 // folder path. DM only.
@@ -11,7 +11,9 @@ import { ApiError } from "@ui/api";
 import { Button } from "@ui/components/ui/button";
 import { Input } from "@ui/components/ui/primitives";
 import { loadChunk } from "@ui/lib/lazy-chunk";
+import { useSync } from "@ui/sync/store";
 import { useEffect, useState } from "react";
+import { defineCampaignSection } from "../settings/types";
 
 export type ReferenceState = "none" | "found" | "missing";
 
@@ -30,7 +32,7 @@ interface RowProps {
   onSave(dir: string | null): Promise<void>;
 }
 
-/** The section over a list row; `onSave(null)` clears. Exported for static renders. */
+/** The controls over a list row; `onSave(null)` clears. Exported for static renders. */
 export function ReferenceFolderRow({ item, onSave }: RowProps) {
   const saved = item?.referenceDir ?? "";
   const [draft, setDraft] = useState(saved);
@@ -66,14 +68,7 @@ export function ReferenceFolderRow({ item, onSave }: RowProps) {
   }
 
   return (
-    <section data-testid="camp-reference" className="flex flex-col gap-2 border-t pt-3">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="text-sm font-semibold">Reference folder</h3>
-        <p className="text-xs text-muted-foreground">
-          A folder on the server's computer with this campaign's notes (quests, monsters, NPCs…).
-          Agents using the Pocket Plane tools read it for context. Players never see it.
-        </p>
-      </div>
+    <div data-testid="camp-reference" className="flex flex-col gap-2">
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -126,16 +121,28 @@ export function ReferenceFolderRow({ item, onSave }: RowProps) {
           {error}
         </p>
       )}
-    </section>
+    </div>
   );
 }
 
+/**
+ * The row of one campaign, keyed by it: a campaign switch drops a half-typed path, which must never
+ * be saved to the other campaign (SET §11).
+ */
+export const referenceRow = (item: CampaignListItem | undefined, onSave: RowProps["onSave"]) => (
+  <ReferenceFolderRow key={item?.id ?? "none"} item={item} onSave={onSave} />
+);
+
 type Session = typeof import("./session");
 
-/** FR-CAMP-55: the active campaign's row from the DM session; Save replaces it in the list. */
+/**
+ * FR-CAMP-55: the shown campaign's row from the DM session (by the synced campaign: the list may
+ * still mark the one before a switch as active); Save replaces it in the list.
+ */
 function Connected({ session }: { session: Session }) {
   const { api, dmCall, useDmSession } = session;
-  const item = useDmSession((s) => s.campaigns?.find((c) => c.active));
+  const campaignId = useSync((s) => s.store.you?.campaignId);
+  const item = useDmSession((s) => s.campaigns?.find((c) => c.id === campaignId));
   // The list loads once per page: re-read it on open so Found / Not found is current.
   useEffect(() => {
     void useDmSession
@@ -143,26 +150,21 @@ function Connected({ session }: { session: Session }) {
       .loadCampaigns()
       .catch(() => {});
   }, [useDmSession]);
-  return (
-    <ReferenceFolderRow
-      item={item}
-      onSave={async (dir) => {
-        if (!item) return;
-        const body: SetReferenceDirBody = { dir };
-        const r = await dmCall<{ campaign: CampaignListItem }>(
-          api.api.campaigns[":id"]["reference-dir"].$put({ param: { id: item.id }, json: body }),
-        );
-        if (!r) return;
-        useDmSession.setState((s) => ({
-          campaigns: s.campaigns?.map((c) => (c.id === r.campaign.id ? r.campaign : c)) ?? null,
-        }));
-      }}
-    />
-  );
+  return referenceRow(item, async (dir) => {
+    if (!item) return;
+    const body: SetReferenceDirBody = { dir };
+    const r = await dmCall<{ campaign: CampaignListItem }>(
+      api.api.campaigns[":id"]["reference-dir"].$put({ param: { id: item.id }, json: body }),
+    );
+    if (!r) return;
+    useDmSession.setState((s) => ({
+      campaigns: s.campaigns?.map((c) => (c.id === r.campaign.id ? r.campaign : c)) ?? null,
+    }));
+  });
 }
 
 /**
- * The section in the Dialog. The DM session module loads on open, as in `AlertSoundsSection`: it
+ * The section's body. The DM session module loads on open, as in `AlertSoundsSection`: it
  * builds the REST client from `window` when it loads, which static renders don't have.
  */
 export function ReferenceFolderSection() {
@@ -182,3 +184,12 @@ export function ReferenceFolderSection() {
     <ReferenceFolderRow item={undefined} onSave={() => Promise.resolve()} />
   );
 }
+
+export const referenceFolderSection = defineCampaignSection({
+  id: "camp.reference",
+  title: "Reference folder",
+  order: 70,
+  line: "A folder with this campaign's notes. Your assistant reads it; players never see it.",
+  keywords: ["path", "agents"],
+  Component: ReferenceFolderSection,
+});

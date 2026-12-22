@@ -1,6 +1,6 @@
 // Campaign title + menu, new campaign, rename (CAMP §7, FR-CAMP-06/07/09/10; kit-parity
 // FR-KIT-11): the top bar's title is the switcher; its menu lists the campaigns, then New
-// campaign… and Rename…. FR-CAMP-51: the title shrinks with the top bar; the name ellipsises.
+// campaign…, Rename… and Campaign settings… (FR-SET-13). FR-CAMP-51: the title shrinks with the top bar; the name ellipsises.
 import {
   CampaignName,
   type CampaignRecord,
@@ -23,10 +23,12 @@ import {
   DialogTitle,
   Tooltip,
 } from "@ui/components/ui/overlays";
+import { useOpenWindow } from "@ui/features/play-shell/ShellContext";
 import { usePresence, useRecords, useSync } from "@ui/sync/store";
 import { ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CAMPAIGN_TAB, openSettings } from "../settings/tab-store";
 import { NameDialog } from "./NameDialog";
 import { api, dmCall, useDmSession } from "./session";
 
@@ -40,8 +42,8 @@ export type CampaignMenuItem =
     }
   | { kind: "separator"; testId?: undefined; recordId?: undefined }
   | {
-      kind: "new" | "rename";
-      testId: "camp-campaign-new" | "camp-campaign-rename";
+      kind: "new" | "rename" | "settings";
+      testId: "camp-campaign-new" | "camp-campaign-rename" | "camp-campaign-settings";
       recordId?: undefined;
       label: string;
       disabled: false;
@@ -49,8 +51,8 @@ export type CampaignMenuItem =
 
 /**
  * FR-KIT-11: the title menu, top to bottom: the campaigns (the active one by its live name, "(active)"
- * after it; switching needs `live`), a separator, New campaign…, then Rename… (with an active
- * campaign only).
+ * after it; switching needs `live`), a separator, New campaign…, then Rename… and Campaign settings…
+ * (FR-SET-13; with an active campaign only).
  */
 export function campaignMenu(
   campaigns: readonly CampaignSummary[],
@@ -68,6 +70,12 @@ export function campaignMenu(
   out.push({ kind: "new", testId: "camp-campaign-new", label: "New campaign…", disabled: false });
   if (campaigns.some((c) => c.active)) {
     out.push({ kind: "rename", testId: "camp-campaign-rename", label: "Rename…", disabled: false });
+    out.push({
+      kind: "settings",
+      testId: "camp-campaign-settings",
+      label: "Campaign settings…",
+      disabled: false,
+    });
   }
   return out;
 }
@@ -77,6 +85,8 @@ export function CampaignBar({ campaigns }: { campaigns: CampaignSummary[] }) {
   const liveCampaign = useRecords<CampaignRecord>("campaign")[0];
   const presence = usePresence();
   const state = useSync((s) => s.state);
+  const you = useSync((s) => s.store.you);
+  const openWindow = useOpenWindow();
   const active = campaigns.find((c) => c.active);
   const [pending, setPending] = useState<CampaignSummary | null>(null);
   const [naming, setNaming] = useState<"new" | "rename" | null>(null);
@@ -135,9 +145,12 @@ export function CampaignBar({ campaigns }: { campaigns: CampaignSummary[] }) {
                 data-testid={item.testId}
                 data-record-id={item.recordId}
                 disabled={item.disabled}
-                onSelect={() =>
-                  item.kind === "campaign" ? choose(item.recordId) : setNaming(item.kind)
-                }
+                onSelect={() => {
+                  if (item.kind === "campaign") choose(item.recordId);
+                  else if (item.kind === "settings") {
+                    openSettings(CAMPAIGN_TAB, { you, open: openWindow });
+                  } else setNaming(item.kind);
+                }}
               >
                 {item.label}
               </DropdownMenuItem>

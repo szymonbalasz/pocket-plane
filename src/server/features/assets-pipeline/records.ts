@@ -77,7 +77,7 @@ export const assetRecordType = defineRecordType<AssetRecord>({
 
 /**
  * `audio-asset` (FR-ASSET-57): the campaign's sounds (≤ 50), **lazy** `all` (ADR-0045: 0 B in
- * every snapshot; the Campaign options dialog loads the library) and DM only (a player
+ * every snapshot; Settings → Campaign loads the library) and DM only (a player
  * `sync.load` → `forbidden`). Players learn a sound's ID only as a pick in `campaign.alertSounds`.
  */
 export const audioAssetRecordType = defineRecordType<AudioAssetRecord>({
