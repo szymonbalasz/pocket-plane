@@ -1,9 +1,9 @@
 // Test-only: FR-CAL-02's checks on one client's real registry, with the calendar on (the DM's and
 // the players' tests run them on their own `windows.ts`, which can't import each other).
 import type { You } from "@shared/protocol/frames";
-import type { Rect, Viewport } from "../play-shell/geometry";
+import type { Viewport } from "../play-shell/geometry";
 import { fitLauncher, fittedBarWidth, launcherMetrics } from "../play-shell/launcher-fit";
-import { launcherSequence, overlaps } from "../play-shell/layout-checks";
+import { bruteBest, launcherSequence, placeFields } from "../play-shell/layout-checks";
 import { availableKinds, type WindowRegistry } from "../play-shell/registry";
 import { TEST_KINDS } from "../play-shell/size-table";
 import { CALENDAR_WINDOW_KIND } from "./kind";
@@ -35,8 +35,11 @@ export function launcherFitWith(registry: WindowRegistry, you: You, width: numbe
   return { overflow: fit.overflow, gutter: (width - fittedBarWidth(fit, metrics)) / 2 };
 }
 
-/** Two characters' token centres on the Town map per size, as the W1 walkthrough measured them. */
-const TOWN: [Viewport, [number, number][]][] = [
+/**
+ * Character token centres per size: two on the Town map as the W1 walkthrough measured them, and
+ * at 1280 × 720 four in a row across the middle, where no window has a spot clear of all of them.
+ */
+const PARTIES: [Viewport, [number, number][]][] = [
   [
     { w: 1280, h: 720 },
     [
@@ -58,18 +61,39 @@ const TOWN: [Viewport, [number, number][]][] = [
       [596, 363],
     ],
   ],
+  [
+    { w: 1280, h: 720 },
+    [
+      [410, 312],
+      [458, 312],
+      [640, 360],
+      [690, 360],
+    ],
+  ],
 ];
 
-/** Where the Calendar opens beside `open` at each size, and the character tokens it would cover. */
+/**
+ * Where the Calendar opens after `open`, per party: whether it lies over a character's token, and
+ * whether every clear spot would (the oracle; FR-SHELL-45: a token is covered only then).
+ */
 export function opensOver(registry: WindowRegistry, you: You, open: readonly string[]) {
   const available = availableKinds(registry, recordStore(you));
-  return TOWN.map(([vp, at]) => {
-    const pcs: Rect[] = at.map(([x, y]) => ({ x: x - 23, y: y - 23, w: 46, h: 46 }));
+  const def = registry.get(CALENDAR_WINDOW_KIND);
+  if (!def) throw new Error("Calendar not registered");
+  return PARTIES.map(([vp, at]) => {
+    const tokens = at.map(([x, y]) => ({ x: x - 23, y: y - 23, w: 46, h: 46, pc: true }));
     const { steps } = launcherSequence(registry, vp, [...open, CALENDAR_WINDOW_KIND], {
       available,
-      avoid: () => pcs.map((p) => ({ ...p, pc: true })),
+      avoid: () => tokens,
     });
-    const rect = steps.at(-1)?.rect;
-    return { rect, covered: rect ? pcs.filter((p) => overlaps(rect, p)).length : -1 };
+    const s = steps.at(-1);
+    if (!s?.rect) throw new Error("Calendar not open");
+    const scene = { windows: s.others, hard: s.hard, tokens };
+    return {
+      rect: s.rect,
+      party: at.length,
+      covers: placeFields(s.rect, def, vp, scene)[1] === 1,
+      unavoidable: bruteBest(def, vp, scene)[1] === 1,
+    };
   });
 }

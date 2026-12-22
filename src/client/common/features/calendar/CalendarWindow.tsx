@@ -3,7 +3,7 @@
 // component state: a close unmounts it, a campaign switch replaces it (the body is keyed by the
 // campaign), so no form ever saves into another campaign. The forms are drawn outside the loading
 // states: a draft outlives the reload after a reconnect (CAL §11).
-import { longDateText } from "@shared/calendar/dates";
+import { longDateText, occursOn } from "@shared/calendar/dates";
 import {
   CAL_INTENTS,
   CALENDAR_EVENT_TYPE,
@@ -25,6 +25,7 @@ import {
   type EventDraft,
   eventDraftOf,
   LOAD_ERROR,
+  lengthOf,
   type MonthRef,
   monthOf,
   newEventDraft,
@@ -248,8 +249,11 @@ function CalendarBody({ campaignId, isDm }: { campaignId: string; isDm: boolean 
           draft={form.draft}
           row={loaded.rows.find((e) => e.id === form.draft.id)}
           ready={state === "ready"}
-          onDone={(day) => {
-            setStart({ day: day ?? form.from, rev: cal.rev });
+          // Back to the day it was opened on, unless the event is on another one now (a yearly one
+          // is still on it, whatever year it began).
+          onDone={(saved) => {
+            const moved = saved && !occursOn(saved, form.from, lengthOf(cal));
+            setStart({ day: moved ? saved.day : form.from, rev: cal.rev });
             setForm(null);
           }}
         />

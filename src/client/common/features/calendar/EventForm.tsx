@@ -1,6 +1,7 @@
 // The event form (FR-CAL-11), in the window's place of the month: title, date, text, Every year,
 // Shown to players (off for a new event); Delete asks inline. The date is kept as typed and read
 // against the months of now, so months changed meanwhile never put an event on a wrong day.
+import type { EventDays } from "@shared/calendar/dates";
 import type { CalendarEventView, CalendarRecord } from "@shared/calendar/schemas";
 import {
   CAL_INTENTS,
@@ -30,8 +31,8 @@ export function EventForm({
   row: CalendarEventView | undefined;
   /** The events are loaded (false while a reload after a reconnect runs). */
   ready: boolean;
-  /** Closed: with the day saved to, if it was saved. */
-  onDone: (day?: number) => void;
+  /** Closed: with what was saved, if it was. */
+  onDone: (saved?: EventDays) => void;
 }) {
   const live = useLive();
   const intent = useCalIntent();
@@ -47,7 +48,7 @@ export function EventForm({
   const off = !live || intent.busy || !ready || gone;
   const save = async () => {
     if (off || "error" in read) return;
-    if (await intent.send(CAL_INTENTS.saveEvent, read.intent)) onDone(read.intent.day);
+    if (await intent.send(CAL_INTENTS.saveEvent, read.intent)) onDone(read.intent);
   };
   const remove = async () => {
     setConfirm(false);
@@ -149,7 +150,14 @@ export function EventForm({
               Delete
             </Button>
           ))}
-        <Button type="button" size="sm" variant="ghost" className="h-8" onClick={() => onDone()}>
+        <Button
+          type="button"
+          data-testid="cal-event-cancel"
+          size="sm"
+          variant="ghost"
+          className="h-8"
+          onClick={() => onDone()}
+        >
           Cancel
         </Button>
         <Button

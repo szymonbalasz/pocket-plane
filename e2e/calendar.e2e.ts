@@ -75,6 +75,24 @@ const dayNamed = (win: Locator, date: string) =>
   win.getByTestId("cal-grid").getByRole("button", { name: new RegExp(` ${date}(,|$)`) });
 const date = (win: Locator) => win.getByTestId("cal-date");
 
+/** Sets the in-game date to a day of Early Winter 1492: every test runs alone on a fresh bundle. */
+async function setToday(dm: Page, win: Locator, day: number) {
+  await expect(date(win)).toContainText("Early Winter 1492");
+  if ((await date(win).textContent())?.includes(` ${day} Early Winter`)) return;
+  await win.getByTestId("cal-set-date").click();
+  await dm.getByTestId("cal-set-date-form").getByTestId("cal-date-day").fill(String(day));
+  await dm.getByTestId("cal-set-date-save").click();
+  await expect(date(win)).toContainText(` ${day} Early Winter 1492`);
+}
+
+/** Weekday names and days whose text is wider than their column. */
+const cutCells = (win: Locator) =>
+  win
+    .locator('[data-testid="cal-weekday"], [data-testid="cal-day"]')
+    .evaluateAll((els) =>
+      els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
+    );
+
 test("FR-CAL-02 FR-CAL-04 FR-CAL-05 FR-CAL-07 FR-CAL-09 the window at its useful and smallest size; +1 week reaches both clients and the log; the DM copies the public part", async ({
   browser,
 }) => {
@@ -94,6 +112,7 @@ test("FR-CAL-02 FR-CAL-04 FR-CAL-05 FR-CAL-07 FR-CAL-09 the window at its useful
     expect(await sideways(win)).toEqual([]);
     await resizeTo(page, win, 320, 280);
     expect(await sideways(win)).toEqual([]);
+    expect(await cutCells(win)).toEqual([]);
     await resizeTo(page, win, 400, 400);
   }
   await expect(dmWin.getByTestId("cal-event")).toHaveCount(3);
@@ -151,7 +170,7 @@ test("FR-CAL-06 FR-CAL-11 FR-CAL-12 FR-CAL-13 an event starts hidden, is shown, 
   const p1 = await playerPage(browser);
   const dmWin = await openWindow(dm, KIND);
   const p1Win = await openWindow(p1, KIND);
-  await expect(date(dmWin)).toHaveText("Millday 21 Early Winter 1492");
+  await setToday(dm, dmWin, 21);
 
   // Pass 11 days over the month's edge, then back; a too large number can't be sent.
   await dmWin.getByTestId("cal-set-date").click();
@@ -234,6 +253,7 @@ test("FR-CAL-14 FR-CAL-16 FR-CAL-02 Settings opens the form, it lists what moves
   const dm = await dmPage(browser);
   const p1 = await playerPage(browser);
   const p1Win = await openWindow(p1, KIND);
+  await setToday(dm, await openWindow(dm, KIND), 21);
   const settings = await openCampaignSettings(dm);
   await settings.getByTestId("cal-settings-edit").click();
   const win = shellWindow(dm, KIND);
@@ -283,6 +303,8 @@ test("FR-CAL-14 FR-CAL-16 FR-CAL-02 Settings opens the form, it lists what moves
   await expect(win.getByTestId("cal-weekday")).toHaveCount(10);
   await expect(win.getByTestId("cal-day")).toHaveCount(28);
   expect(await sideways(win)).toEqual([]);
+  expect(await cutCells(win)).toEqual([]);
+  if (process.env.E2E_SHOTS) await win.screenshot({ path: `${process.env.E2E_SHOTS}/ten.png` });
   await resizeTo(dm, win, 400, 400);
   expect(await sideways(win)).toEqual([]);
   expect(await wholeIn(win, win.getByTestId("cal-day").last())).toBe(true);

@@ -34,12 +34,13 @@ test("FR-CAL-02 window (DM): a launcher button after Notes only while the calend
   expect(fit.gutter).toBeGreaterThanOrEqual(LAUNCHER_GUTTER);
 });
 
-test("FR-CAL-02 window (DM): it opens over no character's token, alone or beside the Game log and Initiative, never under its minimum size", () => {
+test("FR-CAL-02 window (DM): it opens over no character's token while a clear spot exists, alone or beside the Game log and Initiative, never under its minimum size", () => {
   for (const open of [[], ["dice.log", "cbt.initiative"]])
-    for (const { rect, covered } of opensOver(dmWindows, DM, open)) {
-      expect(covered).toBe(0);
-      expect(rect?.w).toBeGreaterThanOrEqual(320);
-      expect(rect?.h).toBeGreaterThanOrEqual(280);
+    for (const { rect, party, covers, unavoidable } of opensOver(dmWindows, DM, open)) {
+      if (party === 2) expect(covers).toBe(false);
+      else expect(covers && !unavoidable).toBe(false);
+      expect(rect.w).toBeGreaterThanOrEqual(320);
+      expect(rect.h).toBeGreaterThanOrEqual(280);
     }
 });
 

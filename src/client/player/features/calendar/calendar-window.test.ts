@@ -15,11 +15,12 @@ test("FR-CAL-02 window (player): a launcher button after Notes only while the ca
   expect(fit.gutter).toBeGreaterThanOrEqual(LAUNCHER_GUTTER);
 });
 
-test("FR-CAL-02 window (player): it opens over no character's token, alone or beside the sheet and the Game log, never under its useful size", () => {
+test("FR-CAL-02 window (player): it opens over no character's token while a clear spot exists, alone or beside the sheet and the Game log, at least useful size for a party of two", () => {
   for (const open of [[], ["dice.log"], ["char.sheet", "dice.log"]])
-    for (const { rect, covered } of opensOver(playerWindows, P1, open)) {
-      expect(covered).toBe(0);
-      expect(rect?.w).toBeGreaterThanOrEqual(400);
-      expect(rect?.h).toBeGreaterThanOrEqual(400);
+    for (const { rect, party, covers, unavoidable } of opensOver(playerWindows, P1, open)) {
+      if (party === 2) expect(covers).toBe(false);
+      else expect(covers && !unavoidable).toBe(false);
+      expect(rect.w).toBeGreaterThanOrEqual(party === 2 ? 400 : 320);
+      expect(rect.h).toBeGreaterThanOrEqual(party === 2 ? 400 : 280);
     }
 });
