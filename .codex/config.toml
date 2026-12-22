@@ -1,0 +1,32 @@
+[mcp_servers.pw-dm]
+command = "bun"
+args = [
+    "x",
+    "@playwright/mcp@0.0.83",
+    "--isolated",
+    "--headless",
+    "--viewport-size",
+    "1440x900",
+]
+
+[mcp_servers.pw-player-1]
+command = "bun"
+args = [
+    "x",
+    "@playwright/mcp@0.0.83",
+    "--isolated",
+    "--headless",
+    "--viewport-size",
+    "1440x900",
+]
+
+[mcp_servers.pw-player-2]
+command = "bun"
+args = [
+    "x",
+    "@playwright/mcp@0.0.83",
+    "--isolated",
+    "--headless",
+    "--viewport-size",
+    "1440x900",
+]
