@@ -39,14 +39,14 @@ Checked against every campaign column and settings table, every browser key, the
 | Dice look | The DM's dice | Campaign | Preferences; tray gear | **You** tab; the gear stays |
 | Appearance, dice display, map effects, stats, keyboard, layout, Log out | This browser only | Browser | Preferences | **You** tab |
 | Remember explored areas, grid, map lock, Players see, map variants, fog, darkness | One scene | Scene | Fog bar, Map tool | Stay with the scene |
-| Layers, Show map notes, physical dice, Custom, Show ended, This scene, brush size, open tabs | One tool or list on this screen | Browser | Next to the tool | Stay with the tool |
+| Layers, Show map notes, physical dice, Custom, Show ended, This scene, resource use in the log, brush size, open tabs | One tool or list on this screen | Browser | Next to the tool | Stay with the tool |
 | Pause | A state of the table, not an option | Campaign | Top bar | Stays |
 | Players, their links and colours | People | Campaign | Players window | Stay |
-| Sharing of homebrew, handouts, notes, creatures' tags | One record each | Record | On the record | Stay |
+| Shared, DM only or on / off marks (homebrew, items, notes, effects, facilities) | One record each | Record | On the record | Stay |
 | Imported rule sources | The global library | Server | Compendium → Import | Stays |
 | Player link address, 5etools and Saddlebag folders, play folder, backups, ports, DM secret | The computer it runs on | `.env`, commands | `.env`, commands | Stay (OQ-SET-03) |
 
-The ⋯ menus of Initiative, Encounters, Scenes and Props hold actions, no options.
+The ⋯ menus of Initiative, Encounters, Scenes, Props, Reminders and Strongholds hold actions, no options.
 
 ## 3. Goals
 
@@ -113,7 +113,7 @@ The ⋯ menus of Initiative, Encounters, Scenes and Props hold actions, no optio
 |---|---|---|
 | FR-SET-13 | The campaign menu ends with **Campaign settings…** (after Rename…, only with an active campaign): opens Settings on Campaign, or brings it to the front there. | Amends FR-KIT-11 |
 | FR-SET-14 | **Search:** one command per option, "Settings: ‹label›", generated from the two registries (tabs' and sections' `options`; optional features from the feature list). Running it opens the tab, scrolls the section into view and focuses its first control. DM only. It changes no setting by itself. | OQ-SET-04 |
-| FR-SET-15 | A window type may carry **`commands`** (`WindowDef`, optional): the palette adds those of this client's registered windows to `COMMANDS`. So the shared client code never imports DM code. | One optional field in `play-shell/registry.ts` |
+| FR-SET-15 | A window type may carry **`commands`** (`WindowDef`, optional): the palette adds those of this client's registered windows to `COMMANDS`. So the shared client code never imports DM code. | One optional field in `play-shell/registry.ts`. They carry no shortcut keys; ids stay unique across both sources (test) |
 
 ## 7. UI/UX notes
 
@@ -209,6 +209,7 @@ Bundle **`settings`** (new, on `base`): two campaigns (`campaign-second` with ge
 |---|---|---|
 | [campaign-management](campaign-management.md) | **Amends** FR-CAMP-42 (Dialog → section), FR-CAMP-49, FR-CAMP-55; **reverses** the picks of OQ-CAMP-33 (A) and OQ-CAMP-35 (A) | complete |
 | [play-shell](play-shell.md) | **Amends** FR-SHELL-70 (Tooltip), -71 (title, tabs on the DM client), -72 (registry in the You tab), -75 (campaign-wide rules now have a home: campaign sections), -184 / -186 (commands from windows, "Settings" for the DM), OQ-SHELL-49 (one shared window). FR-SHELL-73, -74, -76 unchanged | complete |
+| [ADR-0067](../architecture/adr/0067-command-registry.md) | **Amends** by a dated note, decision 3: a command may also come with its window (`WindowDef.commands`), because `commands.ts` can't import DM code. Still one palette, one dispatcher, client only | accepted |
 | [kit-parity](post-mvp/kit-parity.md) | **Amends** FR-KIT-11 (one more menu item) | complete |
 | [gems](gems.md), [assets-pipeline](assets-pipeline.md) | FR-GEM-36, FR-ASSET-67: "Campaign options" now reads "Settings → Campaign" | complete |
 | [dice-roll-log](dice-roll-log.md), [fog-of-war](fog-of-war.md), [scene-tools](scene-tools.md) | FR-DICE-23, FR-FOG-17, FR-SCN-29: a second place, nothing removed | complete |
@@ -218,8 +219,8 @@ Bundle **`settings`** (new, on `base`): two campaigns (`campaign-second` with ge
 
 | Slice | What | Files | Shared files |
 |---|---|---|---|
-| S1 Frame | Tabs, both registries, `WindowDef.commands`, Tooltip, "Settings" command; sections `camp.name`, `camp.features` | `src/client/dm/features/settings/`, `campaign-management/` (sections) | `src/client/dm/{windows,settings-tabs,campaign-sections}.ts`; `play-shell/{registry.ts,IdentityChip.tsx,palette/context.ts,palette/launch.tsx}`; protocol §219 |
-| S2 Moves | `camp.sounds`, `camp.reference`; Options button and Dialog removed; menu item | `campaign-management/{CampaignBar,PlayersPanel,AlertSoundsSection,ReferenceFolderSection}.tsx`, `CampaignOptions.tsx` (deleted) | — |
+| S1 Frame | Tabs, both registries, `WindowDef.commands`, Tooltip, "Settings" command; sections `camp.name`, `camp.features`. Tests that open the gear on the DM client: `prefs.test.tsx`, the `openYou` helper and its e2e specs (§13) | `src/client/dm/features/settings/`, `campaign-management/` (sections), those tests | `src/client/dm/{windows,settings-tabs,campaign-sections}.ts`; `play-shell/{registry.ts,IdentityChip.tsx,palette/context.ts,palette/launch.tsx}`; protocol §219 |
+| S2 Moves | `camp.sounds`, `camp.reference`; Options button and Dialog removed; menu item. Tests: `gems-ui`, `campaign-reference`, `alert-sounds`, `campaign-options.test.tsx` | `campaign-management/{CampaignBar,PlayersPanel,AlertSoundsSection,ReferenceFolderSection}.tsx`, `CampaignOptions.tsx` (deleted) | — |
 | S3 Second places | `dice.public`, `fog.party-vision`, `scn.diagonals`; bundle, e2e | the three controls (IDs from the caller), `fixtures/bundles/settings*.ts`, `e2e/settings.e2e.ts` | `fixtures/bundles/index.ts` |
 
 After S1 is on `main`, product updates and the calendar can add their lines side by side.

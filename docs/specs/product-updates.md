@@ -54,7 +54,7 @@ phase: post-mvp
 | FR-UPD-01 | One file per change: **`updates/<date>-<slug>.json`** at the repo root, e.g. `updates/2026-12-20-encounter-folders.json`. The file name without `.json` is the update's **id** (at most 60 characters, kebab-case) and carries its date. | Two branches never touch the same file (OQ-UPD-01) |
 | FR-UPD-02 | Content: **`{"title", "text", "kind": "new" \| "changed", "audience": "all" \| "dm"}`**, nothing else. Title: 1–60 characters, no full stop at the end. Text: 1–160 characters, one or two sentences. Both on one line, trimmed. | |
 | FR-UPD-03 | **Plain words.** Title and text are refused when they hold: a requirement, question, ADR or backlog number (`FR-CBT-12`, `ADR-0016`, `BL-7`); a decision number (`#489`); code marks (backtick, `_`, `{`, `}`, `<`, `>`, `\`, `()`, `--`); a dotted name (`camp.setFeature`, `play.ts`); a camelCase word (except macOS, iPad, iPhone); one of these in capitals: API, CI, DB, MCP, REST, WS ("a long rest" is fine); or one of these words: endpoint, fixture, intent, payload, refactor, schema, slice, snapshot, websocket. | One shared check, used by the test and the server |
-| FR-UPD-04 | A test reads **every** file in `updates/` and fails with the file's name and the reason (FR-UPD-01–03, a date that doesn't exist, a second file with the same title). | Runs in CI and in `bun run check` when a file in `updates/` changed |
+| FR-UPD-04 | A test reads **every** file in `updates/` and fails with the file's name and the reason (FR-UPD-01–03, a date that doesn't exist, a second file with the same title). | `src/shared/product-updates/updates.test.ts`. CI runs it; `bun run check` picks it when a file in `updates/` changed (one rule in `affected.ts`) |
 | FR-UPD-05 | A file is **never renamed** once on `main` (it would count as a new update). Its text may be corrected. A deleted file leaves the list; what was already shown stays as it was shown. | Convention, in AGENTS |
 
 **First run**
@@ -78,7 +78,7 @@ phase: post-mvp
 |---|---|---|
 | FR-UPD-11 | A Select: **Since last session (14 Dec)** (default, with that session's day), **Last 30 days**, **All**. Both ranges go by first run. | |
 | FR-UPD-12 | Rows, newest first: title, text, the day it first ran here, a badge **New** or **Changed**, and **DM only** where it applies. The Tooltip on the day gives the update's own date when it differs. | OQ-UPD-04 |
-| FR-UPD-13 | A checkbox on every row for everyone, **all ticked** when the tab opens or the range changes; a DM-only row has none. Above 30, the newest 30 are ticked and the rest can't be until one is freed ("30 at most"). | |
+| FR-UPD-13 | A checkbox on every row for everyone, **all ticked** when the tab opens or the range changes; a DM-only row has none. Above 20, the newest 20 are ticked and the rest can't be until one is freed ("20 at most"). | |
 | FR-UPD-14 | **Copy as text**: the ticked updates as below, then the Toast "Copied". A DM-only update is never in it. | Works offline |
 | FR-UPD-15 | **Show to players** sends the ticked ids (FR-UPD-16), then the Toast "Shown to players". Disabled with nothing ticked or while not connected; a refusal shows inline and keeps the ticks. | |
 
@@ -86,7 +86,7 @@ phase: post-mvp
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-UPD-16 | **`upd.show {ids}`** (DM; 1–30 different ids). The server looks each one up itself: unknown → `not_found`; **DM only → `invalid`**, nothing sent. One transaction: one notification of kind **`product-updates`**, audience `all`, holding the titles, texts and kinds **as they read now**, newest first. | Never trusts text from the client |
+| FR-UPD-16 | **`upd.show {ids}`** (DM; 1–20 different ids). The server looks each one up itself: unknown → `not_found`; **DM only → `invalid`**, nothing sent. One transaction: one notification of kind **`product-updates`**, audience `all`, holding the titles, texts and kinds **as they read now**, newest first. | Never trusts text from the client |
 | FR-UPD-17 | The window **`upd.shown` "What's new"** opens on every connected player's screen, as a shared recap does ([FR-RECAP-21](session-recap.md#6-functional-requirements)): only on the live event, placed clear of characters, after resume while paused; two shows → the newest. The DM's own screen gets the Toast only. | |
 | FR-UPD-18 | It stays in everyone's notifications ("What's new: 5 updates", or the title when there is one) with **Open** (`note-product-updates-open`), so a player who was away reads it later. | |
 | FR-UPD-19 | **Players can open only what was shown.** No route, command or record gives a player the list. | Leak test |
@@ -149,7 +149,7 @@ note: no product update in this branch. If people will notice the change, add up
 | ProductUpdateRun (new table, server-wide) | updateId | text, primary key | The file's id |
 | | firstRunAt | timestamp | FR-UPD-06, -07 |
 | Server fact (existing `db_meta`) | `product-updates` | text | Set on the first start with this feature |
-| Notification (existing) | payload, kind `product-updates` | JSON leaf | `{updates: [{title, text, kind}]}`, at most 12 KB |
+| Notification (existing) | payload, kind `product-updates` | JSON leaf | `{updates: [{title, text, kind}]}`, at most 6 KB |
 
 - **Relations:** none; the files are the source, the table only remembers. An id with no file is kept and ignored.
 - **Derived values:** last session, the ranges, the ticks.
@@ -196,22 +196,22 @@ Storing first runs is a server start step (`upd.recordRuns`): not an intent, not
 - **Older checkout started again:** unknown ids in the table are ignored; their time is kept for when they come back.
 - **Another campaign:** first runs are the server's, the last session is the active campaign's: each table sees what is new since it last played.
 - **Concurrent:** two DM tabs both Show → two notifications; players' window shows the newest.
-- **Invalid / malicious input:** strict check of ids (pattern, 1–30, no repeats). Ids never touch the file system: the server looks them up in memory. Titles and texts render as plain text.
+- **Invalid / malicious input:** strict check of ids (pattern, 1–20, no repeats). Ids never touch the file system: the server looks them up in memory. Titles and texts render as plain text.
 
 ## 12. Performance & bandwidth
 
-- Players: 0 B until something is shown. A Show of 5 updates ≈ 1.3 KB per player, of 30 ≈ 8 KB, and the same in each snapshot while it is among the newest 100 notifications. Re-run the CON-44 test with one Show of 30.
+- Players: 0 B until something is shown. A Show of 5 updates ≈ 1.3 KB per player, of 20 ≈ 5 KB, and the same in each snapshot while it is among the newest 100 notifications. One Show a session keeps a year under 100 KB. Only 100 full Shows in a row (≈ 500 KB) would reach the players' 512 KiB snapshot ceiling, which warns and still sends (OQ-UPD-08). Re-run the CON-44 test with ten Shows of 20.
 - DM: `/api/updates` ≈ 300 B per update, only with the tab open.
 - Start: about 200 small files a year, read once.
 
 ## 13. Test plan
 
-In test mode the server reads **`fixtures/updates/`** instead of `updates/`: five updates, of which one is DM only with the marker word "Obsidian lantern". Bundle **`product-updates`** (on `base`, with `player-2`): a two-hour session three days ago with player rolls; a lone DM roll yesterday; the first-start mark set and first runs stored for two updates (40 and 10 days ago), so the other three first run at the server's start. E2E alias `product-updates-e2e`.
+In test mode the server reads **`fixtures/updates/`** instead of `updates/`: five updates, of which one is DM only with the marker word "Obsidian lantern". A loader-only command, `upd.seedRuns` (no route, no intent, as strongholds' fixture commands), writes first runs and the mark: start steps don't run while fixtures load. Bundle **`product-updates`** (on `base`, with `player-2`): a two-hour session three days ago with player rolls; a lone DM roll yesterday; the first-start mark set and first runs stored for two updates (40 and 10 days ago), so the other three first run at the server's start. E2E alias `product-updates-e2e`.
 
 | Level | What |
 |---|---|
 | Unit | `FR-UPD-02 / -03 rules` (each refused pattern; "D&D", "5e", "long rest", "macOS" pass); `FR-UPD-04 every file in updates/`; `FR-UPD-09 last session` (still going on, under an hour, no player line, none); `FR-UPD-10 / -11 ranges`; `FR-UPD-14 copied text`; `FR-UPD-21 reminder` |
-| Integration | `FR-UPD-06 / -07 first run` (first start backdates, never into the future; second start keeps; a new file gets now); `FR-UPD-08 bad file, no folder → starts`; `FR-UPD-16 show` (one row, texts from the server, DM only → `invalid`, unknown → `not_found`, 31 → `invalid`, player → `forbidden`, crash before / after commit); `upgrade:check` |
+| Integration | `FR-UPD-06 / -07 first run` (first start backdates, never into the future; second start keeps; a new file gets now); `FR-UPD-08 bad file, no folder → starts`; `FR-UPD-16 show` (one row, texts from the server, DM only → `invalid`, unknown → `not_found`, 21 → `invalid`, player → `forbidden`, crash before / after commit); `upgrade:check` |
 | E2E | `product-updates.e2e.ts`: tab shows three → untick one → Show → the player's window has the right ones; a player who joins later opens it from notifications |
 
 **Leak check:** "Obsidian lantern" is in no player frame, ack, snapshot or notification, not in the built player bundle, and `GET /api/updates` with a player link → 401. No client file imports from `updates/`.
@@ -245,8 +245,8 @@ In test mode the server reads **`fixtures/updates/`** instead of `updates/`: fiv
 
 | Slice | What | Files | Shared files |
 |---|---|---|---|
-| U1 Files | Schema and word check, the test, the backfill, the reminder. Needs nothing, can start before Settings | `updates/*.json`, `src/shared/product-updates/`, `scripts/lib/update-note.ts` | `scripts/check.ts`; AGENTS (orchestrator) |
-| U2 Server | Table, first runs, `GET /api/updates`, `upd.show`, the kind; bundle | `src/server/features/product-updates/`, `fixtures/units/product-updates/`, `fixtures/updates/` | `db/schema.ts`, `app.ts`, `features/index.ts`, `notifications/kinds.ts`, `fixtures/bundles/index.ts`, protocol §220, data model §168 |
+| U1 Files | Schema and word check, the test, the backfill, the reminder. Needs nothing, can start before Settings | `updates/*.json`, `src/shared/product-updates/`, `scripts/lib/update-note.ts` | `scripts/check.ts`, `scripts/lib/affected.ts`; AGENTS (orchestrator) |
+| U2 Server | Table, first runs, `GET /api/updates`, `upd.show`, the kind; bundle | `src/server/features/product-updates/` (`fixture-commands.ts` too), `fixtures/units/product-updates/`, `fixtures/updates/` | `db/schema.ts`, `app.ts`, `features/index.ts`, `notifications/kinds.ts`, `fixtures/bundles/index.ts`, protocol §220, data model §168 |
 | U3 Clients | What's new tab, `upd.shown` window, notification views, e2e. Needs Settings S1 on `main` | `src/client/dm/features/product-updates/`, `src/client/common/features/product-updates/` | `settings-tabs.ts`, both `windows.ts` and `notification-views.ts`, `size-table.ts`, goldens |
 
 **Backfill** (written in U1; ids are file names, wording final)
@@ -287,6 +287,7 @@ Each one: **Decided: orchestrator pick under #489, for the DM's review.** None b
 | OQ-UPD-05 | What a Show keeps | **A. The texts as shown** · B. Only the ids, read again on open | Later edits don't change what players were told, and players need no way to ask the server for updates | FR-UPD-16, -19 |
 | OQ-UPD-06 | A mark on updates already shown | **A. None** · B. "Shown 22 Dec" per campaign | The default range moves on by itself after each session; B needs a second table | FR-UPD-12 |
 | OQ-UPD-07 | Glossary | **A. Add "Product update"** (one noticeable change, title and text; not a software update) and **"First run"** · B. None | "Update" alone also means installing one | glossary |
+| OQ-UPD-08 | Size of a Show | **A. 20 updates, 6 KB, the contrived worst case accepted** · B. Ids only, texts read on open · C. 10 updates | B adds a way for players to ask the server; C would cut a busy month | FR-UPD-13, -16 |
 
 ## 16. Out of scope
 
