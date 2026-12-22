@@ -96,10 +96,12 @@ phase: post-mvp
 
 | What happens to the item | `awardedAt` |
 |---|---|
-| Added by the DM (typed, or from the compendium), new row or merged | Gains now |
+| Added by the DM (typed, or from the compendium), new row or merged | Gains now. Into a DM-only Stores: nothing, it isn't awarded yet |
 | Leaves a DM-only Stores (`hold.delete` too), or stops being a DM-only item, so players see it | **Only now**; the older times are dropped. Wins over the next row. A row that stays in place gets `createdAt` = now too, so no frame carries the time it was stashed |
+| Moved between two DM-only Stores | Nothing: still not awarded |
 | Moved between the party and Stores; `hold.delete` | The moved part takes the newest times, up to its quantity, and joins the target row's |
-| A DM-only stronghold is shown to players | Unchanged (its loot entries show then too, [FR-LOOT-32](party-loot.md#6-functional-requirements)) |
+| A DM-only stronghold is shown to players | **Finding it is the award:** an item the DM had put there reads **now**; one that has times keeps them. Every row gets `createdAt` = now and a new `seq`. The entries that stocked it stay the DM's ([FR-LOOT-32](party-loot.md#6-functional-requirements)), so no frame tells when anything was stashed |
+| A shown stronghold is hidden | Unchanged, so hiding it by mistake and showing it again changes no label |
 | Part taken, moved or removed | What stays keeps the newest, up to the quantity left |
 | Edited | Kept, cut to the new quantity |
 | Comes back from a character's sheet | The time of the newest loot entry players can see that first brought an item of that name (folded) to them: from `world`, out of a DM-only stronghold's Stores, or out of a shown Stores they never saw it go into. None → an empty list, no label. Only entries players can see are read, so neither a label nor its absence gives anything away |
