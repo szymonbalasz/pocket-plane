@@ -360,7 +360,7 @@ Envelopes, rejects, close codes: [live-sync](live-sync.md). Per ADR-0021 D, scen
 | Event | Changes | Logged | After commit |
 |---|---|---|---|
 | `SceneCreated` / `Updated` / `Duplicated` / `Deleted`; `SceneFolderCreated` / `Renamed` / `Deleted`; `SceneListMoved {kind, id}` (FR-MAP-116) | `scene` / `scene-folder` upsert or delete; duplicate and delete include the scene's `token`s; folder delete the moved `scene`s, `overview`s and `scene-folder`s; a move every row renumbered; `SceneDeleted` + rows from token-changed hooks (FR-MAP-30) | yes | — |
-| `SceneActivated {sceneId, previousSceneId}` | both `scene` upserts | yes | Cache updated by a commit hook, before listeners ([CON-23](../protocol/README.md#11-conflicts-log)); resync players |
+| `SceneActivated {sceneId, previousSceneId}` | both `scene` upserts | yes | Cache updated by a commit hook, before listeners ([CON-23](../protocol/011-conflicts-log.md#11-conflicts-log)); resync players |
 | `TokenPlaced` / `Updated` / `Duplicated` / `Deleted` / `Hidden` / `Revealed` | `token` upsert / delete (players per [FR-SYNC-19](live-sync.md#6-functional-requirements)); `Updated` / `Deleted` / `Hidden` / `Revealed` + rows from token-changed hooks (FR-MAP-30; combat: `combatant`, `encounter`) | yes | — |
 | `TokenMoved {tokenId, sceneId, col, row}` | `token` upsert + rows from token-changed hooks (FR-MAP-38; combat: `combatant` movement) | **no** | — |
 | entities' `EntityUpdated` | + `token` upserts from FR-MAP-20 | yes (entities) | — |
@@ -486,7 +486,7 @@ Command → event (CON-31): `POST /api/scenes` → `SceneCreated`; `PATCH /api/s
 
 > **Sprint 5 (trails):** fixture `trail-moves`, bundle **`late-damage`**, named tests `FR-CBT-97 trail writes`, `FR-MAP-66 trail visibility`, `FR-MAP-67 trail equality after reload` (DM + two players, reconnect and restart) and walkthrough steps L1, L2, L5 are in [CBT §13.1](combat-tracker.md#131-sprint-5-track-r-cbt-mod-map). The sprint-4 `FR-MAP-54 trail` reducer test is replaced by them (the reducer is removed, FR-MAP-67); M7's and M13's trail checks read `cells` too.
 
-Isolated per worktree: `bun test` on `:memory:` DB, temp asset dir, port 0; walkthroughs on the `verify` profile ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md), [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md), [AGENTS §9.6](../../AGENTS.md#96-browser-verification-test-agents)). Tests named after FRs. Canonical names: [fixtures-adapters §8](fixtures-adapters.md#8-data-model); images from `images` / `image-large` ([assets-pipeline §13](assets-pipeline.md#13-test-plan)); setups run as DM (FR-FIX-13).
+Isolated per worktree: `bun test` on `:memory:` DB, temp asset dir, port 0; walkthroughs on the `verify` profile ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md), [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md), [AGENTS §9.6](../agents/conventions/browser-verification.md#96-browser-verification-test-agents)). Tests named after FRs. Canonical names: [fixtures-adapters §8](fixtures-adapters.md#8-data-model); images from `images` / `image-large` ([assets-pipeline §13](assets-pipeline.md#13-test-plan)); setups run as DM (FR-FIX-13).
 
 | Key | Contents | Requires | `session-sim` |
 |---|---|---|---|

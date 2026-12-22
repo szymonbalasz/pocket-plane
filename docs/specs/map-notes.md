@@ -187,7 +187,7 @@ Reference [visual-direction](../design/visual-direction.md). The kit's Popover, 
 
 | Event | Payload | Visibility rule |
 |---|---|---|
-| `MapNotePlaced`, `MapNoteUpdated`, `MapNoteMoved`, `MapNoteVisibilitySet`, `MapNoteDeleted` | `{sceneId, noteId}` | Record type `map-note`, scope `scene`, `sceneOf` = `sceneId`, `dmWindow: "active-scene"`, as `overview-item`: the sync resolver already treats the shown overview as the active scene and `provideSceneCampaign` answers overview IDs ([protocol §190](../protocol/README.md#190-overview-scenes-core-fixovw-core)). DM: all. Player: FR-MAPN-11 |
+| `MapNotePlaced`, `MapNoteUpdated`, `MapNoteMoved`, `MapNoteVisibilitySet`, `MapNoteDeleted` | `{sceneId, noteId}` | Record type `map-note`, scope `scene`, `sceneOf` = `sceneId`, `dmWindow: "active-scene"`, as `overview-item`: the sync resolver already treats the shown overview as the active scene and `provideSceneCampaign` answers overview IDs ([protocol §190](../protocol/190-overviews-and-map-variants.md#190-overview-scenes-core-fixovw-core)). DM: all. Player: FR-MAPN-11 |
 
 All logged; none undoable.
 
@@ -248,7 +248,7 @@ Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolatio
 | [assets-pipeline](assets-pipeline.md) | `ImageAttach`, `assets.require`, the in-use check | complete |
 | [compendium](compendium.md) | The gallery lightbox (`gallery.tsx`, already in `@ui`) | complete |
 | [linked-notes](linked-notes.md) | Chip rendering and opening a note by title (FR-MAPN-16 only) | complete |
-| Shared files | New table in `src/server/db/`, events, protocol record type, `docs/data-model/`, `docs/protocol/`: through the orchestrator ([AGENTS §9.9](../../AGENTS.md#99-shared-files)) | — |
+| Shared files | New table in `src/server/db/`, events, protocol record type, `docs/data-model/`, `docs/protocol/`: through the orchestrator ([AGENTS §9.9](../agents/conventions/shared-files.md#99-shared-files)) | — |
 
 ## 15. Open questions
 

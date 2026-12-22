@@ -25,13 +25,15 @@ export const GLOBAL_FILES =
   /^(package\.json|bun\.lock|tsconfig\.json|bunfig\.toml|biome\.json|src\/server\/db\/test-preload\.ts)$/;
 
 export const UPDATES_TEST = "scripts/lib/updates.test.ts";
+export const DOC_LINKS_TEST = "scripts/lib/doc-links.test.ts";
 /**
  * Tests that read a folder instead of importing it, so no import leads from a change to them: the
- * product updates (FR-UPD-04) and the house rules (import boundaries, no native titles, lazy
- * chunks, …). A few seconds here instead of a red CI run.
+ * product updates (FR-UPD-04), the docs (links, section indexes) and the house rules (import
+ * boundaries, no native titles, lazy chunks, …). A few seconds here instead of a red CI run.
  */
 export const FOLDER_TESTS: readonly [RegExp, readonly string[]][] = [
   [/^updates\//, [UPDATES_TEST]],
+  [/^(docs\/.*|[^/]+)\.md$/, [DOC_LINKS_TEST]],
   [/^src\/.*\.tsx?$/, ["src/boundaries.test.ts"]],
   [
     /^src\/client\/.*\.tsx?$/,

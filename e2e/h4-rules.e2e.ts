@@ -41,7 +41,7 @@ async function landed(c: Locator) {
 
 async function paletteOpen(page: Page, q: string, name: string) {
   await page.getByTestId("map-canvas").focus();
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByTestId("ui-palette")).toBeVisible();
   await page.getByTestId("ui-palette-input").fill(q);
   const row = page

@@ -1,4 +1,4 @@
-// Drizzle schema. Shared file (AGENTS §9.9). Entities and rules: docs/data-model/README.md.
+// Drizzle schema. Shared file (AGENTS §9.9). Entities and rules: docs/data-model/ (section index: README.md).
 // Timestamps are ISO-8601 UTC strings from ctx.clock.
 
 import { ASSET_KINDS } from "@shared/assets-pipeline/audio";

@@ -132,8 +132,9 @@ export function stageHandlers(input: StageHandlerInput, now: CanvasNow, presses:
       addPing(pointers, p.x, p.y, self, performance.now(), true);
     } else {
       press.current = { x: e.evt.clientX, y: e.evt.clientY, onToken: onTokenRow };
-      if (!onTokenRow && onBoxSelect && (e.evt.ctrlKey || e.evt.shiftKey)) {
-        // Box select instead of pan (FR-MAP-12 / -32).
+      const held = e.evt.ctrlKey || e.evt.metaKey || e.evt.shiftKey;
+      if (!onTokenRow && onBoxSelect && held) {
+        // Box select instead of pan (FR-MAP-12 / -32); ⌘ as Ctrl, as a token click has it.
         boxing.current = true;
         stageRef.current?.draggable(false);
         pointers.setState({ box: { x0: p.x, y0: p.y, x1: p.x, y1: p.y } });

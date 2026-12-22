@@ -3,7 +3,7 @@
 - Status: accepted (2026-10-14; decisions-log #172)
 - Date: 2026-10-14
 - Amends: [ADR-0026](0026-signal-routing.md) ("No server `sceneId` check, no `authorize` hook")
-- Affects: [live-sync](../../specs/live-sync.md) (FR-SYNC-22, FR-SYNC-28), [scenes-map](../../specs/scenes-map.md) (FR-MAP-39–41), [protocol §7, §15](../../protocol/README.md#7-signals)
+- Affects: [live-sync](../../specs/live-sync.md) (FR-SYNC-22, FR-SYNC-28), [scenes-map](../../specs/scenes-map.md) (FR-MAP-39–41), [protocol §7, §15](../../protocol/005-records-intents-events.md#7-signals)
 - Raised by: playtest P3, live drag preview (tier S, [decisions-log](../../decisions-log.md) #171)
 
 ## Context

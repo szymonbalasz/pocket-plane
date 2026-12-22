@@ -29,7 +29,7 @@ test("SP1 DM: Ctrl+K finds and opens a window; L toggles the Game log off the ma
   await live(dm);
 
   // Ctrl+K "comp" Enter → the Compendium window.
-  await onMap(dm, "Control+k");
+  await onMap(dm, "ControlOrMeta+k");
   const palette = dm.getByTestId("ui-palette");
   await expect(palette).toBeVisible();
   await expect(dm.getByTestId("ui-palette-input")).toBeFocused();
@@ -60,7 +60,7 @@ test("SP1 DM: Ctrl+K finds and opens a window; L toggles the Game log off the ma
   // The last key typed ("d", the Dice tray key) was recorded as typing.
   await expect.poll(() => lastShortcut(dm)).toBe("window.tray:typing");
   // Ctrl+K works from the field.
-  await dm.keyboard.press("Control+k");
+  await dm.keyboard.press("ControlOrMeta+k");
   await expect(palette).toBeVisible();
   await dm.keyboard.press("Escape");
   await expect(palette).toBeHidden();
@@ -89,7 +89,7 @@ test("SP1 DM: Ctrl+K finds and opens a window; L toggles the Game log off the ma
 
   // Pause… (walkthrough P9 bug): the top-bar Popover opens and stays open after the palette's
   // focus return (it used to close within a frame).
-  await onMap(dm, "Control+k");
+  await onMap(dm, "ControlOrMeta+k");
   await dm.keyboard.type("pause");
   await dm.keyboard.press("Enter");
   const form = dm.getByTestId("ui-pause-form");
@@ -110,7 +110,7 @@ test("SP1 player 1: Ctrl+K 'goblin' lists no monster; '@' only Mira's own rows; 
   await p1.goto(link("Player 1"));
   await live(p1);
   // The sim shows player 1 a handout (a modal dialog): Ctrl+K stays off over it; close it first.
-  await p1.keyboard.press("Control+k");
+  await p1.keyboard.press("ControlOrMeta+k");
   await expect(p1.getByTestId("ui-palette")).toBeHidden();
   await p1.getByRole("dialog").getByRole("button", { name: "Close" }).first().click();
 

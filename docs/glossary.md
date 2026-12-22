@@ -1,6 +1,6 @@
 # Glossary
 
-Canonical terms. Use these exactly. To add or change a term, raise `Glossary: …` as an open question in your spec ([AGENTS.md §5](../AGENTS.md#5-where-to-write)).
+Canonical terms. Use these exactly. To add or change a term, raise `Glossary: …` as an open question in your spec ([AGENTS.md §5](agents/conventions/spec-work.md#5-where-to-write)).
 
 ## People and access
 

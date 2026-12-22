@@ -503,7 +503,7 @@ interface SheetSection {
 
 ## 13. Test plan
 
-Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md)): `bun test` on `:memory:`, port 0, seeded `ctx.ids` / `ctx.dice`; walkthrough on the `verify` profile ([AGENTS §9.6](../../AGENTS.md#96-browser-verification-test-agents)); loop per [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md). Tests named after FRs, e.g. `test("FR-CHARX-12 locked sheet rejects player edit", …)`.
+Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md)): `bun test` on `:memory:`, port 0, seeded `ctx.ids` / `ctx.dice`; walkthrough on the `verify` profile ([AGENTS §9.6](../agents/conventions/browser-verification.md#96-browser-verification-test-agents)); loop per [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md). Tests named after FRs, e.g. `test("FR-CHARX-12 locked sheet rejects player edit", …)`.
 
 **Fixtures** (setups run with DM authority, FR-FIX-13; owner `character-sheet-full`)
 

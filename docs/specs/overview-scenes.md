@@ -164,7 +164,7 @@ Campaign = `env.actor.campaignId`; IDs and time from `env.ctx` ([ADR-0022](../ar
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-OVW-46 | Fixture units `fixtures/units/overview-scenes/`: `ovw-sword-coast` (shown; locked map from `map-large.svg`, three styled labels, one hidden; hidden scroll; party miniatures), `ovw-phandalin` (not shown; `town.svg`), `ovw-crowd` (not shown; 300 items, 200 of them labels; walkthrough step 12 only). Bundle `overview-scenes` = `scenes` + the first two, with `player-1` and `player-2`; `overview-crowd` = that + `ovw-crowd`; `overview-visual` = `overview-scenes`, for the screenshots (#406). | [§9.3](../../AGENTS.md#93-fixtures) |
+| FR-OVW-46 | Fixture units `fixtures/units/overview-scenes/`: `ovw-sword-coast` (shown; locked map from `map-large.svg`, three styled labels, one hidden; hidden scroll; party miniatures), `ovw-phandalin` (not shown; `town.svg`), `ovw-crowd` (not shown; 300 items, 200 of them labels; walkthrough step 12 only). Bundle `overview-scenes` = `scenes` + the first two, with `player-1` and `player-2`; `overview-crowd` = that + `ovw-crowd`; `overview-visual` = `overview-scenes`, for the screenshots (#406). | [§9.3](../agents/conventions/fixtures.md#93-fixtures) |
 | FR-OVW-47 | **Reconnect:** the snapshot carries the shown overview and its items; a drag in progress on the dropped connection snaps back, unsent. A preview from a dropped sender ends as `map.drag` does. While not `live`, editing is off; pan, zoom, selection and viewing still work, as [FR-MAP-28](scenes-map.md#6-functional-requirements). | |
 | FR-OVW-48 | **Crash:** each command is one transaction, so nothing or everything of a Show, a group move or an Add party survives. After a restart the cache rebuilds from the DB. Previews are never stored. | |
 
@@ -177,7 +177,7 @@ Reference [visual-direction](../design/visual-direction.md): the canvas is the h
 - **DM view:** everything in FR-OVW-13–36. Hidden items in hidden styling. Tool panels make room as [FR-MAP-60](scenes-map.md#6-functional-requirements) does.
 - **Player view:** pan, zoom, Fit, ping and laser. Their own miniatures drag; nothing else responds. No menus, no selection, no list of overviews. A viewer who wants to read an image zooms in; the DM can also [Present](party-board.md#6-functional-requirements) the same image as a handout.
 - **Windows:** the window placer sees no tokens on an overview, so it won't steer around miniatures in this version.
-- **Test IDs:** `ovw-<area>-<element>`, repeated records with `data-record-id`; canvas nodes `name` = test ID, `id` = item ID ([§9.5](../../AGENTS.md#95-test-ids)). E.g. `ovw-item`, `ovw-label-input`, `ovw-style-font`, `ovw-add-party`, `ovw-scene-row`.
+- **Test IDs:** `ovw-<area>-<element>`, repeated records with `data-record-id`; canvas nodes `name` = test ID, `id` = item ID ([§9.5](../agents/conventions/browser-verification.md#95-test-ids)). E.g. `ovw-item`, `ovw-label-input`, `ovw-style-font`, `ovw-add-party`, `ovw-scene-row`.
 
 ## 8. Data model
 
@@ -254,7 +254,7 @@ None is undoable.
 
 ## 12. Performance & bandwidth
 
-- Item row: label 594 B, image 436 B, widest 684 B (measured): 300 items ≈ 165 KB, in the DM snapshot only for the shown overview, and in place of the battle scene's tokens and props. Overview rows ≈ 200 B each, ≤ 50 ≈ 10 KB. Test `FR-OVW-08 CON-44` measures both against the [CON-44](../protocol/README.md#11-conflicts-log) ceilings (DM 1.5 MiB since #256, players 512 KiB; measured at 300 items: DM 185 KB, player 137 KB).
+- Item row: label 594 B, image 436 B, widest 684 B (measured): 300 items ≈ 165 KB, in the DM snapshot only for the shown overview, and in place of the battle scene's tokens and props. Overview rows ≈ 200 B each, ≤ 50 ≈ 10 KB. Test `FR-OVW-08 CON-44` measures both against the [CON-44](../protocol/011-conflicts-log.md#11-conflicts-log) ceilings (DM 1.5 MiB since #256, players 512 KiB; measured at 300 items: DM 185 KB, player 137 KB).
 - A drag frame ≤ 50 × ≈ 60 B, ≤ 20 per second, DM group drags only at that size; a player's frame ≈ 100 B.
 - Images are the existing `display` files (long edge ≤ 4096 px), served with the existing cache. A region map over the tunnel costs what a battle map costs.
 - Canvas: pan and zoom stay smooth at 300 items with 200 stroked labels. Checked in walkthrough step 12; if not, cache the static items in one Konva layer, as the map does.
