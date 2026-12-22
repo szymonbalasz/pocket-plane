@@ -9,9 +9,10 @@ const LINK_PATH = /(\/|%2F)(p|join)(\/|%2F)[^\s/?#"'`<>)\]},;:]+/gi;
 const AUTH = /\b(Bearer|Player)\s+[^\s"'`,;)\]}]{12,}/g;
 /**
  * A bare link token or asset id: 22 base64url characters. One with no capital and no digit is a
- * word (`character-sheet-routes`), not a token: a random one is like that once in 10^8.
+ * word (`character-sheet-routes`), not a token: a random one is like that once in 10^8. Nor is a
+ * script's file name (`canvas-layers-C2GlezrR.js`): a stack is no use without it.
  */
-const TOKEN = /(?<![\w-])(?=[a-z_-]*[A-Z0-9])[\w-]{22}(?![\w-])/g;
+const TOKEN = /(?<![\w-])(?=[a-z_-]*[A-Z0-9])[\w-]{22}(?![\w-]|\.(?:m?js|css|tsx?)\b)/g;
 
 export function redact(text: string, secrets: readonly (string | null | undefined)[] = []): string {
   let out = text;

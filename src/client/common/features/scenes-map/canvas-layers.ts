@@ -15,6 +15,7 @@ import { ScnTemplatesLayer } from "../scene-tools/layers/TemplatesLayer";
 import { VFX_LAYER_SWITCH, VfxOverLayer, VfxUnderLayer, vfxContextMenu } from "../spell-fx/layers";
 import { MirrorsLayer } from "../token-mirrors/MirrorsLayer";
 import { mirrorContextMenu } from "../token-mirrors/mirror-store";
+import { guardLayers } from "./LayerGuard";
 import { LAYER_ORDER, type LayerDef, orderLayers } from "./layers";
 import { GridLayer } from "./layers/GridLayer";
 import { LabelsLayer } from "./layers/LabelsLayer";
@@ -23,7 +24,7 @@ import { PointersLayer } from "./layers/PointersLayer";
 import { TeleportPickLayer } from "./layers/TeleportPickLayer";
 import { TokensLayer } from "./layers/TokensLayer";
 
-export const canvasLayers: readonly LayerDef<object>[] = orderLayers<object>([
+const registered = orderLayers<object>([
   { id: "map", order: LAYER_ORDER.map, layer: "base", component: MapLayer },
   { id: "grid", order: LAYER_ORDER.grid, layer: "base", component: GridLayer },
   { id: "tokens", order: LAYER_ORDER.tokens, layer: "objects", component: TokensLayer },
@@ -125,3 +126,6 @@ export const canvasLayers: readonly LayerDef<object>[] = orderLayers<object>([
     contextMenu: mapNotesContextMenu,
   },
 ]);
+
+/** Each layer in its own error boundary: one that throws shows "The map stopped" (#489). */
+export const canvasLayers: readonly LayerDef<object>[] = guardLayers(registered);

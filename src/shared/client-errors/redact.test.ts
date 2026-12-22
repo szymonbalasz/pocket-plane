@@ -28,6 +28,7 @@ describe("log redaction (#489)", () => {
       "2026-12-22T19:30:00.000Z INFO listening on http://127.0.0.1:4090 (API, WS, client)",
       "at x (src/server/features/character-sheet/character-sheet-routes.ts:12:3)",
       "at Map (http://127.0.0.1:4090/assets/MapCanvas-B1x2c3D4.js:1:2)",
+      "at Xo (http://127.0.0.1:4090/assets/canvas-layers-C2GlezrR.js:1:102372)",
       "asset files missing for hash 0f343b0931126a20f133d67c2b018a3b0f343b0931126a20f133d67c2b018a3b",
       "Player Anna: the map stopped",
     ]) {

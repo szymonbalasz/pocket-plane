@@ -23,6 +23,7 @@ import {
 import { Tooltip } from "../../components/ui/overlays";
 import { ChunkReloadPanel } from "../../lib/chunk-reload";
 import { isStaleChunk } from "../../lib/chunk-stale";
+import { reportClientError } from "../../lib/client-errors";
 import { cn } from "../../lib/utils";
 import { reportContentHeight, reportFirstRow } from "./content-heights";
 import { useGrowthCaps } from "./free-area";
@@ -64,13 +65,17 @@ const EDGES: { edge: ResizeEdge; className: string; testId?: string }[] = [
   },
 ];
 
-class WindowErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+class WindowErrorBoundary extends Component<
+  { kind: string; children: ReactNode },
+  { error: Error | null }
+> {
   override state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) {
     return { error };
   }
   override componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("window body failed", error, info.componentStack);
+    reportClientError(error, `window ${this.props.kind}`);
   }
   override render() {
     const { error } = this.state;
@@ -296,7 +301,7 @@ export function ShellWindow({
         </Tooltip>
       </div>
       <div ref={bodyRef} data-testid="ui-window-body" className="min-h-0 flex-1 overflow-auto p-3">
-        <WindowErrorBoundary>
+        <WindowErrorBoundary kind={win.kind}>
           <WindowShown.Provider value={!parked}>
             {def.growToContent ? (
               // FR-SHELL-39: measured at its natural height while growing; after a user resize
