@@ -204,11 +204,16 @@ function prune(backupDir: string, written: string): string[] {
  * `onlyMissing`: a file that is already there stays as it is, whatever its size or time.
  * `unreadable`: gets the files and folders that can't be read, which are then skipped; without it
  * they throw. A write that fails (disk full) always throws.
+ * `skip`: files and folders under `to` to leave alone (what can't be read can't be filled up either).
  */
 export function mirrorAssets(
   from: string,
   to: string,
-  opts: { onlyMissing?: boolean; unreadable?: (file: string) => void } = {},
+  opts: {
+    onlyMissing?: boolean;
+    unreadable?: (file: string) => void;
+    skip?: ReadonlySet<string>;
+  } = {},
 ): { copied: number; unchanged: number } {
   const out = { copied: 0, unchanged: 0 };
   if (!existsSync(from)) return out;
@@ -223,6 +228,7 @@ export function mirrorAssets(
     }
   };
   const walk = (rel: string) => {
+    if (opts.skip?.has(path.join(to, rel))) return;
     const dir = path.join(from, rel);
     for (const e of reading(dir, () => readdirSync(dir, { withFileTypes: true })) ?? []) {
       const r = path.join(rel, e.name);
@@ -233,6 +239,7 @@ export function mirrorAssets(
       if (!e.isFile()) continue;
       const src = path.join(from, r);
       const dst = path.join(to, r);
+      if (opts.skip?.has(dst)) continue;
       const s = reading(src, () => statSync(src));
       if (!s) continue;
       const d = existsSync(dst) ? statSync(dst) : null;

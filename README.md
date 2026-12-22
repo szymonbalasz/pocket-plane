@@ -122,6 +122,7 @@ bun run play:restore
 - It lists the backups and asks which one. `bun run play:restore --latest` takes the newest, or name a file from the list.
 - The current data is saved first as `pocket-plane-before-restore-<date>.db` beside the backups (kept for 14 days, the newest 5 for longer), and the command to go back to it is printed.
 - Images missing in the play folder are copied back; none is deleted (`--no-assets` leaves them alone).
+- If it says the current `pocket-plane.db` can't be read (a failing disk, say), move `pocket-plane.db` and its `-wal` and `-shm` files out of the play folder, keep them, and restore again.
 - Don't copy a backup over `pocket-plane.db` by hand: the `-wal` file beside it would write newer changes into it, without an error, and can damage it.
 
 ### 5. Optional: edit content with Claude Code (MCP)

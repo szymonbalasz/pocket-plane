@@ -346,6 +346,19 @@ function saveCurrent(
   return { file: target, damaged };
 }
 
+/** The live DB files that can't be read, and why (a failing disk, no access); null when all can. */
+function unreadableLive(dbPath: string): string | null {
+  for (const s of ["", ...SIDECARS]) {
+    if (!existsSync(dbPath + s)) continue;
+    try {
+      readFileSync(dbPath + s);
+    } catch (err) {
+      return `${path.basename(dbPath + s)} can't be read (${message(err)})`;
+    }
+  }
+  return null;
+}
+
 /** `keep`: the copy just made and the file being restored (maybe inside a raw folder) always stay. */
 function pruneBeforeRestore(backupDir: string, now: Date, keep: readonly string[]): string[] {
   const limit = now.getTime() - BEFORE_RESTORE_KEEP.days * 86_400_000;
@@ -436,11 +449,19 @@ export function restorePlayData(opts: {
       // hold them, or going back to the saved data would come back without them. An unreadable one
       // can't be saved by stopping either: a failing disk is when a restore is needed.
       mirrorAssets(assetDir, mirror, skip);
-      if (opts.assets) assetsCopied = mirrorAssets(mirror, assetDir, skip).copied;
+      if (opts.assets) {
+        // Not into what the first pass could not read: that would fail, and stop the restore.
+        const back = { ...skip, skip: new Set(unreadable) };
+        assetsCopied = mirrorAssets(mirror, assetDir, back).copied;
+      }
     } catch (err) {
       removeDb(dbPath + STAGED);
+      const blocked = unreadableLive(dbPath);
+      const wayOut = blocked
+        ? ` To restore anyway, move ${path.basename(dbPath)} and its -wal and -shm files out of ${path.dirname(dbPath)} (keep them: they may hold the latest changes), then run play:restore again.`
+        : "";
       throw new RestoreError(
-        `the current data could not be saved first: ${message(err)}. The campaign was not changed.`,
+        `the current data could not be saved first: ${blocked ?? message(err)}. The campaign was not changed.${wayOut}`,
       );
     }
 

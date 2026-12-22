@@ -24,6 +24,13 @@ describe("log redaction (#489)", () => {
     expect(out).toContain("Player [hidden]");
   });
 
+  test("#489 the character before a hidden token stays, and tokens side by side all go", () => {
+    for (const before of ["", " ", "/", "(", '"', "=", ",", "\n", "%2F", "%3d"]) {
+      expect(redact(`${before}${TOKEN}`)).toBe(`${before}[hidden]`);
+    }
+    expect(redact(`${TOKEN},${TOKEN} ${TOKEN}`)).toBe("[hidden],[hidden] [hidden]");
+  });
+
   test("#489 ordinary log text stays readable", () => {
     for (const line of [
       "2026-12-22T19:30:00.000Z INFO listening on http://127.0.0.1:4090 (API, WS, client)",

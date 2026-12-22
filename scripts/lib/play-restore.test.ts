@@ -1,7 +1,7 @@
 // `bun run play:restore` (#489): what goes live, what is saved, and that no failure costs data.
 // Temp dirs only.
 import { Database } from "bun:sqlite";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
   chmodSync,
   cpSync,
@@ -10,6 +10,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -284,6 +285,91 @@ describe("play:restore (#489)", () => {
       expect(liveFiles(p)).toEqual(before);
     },
   );
+
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "#489 an image folder that can't be read doesn't stop a restore, also when the mirror has it",
+    () => {
+      const p = playDir();
+      createDb(p.dbPath, "Live");
+      const locked = path.join(p.assetDir, "locked");
+      mkdirSync(locked, { recursive: true });
+      writeFileSync(path.join(locked, "original"), "x");
+      writeFileSync(path.join(p.assetDir, "lost.webp"), "x");
+      const backup = p.backup();
+      rmSync(path.join(p.assetDir, "lost.webp"));
+      // Without access at all, then listable but not enterable: its files are what can't be read.
+      for (const [mode, listed] of [
+        [0, locked],
+        [0o400, path.join(locked, "original")],
+      ] as const) {
+        chmodSync(locked, mode);
+        try {
+          const r = p.restore(backup);
+          expect(r.unreadable).toEqual([listed]);
+          expect(r.assetsCopied).toBe(mode === 0 ? 1 : 0); // the lost one, the first time
+        } finally {
+          chmodSync(locked, 0o700);
+        }
+      }
+      expect(readdirSync(locked)).toEqual(["original"]);
+    },
+  );
+
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "#489 a live DB that can't be read: the message says what to do, and that works",
+    () => {
+      const p = playDir();
+      createDb(p.dbPath, "At the backup");
+      const backup = p.backup();
+      renameThenKill(p, "Tonight");
+      chmodSync(p.dbPath, 0);
+      expect(() => p.restore(backup)).toThrow(
+        /pocket-plane\.db can't be read.*not changed\. To restore anyway, move pocket-plane\.db and its -wal and -shm/,
+      );
+      const kept = path.join(p.root, "kept");
+      mkdirSync(kept);
+      for (const s of ["", "-wal", "-shm"]) {
+        renameSync(p.dbPath + s, path.join(kept, `pocket-plane.db${s}`));
+      }
+      expect(p.restore(backup)).toMatchObject({ campaigns: ["At the backup"], saved: null });
+      chmodSync(path.join(kept, "pocket-plane.db"), 0o600);
+      expect(names(path.join(kept, "pocket-plane.db"))).toEqual(["Tonight"]);
+    },
+  );
+
+  test("#489 a disk that fails while the current DB is checked isn't a damaged campaign", () => {
+    const query = Database.prototype.query;
+    for (const [code, damaged] of [
+      ["SQLITE_FULL", false],
+      ["SQLITE_IOERR_WRITE", false],
+      ["SQLITE_CORRUPT", true],
+    ] as const) {
+      const p = playDir();
+      createDb(p.dbPath, "Live");
+      const backup = p.backup();
+      const before = liveFiles(p);
+      const spy = spyOn(Database.prototype, "query").mockImplementation(function (
+        this: Database,
+        sql: string,
+      ) {
+        if (this.filename.endsWith(".restore-scratch")) {
+          throw Object.assign(new Error(`failed with ${code}`), { code });
+        }
+        return query.call(this, sql);
+      } as typeof query);
+      try {
+        if (damaged) {
+          expect(p.restore(backup).damaged).toBe(`failed with ${code}`);
+        } else {
+          expect(() => p.restore(backup)).toThrow(`could not be saved first: failed with ${code}`);
+          expect(liveFiles(p)).toEqual(before);
+          expect(readdirSync(p.backupDir)).toEqual([path.basename(backup)]);
+        }
+      } finally {
+        spy.mockRestore();
+      }
+    }
+  });
 
   test("#489 a full disk stops the restore with its own reason; it isn't a damaged campaign", () => {
     for (const code of ["SQLITE_FULL", "ENOSPC"]) {
