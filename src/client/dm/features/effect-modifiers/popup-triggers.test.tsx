@@ -326,3 +326,25 @@ describe("BL-45 no silent drop of an unticked offered part", () => {
     expect(ticked).not.toContain("line-through");
   });
 });
+
+describe("FR-AREA-18 trigger parts on a save card", () => {
+  const saved = (id: string, save: PopupRowView["save"]) => ({ ...row(id), save });
+
+  test("FR-AREA-18 default target: the first row whose Save isn't None; every row None → unticked, no warning", () => {
+    const c = card([fury]);
+    const rows = [saved("gob", "none"), saved("gob2", "half"), saved("wolf", "full")];
+    const [v] = chipViews(c, rows, {}, facts());
+    expect(v).toMatchObject({ on: true, targetId: "gob2", lands: 3 });
+    const [none] = chipViews(c, [saved("gob", "none"), saved("gob2", "none")], {}, facts());
+    expect(none).toMatchObject({ on: false, targetId: null, hint: null, skipped: false, lands: 0 });
+  });
+
+  test("FR-AREA-18 the save step, then the part's own defense; the DM may still pick a None row", () => {
+    const c = card([{ ...fury, value: 7 }]);
+    const rows = [saved("gob", "half"), saved("gob2", "none")];
+    const f = facts({ "gob:radiant": "double" });
+    expect(chipViews(c, rows, {}, f)[0]).toMatchObject({ multiplier: "double", lands: 6 });
+    const picked = chipViews(c, rows, { df: { on: true, targetId: "gob2" } }, f);
+    expect(picked[0]).toMatchObject({ on: true, targetId: "gob2", lands: 0 });
+  });
+});

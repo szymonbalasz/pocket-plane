@@ -5,6 +5,7 @@ import agentApi from "./agent-api";
 import alertSounds from "./alert-sounds";
 import alertSoundsE2e from "./alert-sounds-e2e";
 import animatedTokens from "./animated-tokens";
+import areaSpells from "./area-spells";
 import assetAccess from "./asset-access";
 import assetLibrary from "./asset-library";
 import assetsWindowE2e from "./assets-window-e2e";
@@ -477,6 +478,8 @@ export const bundles: readonly Bundle[] = [
   mapCrashE2e,
   // Session timeline (build/session-timeline)
   sessions,
+  // Area spells (build/area-spells)
+  areaSpells,
   // In-game calendar (build/calendar)
   calendar,
   calendarE2e,

@@ -136,6 +136,30 @@ const SAMPLES: Record<string, { payload: unknown; dmPayload: unknown | null }> =
     },
     dmPayload: { defenseLabel: S },
   },
+  // FR-AREA-22: DC, mode, dice, bonuses and left-out creatures only in `dmPayload`.
+  "cbt.saves": {
+    payload: {
+      attackName: "Fireball",
+      ability: "dex",
+      saves: [{ name: "Goblin", total: 9, success: false }],
+    },
+    dmPayload: {
+      dc: N,
+      saves: [
+        {
+          name: S,
+          total: N,
+          success: true,
+          mode: "advantage",
+          expression: "1d20+2",
+          dice,
+          constant: N,
+          mods: [{ label: S, value: N }],
+        },
+      ],
+      rollIds: [S],
+    },
+  },
 };
 
 describe("FR-DICE-28 kind contract", () => {

@@ -209,24 +209,60 @@ export function useBelowFold(
   return { more, scrollToMore };
 }
 
+/** The same count for a plain list that is its own scroller (the attack popup's targets). */
+export function useRowsBelow(listRef: RefObject<HTMLElement | null>, rowIds: readonly string[]) {
+  const [more, setMore] = useState(0);
+  const boxes = useCallback(() => [...(listRef.current?.children ?? [])], [listRef]);
+  const key = rowIds.join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-observe when the rows change
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () =>
+      setMore(
+        countBelow(
+          boxes().map((r) => r.getBoundingClientRect()),
+          list.getBoundingClientRect().bottom,
+        ),
+      );
+    measure();
+    list.addEventListener("scroll", measure);
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    for (const el of [list, ...boxes()]) ro?.observe(el);
+    return () => {
+      list.removeEventListener("scroll", measure);
+      ro?.disconnect();
+    };
+  }, [boxes, key]);
+  const scrollToMore = () => {
+    const fold = listRef.current?.getBoundingClientRect().bottom ?? 0;
+    const first = boxes().find((r) => r.getBoundingClientRect().bottom > fold + 1);
+    first?.scrollIntoView?.({ block: "center" });
+  };
+  return { more, scrollToMore };
+}
+
 /**
  * Footer "↓ N more" (`cbt-init-more`, `data-value` = N) under the row list, in its own space
- * (FR-CBT-125); hidden while N = 0, so the list takes its room.
+ * (FR-CBT-125); hidden while N = 0, so the list takes its room. Also under the attack popup's
+ * targets, with its own `testId`.
  */
 export function MoreFooter({
   footerRef,
   more,
   onClick,
+  testId = "cbt-init-more",
 }: {
   footerRef: RefObject<HTMLButtonElement | null>;
   more: number;
   onClick(): void;
+  testId?: string;
 }) {
   return (
     <button
       ref={footerRef}
       type="button"
-      data-testid="cbt-init-more"
+      data-testid={testId}
       data-value={more}
       hidden={more === 0}
       className="flex w-full shrink-0 items-center justify-center gap-1 rounded-md border bg-card py-0.5 text-xs text-muted-foreground shadow-sm hover:text-foreground"

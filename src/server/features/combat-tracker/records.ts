@@ -6,6 +6,8 @@ import {
 } from "@shared/combat-tracker/encounter-list";
 import { healthBand, publicSideOf } from "@shared/combat-tracker/rules";
 import {
+  CARD_SAVES_TYPE,
+  CardSavesRecord,
   COMBATANT_TYPE,
   CombatantRecord,
   ENCOUNTER_ENTRY_TYPE,
@@ -29,6 +31,7 @@ import { defineRecordType, type Viewer, type Visibility } from "../../ws/records
 import { toEncounterFolderRecord } from "./encounter-list";
 import {
   pendingRulings,
+  pendingSaves,
   startedEncounter,
   toCombatantRecord,
   toEncounterRecord,
@@ -231,6 +234,21 @@ export const combatRecordTypes = [
     snapshot: ({ db }, v) => {
       const enc = startedEncounter(db, v.campaignId);
       return enc ? pendingRulings({ tx: db }, enc.id) : [];
+    },
+  }),
+  // FR-AREA-13: DM only; the started encounter's rolled saves whose card is pending (≤ 1 per
+  // card). Live: Apply, Dismiss and End send the delete, Undo the upsert, as `hit-ruling`.
+  defineRecordType<CardSavesRecord>({
+    type: CARD_SAVES_TYPE,
+    scope: "campaign",
+    audience: "dm",
+    schema: CardSavesRecord,
+    idOf: (r) => r.id,
+    campaignOf: (r) => r.campaignId,
+    visibility: () => "hidden",
+    snapshot: ({ db }, v) => {
+      const enc = startedEncounter(db, v.campaignId);
+      return enc ? pendingSaves({ tx: db }, enc.id) : [];
     },
   }),
 ];

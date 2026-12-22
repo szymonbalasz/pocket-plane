@@ -4,11 +4,14 @@
 // started encounter, not the attacker. Client memory only; the server re-checks on apply.
 import { absorb } from "@shared/combat-extras/rules";
 import { naturalMark, publicRuling } from "@shared/combat-tracker/log-kinds";
-import { clampHp, hitHint, rawDamage, undoGroup } from "@shared/combat-tracker/rules";
+import { clampHp, hitHint, steppedDamage, undoGroup } from "@shared/combat-tracker/rules";
 import {
   APPLY_TARGETS_MAX,
+  type CardSaveTarget,
   type DamageMultiplier,
   type HpChangeRecord,
+  type OnSuccess,
+  type SaveStep,
 } from "@shared/combat-tracker/schemas";
 import type { ModEffect } from "@shared/effect-modifiers/rules";
 import { defensePreset, type TargetLike } from "@shared/effect-modifiers/target-facts";
@@ -248,16 +251,127 @@ export function extraPartPresets(
 
 /**
  * FR-CBT-82: a row's weapon damage: floor(base × m) + Σ floor(part_i × m_i); a miss → 0 (the
- * server decides at apply; this is the preview).
+ * server decides at apply; this is the preview). FR-AREA-18: on a save card every part takes the
+ * target's save step first.
  */
 export function weaponRaw(
   hit: boolean,
   base: number,
   multiplier: DamageMultiplier,
   parts: readonly { total: number; multiplier: DamageMultiplier }[],
+  save?: SaveStep,
 ): number {
   return parts.reduce(
-    (s, x) => s + rawDamage(hit, x.total, x.multiplier),
-    rawDamage(hit, base, multiplier),
+    (s, x) => s + steppedDamage(hit, x.total, save, x.multiplier),
+    steppedDamage(hit, base, save, multiplier),
   );
 }
+
+// ---------- save cards (area-spells FR-AREA-09 to -17) ----------
+
+/** The DM's edits of a save card (client memory, per card; absent = the presets). */
+export interface AreaDraft {
+  /** FR-AREA-09: this card's Half | Nothing on a success. */
+  onSuccess?: OnSuccess;
+  /** Per target: a Save set by hand (kept when the row is rolled later), the adv switch. */
+  rows: Readonly<Record<string, { save?: SaveStep; adv?: boolean }>>;
+}
+
+/** One target's save on the card. */
+export interface SaveRow {
+  /** The adv switch; null = a player character, whose save the DM never rolls here. */
+  adv: boolean | null;
+  /** The save stored for this target (`replaces` names it), asked either way. */
+  stored: CardSaveTarget | null;
+  /** The stored save, if it was asked as the switch stands now (FR-AREA-15). */
+  current: CardSaveTarget | null;
+  /** FR-AREA-17: Full on a fail or without a roll, `onSuccess` on a success; the DM's own wins. */
+  save: SaveStep;
+  /** A player character whose Save nobody has set: applied as Full, shown as not set. */
+  unset: boolean;
+  /** FR-AREA-11: a monster without ability scores; nothing to roll. */
+  noScores: boolean;
+}
+
+export function saveRow(o: {
+  kind: "pc" | "monster";
+  stored: CardSaveTarget | null;
+  draft: { save?: SaveStep; adv?: boolean } | undefined;
+  onSuccess: OnSuccess;
+  /** FR-AREA-14: Magic Resistance, on a spell's card. */
+  resists: boolean;
+  noScores: boolean;
+}): SaveRow {
+  const pc = o.kind === "pc";
+  const adv = pc ? null : (o.draft?.adv ?? (o.stored ? o.stored.asked === "advantage" : o.resists));
+  const current =
+    adv !== null && o.stored && (o.stored.asked === "advantage") === adv ? o.stored : null;
+  return {
+    adv,
+    stored: o.stored,
+    current,
+    save: o.draft?.save ?? (current?.success ? o.onSuccess : "full"),
+    unset: pc && o.draft?.save === undefined,
+    noScores: !pc && o.noScores,
+  };
+}
+
+/** Beside Apply: whose Save is still the DM's to set ("Thorn", "Thorn, Mira"); null = nobody's. */
+export function unsetSaves(
+  rows: readonly { c: { name: string }; save: Pick<SaveRow, "unset"> | null }[],
+): string | null {
+  const names = rows.filter((x) => x.save?.unset).map((x) => x.c.name);
+  return names.length ? names.join(", ") : null;
+}
+
+/** What `cbt.rollSaves` sends per target (FR-AREA-10, -15). */
+export interface SaveAskTarget {
+  targetId: string;
+  mode: "normal" | "advantage";
+  replaces?: string;
+}
+
+/**
+ * FR-AREA-05, -12: the Roll saves button: "Roll saves (8)" = the monster rows without a current
+ * save, and only those are sent; none left → "Saves rolled". `reason` = why it is off.
+ */
+export function rollSavesButton(o: {
+  rows: readonly (SaveRow & { id: string })[];
+  tooMany: boolean;
+  /** FR-AREA-14's read returned or failed. */
+  ready: boolean;
+}): { label: string; targets: SaveAskTarget[]; reason: string | null } {
+  const monsters = o.rows.filter((r) => r.adv !== null);
+  const rollable = monsters.filter((r) => !r.noScores);
+  const targets = rollable
+    .filter((r) => r.current === null)
+    .map((r) => ({
+      targetId: r.id,
+      mode: r.adv ? ("advantage" as const) : ("normal" as const),
+      ...(r.stored ? { replaces: r.stored.rollId } : {}),
+    }));
+  const label =
+    targets.length > 0
+      ? `Roll saves (${targets.length})`
+      : rollable.length > 0
+        ? "Saves rolled"
+        : "Roll saves";
+  const reason =
+    o.rows.length === 0
+      ? "Add targets first"
+      : monsters.length === 0
+        ? "No monster to roll for"
+        : rollable.length === 0
+          ? NO_SCORES
+          : targets.length === 0
+            ? "Every monster has its save"
+            : o.tooMany
+              ? `Max ${APPLY_TARGETS_MAX} targets`
+              : o.ready
+                ? null
+                : "Reading the creatures' traits";
+  return { label, targets, reason };
+}
+
+/** FR-AREA-11: under a row the server can't roll for. */
+export const NO_SCORES = "No ability scores";
