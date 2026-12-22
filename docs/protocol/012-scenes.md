@@ -123,7 +123,7 @@ All non-transient; **none undoable** ([ADR-0016](../architecture/adr/0016-domain
 
 ## 17. Scenes: definition-changed hooks
 
-Server registry owned by entities, **append-only** ([AGENTS §9.9](../../AGENTS.md#99-shared-files), [OQ-ENT-14](../specs/entities.md#15-open-questions)).
+Server registry owned by entities, **append-only** ([AGENTS §9.9](../agents/conventions/shared-files.md#99-shared-files), [OQ-ENT-14](../specs/entities.md#15-open-questions)).
 
 | Rule | Detail | Source |
 |---|---|---|

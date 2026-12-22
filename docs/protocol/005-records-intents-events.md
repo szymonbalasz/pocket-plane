@@ -62,7 +62,7 @@ CAMP has **no WS intents**; FIX has none ([FR-FIX-24](../specs/fixtures-adapters
 | Setup fixture steps | Fixture loader | Any registered server command, DM authority (actor campaign = active campaign), same validation / events / log as UI; no `intentId`. *(Sprint 5, R1:)* a step `as` a loaded player fixture (`step(cmd, input, {as: "player-1"})`) runs as that player (`playerId` = the fixture's `player` record); an unloaded key fails the step | [FR-FIX-13](../specs/fixtures-adapters.md#6-functional-requirements), [§88](066-combat-damage.md#88-sprint-5-late-damage-r1) |
 
 - The pipeline writes through a definition store + kind registry that entities plugs in (Scenes); the skeleton ships the core and tests it with a test-only kind (CON-03).
-- **Crash hook** *(test mode only, #163)*: `PP_TEST_CRASH` ([AGENTS §9.2](../../AGENTS.md#92-env-ports-and-data)) makes the process SIGKILL itself at one seam: `<command>:before-commit` (in `Commands.run`, after `execute` and the event-log append, before commit: the transaction never commits), `<command>:after-commit` (committed; before commit hooks, listeners and the `ack`), `assets.ingest:after-files` (files renamed into place, no row: next start sweeps the orphan set) or `fixture:<key>` (`fixtures:*` only: before the commit of that fixture's first command; manifest stays `loading`). Refused at config parse unless `PP_TEST_MODE=1` and `PP_DATA_DISPOSABLE=1`; an unknown command refuses server start. `src/server/commands/crash.ts`; no wire change.
+- **Crash hook** *(test mode only, #163)*: `PP_TEST_CRASH` ([AGENTS §9.2](../agents/conventions/env-ports-play.md#92-env-ports-and-data)) makes the process SIGKILL itself at one seam: `<command>:before-commit` (in `Commands.run`, after `execute` and the event-log append, before commit: the transaction never commits), `<command>:after-commit` (committed; before commit hooks, listeners and the `ack`), `assets.ingest:after-files` (files renamed into place, no row: next start sweeps the orphan set) or `fixture:<key>` (`fixtures:*` only: before the commit of that fixture's first command; manifest stays `loading`). Refused at config parse unless `PP_TEST_MODE=1` and `PP_DATA_DISPOSABLE=1`; an unknown command refuses server start. `src/server/commands/crash.ts`; no wire change.
 
 ## 7. Signals
 
@@ -147,9 +147,9 @@ From [ADR-0021](../architecture/adr/0021-sync-protocol-conventions.md) consequen
 - [ ] **Signals**, if any: name, schema, roles; routing per §7. No DB, bus or log.
 - [ ] **Domain events**: typed, zod-validated (`src/shared/events/<feature>.ts`, one line in its `index.ts`); `changes` include every record whose visibility changes; mark logged? / undoable?.
 - [ ] **No named per-feature WS events.** Reveal = `upsert`, hide = `delete`; no client reducer code.
-- [ ] Commands take IDs, tokens, time only from `ctx` ([AGENTS §9.3](../../AGENTS.md#93-fixtures)).
+- [ ] Commands take IDs, tokens, time only from `ctx` ([AGENTS §9.3](../agents/conventions/fixtures.md#93-fixtures)).
 - [ ] Tests: visibility per type for DM and player; convergence (store after events = fresh snapshot); leak scan.
-- [ ] Registries are append-only: add your own lines only ([AGENTS §9.9](../../AGENTS.md#99-shared-files)). Add your rows to §5–§8 here and to the [data model](../data-model/README.md) via the orchestrator.
+- [ ] Registries are append-only: add your own lines only ([AGENTS §9.9](../agents/conventions/shared-files.md#99-shared-files)). Add your rows to §5–§8 here and to the [data model](../data-model/README.md) via the orchestrator.
 
 ## 10. Versioning
 

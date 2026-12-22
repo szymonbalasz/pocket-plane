@@ -184,7 +184,7 @@ The picks below are OQ-ASSET-21–26 as decided at sprint-6 gate 1 (#288: every 
 
 ## 7. UI/UX notes
 
-Per [visual-direction](../design/visual-direction.md): shadcn Dialog, Progress, Alert, Toast, Tooltip; dark only. Test IDs per [AGENTS §9.5](../../AGENTS.md#95-test-ids).
+Per [visual-direction](../design/visual-direction.md): shadcn Dialog, Progress, Alert, Toast, Tooltip; dark only. Test IDs per [AGENTS §9.5](../agents/conventions/browser-verification.md#95-test-ids).
 
 - **DM picker** (Dialog, opened by scene / token / portrait flows; `asset.test` window in test mode): thumbnail grid with name; Tooltip shows display size and MB. Test IDs: `asset-picker`, `asset-picker-item` + `data-record-id`, `asset-picker-upload`, `asset-picker-file-input`, `asset-picker-select`, `asset-upload-progress`, `asset-upload-error`.
 - **States:** empty "No images yet. Upload a map or token art." · loading: skeleton tiles · uploading: Progress, then "Processing…" · error: inline Alert ("Unsupported file type", "File over 100 MB", "Image over 250 megapixels", "SVG over 100 megapixels", "Upload failed, try again") · disconnected: upload disabled, live-sync banner.
@@ -330,7 +330,7 @@ Per [visual-direction](../design/visual-direction.md): shadcn Dialog, Progress, 
 
 ## 13. Test plan
 
-Isolated per worktree: `bun test` uses `:memory:` DB + temp asset dir per file; walkthroughs use the `verify` profile ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md), [AGENTS §9.6](../../AGENTS.md#96-browser-verification-test-agents)).
+Isolated per worktree: `bun test` uses `:memory:` DB + temp asset dir per file; walkthroughs use the `verify` profile ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md), [AGENTS §9.6](../agents/conventions/browser-verification.md#96-browser-verification-test-agents)).
 
 **Fixtures** (canonical: `base`, `player-1`, `player-2`, `campaign-second`; added here, SVGs under `fixtures/assets/`)
 
@@ -402,7 +402,7 @@ Isolated per worktree as above (`bun test`: `:memory:` + temp asset dir; walkthr
 | Unit (client, DOM) | **`FR-ASSET-45 search`** (`AssetPickerDialog` focuses the search on open; the inline `AssetPicker` doesn't take focus; typing filters on each keystroke; Esc clears, second Esc closes; "No images match" + Clear; a hidden selection stays selected, Select works; reset on reopen); **`FR-ASSET-46 tag filter`** (chip order built-ins → DM tags A–Z → Untagged; counts; one chip at a time; AND with search; "Search all images" resets); **`FR-ASSET-47 edit tags`** (add via Enter and via a suggestion → `assets.setTags`; remove; Manage → Rename to an existing tag shows "Merge … ? 1 image"; built-ins have no Rename; disabled when not `live`); **`FR-ASSET-48 every picker filters`** (each host of FR-ASSET-48 renders `asset-picker` with its `data-context` and the search field; "Gob el" leaves 2 items; one test per host, in that host's feature folder, IM-3); `FR-ASSET-48 context tags uploads` (token picker Upload → POST `tags=["Tokens"]`; handout paste → `["Handouts"]`; compendium item → `["Items"]`, spell → no field) |
 | E2E (thin) | Token **Image…**: type "Gob el" → 2 items; click **Tokens**; select Elite Goblin → the token shows it |
 
-**Browser walkthrough IM** — bundle `image-search`, verify profile (`fixtures:reset-load image-search --profile verify`). Contexts **A** DM (1280 × 720), **B** `player-1`. Evidence per [AGENTS §9.6](../../AGENTS.md#96-browser-verification-test-agents).
+**Browser walkthrough IM** — bundle `image-search`, verify profile (`fixtures:reset-load image-search --profile verify`). Contexts **A** DM (1280 × 720), **B** `player-1`. Evidence per [AGENTS §9.6](../agents/conventions/browser-verification.md#96-browser-verification-test-agents).
 
 | # | Step | Expected |
 |---|---|---|

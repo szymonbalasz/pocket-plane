@@ -447,7 +447,7 @@ JSON leaf fields per [ADR-0006](../architecture/adr/0006-persistence.md): `shape
 
 ## 13. Test plan
 
-Isolated per worktree: `bun test` on `:memory:`, temp asset dir, port 0; walkthrough on the `verify` profile ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md), [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md), [AGENTS §9.6](../../AGENTS.md#96-browser-verification-test-agents)). Tests named after FRs; setups run as DM. Sprint-2 fixtures `fog-ambush`, `fog-ambush-partial`, `fog-scn` and bundles `fog`, `fog-scn` stay and must pass unchanged (migration proof).
+Isolated per worktree: `bun test` on `:memory:`, temp asset dir, port 0; walkthrough on the `verify` profile ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md), [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md), [AGENTS §9.6](../agents/conventions/browser-verification.md#96-browser-verification-test-agents)). Tests named after FRs; setups run as DM. Sprint-2 fixtures `fog-ambush`, `fog-ambush-partial`, `fog-scn` and bundles `fog`, `fog-scn` stay and must pass unchanged (migration proof).
 
 | Key | Contents | Requires |
 |---|---|---|

@@ -33,7 +33,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) sprint 4 (MOD §6.5, §14.
 | `cbt.applyCard` `targets[].triggers[].force` on a `feature` trigger *(built, S4-2)* | at 0 left: Force **spends** the use below zero (`trigger_use.forced` true, `featureId` set, so undo refunds exactly it, −1 → 0); at the floor `conflict` "‹part›: ‹feature› is at −9 / ‹max› — reset it first" (issue path `["triggers", triggerId]`) even with Force. Window charges unchanged (forced spends nothing) | FR-MOD-59 |
 | CHARX internal `spendFeatureUse(env, characterId, rowId, {overspend?})` *(built, S4-2)* | → `ok` \| `missing` \| `none-left` (0 left, no `overspend`) \| `floor` (−9), refusals carry `{name, max, left}`; `refundFeatureUse` gives one back from below zero too | FR-CHARX-58, FR-MOD-61 |
 
-**Registries** (append-only, [AGENTS §9.9](../../AGENTS.md#99-shared-files); created **empty** by `fix/rules4-core`)
+**Registries** (append-only, [AGENTS §9.9](../agents/conventions/shared-files.md#99-shared-files); created **empty** by `fix/rules4-core`)
 
 | Registry | Contract |
 |---|---|

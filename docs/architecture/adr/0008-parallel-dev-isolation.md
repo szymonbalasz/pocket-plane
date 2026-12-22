@@ -22,4 +22,4 @@
 - Non-deterministic inputs (dice, clock, IDs) need a test seam.
   > TODO (spec phase): dice seeding approach, in [dice-roll-log](../../specs/dice-roll-log.md).
 
-- Env vars, port slots, data paths: [AGENTS.md §9.2](../../../AGENTS.md#92-env-ports-and-data). Fixture format and location: [§9.3](../../../AGENTS.md#93-fixtures).
+- Env vars, port slots, data paths: [AGENTS.md §9.2](../../agents/conventions/env-ports-play.md#92-env-ports-and-data). Fixture format and location: [§9.3](../../agents/conventions/fixtures.md#93-fixtures).

@@ -486,7 +486,7 @@ Command → event (CON-31): `POST /api/scenes` → `SceneCreated`; `PATCH /api/s
 
 > **Sprint 5 (trails):** fixture `trail-moves`, bundle **`late-damage`**, named tests `FR-CBT-97 trail writes`, `FR-MAP-66 trail visibility`, `FR-MAP-67 trail equality after reload` (DM + two players, reconnect and restart) and walkthrough steps L1, L2, L5 are in [CBT §13.1](combat-tracker.md#131-sprint-5-track-r-cbt-mod-map). The sprint-4 `FR-MAP-54 trail` reducer test is replaced by them (the reducer is removed, FR-MAP-67); M7's and M13's trail checks read `cells` too.
 
-Isolated per worktree: `bun test` on `:memory:` DB, temp asset dir, port 0; walkthroughs on the `verify` profile ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md), [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md), [AGENTS §9.6](../../AGENTS.md#96-browser-verification-test-agents)). Tests named after FRs. Canonical names: [fixtures-adapters §8](fixtures-adapters.md#8-data-model); images from `images` / `image-large` ([assets-pipeline §13](assets-pipeline.md#13-test-plan)); setups run as DM (FR-FIX-13).
+Isolated per worktree: `bun test` on `:memory:` DB, temp asset dir, port 0; walkthroughs on the `verify` profile ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md), [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md), [AGENTS §9.6](../agents/conventions/browser-verification.md#96-browser-verification-test-agents)). Tests named after FRs. Canonical names: [fixtures-adapters §8](fixtures-adapters.md#8-data-model); images from `images` / `image-large` ([assets-pipeline §13](assets-pipeline.md#13-test-plan)); setups run as DM (FR-FIX-13).
 
 | Key | Contents | Requires | `session-sim` |
 |---|---|---|---|

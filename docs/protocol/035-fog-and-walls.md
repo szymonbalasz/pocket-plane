@@ -17,7 +17,7 @@ From [fog-of-war](../specs/fog-of-war.md) (FOG, `complete`; DM gate 2, #196; [AD
 | `fog` | **built** (FOG's `records.ts`, feature `fogOfWar`) | scene, `sceneOf = id` (= scene id) | `{id, campaignId, fill, box, runs, undo: {n, editId, kind} \| null}` | **redacted** `{id, fill, box, runs}` | DM: every scene's row, **never windowed** (not `dmWindow`, so no `sync.loadScene` key); player: active scene's (scene gate). No row = every cell clear |
 | `token` | `fogged` **built** (column + derive call sites); fog's `hides` **built** (build/fog-visibility) | unchanged | + `fogged: true` only when true | `hidden` or fog-hidden (`fogged`, no `ownerPlayerId`; `tokenHiddenForPlayers`) → **hidden**: covering = `delete`, revealing = `upsert`, a move into fog = `delete` in its own `TokenMoved`; an owned token under fog stays visible to every player, `fogged` only on the owner's wire | unchanged (ADR-0041 window) |
 
-**Registries** (scenes-map's, append-only, [AGENTS §9.9](../../AGENTS.md#99-shared-files)). One live list per process (hooks are stateless; visibility fns are pure and can't reach services); tests `register` / `unregister` on `visibilityHooks` / `lifecycleHooks`. Run in list order; a throw rolls the command back.
+**Registries** (scenes-map's, append-only, [AGENTS §9.9](../agents/conventions/shared-files.md#99-shared-files)). One live list per process (hooks are stateless; visibility fns are pure and can't reach services); tests `register` / `unregister` on `visibilityHooks` / `lifecycleHooks`. Run in list order; a throw rolls the command back.
 
 | Registry | Member | Signature | Runs in (built call sites) |
 |---|---|---|---|

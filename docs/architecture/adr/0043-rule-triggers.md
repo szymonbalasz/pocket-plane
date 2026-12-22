@@ -6,7 +6,7 @@
 - Refines: [ADR-0038](0038-effect-modifiers.md) (effect modifiers: static roll-time riders via `rollHooks`), [ADR-0035](0035-combat-rule-hooks.md) (combat rule hooks in the causing command's transaction), [ADR-0016](0016-domain-events-pending-actions.md) (domain events), [ADR-0037](0037-split-attack-damage.md) (a card's damage may be rolled after its to-hit)
 - Not a plugin system ([ADR-0007](0007-product-scope.md) Out "extension / plugin system"): triggers are data interpreted by built-in code, not user code
 - Uses: [ADR-0045](0045-lazy-record-types.md) (lazy record types) for `rule-trigger`
-- Affects: [effect-modifiers](../../specs/effect-modifiers.md) (FR-MOD-32–52), [combat-tracker](../../specs/combat-tracker.md), [combat-extras](../../specs/combat-extras.md), [character-sheet-full](../../specs/character-sheet-full.md), [dice-roll-log](../../specs/dice-roll-log.md), [live-sync](../../specs/live-sync.md) (lazy type), dice-extras, compendium, [notifications](../../specs/notifications.md), [AGENTS §9.9](../../../AGENTS.md#99-shared-files)
+- Affects: [effect-modifiers](../../specs/effect-modifiers.md) (FR-MOD-32–52), [combat-tracker](../../specs/combat-tracker.md), [combat-extras](../../specs/combat-extras.md), [character-sheet-full](../../specs/character-sheet-full.md), [dice-roll-log](../../specs/dice-roll-log.md), [live-sync](../../specs/live-sync.md) (lazy type), dice-extras, compendium, [notifications](../../specs/notifications.md), [AGENTS §9.9](../../agents/conventions/shared-files.md#99-shared-files)
 
 ## Context
 

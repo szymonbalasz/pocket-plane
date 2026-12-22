@@ -4,7 +4,7 @@
 - Date: 2026-10-17
 - Supersedes: [ADR-0043](0043-rule-triggers.md) D3 / D4 **visibility consequence only** ("use rows never sent", "0 B in the snapshot", trigger rows to the DM and the owner only via the lazy load). ADR-0043's model (rule, offers, window keys, `trigger_use` as the truth) stays
 - Refines: [ADR-0035](0035-combat-rule-hooks.md) (rules in the causing transaction) with a new append-only `effectHooks` registry that also runs out of combat
-- Affects: [effect-modifiers](../../specs/effect-modifiers.md) (FR-MOD-53–56, -60), [combat-extras](../../specs/combat-extras.md) (FR-CBTX-51–53), [fog-of-war](../../specs/fog-of-war.md) (Blinded line, seams S6), [live-sync](../../specs/live-sync.md) (a new record type in the snapshot), [data model](../../data-model/README.md), [protocol](../../protocol/README.md) §26, [AGENTS §9.9](../../../AGENTS.md#99-shared-files)
+- Affects: [effect-modifiers](../../specs/effect-modifiers.md) (FR-MOD-53–56, -60), [combat-extras](../../specs/combat-extras.md) (FR-CBTX-51–53), [fog-of-war](../../specs/fog-of-war.md) (Blinded line, seams S6), [live-sync](../../specs/live-sync.md) (a new record type in the snapshot), [data model](../../data-model/README.md), [protocol](../../protocol/README.md) §26, [AGENTS §9.9](../../agents/conventions/shared-files.md#99-shared-files)
 - Raised by: DM [#243](../../decisions-log.md) [19] (trigger badges on Initiative rows and tokens, detail on hover and in the sheet) and session-sim-7 glitch 11 (the tray offers "Divine Fury +1d6" after it was used this turn)
 
 ## Context

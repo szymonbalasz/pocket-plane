@@ -1,6 +1,6 @@
 # Spec index
 
-Front matter in each spec is the source of truth. This table is refreshed by the integrator at merge — don't edit it from a feature worktree ([AGENTS.md §4](../../AGENTS.md#4-claiming-a-feature)).
+Front matter in each spec is the source of truth. This table is refreshed by the integrator at merge — don't edit it from a feature worktree ([AGENTS.md §4](../agents/conventions/spec-work.md#4-claiming-a-feature)).
 
 Template: [_template.md](_template.md). Specs are written just in time, per build phase: [roadmap](../roadmap.md#build-order-mvp). MVP definition: [ADR-0014](../architecture/adr/0014-mvp-scope.md).
 

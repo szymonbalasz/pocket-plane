@@ -4,7 +4,7 @@
 - Date: 2026-10-17
 - Refines: [ADR-0042](0042-dynamic-vision.md) (dynamic vision). Supersedes in part its picks OQ-FOG-20 A (own characters only → still the default, plus a party switch), OQ-FOG-26 A (vision on drop only) and OQ-FOG-35's senses numbers (0–120 ft, default 0)
 - Extends: [ADR-0021](0021-sync-protocol-conventions.md) (fns read record + viewer: kept), [ADR-0033](0033-signal-audience.md) (a server-originated signal from an intent result), [ADR-0040](0040-token-move-guards.md) (a dry-run hint phase run only when every guard passed; a DM drag's hint runs the owner's guards), [ADR-0041](0041-active-scene-window.md) (`sync.loadScene {viewAs: "party"}`)
-- Affects: [fog-of-war](../../specs/fog-of-war.md) (FR-FOG-48–57), [scenes-map](../../specs/scenes-map.md) (FR-MAP-39), [character-sheet-full](../../specs/character-sheet-full.md) (FR-CHARX-49), [live-sync](../../specs/live-sync.md) (OQ-FOG-58), [combat-extras](../../specs/combat-extras.md) (OQ-FOG-57), [protocol](../../protocol/README.md), [AGENTS §9.9](../../../AGENTS.md#99-shared-files)
+- Affects: [fog-of-war](../../specs/fog-of-war.md) (FR-FOG-48–57), [scenes-map](../../specs/scenes-map.md) (FR-MAP-39), [character-sheet-full](../../specs/character-sheet-full.md) (FR-CHARX-49), [live-sync](../../specs/live-sync.md) (OQ-FOG-58), [combat-extras](../../specs/combat-extras.md) (OQ-FOG-57), [protocol](../../protocol/README.md), [AGENTS §9.9](../../agents/conventions/shared-files.md#99-shared-files)
 
 ## Context
 

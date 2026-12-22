@@ -175,7 +175,7 @@ MVP = tier S ([feature tiers §2, §5, §7](../feature-tiers.md#2-combat)).
 
 ## 6. Functional requirements
 
-All commands: rows + event-log entry + domain event in one transaction, then helper events (I15); IDs and time from `ctx`, dice from `ctx.dice` ([AGENTS §9.3](../../AGENTS.md#93-fixtures), #137). Helpers take `env: CommandEnv`; campaign and player = `env.actor.campaignId` / `.playerId`. Failure → no change, event or log entry.
+All commands: rows + event-log entry + domain event in one transaction, then helper events (I15); IDs and time from `ctx`, dice from `ctx.dice` ([AGENTS §9.3](../agents/conventions/fixtures.md#93-fixtures), #137). Helpers take `env: CommandEnv`; campaign and player = `env.actor.campaignId` / `.playerId`. Failure → no change, event or log entry.
 
 | ID | Requirement | Notes |
 |---|---|---|
@@ -830,7 +830,7 @@ All rows per campaign; `seq` by the DB ([CON-20](../data-model/001-foundation.md
 
 ## 13. Test plan
 
-Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md)): `bun test` on `:memory:`, port 0, seeded `ctx.dice`; walkthrough on the `verify` profile ([AGENTS §9.6](../../AGENTS.md#96-browser-verification-test-agents)); loop per [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md). Tests named after FRs.
+Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md)): `bun test` on `:memory:`, port 0, seeded `ctx.dice`; walkthrough on the `verify` profile ([AGENTS §9.6](../agents/conventions/browser-verification.md#96-browser-verification-test-agents)); loop per [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md). Tests named after FRs.
 
 **Fixtures** (`fixtures/units/combat-tracker/`; setups run as DM, FR-FIX-13; manual rolls where values must be exact)
 

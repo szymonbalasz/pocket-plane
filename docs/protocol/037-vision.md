@@ -31,7 +31,7 @@ From [fog-of-war](../specs/fog-of-war.md) v2 (FOG, `complete`; gate 1 #207, #208
 
 **Intent** `map.checkMove {tokenId, col, row}` → `{ok, hints: [{guard, segments: [x1, y1, x2, y2][]}]}` (scenes-map, `CheckMoveInput` / `CheckMoveResult`; DM, player): read-only dry run of the move guards (`MoveGuards.check`); not logged, no event, no `seq`. Same authorization as `map.moveToken`: a token the player does not see (hidden, fog-hidden for them, not on the active scene, unknown) → `not_found`, checked before ownership; visible but not theirs → `forbidden`; off the map → `invalid`. The wall guard's hint = one piece of the **first** crossed segment, clipped to 0.5 cell either side of the crossing (FR-SCN-38); the DM gets `{ok: true, hints: []}`.
 
-**Registries** (append-only, [AGENTS §9.9](../../AGENTS.md#99-shared-files))
+**Registries** (append-only, [AGENTS §9.9](../agents/conventions/shared-files.md#99-shared-files))
 
 | Registry | Member | Signature (V0 call sites) |
 |---|---|---|

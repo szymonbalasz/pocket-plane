@@ -16,7 +16,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`;
 | Combat schemas (`@shared/combat-tracker/schemas`, `log-kinds`) | `CardDamage` = `CardRoll` + `triggers?` ≤ 4 `CardTriggerPart`; `ApplyCardTarget.triggers?` ≤ 4 `{triggerId, value? 0–999, multiplier?, force?}` (unique per target; the input refuses a part on a Miss row or on two targets: `invalid`); `HpTriggerPart`, `HpChangeRecord.triggerParts`; `AttackLogPayload.parts?` (`AttackLinePart {label \| null, value, type \| null}`, inside `damage`); `AttackLogDmPayload.parts?` (`{triggerId, label, rolled, forced?}`), `acMods?`, `defense?`. Rendering of parts (card text, outcome lines, popup chips) is R7 |
 | `effect-preset` | + `originKey` (built-in key \| null); `mod.putPreset` `preset.originKey?` (only a built-in key; absent on a replace = kept; never with `key`) |
 
-**Registries** (append-only, [AGENTS §9.9](../../AGENTS.md#99-shared-files); created **empty** by `fix/rt-core`)
+**Registries** (append-only, [AGENTS §9.9](../agents/conventions/shared-files.md#99-shared-files); created **empty** by `fix/rt-core`)
 
 | Registry | Contract |
 |---|---|

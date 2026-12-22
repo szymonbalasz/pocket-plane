@@ -49,7 +49,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 19. Scenes: build notes
 
-From [ADR-0025](../architecture/adr/0025-play-shell-windows.md), [ADR-0026](../architecture/adr/0026-signal-routing.md), [AGENTS §9.9](../../AGENTS.md#99-shared-files) and the conflicts above. Orchestrator decides; this is the dependency order the specs imply.
+From [ADR-0025](../architecture/adr/0025-play-shell-windows.md), [ADR-0026](../architecture/adr/0026-signal-routing.md), [AGENTS §9.9](../agents/conventions/shared-files.md#99-shared-files) and the conflicts above. Orchestrator decides; this is the dependency order the specs imply.
 
 | Step | Branch | Needs | Shared files touched |
 |---|---|---|---|
