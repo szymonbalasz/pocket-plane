@@ -1,3 +1,6 @@
+// How the presses on the canvas end (FR-MAP-12, -22, -24, -31, -32, -71): the box corner follows the
+// pointer over windows too, one window `pointerup` ends whatever is in progress, Esc drops it. The
+// presses start in `stage-handlers.ts`.
 import { TOKEN_MIRROR_TYPE } from "@shared/token-mirrors/schemas";
 import { type RefObject, useCallback, useEffect, useRef } from "react";
 import { DM_ONLY_SWITCH, withoutDmOnly } from "../scene-tools/layer-switches";

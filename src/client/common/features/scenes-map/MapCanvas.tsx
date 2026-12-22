@@ -1,43 +1,37 @@
-// The base-layer canvas (MAP §7), shared by both clients: react-konva Stage with the layer
-// registry (FR-MAP-29), per-client camera (FR-MAP-12), drop-only moves with an optimistic overlay
-// (FR-MAP-15), ruler (FR-MAP-22), ping / pull (FR-MAP-23), laser (FR-MAP-24), definition drops
-// (FR-MAP-13, DM), DM selection + box select + targeting (FR-MAP-31–33), the not-live rules
-// (FR-MAP-28), the live drag preview (FR-MAP-39/40), the canvas tool core (FR-SCN-06: stage
-// dispatch to the active registry tool, Space + drag pans, Esc to the tool first, tokens ignore
-// left-press while drawing), the middle-mouse pan before all of it (FR-MAP-12, sprint 4) and the
-// right-press routing
-// (FR-MAP-71: node menus → token → tool menu → layer `contextMenu` → laser). No feature logic:
-// the server decides.
-import { DEFINITION_DRAG_MIME, DefinitionDragData } from "@shared/entities/schemas";
-import { pxToCell } from "@shared/scenes-map/geometry";
-import { MAP_INTENTS, type SceneView, type TokenView } from "@shared/scenes-map/schemas";
-import type Konva from "konva";
+// The base-layer canvas (MAP §7), shared by both clients: a react-konva Stage with the layer registry
+// (FR-MAP-29) and the canvas tool core (FR-SCN-06). No feature logic: the server decides. This file
+// only wires the hooks beside it; their call order is the effects' order, so keep it:
+// - `use-canvas-now`: refs to what the canvas shows now, presses in progress, stores.
+// - `use-fit-camera`, `use-middle-pan`, `use-fit-triggers`, `use-reveal-refit`: the camera (FR-MAP-12,
+//   -44) and what moves it.
+// - `use-shown-tokens`, `use-token-moves`, `use-long-press`, `use-token-handlers`: the tokens as
+//   drawn, their moves (FR-MAP-15, -124), menus by touch, drags and clicks.
+// - `use-map-signals`, `use-gestures`, `use-tool-dispatch`: signals in (FR-MAP-25), how presses end
+//   (FR-MAP-31, -32), Space and the active tool. Presses start in `stage-handlers` (FR-MAP-71).
+import type { SceneView, TokenView } from "@shared/scenes-map/schemas";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Group, Layer, Stage } from "react-konva";
+import { Stage } from "react-konva";
 import { SyncContext, useSendSignal } from "../../sync/store";
 import { FogBlindChip } from "../fog-of-war/BlindChip";
-import { CanvasContext, type CanvasContextValue, type EffectiveGrid } from "./canvas-context";
-import { canvasLayers } from "./canvas-layers";
-import type { CanvasNow, Presses } from "./canvas-now";
-import { canvasTools } from "./canvas-tools";
-import { createPreviewStore, type TokenDrag } from "./drag-preview";
-import { DragProbe } from "./drag-probe";
-import { useLive, useMapIntent } from "./intents";
-import type { LaserSender } from "./laser";
 import {
-  type LayerContextMenu,
-  type LayerMenuContext,
-  layerSlots,
-  type MenuPoint,
-  stageLayers,
-} from "./layers";
+  CanvasContext,
+  type CanvasContextValue,
+  type EffectiveGrid,
+  gridOf,
+} from "./canvas-context";
+import { canvasLayers } from "./canvas-layers";
+import { canvasTools } from "./canvas-tools";
+import { definitionDrop } from "./definition-drop";
+import { useLive, useMapIntent } from "./intents";
+import { layerNodes } from "./layer-nodes";
+import { layerSlots, stageLayers } from "./layers";
 import { selfOf } from "./mark-colors";
 import type { MiddlePan } from "./middle-pan";
-import { createPointerStore } from "./pointers";
 import { stageHandlers } from "./stage-handlers";
 import { useCanvasColors } from "./theme";
 import { useLayerToggles, useMapTool } from "./tool-store";
 import { activeTool, isDrawing, type PointerIntent, stagePans, type ToolPointer } from "./tools";
+import { useCanvasNow, useCanvasStores, useElementSize, usePresses } from "./use-canvas-now";
 import { useFitCamera } from "./use-fit-camera";
 import { useFitTriggers } from "./use-fit-triggers";
 import { useGestures } from "./use-gestures";
@@ -84,29 +78,6 @@ export interface MapCanvasProps {
   loading?: boolean;
 }
 
-const gridOf = (s: SceneView): EffectiveGrid => ({
-  gridCellSize: s.gridCellSize,
-  gridOffsetX: s.gridOffsetX,
-  gridOffsetY: s.gridOffsetY,
-  gridVisible: s.gridVisible,
-  gridColor: s.gridColor,
-  gridOpacity: s.gridOpacity,
-});
-
-function useSize(ref: React.RefObject<HTMLDivElement | null>) {
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const on = () => setSize({ w: el.clientWidth, h: el.clientHeight });
-    on();
-    const ro = new ResizeObserver(on);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return size;
-}
-
 /**
  * FR-MAP-12 / OQ-MAP-45: the mounted canvases' middle pans. Konva ends any drag on a window
  * `mouseup` (capture); this guard is registered when the module loads, before any Stage exists,
@@ -132,112 +103,42 @@ export function MapCanvas(props: MapCanvasProps) {
   const self = useMemo(() => selfOf(client, myPlayerId), [client, myPlayerId]);
   const syncStore = useContext(SyncContext);
   const box = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<Konva.Stage>(null);
-  const size = useSize(box);
+  const size = useElementSize(box);
   const colors = useCanvasColors();
   const tool = useMapTool((s) => s.tool);
   const live = useLive();
-  const liveRef = useRef(live);
-  liveRef.current = live;
   // ---- canvas tools (FR-SCN-06): the active registry tool, if any, and Space-to-pan ----
   const toolDef = useMemo(() => activeTool(canvasTools, tool, client), [tool, client]);
-  const toolDefRef = useRef(toolDef);
-  toolDefRef.current = toolDef;
   const drawing = isDrawing(toolDef);
-  const drawingRef = useRef(drawing);
-  drawingRef.current = drawing;
-  /** A left press the active tool received; its release goes to the tool too. */
-  const toolPress = useRef(false);
   const [space, setSpace] = useState(false);
-  const spaceRef = useRef(space);
-  spaceRef.current = space;
   /** The pointer is over the canvas (Space pans then even while a button has focus). */
   const overMap = useRef(false);
   useEffect(() => useMapTool.setState({ client }), [client]);
   const sendIntent = useMapIntent();
-  const sendIntentRef = useRef(sendIntent);
-  sendIntentRef.current = sendIntent;
   const sendSignal = useSendSignal();
   /** A stage pointer event as the active tool receives it (FR-SCN-06). */
   const toolPointerRef = useRef<(evt: MouseEvent) => ToolPointer | null>(() => null);
-  const [pointers] = useState(createPointerStore);
-  const [previews] = useState(createPreviewStore);
+  const stores = useCanvasStores(sendIntent);
+  const { pointers, previews, probe } = stores;
   const grid = props.gridOverride ?? gridOf(scene);
-  const gridRef = useRef(grid);
-  gridRef.current = grid;
-  const sceneIdRef = useRef(scene.id);
-  sceneIdRef.current = scene.id;
-  const sceneRef = useRef(scene);
-  sceneRef.current = scene;
-  /** This client's token drag in progress (FR-MAP-39), if any. */
-  const dragRef = useRef<TokenDrag | null>(null);
-  /** FR-MAP-39 (sprint 4, seams S1): `map.checkMove` per previewed cell; hints to subscribers. */
-  const [probe] = useState(
-    () =>
-      new DragProbe({
-        check: (tokenId, to) =>
-          sendIntentRef.current(MAP_INTENTS.checkMove, { tokenId, col: to.col, row: to.row }),
-        now: () => performance.now(),
-        setTimer: (fn, ms) => setTimeout(fn, ms),
-        clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
-      }),
-  );
   const loading = props.loading === true;
-  const sizeRef = useRef(size);
-  sizeRef.current = size;
-  const tokensRef = useRef(tokens);
-  tokensRef.current = tokens;
   const targeting = props.targeting ?? false;
-  const targetingRef = useRef(targeting);
-  targetingRef.current = targeting;
   const selectedIds = props.selectedTokenIds;
   const selected = useMemo(() => new Set(selectedIds ?? []), [selectedIds]);
-  const selectedRef = useRef(selected);
-  selectedRef.current = selected;
-  const now: CanvasNow = {
-    box,
-    stageRef,
-    liveRef,
-    toolDefRef,
-    drawingRef,
-    spaceRef,
-    sceneRef,
-    gridRef,
-    tokensRef,
-    sizeRef,
-    selectedRef,
-    targetingRef,
-    dragRef,
-  };
-  // ---- the presses in progress ----
-  const ruling = useRef(false);
-  /** Left press with the Select tool: empty-canvas click detection (FR-MAP-31). */
-  const press = useRef<{ x: number; y: number; onToken: boolean } | null>(null);
-  /** DM box select in progress (FR-MAP-32). */
-  const boxing = useRef(false);
-  const laser = useRef<LaserSender | null>(null);
-  /** FR-MAP-71 step (4): a right press on a layer menu, waiting for its release or a 4 px drag. */
-  const rightRef = useRef<{
-    screen: MenuPoint;
-    p: MenuPoint;
-    laser: boolean;
-    menu: LayerContextMenu;
-    ctx: LayerMenuContext;
-  } | null>(null);
-  /** FR-SCN-58: the browser's `contextmenu` for this right press opens no token menu. */
-  const skipTokenMenu = useRef(false);
-  /** The token node under the current touch press (its drag waits past the slop meanwhile). */
-  const pressNode = useRef<Konva.Node | null>(null);
-  const presses: Presses = {
-    toolPress,
-    ruling,
-    press,
-    boxing,
-    laser,
-    rightRef,
-    skipTokenMenu,
-    pressNode,
-  };
+  const now = useCanvasNow(box, {
+    live,
+    toolDef,
+    drawing,
+    space,
+    scene,
+    grid,
+    tokens,
+    size,
+    selected,
+    targeting,
+  });
+  const { stageRef } = now;
+  const presses = usePresses();
   /** FR-MAP-82: what a press on the canvas does to a pending reveal refit. */
   const revealPress = useRef((_e: MouseEvent, _intent: PointerIntent) => {});
 
@@ -256,7 +157,7 @@ export function MapCanvas(props: MapCanvasProps) {
 
   const { canMove, move, lastOwn } = useTokenMoves(
     { client, sceneId: scene.id, myPlayerId, size, live, targeting },
-    { pointers, previews, probe },
+    stores,
     camera,
     drawnTokens,
     now,
@@ -269,7 +170,7 @@ export function MapCanvas(props: MapCanvasProps) {
   const { onTokenClick, onTokenDoubleClick } = props;
   const tokenHandlers = useTokenHandlers(
     { client, myPlayerId, onTokenClick, onTokenDoubleClick },
-    { pointers, previews, probe },
+    stores,
     now,
     { move, sendSignal, longPress, lastOwn, resizeRefit },
   );
@@ -356,10 +257,8 @@ export function MapCanvas(props: MapCanvasProps) {
     [client, layersOff],
   );
 
-  const acceptsDrop = (e: React.DragEvent) =>
-    props.onDropDefinition !== undefined &&
-    live &&
-    e.dataTransfer.types.includes(DEFINITION_DRAG_MIME);
+  const { onDropDefinition } = props;
+  const drop = definitionDrop(live, now, onDropDefinition);
 
   return (
     <div
@@ -402,30 +301,7 @@ export function MapCanvas(props: MapCanvasProps) {
                 : "crosshair",
       }}
       onContextMenu={(e) => e.preventDefault()}
-      onDragOver={(e) => {
-        if (!acceptsDrop(e)) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "copy";
-      }}
-      onDrop={(e) => {
-        if (!acceptsDrop(e)) return;
-        e.preventDefault();
-        const parsed = (() => {
-          try {
-            return DefinitionDragData.safeParse(
-              JSON.parse(e.dataTransfer.getData(DEFINITION_DRAG_MIME)),
-            );
-          } catch {
-            return null;
-          }
-        })();
-        const stage = stageRef.current;
-        if (!parsed?.success || !stage) return;
-        stage.setPointersPositions(e.nativeEvent);
-        const p = stage.getRelativePointerPosition();
-        if (!p) return;
-        props.onDropDefinition?.(parsed.data.definitionId, pxToCell(gridRef.current, p.x, p.y));
-      }}
+      {...drop}
     >
       {size.w > 0 && (
         <Stage
@@ -446,32 +322,7 @@ export function MapCanvas(props: MapCanvasProps) {
           {...onStage}
         >
           <SyncContext.Provider value={syncStore}>
-            <CanvasContext.Provider value={ctx}>
-              {layers.map((layer) => (
-                // The fog layer never takes pointer events: no hit canvas for it.
-                <Layer key={layer.key} name={layer.name} listening={layer.key !== "fog"}>
-                  {layer.slots.map((slot) => {
-                    // FR-MAP-29: each registry entry is a Group named by its id.
-                    const entries = slot.layers.map((l) => {
-                      const C = l.component as React.ComponentType;
-                      return (
-                        <Group key={l.id} name={l.id}>
-                          <C />
-                        </Group>
-                      );
-                    });
-                    // FR-SCN-03: same-group neighbours share one more Group (`scn-objects`).
-                    return slot.group === null ? (
-                      entries
-                    ) : (
-                      <Group key={slot.key} name={slot.group}>
-                        {entries}
-                      </Group>
-                    );
-                  })}
-                </Layer>
-              ))}
-            </CanvasContext.Provider>
+            <CanvasContext.Provider value={ctx}>{layerNodes(layers)}</CanvasContext.Provider>
           </SyncContext.Provider>
         </Stage>
       )}
