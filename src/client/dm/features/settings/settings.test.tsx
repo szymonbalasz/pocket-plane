@@ -12,6 +12,7 @@ import type { You } from "@shared/protocol/frames";
 import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore, type RecordStore } from "@shared/protocol/store";
 import { TooltipProvider } from "@ui/components/ui/overlays";
+import { PartyVisionSwitch } from "@ui/features/fog-of-war/PartyVisionSwitch";
 import { COMMANDS } from "@ui/features/play-shell/commands";
 import { PREFS_KIND, sectionIdProblems } from "@ui/features/play-shell/PreferencesWindow";
 import { forClient, localEntries, rankLocal, whenOf } from "@ui/features/play-shell/palette/rank";
@@ -28,6 +29,8 @@ import { playerWindows } from "../../../player/windows";
 import { campaignSections } from "../../campaign-sections";
 import { dmPrefSections } from "../../pref-sections";
 import { settingsTabs } from "../../settings-tabs";
+import { PublicCategories } from "../dice-roll-log/PublicCategories";
+import { DiagonalRulePanel } from "../scene-tools/diagonal-rule-panel";
 import { CampaignTab } from "./CampaignTab";
 import { settingsCommands } from "./commands";
 import { SettingsWindow, sortedTabs } from "./SettingsWindow";
@@ -39,7 +42,7 @@ import {
   YOU_TAB,
 } from "./tab-store";
 import { YOU_KEYWORDS } from "./tabs";
-import { defineCampaignSection } from "./types";
+import { defineCampaignSection, sectionHeadingId } from "./types";
 
 // The players panel pulls in the DM session, which needs a DOM at import.
 mock.module("../campaign-management/PlayersPanel", () => ({ PlayersPanel: () => null }));
@@ -151,7 +154,15 @@ describe("registries (FR-SET-02, -06)", () => {
       ids.filter((id) => mine.includes(id));
     const tabIds = sortedTabs(settingsTabs).map((t) => t.id);
     expect(own(tabIds, [CAMPAIGN_TAB, YOU_TAB])).toEqual([CAMPAIGN_TAB, YOU_TAB]);
-    const mine = ["camp.name", "camp.features", "camp.sounds", "camp.reference"];
+    const mine = [
+      "camp.name",
+      "camp.features",
+      "dice.public",
+      "fog.party-vision",
+      "scn.diagonals",
+      "camp.sounds",
+      "camp.reference",
+    ];
     expect(own(sectionIds(render(<CampaignTab sections={campaignSections} />)), mine)).toEqual(
       mine,
     );
@@ -197,6 +208,40 @@ describe("registries (FR-SET-02, -06)", () => {
       expect(String(said[0])).toContain("camp.bad");
     } finally {
       console.warn = warn;
+    }
+  });
+});
+
+describe("second places (FR-SET-10, -11)", () => {
+  test("FR-SET-11 no shared id: the fog bar's, Ruler panel's and Game log's controls beside Settings', all in one page, share no element id and no test ID", () => {
+    const both = render(
+      <>
+        <PartyVisionSwitch disabled={false} />
+        <DiagonalRulePanel />
+        <PublicCategories testId="dice-settings-category" idPrefix="dice-settings" className="" />
+        <CampaignTab sections={campaignSections} />
+      </>,
+    );
+    const ids = [...both.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids).toEqual(expect.arrayContaining(["fog-party-vision", "set-party-vision"]));
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+    const count = (testId: string) => both.split(`data-testid="${testId}"`).length - 1;
+    for (const id of ["fog-party-vision", "set-party-vision", "scn-diagonal-rule", "set-diagonals"])
+      expect(`${id}: ${count(id)}`).toBe(`${id}: 1`);
+    expect(count("set-log-category")).toBe(9);
+    expect(count("dice-settings-category")).toBe(9);
+    // Each inline control is named by its section's heading.
+    for (const id of ["fog.party-vision", "scn.diagonals"]) {
+      expect(ids).toContain(sectionHeadingId(id));
+      expect(both).toContain(`aria-labelledby="${sectionHeadingId(id)}"`);
+    }
+  });
+
+  test("FR-SET-08 not live: Party vision, Diagonals and the roll kinds are off", () => {
+    const html = render(<CampaignTab sections={campaignSections} />, "reconnecting");
+    for (const id of ["set-party-vision", "set-diagonals-5", "set-log-category"]) {
+      const tag = new RegExp(`<button[^>]*data-testid="${id}"[^>]*>`).exec(html)?.[0];
+      expect(tag).toContain('disabled=""');
     }
   });
 });
@@ -285,6 +330,10 @@ describe("search (FR-SET-14, -15)", () => {
       expect(titles).toContain(`Settings: ${s.title}`);
     }
     expect(find("gems")).toContain("Settings: Optional features");
+    expect(find("attack")).toContain("Settings: Rolls players see");
+    expect(find("diagonals")).toContain("Settings: Diagonals");
+    expect(find("your turn")).toContain("Settings: Alert sounds");
+    expect(find("party")).toContain("Settings: Party vision");
     expect(find("rename")).toContain("Settings: Campaign");
     expect(find("log out")).toContain("Settings: Account");
     expect(commands.every((c) => c.group === "Commands" && c.clients.join() === "dm")).toBe(true);

@@ -136,6 +136,8 @@ import sessionSim12 from "./session-sim-12";
 import sessionSim13 from "./session-sim-13";
 import sessionSim17 from "./session-sim-17";
 import sessionSim18 from "./session-sim-18";
+import settings from "./settings";
+import settingsE2e from "./settings-e2e";
 import sheetLinks from "./sheet-links";
 import spPalette from "./sp-palette";
 import spPaletteE2e from "./sp-palette-e2e";
@@ -463,4 +465,7 @@ export const bundles: readonly Bundle[] = [
   trapsApply,
   // Encounters list organisation (fix/encounters-organise)
   encounterList,
+  // Settings (build/settings)
+  settings,
+  settingsE2e,
 ];

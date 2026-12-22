@@ -6,6 +6,9 @@ import { alertSoundsSection } from "./features/campaign-management/AlertSoundsSe
 import { campaignNameSection } from "./features/campaign-management/CampaignNameSection";
 import { featuresSection } from "./features/campaign-management/OptionalFeatures";
 import { referenceFolderSection } from "./features/campaign-management/ReferenceFolderSection";
+import { publicRollsSection } from "./features/dice-roll-log/PublicCategories";
+import { partyVisionSection } from "./features/fog-of-war/party-vision-section";
+import { diagonalsSection } from "./features/scene-tools/diagonal-rule-panel";
 import type { CampaignSection } from "./features/settings/types";
 
 export const campaignSections: readonly CampaignSection[] = [
@@ -13,4 +16,7 @@ export const campaignSections: readonly CampaignSection[] = [
   featuresSection, // camp.features "Optional features", 20 (campaign-management, FR-CAMP-42)
   alertSoundsSection, // camp.sounds "Alert sounds", 60 (campaign-management, FR-CAMP-49)
   referenceFolderSection, // camp.reference "Reference folder", 70 (campaign-management, FR-CAMP-55)
+  publicRollsSection, // dice.public "Rolls players see", 30 (dice-roll-log, FR-DICE-23)
+  partyVisionSection, // fog.party-vision "Party vision", 40 (fog-of-war, FR-FOG-17)
+  diagonalsSection, // scn.diagonals "Diagonals", 50 (scene-tools, FR-SCN-29)
 ];

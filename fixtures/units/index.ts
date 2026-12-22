@@ -157,6 +157,7 @@ import thornTown from "./scenes-map/thorn-town";
 import town from "./scenes-map/town";
 import recapLootHaul from "./session-recap/recap-loot-haul";
 import recapShareNote from "./session-recap/recap-share-note";
+import settingsSecondGems from "./settings/settings-second-gems";
 import fireCard from "./spell-fx/fire-card";
 import moilRow from "./spell-fx/moil-row";
 import sgRow from "./spell-fx/sg-row";
@@ -416,4 +417,6 @@ export const units: readonly Fixture[] = [
   trapsRequestClosed,
   // Encounters list organisation (fix/encounters-organise)
   encList,
+  // Settings (build/settings)
+  settingsSecondGems,
 ];

@@ -4,7 +4,7 @@
 import { shownSections } from "@ui/features/play-shell/PreferencesWindow";
 import { useSync } from "@ui/sync/store";
 import { Component, type ReactNode } from "react";
-import type { CampaignSection } from "./types";
+import { type CampaignSection, sectionHeadingId } from "./types";
 
 /** SET §11: a section that throws is left out, with a console warning; the others stay. */
 class SectionBoundary extends Component<{ id: string; children: ReactNode }, { failed: boolean }> {
@@ -24,7 +24,7 @@ export function CampaignTab({ sections }: { sections: readonly CampaignSection[]
   const store = useSync((s) => s.store);
   return (
     <div className="flex flex-col">
-      {shownSections(sections, store).map(({ id, title, line, Component: Body }, i) => (
+      {shownSections(sections, store).map(({ id, title, line, inline, Component: Body }, i) => (
         <SectionBoundary key={id} id={id}>
           <section
             data-testid="set-section"
@@ -32,8 +32,12 @@ export function CampaignTab({ sections }: { sections: readonly CampaignSection[]
             aria-label={title}
             className={i > 0 ? "mt-3 flex flex-col gap-2 border-t pt-3" : "flex flex-col gap-2"}
           >
-            <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
-            <Body />
+            <div className={inline ? "flex items-center justify-between gap-3" : "contents"}>
+              <h3 id={sectionHeadingId(id)} className="text-xs font-medium text-muted-foreground">
+                {title}
+              </h3>
+              <Body />
+            </div>
             {line && <p className="text-xs text-muted-foreground">{line}</p>}
           </section>
         </SectionBoundary>

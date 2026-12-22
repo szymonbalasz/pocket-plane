@@ -15,7 +15,12 @@ export interface CampaignSection extends SettingsSection {
    * its own (Optional features: one per feature).
    */
   line?: string;
+  /** Its one control sits on the heading's row and is labelled by it (`sectionHeadingId`). */
+  inline?: true;
 }
+
+/** The element id of a campaign section's heading. */
+export const sectionHeadingId = (sectionId: string) => `set-heading-${sectionId}`;
 
 /** One tab of the Settings window (FR-SET-02). */
 export interface SettingsTab {

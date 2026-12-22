@@ -4904,3 +4904,9 @@ From [settings](../specs/settings.md) §6, §9 (FR-SET-01–08, -14, -15; [ADR-0
 Test IDs: `set-window` (`data-value` = tab id), `set-tab` (`data-value`), `set-section` (`data-record-id`), `set-campaign-name`, `set-campaign-rename` (+ `-name`, `-submit`, `-error` in its Dialog).
 
 **Moved into Settings → Campaign** (FR-SET-09, -13): sections `camp.sounds` 60 and `camp.reference` 70 beside `camp.name` 10 and `camp.features` 20. Behaviour, commands and test IDs (`camp-feature*`, `camp-sound*`, `camp-reference*`) as before; the Players window's "Options" Button and its Dialog are gone (§128's Players window row, `camp-options-open`, `camp-options`). The reference folder's row is keyed by campaign: a half-typed path never reaches another one. The campaign menu ends with "Campaign settings…" (`camp-campaign-settings`).
+
+**Second places** (FR-SET-10, -11, -12): sections `dice.public` 30 (`dice.setCategoryPublic`), `fog.party-vision` 40 (`fog.setPartyVision`) and `scn.diagonals` 50 (`scn.setDiagonalRule`) show the same record and send the same intent as the Game log's gear, the fog bar and the Ruler panel, with or without a scene. The shared controls take their IDs from the caller (`PublicCategories`, `PartyVisionToggle`, `DiagonalRuleToggle`). `CampaignSection.inline?: true` puts a section's one control on its heading's row, labelled by the heading (`sectionHeadingId`).
+
+Test IDs: `set-log-category` (`data-value` = kind), `set-party-vision`, `set-diagonals` (`data-value` = rule), `set-diagonals-<rule>`.
+
+**Fixtures**: unit `settings-second-gems` (gems on in "Second Campaign"); bundle `settings` = `base` + `images`, `char-mira`, `town`, `audio-chime`, `campaign-second`, `settings-second-gems`; `settings-e2e` = the same for the e2e spec.
