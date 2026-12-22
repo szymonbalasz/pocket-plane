@@ -1,11 +1,15 @@
 // Saves against a save card (area-spells). `cbt.rollSaves` (FR-AREA-10–13): one transaction rolls
 // up to 20 creatures' saves with the card's ability, stores them on the card (`card-saves`, DM
-// only) and writes one `cbt.saves` line (FR-AREA-21–23). Who may read a creature's save is one
-// rule in two layers, asked by the line here and by the outcome lines' words at Apply
-// (FR-AREA-20), so the two can't drift apart: `creatureListed` per creature, `savesShown` per line.
+// only) and writes one `cbt.saves` line (FR-AREA-21–23). `savesShown` decides whether players get
+// that line; from then on the line itself does, for the outcome lines' words at Apply too
+// (`saveReaders`, FR-AREA-20): hiding or revealing it moves both. `creatureListed` is per creature.
 
 import { characterRolls } from "@shared/character-sheet/logic";
-import type { SaveLogDmItem, SavesLogDmPayload } from "@shared/combat-tracker/saves-kind";
+import {
+  type SaveLogDmItem,
+  type SavesLogDmPayload,
+  SavesLogPayload,
+} from "@shared/combat-tracker/saves-kind";
 import {
   CARD_SAVES_MAX,
   type CardSaveTarget,
@@ -20,10 +24,10 @@ import {
 } from "@shared/combat-tracker/schemas";
 import { categoryPublic } from "@shared/dice-roll-log/schemas";
 import { SavesRolled } from "@shared/events/combat-tracker";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { conflict, invalid, notFound } from "../../commands/errors";
-import { cardSaves } from "../../db/schema";
+import { cardSaves, gameLogEntry } from "../../db/schema";
 import { dice, gameLog } from "../dice-roll-log";
 import { creatureGuard } from "../dice-roll-log/roll-guard";
 import { readSettings } from "../dice-roll-log/settings";
@@ -50,13 +54,48 @@ export function creatureListed(
 export const savesShown = (env: CommandEnv, enc: EncounterRecord, attacker: CombatantRecord) =>
   seen(attacker) && categoryPublic(readSettings(env.tx, enc.campaignId), "saving-throw");
 
-/** FR-AREA-20: may players read this creature's save against `attacker`'s card? Both layers. */
+/**
+ * FR-AREA-20: may players read this creature's save step on the card's outcome now? Only while the
+ * saves line holding its kept save is public. A creature without a kept save (a player's, or one
+ * the DM set by hand) goes by the card's lines: every one that lists somebody. No line → nobody's.
+ */
 export function saveReaders(
   env: CommandEnv,
   enc: EncounterRecord,
-  attacker: CombatantRecord,
+  cardId: string,
 ): (c: CombatantRecord) => boolean {
-  return savesShown(env, enc, attacker) ? creatureListed(env, enc) : () => false;
+  const rollOf = new Map(savesOfCard(env.tx, cardId)?.targets.map((s) => [s.targetId, s.rollId]));
+  if (rollOf.size === 0) return () => false;
+  const kept = new Set(rollOf.values());
+  const lines = env.tx
+    .select()
+    .from(gameLogEntry)
+    .where(
+      and(
+        eq(gameLogEntry.campaignId, enc.campaignId),
+        eq(gameLogEntry.encounterId, enc.id),
+        eq(gameLogEntry.kind, LOG_KIND_SAVES),
+      ),
+    )
+    .all()
+    .map((e) => ({
+      public: e.public,
+      listsSomebody: SavesLogPayload.parse(e.payload).saves.length > 0,
+      rollIds: new Set([
+        ...(e.rollIds as string[]),
+        ...((e.dmPayload as SavesLogDmPayload | null)?.rollIds ?? []),
+      ]),
+    }))
+    .filter((l) => [...l.rollIds].some((id) => kept.has(id)));
+  const listing = lines.filter((l) => l.listsSomebody);
+  const cardShown = listing.length > 0 && listing.every((l) => l.public);
+  const listed = creatureListed(env, enc);
+  return (c) => {
+    const rollId = rollOf.get(c.id);
+    const shown =
+      rollId === undefined ? cardShown : lines.some((l) => l.public && l.rollIds.has(rollId));
+    return shown && listed(c);
+  };
 }
 
 /** FR-AREA-11: the target already has a save the DM's popup didn't show. */

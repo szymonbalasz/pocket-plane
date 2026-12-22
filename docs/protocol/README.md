@@ -4962,7 +4962,11 @@ From [area-spells](../specs/area-spells.md) §6, §8, §9 (#492). Shapes: `@shar
 | `damage-card` payload `saveDc.onSuccess?` | `half` \| `none`; absent (older cards) = half | Card's audience | FR-AREA-07 |
 | `char.putRow` spell `onSuccess?` | `half` \| `none`, only with `roll: "save"` (`invalid`); absent = from the spell's text | As the sheet | FR-AREA-06 |
 
-**Who may read a creature's save** (`saveReaders`, `combat-tracker/saves.ts`; one rule for the words above and the saves line): the DM shows saving throws, neither the attacker nor the creature is hidden from players (`combatantVisibility`), and the roll guard doesn't keep the creature back (`creatureGuard`: hidden by its token or fog, or renamed). Decided when the command runs.
+**Who may read a creature's save** (`combat-tracker/saves.ts`). The **saves line** decides, for itself and for the words above:
+
+- The line, when rolled: public if the DM shows saving throws and the attacker isn't hidden (`savesShown`). It lists the creatures neither hidden (`combatantVisibility`) nor kept back by the roll guard (`creatureListed`, `creatureGuard`: hidden by its token or fog, or renamed).
+- The words, at Apply (`saveReaders`): the line holding the creature's kept save is public **now**, and the creature passes `creatureListed` now. So `dice.setEntryHidden` moves the outcome lines written after it, and the card's `resolution`; those already written keep their words. The setting isn't asked again.
+- A creature without a kept save (a player's, or set by hand): every line of this card that lists somebody is public. No such line: no words.
 
 **Roll saves** (`cbt.rollSaves`, DM; `combat-tracker/saves.ts`)
 
@@ -4978,8 +4982,6 @@ From [area-spells](../specs/area-spells.md) §6, §8, §9 (#492). Shapes: `@shar
 | `cbt.saves` `rollIds` | The listed creatures' d20s only (≤ 20) | As the entry | FR-AREA-23 |
 | `dice.setEntryHidden` | Revealing a saves line that lists nobody → `conflict` "No creature players may see", with or without `confirmGuarded` | DM | FR-AREA-22 |
 | `GET /api/encounters/:id/magic-resistance` | `{combatantIds}`: monsters with a trait named "Magic Resistance" (case and a trailing bracket ignored): an imported one's compendium entry, a custom one's Features rows, else the creature it derives from. Another campaign's encounter → 404 | DM | FR-AREA-14 |
-
-The rule for who may read a save has two layers in `saves.ts`: `creatureListed` (per creature: not hidden, not guarded) fills the line's `payload`; `savesShown` (per line: saving throws shown, attacker not hidden) decides `public`. The words at Apply need both (`saveReaders`).
 
 **What a success does** (FR-AREA-06 to -08; `@shared/compendium/on-success`, `compendium/spell-texts.ts`)
 

@@ -240,8 +240,8 @@ export const applyCardWith = (hooks: ApplyHooks) =>
         : input.targets.map((t) => ({ ...t, c: activeCombatant(env, t.targetId).c }));
       const targets = plan.filter((t) => !("dropped" in t));
       const attacker = getCombatant(env.tx, enc.campaignId, p.attackerId);
-      // FR-AREA-20: whose save step players may read (decided now, like the line's stamp).
-      const readable = p.saveDc ? saveReaders(env, enc, attacker) : null;
+      // FR-AREA-20: whose save step players may read: the card's saves line, as it stands now.
+      const readable = p.saveDc ? saveReaders(env, enc, card.id) : null;
       // Rolled values come from the card's roll rows, never the client (gems: FR-CBT-32).
       const toHitRoll = p.toHit ? cardRoll(env, p.toHit.rollId) : null;
       const damageRoll = p.damage ? cardRoll(env, p.damage.rollId) : null;

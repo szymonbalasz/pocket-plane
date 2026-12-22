@@ -4,15 +4,18 @@
 import { CHARX_INTENTS } from "@shared/character-sheet/sheet";
 import {
   type ApplyTargetInput,
+  CBT_INTENTS,
   type DamageCardTargetsResolution,
   type HpChangesResult,
   partRollIdsOf,
   type RollDamageResult,
+  type RollSavesResult,
 } from "@shared/combat-tracker/schemas";
 import { lineText } from "@shared/dice-roll-log/kind-types";
 import { formatEntry } from "@shared/dice-roll-log/line";
 import { MAP_INTENTS } from "@shared/scenes-map/schemas";
 import type { Actor } from "../../events/types";
+import { SET_ENTRY_HIDDEN } from "../dice-roll-log/hidden";
 import { SET_CATEGORY_PUBLIC } from "../dice-roll-log/settings";
 import { rollDamageCommand } from "./damage";
 import { applyCard } from "./hp";
@@ -60,6 +63,19 @@ export function areaSetup() {
       { attackerId: t.id("Mira"), spellId, manual: { diceTotal }, ...extra },
       actor,
     ).cardId;
+  /** Roll saves on a card (monsters by name); its line's entry id. */
+  const roll = (cardId: string, names: string[] = ["Goblin", CLOAKED, "Wolf"], replaces?: string) =>
+    t.run<RollSavesResult>(CBT_INTENTS.rollSaves, {
+      cardId,
+      targets: names.map((n) => ({
+        targetId: t.id(n),
+        mode: "normal",
+        ...(replaces ? { replaces } : {}),
+      })),
+    }).entryId as string;
+  /** The DM hides a log line from players, or shows it. */
+  const setHidden = (entryId: string, hidden: boolean) =>
+    t.run(SET_ENTRY_HIDDEN, { entryId, hidden });
   const applyInput = (cardId: string, targets: ApplyTargetInput[], extra: object = {}) => {
     const { p } = t.card(cardId);
     return {
@@ -92,6 +108,20 @@ export function areaSetup() {
       .entries()
       .slice(-n)
       .map((e) => lineText(formatEntry(dm ? e : { ...e, dmPayload: undefined }).segments));
-  return { ...t, spell, fireball, flame, savesShown, cast, applyInput, apply, to, outcomes, lines };
+  return {
+    ...t,
+    spell,
+    fireball,
+    flame,
+    savesShown,
+    cast,
+    roll,
+    setHidden,
+    applyInput,
+    apply,
+    to,
+    outcomes,
+    lines,
+  };
 }
 export type AreaSetup = ReturnType<typeof areaSetup>;

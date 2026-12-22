@@ -49,6 +49,7 @@ async function serve(t: AreaSetup) {
 
 const applied = (t: AreaSetup) => {
   const cardId = t.cast(t.fireball, 28);
+  t.roll(cardId);
   return t.applyInput(cardId, [
     t.to("Goblin", "half"),
     t.to(CLOAKED, "half", "half"),
@@ -83,6 +84,46 @@ describe("FR-AREA-20 save words on players' sockets", () => {
     const { got } = await s.act("cbt.applyCard", input);
     for (const raw of [...got, ...(await s.again())]) {
       expect(raw).not.toContain('"save":"');
+      expect(leaksIn(raw, STEP_LEAKS)).toEqual([]);
+    }
+  });
+
+  test("FR-AREA-20 the DM hides the saves line, then applies: no step in any frame, live or after a reconnect; shown again and re-applied, there is", async () => {
+    const t = areaSetup();
+    const input = applied(t);
+    const line = t.entries().at(-1);
+    const s = await serve(t);
+    const hid = await s.act("dice.setEntryHidden", { entryId: line?.id, hidden: true });
+    for (const raw of hid.got) expect(raw).not.toContain('"saves"');
+    const { got } = await s.act("cbt.applyCard", input);
+    for (const raw of got) expect(raw).toContain("Goblin");
+    for (const raw of [...got, ...(await s.again())]) {
+      expect(raw).not.toContain('"save":"');
+      expect(raw).not.toContain('"saves":[');
+      expect(leaksIn(raw, STEP_LEAKS)).toEqual([]);
+    }
+    // Showing the line rewrites nothing already written.
+    const shown = await s.act("dice.setEntryHidden", { entryId: line?.id, hidden: false });
+    for (const raw of [...shown.got, ...(await s.again())]) {
+      expect(raw).toContain('"saves":[');
+      expect(raw).not.toContain('"save":"');
+    }
+    t.undo();
+    const again = await s.act("cbt.applyCard", input);
+    expect(again.got.map((raw) => count(raw, '"save":"half"'))).toEqual([2, 1]);
+  });
+
+  test("FR-AREA-20 rolled with saving throws off, switched on before Apply: no step in any frame", async () => {
+    const t = areaSetup();
+    t.savesShown(false);
+    const input = applied(t);
+    t.savesShown(true);
+    const s = await serve(t);
+    const { got } = await s.act("cbt.applyCard", input);
+    for (const raw of got) expect(raw).toContain("Goblin");
+    for (const raw of [...got, ...(await s.again())]) {
+      expect(raw).not.toContain('"save":"');
+      expect(raw).not.toContain('"saves":[');
       expect(leaksIn(raw, STEP_LEAKS)).toEqual([]);
     }
   });

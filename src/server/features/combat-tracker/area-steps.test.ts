@@ -76,6 +76,7 @@ describe("FR-AREA-19 cbt.applyCard with a save step", () => {
       parts: [{ expression: "4d6" }, { expression: "2d6", type: "cold" }],
       manualExtra: [{ diceTotal: 9 }],
     });
+    t.roll(cardId, ["Goblin"]);
     t.apply(cardId, [{ ...t.to("Goblin", "half"), extraMultipliers: ["half"] }]);
     const row = t.hpRows().at(-1);
     // 15 → 7 fire; 9 → 4 → 2 cold.
@@ -195,6 +196,7 @@ describe("FR-AREA-20 who reads the save words", () => {
     const t = areaSetup();
     if (o.shown === false) t.savesShown(false);
     const cardId = t.cast(t.fireball, 28);
+    t.roll(cardId);
     t.apply(cardId, [
       t.to("Goblin", "half"),
       t.to(CLOAKED, "half", "half"),
@@ -247,5 +249,82 @@ describe("FR-AREA-20 who reads the save words", () => {
     t.apply(cardId, [t.to("Goblin", "half")]);
     expect(t.entries().at(-1)?.payload).not.toHaveProperty("save");
     expect(t.outcomes(cardId)[0]).not.toHaveProperty("save");
+  });
+
+  /** What players read of the last apply: the lines' and the card's step per target. */
+  const read = (t: ReturnType<typeof areaSetup>, cardId: string, n: number) => ({
+    lines: t
+      .entries()
+      .slice(-n)
+      .map((e) => (e.payload as { save?: string }).save ?? null),
+    card: t.outcomes(cardId).map((o) => o.save ?? null),
+  });
+  const ruled = (t: ReturnType<typeof areaSetup>) => [
+    t.to("Goblin", "half"),
+    t.to("Thorn", "half"),
+  ];
+
+  test("FR-AREA-20 the DM hides the saves line: no words after it, the card neither; shown again: words again", () => {
+    const t = areaSetup();
+    const cardId = t.cast(t.fireball, 8);
+    const line = t.roll(cardId, ["Goblin"]);
+    t.setHidden(line, true);
+    t.apply(cardId, ruled(t));
+    expect(read(t, cardId, 2)).toEqual({ lines: [null, null], card: [null, null] });
+    expect(t.lines(2, true)[0]).toContain("(half on a save)");
+    const written = t.entries().slice(-2);
+    t.setHidden(line, false);
+    // Lines already written stay as they were.
+    expect(t.entries().slice(-2)).toEqual(written);
+    t.undo();
+    t.apply(cardId, ruled(t));
+    expect(read(t, cardId, 2)).toEqual({ lines: ["half", "half"], card: ["half", "half"] });
+  });
+
+  test("FR-AREA-20 rolled while saving throws were off, switched on before Apply: the line is still hidden, so no words", () => {
+    const t = areaSetup();
+    t.savesShown(false);
+    const cardId = t.cast(t.fireball, 8);
+    const line = t.roll(cardId, ["Goblin"]);
+    t.savesShown(true);
+    t.apply(cardId, ruled(t));
+    expect(read(t, cardId, 2)).toEqual({ lines: [null, null], card: [null, null] });
+    t.undo();
+    t.setHidden(line, false);
+    t.apply(cardId, ruled(t));
+    expect(read(t, cardId, 2)).toEqual({ lines: ["half", "half"], card: ["half", "half"] });
+  });
+
+  test("FR-AREA-20 rolled while shown, switched off before Apply: the public line keeps its words", () => {
+    const t = areaSetup();
+    const cardId = t.cast(t.fireball, 8);
+    t.roll(cardId, ["Goblin"]);
+    t.savesShown(false);
+    t.apply(cardId, ruled(t));
+    expect(read(t, cardId, 2)).toEqual({ lines: ["half", "half"], card: ["half", "half"] });
+  });
+
+  test("FR-AREA-20 no saves line on this card: no words, whatever another card's line says", () => {
+    const t = areaSetup();
+    t.roll(t.cast(t.fireball, 8), ["Goblin"]);
+    const cardId = t.cast(t.fireball, 8);
+    t.apply(cardId, ruled(t));
+    expect(read(t, cardId, 2)).toEqual({ lines: [null, null], card: [null, null] });
+  });
+
+  test("FR-AREA-20 two lines on a card: each creature by its own; a hand-set one needs both", () => {
+    const t = areaSetup();
+    const cardId = t.cast(t.fireball, 8);
+    const first = t.roll(cardId, ["Goblin"]);
+    // A line that lists nobody (the hidden elite's) says nothing about the card.
+    t.roll(cardId, ["Elite Goblin Warrior"]);
+    t.apply(cardId, ruled(t));
+    expect(read(t, cardId, 2).lines).toEqual(["half", "half"]);
+    t.undo();
+    t.run("map.setTokenHidden", { tokenId: t.combatant("Wolf").tokenId, hidden: false });
+    t.roll(cardId, ["Wolf"]);
+    t.setHidden(first, true);
+    t.apply(cardId, [...ruled(t), t.to("Wolf", "half")]);
+    expect(read(t, cardId, 3)).toEqual({ lines: [null, null, "half"], card: [null, null, "half"] });
   });
 });
