@@ -154,6 +154,23 @@ describe("Windows group (FR-SHELL-185)", () => {
 });
 
 describe("launch commands (FR-SHELL-186)", () => {
+  test("FR-SET-04 the DM's search lists Settings and Open Settings, players' Preferences; both found by 'preferences'", () => {
+    const titles = (client: "dm" | "player", q: string) => {
+      const ctx = testCtx({ client });
+      return rankLocal(localEntries(forClient(COMMANDS, ctx, featureOff), [], ctx), q).flatMap(
+        (s) => s.rows.map((r) => r.title),
+      );
+    };
+    for (const q of ["settings", "preferences"]) {
+      expect(titles("dm", q)).toEqual(expect.arrayContaining(["Settings", "Open Settings"]));
+      expect(titles("dm", q).some((t) => t.includes("Preferences"))).toBe(false);
+    }
+    expect(titles("player", "preferences")).toEqual(
+      expect.arrayContaining(["Preferences", "Open Preferences"]),
+    );
+    expect(titles("player", "settings").some((t) => t.includes("Settings"))).toBe(false);
+  });
+
   test("FR-SHELL-186 when reasons: no fight → Next / Previous turn disabled 'No fight started'; not live → every sending command 'Not connected'; a paused DM may still step and Resume", () => {
     const idle = testCtx();
     expect(whenOf(byId("cbt.next-turn"), idle)).toBe(NO_FIGHT);
@@ -165,7 +182,7 @@ describe("launch commands (FR-SHELL-186)", () => {
       expect(whenOf(byId(id), offline)).toBe(NOT_CONNECTED);
     }
     // Local commands keep working offline.
-    for (const id of ["shell.reset-layout", "shell.preferences", "shell.roll", "shell.shortcuts"]) {
+    for (const id of ["shell.reset-layout", "shell.settings", "shell.roll", "shell.shortcuts"]) {
       expect(whenOf(byId(id), offline)).toBe(true);
     }
     const paused = testCtx({ started: true, paused: true });
@@ -207,10 +224,10 @@ describe("launch commands (FR-SHELL-186)", () => {
     expect(paused.sent).toEqual([{ name: "camp.resume", payload: {} }]);
   });
 
-  test('FR-SHELL-186 Reset layout, Preferences, Show awards and the window keys go through the shell (`by: "user"`)', () => {
+  test('FR-SHELL-186 FR-SET-04 Reset layout, Settings, Show awards and the window keys go through the shell (`by: "user"`)', () => {
     const ctx = testCtx();
     byId("shell.reset-layout").run(ctx);
-    byId("shell.preferences").run(ctx);
+    byId("shell.settings").run(ctx);
     byId("stats.awards").run(ctx);
     byId("window.log").run(ctx);
     expect(ctx.calls).toEqual([

@@ -4945,3 +4945,26 @@ From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, 
 | `useSessionList({inView, tab?})` | The page's one session list: `{status, sessions (oldest first, null until the first answer), olderTo, ranges, retry}`. Asks when a consumer is first in view, after each snapshot, and when a public line or loot entry falls outside every range; with `tab` in view any public line asks, at most once a minute |
 | `useSessionLabels({inView})` | `{ready, at(time), of(times)}` → `{key, text, day}`: `key` = the day or `since` / `before` / `earlier`, `day` null = not a link; `of` = each session once, newest first. Loads the `note` rows (no bodies) once in view. Not `ready` → show no labels |
 | `useOpenSession()` → `(day)` | Stores the target day (`sessionTarget`), then opens Party Manager on tab `sessions`. Until slice 3 lands it shows Party status |
+
+## 219. Settings (build/settings)
+
+From [settings](../specs/settings.md) §6, §9 (FR-SET-01–08, -14, -15; [ADR-0067](../architecture/adr/0067-command-registry.md) note). **Client contracts only**: no intent, event, route, record type or column is new or changed. Every campaign option keeps its owner's storage and command.
+
+| Contract | Shape | Rule |
+|---|---|---|
+| `src/client/dm/settings-tabs.ts` (append-only) | `SettingsTab {id, title, order, Component, sections?}` (`dm/features/settings/types.ts`) | Id `<spec prefix>.<name>`, unique. Rendered in `order`; a tab mounts on its first visit and stays while the window is open or minimised. `sections` = what the search lists; absent → one command for the tab itself. Registered: `set.campaign` 10, `set.you` 20 (`dmPrefSections`, unchanged) |
+| `src/client/dm/campaign-sections.ts` (append-only) | `CampaignSection` = `PrefSection` + `line?` (≤ 120 characters; a function of the record store when it depends on the value, as Diagonals) + `keywords?` | Ids as FR-SHELL-75, same check (`sectionIdProblems`). The tab draws the heading, then the section's controls, then `line`; only `camp.features` has none (one description per feature). A section that throws is left out with a console warning and a browser error report (`settings section <id>`, §216) |
+| `WindowDef.commands?` | `readonly PaletteCommand[]` | The palette lists `COMMANDS` + `windowCommands(registry)` of this client. No `keys`; ids unique across both |
+| Window `shell.prefs` | DM: titled "Settings", the tabs above, `companion`, `onClose`; players: "Preferences", unchanged | Kind, sizes, place and `restoreOpen: false` as before: stored layouts carry over |
+| Open tab | `settingsTab` (`dm/features/settings/tab-store.ts`): page memory for one campaign | Campaign first; reset by `onClose` and by a campaign switch (the companion's `bind`). `openSettings(tab, {you, open})` shows a tab |
+| Search | `settingsCommands(tabs)`: "Settings: ‹heading›", id `set.<section id>`, DM only | Opens the tab, scrolls the section to the top, focuses its first control. Sends nothing. A command is also found by one of its keywords typed in full, words under 3 letters included ("5 ft"). `shell.settings` ("Settings", DM) and `shell.preferences` (players) open the window |
+
+Test IDs: `set-window` (`data-value` = tab id), `set-tab` (`data-value`), `set-section` (`data-record-id`), `set-section-line`, `set-campaign-name`, `set-campaign-rename` (+ `-name`, `-submit`, `-error` in its Dialog).
+
+**Moved into Settings → Campaign** (FR-SET-09, -13): sections `camp.sounds` 60 and `camp.reference` 70 beside `camp.name` 10 and `camp.features` 20. Behaviour, commands and test IDs (`camp-feature*`, `camp-sound*`, `camp-reference*`) as before; the Players window's "Options" Button and its Dialog are gone (§128's Players window row, `camp-options-open`, `camp-options`). The reference folder's row is keyed by campaign: a half-typed path never reaches another one. The campaign menu ends with "Campaign settings…" (`camp-campaign-settings`).
+
+**Second places** (FR-SET-10, -11, -12): sections `fog.party-vision` 30 (`fog.setPartyVision`), `scn.diagonals` 40 (`scn.setDiagonalRule`) and `dice.public` 50 (`dice.setCategoryPublic`) show the same record and send the same intent as the fog bar, the Ruler panel and the Game log's gear, with or without a scene. The shared controls take their IDs from the caller (`PublicCategories`, `PartyVisionToggle`, `DiagonalRuleToggle`). `CampaignSection.inline?: true` puts a section's one control on its heading's row, labelled by the heading (`sectionHeadingId`).
+
+Test IDs: `set-log-category` (`data-value` = kind), `set-party-vision`, `set-diagonals` (`data-value` = rule), `set-diagonals-<rule>`.
+
+**Fixtures**: unit `settings-second-gems` (gems on in "Second Campaign"); bundle `settings` = `base` + `images`, `char-mira`, `town`, `audio-chime`, `campaign-second`, `settings-second-gems`; `settings-e2e` = the same for the e2e spec.

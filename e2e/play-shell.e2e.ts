@@ -3,7 +3,7 @@
 // routing to the base layer. Bundle: sync-probe (test mode on).
 import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
-import { launcherButton, openWindow, shellWindow } from "./support/shell";
+import { launcherButton, openWindow, openYou, shellWindow } from "./support/shell";
 
 async function box(page: Page, kind: string) {
   const b = await shellWindow(page, kind).boundingBox();
@@ -292,8 +292,7 @@ test("FR-SHELL-22/24/25/27/73 Test window Alert: flash + Toast + ping; mute and 
   const dmChip = dm.getByTestId("ui-prefs-open");
   await expect(dmChip).toBeVisible();
   await expect(dmChip).not.toHaveAttribute("data-sound-state", /.*/);
-  await dmChip.click();
-  await expect(dm.getByTestId("ui-prefs-window")).toBeVisible();
+  await openYou(dm);
   await expect(dm.getByTestId("ui-sound-mute")).toHaveCount(0);
   await expect(dm.getByTestId("ui-sound-button")).toHaveCount(0);
 });

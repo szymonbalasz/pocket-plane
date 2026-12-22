@@ -7,7 +7,7 @@ import path from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { writeAudioLimitFiles } from "./support/audio";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
-import { openWindow, shellWindow } from "./support/shell";
+import { openCampaignSettings, openWindow, shellWindow } from "./support/shell";
 
 const by = (scope: Page | Locator, testId: string, value: string) =>
   scope.locator(`[data-testid="${testId}"][data-value="${value}"]`);
@@ -36,10 +36,8 @@ test("FR-ASSET-52 FR-CAMP-49 FR-SHELL-130 FR-SHELL-132 upload refusals, Chime fo
   await expect(player.getByTestId("sync-connection-status")).toHaveAttribute("data-state", "live");
   await player.getByTestId("ui-topbar").click(); // the first interaction unlocks audio
 
-  // T13: Campaign options → three inline refusals; nothing added.
-  const panel = await openWindow(dm, "camp.players");
-  await panel.getByTestId("camp-options-open").click();
-  const options = dm.getByTestId("camp-options");
+  // T13: Settings → Campaign → three inline refusals; nothing added.
+  const options = await openCampaignSettings(dm);
   const error = options.getByTestId("camp-sound-error");
   for (const [file, message] of [
     [files["big.wav"], "Too large (max 512 KB)"],
@@ -63,7 +61,7 @@ test("FR-ASSET-52 FR-CAMP-49 FR-SHELL-130 FR-SHELL-132 upload refusals, Chime fo
   await expect(
     by(options, "camp-sound", "request").getByTestId("camp-sound-select"),
   ).toHaveAttribute("data-value", chime);
-  await dm.keyboard.press("Escape");
+  await options.getByTestId("ui-window-close").click();
 
   // T14: Next to Mira's turn → the player's turn alert plays the Chime.
   const init = await openWindow(dm, "cbt.initiative");

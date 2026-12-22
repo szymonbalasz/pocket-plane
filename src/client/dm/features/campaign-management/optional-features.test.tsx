@@ -1,5 +1,5 @@
-// FR-CAMP-42 Campaign options (GM3): static renders of the "Options" Button and the feature rows
-// over in-code DM stores; the Switch's on / ask / off rule. The Dialog's clicks (on, off-confirm,
+// FR-CAMP-42 Optional features (GM3; in Settings since FR-SET-09): static renders of the feature
+// rows over in-code DM stores; the Switch's on / ask / off rule. The clicks (on, off-confirm,
 // Cancel) run in e2e/gems-ui.e2e.ts.
 import { describe, expect, test } from "bun:test";
 import { FEATURES, featureDef, GEMS_FEATURE } from "@shared/campaign-management/features";
@@ -9,7 +9,7 @@ import { SyncContext, type SyncState } from "@ui/sync/store";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createStore } from "zustand";
-import { CampaignOptions, FeatureRows, switchAction } from "./CampaignOptions";
+import { FeatureRows, switchAction } from "./OptionalFeatures";
 
 function dmStore(features?: string[]): RecordStore {
   return applySnapshot({
@@ -54,10 +54,8 @@ const rowTag = (html: string, key: string) =>
 const switchTag = (html: string) =>
   html.match(/<button[^>]*data-testid="camp-feature-switch"[^>]*>/)?.[0] ?? "";
 
-describe("FR-CAMP-42 options dialog", () => {
-  test("FR-CAMP-42 options dialog: Options button; one row per registered feature with label, description and Switch state from the campaign; disabled unless live; off asks once", () => {
-    expect(render(dmStore(), <CampaignOptions />)).toContain('data-testid="camp-options-open"');
-
+describe("FR-CAMP-42 optional features", () => {
+  test("FR-CAMP-42 optional features: one row per registered feature with label, description and Switch state from the campaign; disabled unless live; off asks once", () => {
     const off = render(dmStore(), <FeatureRows />);
     expect(off.split('data-testid="camp-feature"').length - 1).toBe(FEATURES.length);
     const gems = featureDef(GEMS_FEATURE);
