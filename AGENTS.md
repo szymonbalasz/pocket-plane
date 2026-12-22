@@ -43,6 +43,7 @@ Open a page when your task needs it, not before.
 **All work**
 - One task per worktree. Settled decisions are in [ADRs](docs/architecture/adr/README.md). Don't contradict them; raise an open question or propose a superseding ADR.
 - Never commit secrets, `.env`, DB files, `data/` or `.verify/`.
+- **The DM's real campaign** (`bun run play`: its data folder, its backups, port 4090) is off limits unless the DM asks for something there. Restore it only with `bun run play:restore`, never by copying a file over the DB: a leftover `-wal` replays over it without an error ([§9.2](docs/agents/conventions/env-ports-play.md)).
 - **Update the main checkout after landing.** Once your push to `main` succeeds, fast-forward the DM's main checkout (the first path in `git worktree list`): `git -C <main checkout> pull --ff-only`. Only if it is on `main` with no local changes; otherwise leave it alone and say so. Don't stop or restart a running `bun run play`; tell the DM a restart picks the change up.
 - **Clean up after yourself.** Once your branch is on `main`: copy out any `.verify/` evidence you still need, stop servers and close panes you started, remove your worktree (`git worktree remove --force <path>`, `git worktree prune`), delete the local branch (`git branch -d <branch>`) and the remote one (`git push origin --delete <branch>`). Check with `git branch -r --merged origin/main` that nothing of yours is left. Touch only what you created. Never delete a branch that isn't merged.
 

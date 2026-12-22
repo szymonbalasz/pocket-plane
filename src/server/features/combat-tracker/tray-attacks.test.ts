@@ -346,6 +346,20 @@ describe("FR-CBT-171 rowless attacks", () => {
     );
   });
 
+  test("FR-CBT-171 FR-CBT-16 the damage's log line: 'Damage' after a plain hit, 'Damage (critical)' with twice the dice after a natural 20", () => {
+    const t = setup();
+    const lineAfter = (d20: number) => {
+      t.toHit("Thorn", d20, { rowless: true, parts: [{ expression: "1d20+9" }] });
+      t.damage("Thorn", { rowless: true, parts: [{ expression: "2d6", type: "slashing" }] });
+      const e = t.lastEntry() as GameLogEntryRecord;
+      return lineText(
+        formatEntry({ kind: e.kind, actorName: e.actorName, payload: e.payload }).segments,
+      );
+    };
+    expect(lineAfter(11)).toMatch(/^Thorn — Damage: \d \+ \d slashing = \d+$/);
+    expect(lineAfter(20)).toMatch(/^Thorn — Damage \(critical\): \d( \+ \d){3} slashing = \d+$/);
+  });
+
   test("FR-CBT-171 match rules: row ↔ same row ✓, row ↔ rowless ✓ (both ways), two rows ✗", () => {
     const t = setup();
     const rowless = { rowless: true as const, parts: [{ expression: "1d6" }] };
