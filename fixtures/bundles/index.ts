@@ -113,6 +113,8 @@ import pmMemory from "./pm-memory";
 import pmMemoryE2e from "./pm-memory-e2e";
 import prefsS6 from "./prefs-s6";
 import prefsS6E2e from "./prefs-s6-e2e";
+import productUpdates from "./product-updates";
+import productUpdatesE2e from "./product-updates-e2e";
 import propTools from "./prop-tools";
 import remUiE2e from "./rem-ui-e2e";
 import remindersStrongholds from "./reminders-strongholds";
@@ -475,6 +477,9 @@ export const bundles: readonly Bundle[] = [
   mapCrashE2e,
   // Session timeline (build/session-timeline)
   sessions,
+  // Product updates (build/product-updates)
+  productUpdates,
+  productUpdatesE2e,
   // Area spells (build/area-spells)
   areaSpells,
 ];

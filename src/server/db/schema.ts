@@ -167,6 +167,16 @@ export const dbMeta = sqliteTable("db_meta", {
   value: text("value").notNull(),
 });
 
+/**
+ * When this server first ran each product update (FR-UPD-06): one table for the whole server, not
+ * per campaign. `update_id` = the file's name without `.json`; the files are the source, so an id
+ * with no file stays and is ignored.
+ */
+export const productUpdateRun = sqliteTable("product_update_run", {
+  updateId: text("update_id").primaryKey(),
+  firstRunAt: text("first_run_at").notNull(),
+});
+
 /** Test mode only (FR-SYNC-27). */
 export const syncProbe = sqliteTable(
   "sync_probe",
@@ -2247,4 +2257,5 @@ export const schema = {
   noteChange,
   noteLink,
   mapNote,
+  productUpdateRun,
 };

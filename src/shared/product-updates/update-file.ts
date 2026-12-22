@@ -2,35 +2,14 @@
 // FR-UPD-01–03): its name, its fields and the plain-words check. One check for the test over the
 // repo's files (`scripts/lib/updates.test.ts`) and for the server, which reads them at start.
 import { z } from "zod";
-
-export const UPDATE_ID_MAX = 60;
-export const UPDATE_TITLE_MAX = 60;
-export const UPDATE_TEXT_MAX = 160;
-/** Title and text together, as JSON stores them (UTF-8, escapes counted, without the quotes). */
-export const UPDATE_BYTES_MAX = 260;
-/** FR-UPD-16: updates in one Show, and the bytes its notification may hold. */
-export const SHOW_MAX = 20;
-export const SHOW_PAYLOAD_BYTES_MAX = 6 * 1024;
-
-const ID = /^(\d{4}-\d{2}-\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-/** A day the calendar has: 2026-02-30 is not one. */
-function realDate(day: string): boolean {
-  const t = Date.parse(`${day}T00:00:00Z`);
-  return !Number.isNaN(t) && new Date(t).toISOString().startsWith(day);
-}
-
-/** The update's own date, from its id ("2026-12-20-encounter-folders" → "2026-12-20"). */
-export const updateDate = (id: string): string => id.slice(0, 10);
-
-/** FR-UPD-01: `<yyyy-mm-dd>-<slug>`, kebab-case, a real date. */
-export const UpdateId = z
-  .string()
-  .max(UPDATE_ID_MAX, { message: `the name is over ${UPDATE_ID_MAX} characters` })
-  .regex(ID, { message: "the name must read <yyyy-mm-dd>-<slug>, in small letters and dashes" })
-  .refine((id) => !ID.test(id) || realDate(updateDate(id)), {
-    message: "the name's date doesn't exist",
-  });
+import {
+  UPDATE_BYTES_MAX,
+  UPDATE_TEXT_MAX,
+  UPDATE_TITLE_MAX,
+  UpdateAudience,
+  UpdateId,
+  UpdateKind,
+} from "./schemas";
 
 /** FR-UPD-03: what players shouldn't have to read, and how to say so. */
 const NOT_PLAIN: readonly { re: RegExp; why: string }[] = [
@@ -86,8 +65,8 @@ export const UpdateFile = z
     text: line("text", UPDATE_TEXT_MAX).refine((s) => sentences(s) <= 2, {
       message: "text has more than two sentences",
     }),
-    kind: z.enum(["new", "changed"], { message: 'kind must be "new" or "changed"' }),
-    audience: z.enum(["all", "dm"], { message: 'audience must be "all" or "dm"' }),
+    kind: UpdateKind,
+    audience: UpdateAudience,
   })
   .refine((u) => storedBytes(u.title) + storedBytes(u.text) <= UPDATE_BYTES_MAX, {
     message: `title and text are over ${UPDATE_BYTES_MAX} bytes together`,

@@ -4,6 +4,7 @@
 import { notesWindow } from "@ui/features/linked-notes/window";
 import { createWindowRegistry, type WindowDef } from "@ui/features/play-shell/registry";
 import { shellTestWindow, syncProbesWindow } from "@ui/features/play-shell/test-windows";
+import { shownWindow } from "@ui/features/product-updates/window";
 import { recapWindow } from "@ui/features/session-recap/window";
 import { statsDiceWindow, statsWindow } from "@ui/features/stats/window";
 import { strongholdWindow } from "@ui/features/strongholds/window";
@@ -61,6 +62,7 @@ const windows: WindowDef[] = [
   dmCompendiumEntryWindow, // cmp.entry, no launcher, one per popped-out entry (compendium, FR-CMP-76)
   statsDiceWindow, // stats.dice, no launcher, the Luck tab's d20 chart (stats, FR-STATS-90)
   notesWindow, // notes.main "Notes" (linked-notes N3, NOTES §7)
+  shownWindow, // upd.shown "What's new", no launcher (product-updates, FR-UPD-17)
 ];
 
 export const dmWindows = createWindowRegistry("dm", windows);

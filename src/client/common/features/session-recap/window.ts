@@ -16,6 +16,7 @@ export const recapWindow = defineWindow({
   usefulSize: { w: 400, h: 360 },
   defaultPosition: { anchor: "top-left", dx: 56 },
   defaultOpen: false,
+  mapReturns: true,
   companion: RecapRuntime,
   // FR-SHELL-200: the picked session. The DM's Share draft stays: it is typed work (RECAP §11).
   onClose: () => recapViews().reset(),

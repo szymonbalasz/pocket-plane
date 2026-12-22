@@ -1153,8 +1153,9 @@ export function settle(ws: Windows, trigger: Trigger, ctx: ManagerContext): Plan
       if (!fit?.clear || fit.cellPx < Math.max(YIELD_SHARE * last, YIELD_MIN_CELL)) continue;
       if (!dry) {
         yields = true;
-        // FR-MAP-125: the Dice tray is a moment's window; the others keep FR-MAP-97.
-        if (def.kind === TRAY_KIND && "kind" in trigger) {
+        // FR-MAP-125: the Dice tray and what the DM shows are a moment's windows; the others keep
+        // FR-MAP-97.
+        if ((def.kind === TRAY_KIND || def.mapReturns) && "kind" in trigger) {
           undoFor = windowId(trigger.kind, trigger.instance);
         }
       }

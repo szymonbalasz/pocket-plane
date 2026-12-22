@@ -186,3 +186,45 @@ test("FR-PARTY-38 FR-PARTY-36 FR-PARTY-37 share + open on screens → popup, no 
 
   for (const page of [p2, p1, dm]) await page.context().close();
 });
+
+test("FR-PARTY-36 a handout shown while player-1 types waits behind a Toast: the typing goes on, Open shows the popup, Close ends it", async ({
+  browser,
+}) => {
+  const { secret, link, recordId } = e2eEnv();
+  const mayor = recordId("handouts-1", "handout", 0);
+  const dm = await rolePage(browser);
+  await loginDm(dm, secret);
+  await live(dm);
+  const p1 = await rolePage(browser);
+  await p1.goto(link("Player 1"));
+  await live(p1);
+  const log = await openWindow(p1, "dice.log");
+  const field = log.locator('input[type="text"], input:not([type])').first();
+  await field.click();
+  await p1.keyboard.type("1d20");
+
+  const board = await openHandouts(dm);
+  await row(board, mayor).getByTestId("party-handout-menu").click();
+  await dm
+    .locator(`[role="menuitem"][data-testid="party-present-open"][data-record-id="${mayor}"]`)
+    .click();
+  await dm.getByTestId("party-present-submit").click();
+
+  const wait = p1.getByTestId("party-present-toast");
+  const popup = p1.getByTestId("party-present-popup");
+  await expect(wait).toContainText("The DM shows you a handout");
+  await p1.keyboard.type("+4");
+  await expect(field).toHaveValue("1d20+4");
+  await expect(popup).toHaveCount(0);
+  await wait.getByTestId("ui-toast-action").click();
+  await expect(popup).toHaveAttribute("data-record-id", mayor);
+  await expect(wait).toHaveCount(0);
+  // The mayor's letter is everyone's: it waits for both players.
+  const count = row(board, mayor).getByTestId("party-present-count");
+  await expect(count).toHaveAttribute("data-value", "2");
+  await p1.getByTestId("party-present-close").click();
+  await expect(popup).toHaveCount(0);
+  await expect(count).toHaveAttribute("data-value", "1"); // Player 2, not here yet, keeps theirs
+
+  for (const page of [p1, dm]) await page.context().close();
+});
