@@ -174,7 +174,7 @@ The picks below are OQ-ASSET-21–26 as decided at sprint-6 gate 1 (#288: every 
 | FR-ASSET-67 | *(#394)* **Sounds**: `assets.rename` / `assets.delete` take a sound too (FR-ASSET-62, -63 rules). Its one holder: `Campaign.alertSounds` (a key picking it) → `conflict` "In use: Your turn (alert sound), … Change those first." (alert names as Campaign options labels them). Changes: `audio-asset` upsert / delete (DM; lazy, FR-ASSET-57). A delete frees a slot under the cap (FR-ASSET-58). *Amended 2026-12-22 ([#490](../decisions-log.md), [settings](settings.md)): "Campaign options" now reads Settings → Campaign (FR-SET-09).* | reverses OQ-ASSET-30 |
 | FR-ASSET-68 | *(#394)* **`assets.uses {assetId}`** (DM intent, reads only): an image or sound of `ctx.campaignId` else `not_found` → `{uses}` (FR-ASSET-64's list, all of it, same order). No event, no log row. | "Used in" |
 | FR-ASSET-69 | *(#394)* **Assets window** `asset.library` "Assets" (DM only; launcher "Assets" last, after Notifications, image-stack icon: on a narrow bar it moves into ⋯ before the bell does): 440 × 560, min 320 × 280, useful 440 × 400, opens 400 high where 560 doesn't fit; top-left beside the rail; closed by default. Tabs **Images** · **Sounds**. **Images** = the picker (FR-ASSET-17, -45–47, -66) with **no Select button**; under the selected image's tag row a **Used in** line (`assets.uses`, asked again when the selection or its record changes): "Used in: Town (scene map), …" or "Not used anywhere: it can be deleted."; **double-click** a tile → full-size preview Dialog (`display`, ≤ 90 % of the screen, title = name). | OQ-ASSET-24 C |
-| FR-ASSET-70 | *(#394)* **Sounds tab**: the lazy `audio-asset` library (loaded on open, Retry on error), newest first; a row per sound: ▶ Play (plays it at once, the DM's own mute / volume apply), name, "0.4 s · Alert: Roll request, Pause" (the campaign's picks), Rename / Delete as FR-ASSET-66 (`noun` sound). **Upload** (MP3 / OGG / WAV, FR-ASSET-52 limits; refusals inline). Empty: "No sounds yet. Upload a short alert sound." Campaign options keeps its picks and its own upload. | |
+| FR-ASSET-70 | *(#394)* **Sounds tab**: the lazy `audio-asset` library (loaded on open, Retry on error), newest first; a row per sound: ▶ Play (plays it at once, the DM's own mute / volume apply), name, "0.4 s · Alert: Roll request, Pause" (the campaign's picks), Rename / Delete as FR-ASSET-66 (`noun` sound). **Upload** (MP3 / OGG / WAV, FR-ASSET-52 limits; refusals inline). Empty: "No sounds yet. Upload a short alert sound." Settings → Campaign keeps its picks and its own upload. | |
 
 ### 6.6 Paste from the clipboard everywhere (#462)
 
@@ -184,7 +184,7 @@ The picks below are OQ-ASSET-21–26 as decided at sprint-6 gate 1 (#288: every 
 
 ## 7. UI/UX notes
 
-Per [visual-direction](../design/visual-direction.md): shadcn Dialog, Progress, Alert, Toast, Tooltip; dark only. Test IDs per [AGENTS §9.5](../../AGENTS.md#95-test-ids).
+Per [visual-direction](../design/visual-direction.md): shadcn Dialog, Progress, Alert, Toast, Tooltip; dark only. Test IDs per [AGENTS §9.5](../agents/conventions/browser-verification.md#95-test-ids).
 
 - **DM picker** (Dialog, opened by scene / token / portrait flows; `asset.test` window in test mode): thumbnail grid with name; Tooltip shows display size and MB. Test IDs: `asset-picker`, `asset-picker-item` + `data-record-id`, `asset-picker-upload`, `asset-picker-file-input`, `asset-picker-select`, `asset-upload-progress`, `asset-upload-error`.
 - **States:** empty "No images yet. Upload a map or token art." · loading: skeleton tiles · uploading: Progress, then "Processing…" · error: inline Alert ("Unsupported file type", "File over 100 MB", "Image over 250 megapixels", "SVG over 100 megapixels", "Upload failed, try again") · disconnected: upload disabled, live-sync banner.
@@ -330,7 +330,7 @@ Per [visual-direction](../design/visual-direction.md): shadcn Dialog, Progress, 
 
 ## 13. Test plan
 
-Isolated per worktree: `bun test` uses `:memory:` DB + temp asset dir per file; walkthroughs use the `verify` profile ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md), [AGENTS §9.6](../../AGENTS.md#96-browser-verification-test-agents)).
+Isolated per worktree: `bun test` uses `:memory:` DB + temp asset dir per file; walkthroughs use the `verify` profile ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md), [AGENTS §9.6](../agents/conventions/browser-verification.md#96-browser-verification-test-agents)).
 
 **Fixtures** (canonical: `base`, `player-1`, `player-2`, `campaign-second`; added here, SVGs under `fixtures/assets/`)
 
@@ -402,7 +402,7 @@ Isolated per worktree as above (`bun test`: `:memory:` + temp asset dir; walkthr
 | Unit (client, DOM) | **`FR-ASSET-45 search`** (`AssetPickerDialog` focuses the search on open; the inline `AssetPicker` doesn't take focus; typing filters on each keystroke; Esc clears, second Esc closes; "No images match" + Clear; a hidden selection stays selected, Select works; reset on reopen); **`FR-ASSET-46 tag filter`** (chip order built-ins → DM tags A–Z → Untagged; counts; one chip at a time; AND with search; "Search all images" resets); **`FR-ASSET-47 edit tags`** (add via Enter and via a suggestion → `assets.setTags`; remove; Manage → Rename to an existing tag shows "Merge … ? 1 image"; built-ins have no Rename; disabled when not `live`); **`FR-ASSET-48 every picker filters`** (each host of FR-ASSET-48 renders `asset-picker` with its `data-context` and the search field; "Gob el" leaves 2 items; one test per host, in that host's feature folder, IM-3); `FR-ASSET-48 context tags uploads` (token picker Upload → POST `tags=["Tokens"]`; handout paste → `["Handouts"]`; compendium item → `["Items"]`, spell → no field) |
 | E2E (thin) | Token **Image…**: type "Gob el" → 2 items; click **Tokens**; select Elite Goblin → the token shows it |
 
-**Browser walkthrough IM** — bundle `image-search`, verify profile (`fixtures:reset-load image-search --profile verify`). Contexts **A** DM (1280 × 720), **B** `player-1`. Evidence per [AGENTS §9.6](../../AGENTS.md#96-browser-verification-test-agents).
+**Browser walkthrough IM** — bundle `image-search`, verify profile (`fixtures:reset-load image-search --profile verify`). Contexts **A** DM (1280 × 720), **B** `player-1`. Evidence per [AGENTS §9.6](../agents/conventions/browser-verification.md#96-browser-verification-test-agents).
 
 | # | Step | Expected |
 |---|---|---|
@@ -450,7 +450,7 @@ Tests and the e2e: §13 rows marked *(#386)*. **Browser walkthrough IMD** — bu
 | [entities](entities.md) | `portraitAssetId` set via `assets.require` (FR-ENT-08/11); kept in FR-ENT-15 redaction, so all players learn character portrait IDs; monster portrait IDs reach players only via visible tokens' copies, written in the edit's transaction (#120) | agreed (OQ-ASSET-10 decided) |
 | [play-shell](play-shell.md) | Window registry (FR-SHELL-07) for `asset.test`; no shell change | agreed |
 | [fixtures-adapters](fixtures-adapters.md) | Loader passes SVG bytes to `assets.ingest`; manifest lists asset IDs by fixture key. Add `image-large`, `images-second`, bundles `asset-library`, `asset-access` to FIX §8 at merge (integrator) | agreed (FR-FIX-17) |
-| [data model](../data-model/README.md) | Asset `id` from `ctx.tokens`, not `ctx.ids` (consolidation, integrator) | done ([CON-19](../data-model/README.md#8-conflicts-log)) |
+| [data model](../data-model/README.md) | Asset `id` from `ctx.tokens`, not `ctx.ids` (consolidation, integrator) | done ([CON-19](../data-model/001-foundation.md#8-conflicts-log)) |
 | *(S5)* [party-board](party-board.md) | Handout editor hosts the control (FR-PARTY-39); fixture `handout-attachment`, bundle `party-s5` | this track |
 | *(S5)* [compendium](compendium.md) (track C) | Entry image slots use `ImageAttach` (C chooses `max` 4, placement, `owner = "cmp-form"`); C5 UI starts after P1, P4 and C5 core merge (OQ-ASSET-15, OQ-ASSET-18). `imageAssetIds` on homebrew entries via `assets.require` (FR-ASSET-35); REST-body exception (FR-ASSET-36, ADR accepted #256); stale IDs dropped at the compendium read (FR-ASSET-37). Build: CMP §14 C5 core / C5 UI; C edits no file of this feature | settled by seams S5; decided #256 |
 | *(S5)* [play-shell](play-shell.md) (track W) | One `AttachUploaderProvider` line in the DM client root (granted append-style, no wait on W1) | settled by seams S4 ([OQ-PARTY-22](party-board.md#15-open-questions)) |

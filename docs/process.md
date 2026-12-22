@@ -15,7 +15,7 @@ graph LR
 
 | Stage | Who | Input | Output | Done when |
 |---|---|---|---|---|
-| Spec | One Herdr agent per feature, own worktree | Template, ADRs, glossary | `docs/specs/<feature>.md` at `in-review` | Meets [spec complete](../AGENTS.md#8-definition-of-spec-complete) checklist |
+| Spec | One Herdr agent per feature, own worktree | Template, ADRs, glossary | `docs/specs/<feature>.md` at `in-review` | Meets [spec complete](agents/conventions/spec-work.md#8-definition-of-spec-complete) checklist |
 | Review | The DM (human) | Spec at `in-review` | Comments or `status: complete` | Checklist ticked |
 | Data model consolidation | Integrator | This phase's `complete` specs, §8 | [data-model/](data-model/README.md) (living) | No conflicts with earlier phases or built code |
 | Protocol consolidation | Integrator | This phase's `complete` specs, §9 | [protocol/](protocol/README.md) (living) | Catalogue extended; visibility rules for every event |

@@ -5,6 +5,7 @@ import path from "node:path";
 import {
   addedFiles,
   changedFiles,
+  DOC_LINKS_TEST,
   FOLDER_TESTS,
   type Git,
   resolveImport,
@@ -138,7 +139,9 @@ test("affected: a source change picks the house rules that read the source tree"
   expect(client).toContain("src/boundaries.test.ts");
   expect(client).toContain("src/client/common/components/ui/tooltip-titles.test.ts");
   expect(client).not.toContain(UPDATES_TEST);
-  expect(pick("docs/x.md")).toEqual([]);
+  expect(pick("docs/x.md")).toEqual([DOC_LINKS_TEST]);
+  expect(pick("AGENTS.md")).toEqual([DOC_LINKS_TEST]);
+  expect(pick("docs/design/x.html")).toEqual([]);
 });
 
 test("FR-UPD-21 affected: added files = new since the base plus untracked", () => {

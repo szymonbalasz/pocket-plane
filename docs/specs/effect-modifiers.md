@@ -83,7 +83,7 @@ flowchart LR
 
 ## 6. Functional requirements
 
-All commands: rows + event-log entry + domain event in one transaction; IDs, time from `ctx`, dice from `ctx.dice` ([AGENTS §9.3](../../AGENTS.md#93-fixtures)). Failure → no change, event or log entry. **Creature** = a character (PC) or a monster combatant. Target ref as CBTX: `{combatantId}` \| `{characterId}`. Last column: slice / tier (§14.2). "T" = rule triggers.
+All commands: rows + event-log entry + domain event in one transaction; IDs, time from `ctx`, dice from `ctx.dice` ([AGENTS §9.3](../agents/conventions/fixtures.md#93-fixtures)). Failure → no change, event or log entry. **Creature** = a character (PC) or a monster combatant. Target ref as CBTX: `{combatantId}` \| `{characterId}`. Last column: slice / tier (§14.2). "T" = rule triggers.
 
 | ID | Requirement | Tier |
 |---|---|---|

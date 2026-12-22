@@ -102,8 +102,8 @@ Report (≤20 lines): summary, blocking questions with your picks, anything that
 
 ```
 You are implementing ONE feature of Pocket Plane: <feature>, build phase <n>.
-Read: AGENTS.md (build conventions), docs/specs/<feature>.md (status: complete), docs/data-model/README.md,
-docs/protocol/README.md, ADR-0016, ADR-0017, and: <relevant ADRs>.
+Read: AGENTS.md (build conventions), docs/specs/<feature>.md (status: complete), the feature's files in
+docs/data-model/ and docs/protocol/ (section index: each README.md), ADR-0016, ADR-0017, and: <relevant ADRs>.
 Rules: tier-S scope only. Every capability is a server command (validated intent → mutate + append to event log
 in one transaction → dispatch domain event → broadcast through the visibility filter). zod at every boundary. No feature logic in clients.
 Work in thin vertical slices. For each slice: write/extend fixtures (command scripts) → server + tests → UI → targeted `bun run check` green → commit → push → `bun run ci:watch` in the background (AGENTS §9.4.1). Never run check:all / check:full / the full e2e locally; CI runs them.

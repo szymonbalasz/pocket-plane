@@ -105,7 +105,7 @@ Accepted by the DM (#178, all picks; sprint plan #177).
 
 ## 6. Functional requirements
 
-All commands: rows + event-log entry + domain event in one transaction; IDs, time from `ctx`, dice from `ctx.dice` ([AGENTS §9.3](../../AGENTS.md#93-fixtures), #137). Failure → no change, event or log entry. "Started encounter" = the campaign's `started` encounter ([FR-CBT-07](combat-tracker.md#6-functional-requirements)). Target ref = `{combatantId}` (an active combatant of the started encounter; a PC combatant resolves to its character) or `{characterId}` (any character of the campaign).
+All commands: rows + event-log entry + domain event in one transaction; IDs, time from `ctx`, dice from `ctx.dice` ([AGENTS §9.3](../agents/conventions/fixtures.md#93-fixtures), #137). Failure → no change, event or log entry. "Started encounter" = the campaign's `started` encounter ([FR-CBT-07](combat-tracker.md#6-functional-requirements)). Target ref = `{combatantId}` (an active combatant of the started encounter; a PC combatant resolves to its character) or `{characterId}` (any character of the campaign).
 
 | ID | Requirement | Notes |
 |---|---|---|
@@ -343,7 +343,7 @@ Settled by the orchestrator (D/S seam). CBTX owns data, rules, intents and visib
 
 ## 13. Test plan
 
-Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md)): `bun test` on `:memory:`, port 0, seeded `ctx.dice`; walkthrough on the `verify` profile ([AGENTS §9.6](../../AGENTS.md#96-browser-verification-test-agents)); loop per [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md). Tests named after FRs. Manual rolls where values must be exact.
+Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md)): `bun test` on `:memory:`, port 0, seeded `ctx.dice`; walkthrough on the `verify` profile ([AGENTS §9.6](../agents/conventions/browser-verification.md#96-browser-verification-test-agents)); loop per [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md). Tests named after FRs. Manual rolls where values must be exact.
 
 **Fixtures** (`fixtures/units/combat-extras/`; setups run as DM)
 

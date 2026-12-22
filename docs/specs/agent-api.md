@@ -235,7 +235,7 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 ## 12. Performance & bandwidth
 
 - Upload: ≤ 25 MB per file over loopback; the answer (≈ 350 B) goes only to the MCP process. An attachment adds 0 B to every snapshot (FR-ASSET-24); a listed upload adds its `asset` record to the DM's only.
-- Loopback. One WS + DM snapshot per WS call: ≤ ~0.7 MB worst case ([protocol §58](../protocol/README.md#58-sprint-3-compendium-read-c2)), under 1 s. A `get` is ≤ 12 KB stat block + 48 KB sheet. Player bandwidth: as the form.
+- Loopback. One WS + DM snapshot per WS call: ≤ ~0.7 MB worst case ([protocol §58](../protocol/047-compendium.md#58-sprint-3-compendium-read-c2)), under 1 s. A `get` is ≤ 12 KB stat block + 48 KB sheet. Player bandwidth: as the form.
 
 ## 13. Test plan
 

@@ -1,6 +1,6 @@
 # Spec index
 
-Front matter in each spec is the source of truth. This table is refreshed by the integrator at merge — don't edit it from a feature worktree ([AGENTS.md §4](../../AGENTS.md#4-claiming-a-feature)).
+Front matter in each spec is the source of truth. This table is refreshed by the integrator at merge — don't edit it from a feature worktree ([AGENTS.md §4](../agents/conventions/spec-work.md#4-claiming-a-feature)).
 
 Template: [_template.md](_template.md). Specs are written just in time, per build phase: [roadmap](../roadmap.md#build-order-mvp). MVP definition: [ADR-0014](../architecture/adr/0014-mvp-scope.md).
 
@@ -126,7 +126,7 @@ Gate 1 #339 (ADRs 0064–0068).
 
 ## Art track (2026-10-25)
 
-DM picks #351 (ADR-0069), #355–#356 (Gilt & Stone default, Simple Dark; kit parity, ADR-0070). Look: the Gilt & Stone kit page [gilt-stone.html](../design/art/kit/gilt-stone.html); art sources in [design/art](../design/art/README.md).
+DM picks #351 (ADR-0069), #355–#356 (Gilt & Stone default, Simple Dark; kit parity, ADR-0070). Look: the Gilt & Stone kit page [gilt-stone.html](../design/art/kit/gilt-stone.html); art sources in design/art.
 
 | Spec | Prefix | Status | Owner |
 |---|---|---|---|

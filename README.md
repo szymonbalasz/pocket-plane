@@ -179,7 +179,7 @@ Most of the code is written by AI coding agents working in parallel git worktree
 | Know what's already decided | [ADRs](docs/architecture/adr/README.md), [decisions log](docs/decisions-log.md) |
 | See the system shape | [architecture overview](docs/architecture/overview.md) |
 | Look up a term | [glossary](docs/glossary.md) |
-| See the wire protocol and data model | [protocol](docs/protocol/README.md), [data model](docs/data-model/) |
+| See the wire protocol and data model | [protocol](docs/protocol/README.md), [data model](docs/data-model/README.md) |
 
 ## Licence
 

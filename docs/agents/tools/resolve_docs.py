@@ -1,41 +1,32 @@
-"""Resolve append-only doc conflicts (protocol / data-model): keep main's sections first, then the branch's,
-renumbering the branch's new '## NN.' sections after the highest number in main's block.
-usage: python resolve_docs.py <file> [<file> ...]   (run in the worktree being merged; HEAD = branch, theirs = main)"""
-import re, sys
+"""Resolve append-only doc conflicts (docs/protocol, docs/data-model): both sides stay, main's first, whether two
+branches added a section to the same feature file or a row to the index. Then names every section number used twice:
+renumber the branch's (heading, file name, index row) and fix its links with fixlinks.py.
+usage: python resolve_docs.py [<worktree>]   (in the worktree being merged; HEAD = branch, theirs = main)"""
+import pathlib, re, sys
 
-def resolve(path):
-    s = open(path, encoding="utf-8").read()
-    pat = re.compile(r"<<<<<<< HEAD\n(.*?)=======\n(.*?)>>>>>>> main\n", re.S)
-    blocks = pat.findall(s)
-    if not blocks:
-        print(path, "no conflicts"); return
-    # main's highest section number over the whole file (outside our side of every hunk), so a branch
-    # section never lands on a number main already uses in another hunk or in clean text
-    mains = pat.sub(lambda m: m.group(2), s)
-    mtop = max((int(n) for n in re.findall(r"^## (\d+)\.", mains, re.M)), default=None)
-    def sub(m):
-        ours, theirs = m.group(1), m.group(2)
-        nums = [int(n) for n in re.findall(r"^## (\d+)\.", theirs, re.M)]
-        top = mtop if nums else None
-        ren = {}
-        if top is not None:
-            def bump(mm):
-                n = int(mm.group(1)); nn = top + 1 + len(ren); ren[n] = nn
-                return f"## {nn}."
-            ours = re.sub(r"^## (\d+)\.", bump, ours, flags=re.M)
-        print(path, "renumbered", ren)
-        sep = "" if theirs.endswith("\n\n") or not ours else "\n"
-        return theirs + sep + ours
-    s = pat.sub(sub, s)
-    open(path, "w", encoding="utf-8", newline="\n").write(s)
+HUNK = re.compile(r"<<<<<<< [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n", re.S)
 
-def dupes(path):
-    # git may append two branches' new sections without a conflict: same number twice
-    nums = re.findall(r"^## (\d+)\.", open(path, encoding="utf-8").read(), re.M)
-    d = sorted({n for n in nums if nums.count(n) > 1}, key=int)
-    if d:
-        print(path, "DUPLICATE section numbers:", d, "- renumber the branch's and fix links (fixlinks.py)")
+def both(m):
+    ours, theirs = m.group(1), m.group(2)
+    if ours.startswith("| ") or theirs.startswith("| "):  # index rows: one per section, in number order
+        rows = dict.fromkeys((theirs + ours).splitlines())
+        num = lambda r: int(n[1]) if (n := re.match(r"\| (\d+) \|", r)) else 0
+        return "\n".join(sorted(rows, key=num)) + "\n"
+    sep = "" if theirs.endswith("\n\n") or not ours or not theirs else "\n"
+    return theirs + sep + ours
 
-for p in sys.argv[1:]:
-    resolve(p)
-    dupes(p)
+root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+for doc in ("docs/protocol", "docs/data-model"):
+    seen = {}
+    for p in sorted((root / doc).glob("*.md")):
+        s = p.read_bytes().decode("utf-8")
+        t = HUNK.sub(both, s)
+        if t != s:
+            p.write_bytes(t.encode("utf-8"))
+            print("both sides:", p)
+        heads = r"^\| (\d+) \|" if p.name == "README.md" else r"^## (\d+)\."
+        for n in re.findall(heads, t, re.M):
+            seen.setdefault((p.name == "README.md", n), []).append(p.name)
+    for (_, n), files in seen.items():
+        if len(files) > 1:
+            print(doc, "DUPLICATE section number:", n, files, "- renumber the branch's and fix links (fixlinks.py)")
