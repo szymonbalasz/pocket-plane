@@ -6,7 +6,7 @@
 // bundle holds none of it.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { pickSheet } from "./support/sheet";
 import { openCampaignSettings, openWindow, shellWindow } from "./support/shell";
@@ -35,6 +35,9 @@ const focusedSection = (page: Page) =>
   page.evaluate(() =>
     document.activeElement?.closest("section[data-record-id]")?.getAttribute("data-record-id"),
   );
+
+/** The gems row of Optional features (one row per feature). */
+const gemsOf = (win: Locator) => win.locator('[data-testid="camp-feature"][data-value="gems"]');
 
 test("FR-SET-01 FR-SET-03 FR-SET-05 FR-SET-14 the gear opens Settings on Campaign; the search shows a section and focuses its first control; a close starts over", async ({
   browser,
@@ -88,7 +91,8 @@ test("FR-SET-09 FR-SET-10 FR-SET-13 gems on in Settings reach the player's sheet
 
   // The campaign menu's way in; the search's focus and the tab survive the switch's resync.
   const win = await openCampaignSettings(dm);
-  const gems = win.getByTestId("camp-feature-switch");
+  const gemsRow = gemsOf(win);
+  const gems = gemsRow.getByTestId("camp-feature-switch");
   const folder = win.getByTestId("camp-reference-input");
   await folder.fill("/srv/half-typed");
   await gems.click();
@@ -96,7 +100,7 @@ test("FR-SET-09 FR-SET-10 FR-SET-13 gems on in Settings reach the player's sheet
   await expect(win.getByTestId("set-window")).toHaveAttribute("data-value", "set.campaign");
   await expect(folder).toHaveValue("/srv/half-typed"); // SET §11: unsaved text outlives the resync
   await gems.click();
-  await win.getByTestId("camp-feature-confirm").click();
+  await gemsRow.getByTestId("camp-feature-confirm").click();
   await expect(sheet.getByTestId("gem-block")).toHaveCount(0);
 
   await dm.getByTestId("map-tool-fog").click();
@@ -197,7 +201,7 @@ test("FR-SET-03 SET §11 a campaign switch closes Settings; it opens on Campaign
 }) => {
   const dm = await dmPage(browser, e2eEnv().secret);
   let win = await openCampaignSettings(dm);
-  await expect(win.getByTestId("camp-feature")).toHaveAttribute("data-state", "off");
+  await expect(gemsOf(win)).toHaveAttribute("data-state", "off");
   await win.getByTestId("camp-reference-input").fill("/srv/half-typed");
   // Another tab and back: the typed text stays while the window is open.
   await win.locator('[data-testid="set-tab"][data-value="set.you"]').click();
@@ -215,7 +219,7 @@ test("FR-SET-03 SET §11 a campaign switch closes Settings; it opens on Campaign
   win = shellWindow(dm, "shell.prefs");
   await expect(win.getByTestId("set-window")).toHaveAttribute("data-value", "set.campaign");
   await expect(win.getByTestId("set-campaign-name")).toHaveText("Second Campaign");
-  await expect(win.getByTestId("camp-feature")).toHaveAttribute("data-state", "on");
+  await expect(gemsOf(win)).toHaveAttribute("data-state", "on");
   await expect(win.getByTestId("camp-reference-input")).toBeEnabled();
   await expect(win.getByTestId("camp-reference-input")).toHaveValue("");
   await expect(win.getByTestId("camp-reference-status")).toHaveAttribute("data-state", "none");
