@@ -24,7 +24,6 @@ import {
   type CameraEvent,
   type CameraMode,
   cameraOn,
-  createResizeRefit,
   createSettledRefit,
   createSizeCameras,
   dryFitScene,
@@ -63,8 +62,9 @@ import { createMiddlePan, type MiddlePan } from "./middle-pan";
 import { createPointerStore } from "./pointers";
 import { stageHandlers } from "./stage-handlers";
 import { useCanvasColors } from "./theme";
-import { useLayerToggles, useMapFit, useMapTool } from "./tool-store";
+import { useLayerToggles, useMapTool } from "./tool-store";
 import { activeTool, isDrawing, type PointerIntent, stagePans, type ToolPointer } from "./tools";
+import { useFitTriggers } from "./use-fit-triggers";
 import { useGestures } from "./use-gestures";
 import { useLongPress } from "./use-long-press";
 import { useMapSignals } from "./use-map-signals";
@@ -130,9 +130,6 @@ function useSize(ref: React.RefObject<HTMLDivElement | null>) {
   }, [ref]);
   return size;
 }
-
-/** FR-MAP-89 (2): the first scene open on this page is the load fit (`data-fit-reason="load"`). */
-let loadFitDone = false;
 
 /**
  * FR-MAP-12 / OQ-MAP-45: the mounted canvases' middle pans. Konva ends any drag on a window
@@ -566,61 +563,7 @@ export function MapCanvas(props: MapCanvasProps) {
       pan.cancel();
     };
   }, [pan]);
-  // (a) a scene opens on this page, after the layout is applied (FR-SHELL-16).
-  const fittedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (size.w === 0 || !free.ready || loading || fittedFor.current === scene.id) return;
-    fittedFor.current = scene.id;
-    onCamera("open", true, loadFitDone ? "open" : "load");
-    loadFitDone = true;
-  }, [scene.id, size, free.ready, loading, onCamera]);
-  // (b) an appearance refits while `fitted`; the window lands (FR-SHELL-18 `appear`) first.
-  const seenAppearances = useRef(free.appearances);
-  useEffect(() => {
-    if (free.appearances === seenAppearances.current) return;
-    seenAppearances.current = free.appearances;
-    onCamera("appearance", true);
-  }, [free.appearances, onCamera]);
-  // FR-MAP-47: a settled viewport resize refits while `fitted` (after a token drag drops).
-  const resizeRefit = useRef<ReturnType<typeof createResizeRefit> | null>(null);
-  useEffect(() => {
-    const r = createResizeRefit(
-      () => onCamera("resize", true),
-      () => dragRef.current !== null,
-    );
-    resizeRefit.current = r;
-    // FR-MAP-113: the refit for this resize waits for the viewport settle after it.
-    const on = () => {
-      resizeSince.current = freeRef.current.settles + 1;
-      // H2 FAIL 5: the camera of the size this resize leaves (its first event), while fitted.
-      const at = fitState.current;
-      if (at && cameraModeRef.current === "fitted" && sizeRef.current.w > 0) {
-        sizeCams.record(sizeRef.current, layoutNow.current(), { ...at, ...camRef.current });
-        fitState.current = null;
-      }
-      r.resize();
-    };
-    window.addEventListener("resize", on);
-    return () => {
-      window.removeEventListener("resize", on);
-      r.dispose();
-    };
-  }, [onCamera, sizeCams]);
-  // FR-SHELL-80: Reset layout on this page runs one Fit, with the windows it wrote.
-  const seenFits = useRef(free.fitRequests);
-  useEffect(() => {
-    if (free.fitRequests === seenFits.current) return;
-    seenFits.current = free.fitRequests;
-    onCamera("fit");
-  }, [free.fitRequests, onCamera]);
-  // FR-MAP-45: the rail's Fit button.
-  useEffect(
-    () =>
-      useMapFit.subscribe((s, prev) => {
-        if (s.requests !== prev.requests) onCamera("fit");
-      }),
-    [onCamera],
-  );
+  const resizeRefit = useFitTriggers(scene.id, size, loading, camera, now);
   const reveal = useRevealRefit({ client, scene, tokens, tool }, camera, now, revealPress);
 
   // ---- the tokens as drawn (FR-MAP-15, -40) and what the layers read (FR-FOG-36) ----
