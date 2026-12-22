@@ -13,12 +13,14 @@
 // by the recorded per-file times in scripts/test-times.json (`bun run test:times`), else by count,
 // with a 30 s hang-guard timeout. Every shard is its own `bun test` with the same preload, so each
 // test file keeps its isolation (`:memory:` DB, temp dirs, port 0). Exits non-zero if any step
-// fails. On GitHub Actions failures also become error annotations and a job summary.
+// fails. On GitHub Actions failures also become error annotations and a job summary. `check` ends
+// with a reminder when app code changed and no product update was added (FR-UPD-21).
 import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { WORKTREE_ROOT } from "../src/server/config";
 import {
+  addedFiles,
   changedFiles,
   git,
   mergeBase,
@@ -35,6 +37,7 @@ import {
   shard,
   TEST_TIMEOUT_ARG,
 } from "./lib/test-files";
+import { updateNote } from "./lib/update-note";
 
 interface Result {
   name: string;
@@ -138,7 +141,7 @@ const option = (name: string) =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 
 /** The targeted file set: affected tests; slow ones only if changed themselves or `--slow`. */
-function targeted(all: string[]): { files: string[]; note: string } {
+function targeted(all: string[]): { files: string[]; note: string; reminder: string | null } {
   const base = mergeBase(git, option("base"));
   const changed = changedFiles(git, base);
   const graph = reverseGraph(WORKTREE_ROOT, sourceFiles(WORKTREE_ROOT));
@@ -154,7 +157,8 @@ function targeted(all: string[]): { files: string[]; note: string } {
     notes.push(`global change (${sel.global.join(", ")}): CI or check:all`);
   const e2e = changed.filter((f) => f.endsWith(".e2e.ts"));
   if (e2e.length > 0) notes.push(`changed e2e: bun run e2e ${e2e.join(" ")} --no-build`);
-  return { files, note: notes.join("; ") };
+  const reminder = updateNote(changed, addedFiles(git, base));
+  return { files, note: notes.join("; "), reminder };
 }
 
 if (import.meta.main) {
@@ -167,10 +171,11 @@ if (import.meta.main) {
   const all = listTestFiles();
   let files: string[];
   let note: string;
+  let reminder: string | null = null;
   if (every) {
     files = full ? all : all.filter((f) => !SLOW_TEST.test(f));
     note = full ? "every test" : `${all.length - files.length} slow file(s) skipped: check:full`;
-  } else ({ files, note } = targeted(all));
+  } else ({ files, note, reminder } = targeted(all));
   const ciShard = /^(\d+)\/(\d+)$/.exec(option("shard") ?? "");
   if (ciShard) {
     const [i, n] = [Number(ciShard[1]), Number(ciShard[2])];
@@ -257,5 +262,6 @@ if (import.meta.main) {
   }
   githubReport(`${name}${ciShard ? ` ${ciShard[0]}` : ""}`, line, failedTests, failedSteps);
   console.log(`\n${name}: ${failed ? "FAILED" : "all green"} [${secs} s]`);
+  if (reminder && !testsOnly) console.log(reminder);
   process.exit(failed ? 1 : 0);
 }
