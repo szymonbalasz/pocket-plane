@@ -1,0 +1,290 @@
+// e2e-bundle: calendar-e2e
+// In-game calendar (CAL §13), DM + player-1 at 1280 × 720: the button, the grid and the first
+// Coming up row at the window's useful size, no sideways scroll at its smallest; +1 week on both
+// clients and in the log, copied without the DM's part; an event shown, hidden, moved, deleted;
+// Pass days; changed months with their list; the search; a campaign switch drops an open form;
+// ten weekdays at the smallest size.
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import { e2eEnv, loginDm, rolePage } from "./support/env";
+import { pickSelect } from "./support/select";
+import { openCampaignSettings, openWindow, shellWindow } from "./support/shell";
+
+const KIND = "cal.calendar";
+const LAPTOP = { width: 1280, height: 720 };
+
+const live = (page: Page) =>
+  expect(page.getByTestId("sync-connection-status")).toHaveAttribute("data-state", "live");
+
+async function dmPage(browser: Browser) {
+  const dm = await rolePage(browser);
+  await dm.setViewportSize(LAPTOP);
+  await loginDm(dm, e2eEnv().secret);
+  await live(dm);
+  return dm;
+}
+
+async function playerPage(browser: Browser) {
+  const p1 = await rolePage(browser);
+  await p1.setViewportSize(LAPTOP);
+  await p1.goto(e2eEnv().link("Player 1"));
+  await live(p1);
+  return p1;
+}
+
+/** Drags the window's corner until it is `w` × `h`. */
+async function resizeTo(page: Page, win: Locator, w: number, h: number) {
+  const box = await win.boundingBox();
+  const handle = await win.getByTestId("ui-window-resize").boundingBox();
+  if (!box || !handle) throw new Error("window not shown");
+  const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + w - box.width, y + h - box.height, { steps: 5 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => {
+      const b = await win.boundingBox();
+      return b && [Math.round(b.width), Math.round(b.height)];
+    })
+    .toEqual([w, h]);
+}
+
+/** Whether `el` is whole inside the window's body. */
+async function wholeIn(win: Locator, el: Locator) {
+  const [b, r] = await Promise.all([
+    win.getByTestId("ui-window-body").boundingBox(),
+    el.boundingBox(),
+  ]);
+  return !!b && !!r && r.y >= b.y - 1 && r.y + r.height <= b.y + b.height + 1;
+}
+
+/** Elements in the window's body that need more width than they have. */
+const sideways = (win: Locator) =>
+  win.getByTestId("ui-window-body").evaluate((body) =>
+    [body, ...body.querySelectorAll("*")]
+      .filter((el) => {
+        const o = getComputedStyle(el).overflowX;
+        return (o === "auto" || o === "scroll") && el.scrollWidth > el.clientWidth;
+      })
+      .map((el) => el.getAttribute("data-testid") ?? el.className),
+  );
+
+const event = (win: Locator, title: string) =>
+  win.getByTestId("cal-event").filter({ hasText: title });
+const dayNamed = (win: Locator, date: string) =>
+  win.getByTestId("cal-grid").getByRole("button", { name: new RegExp(` ${date}(,|$)`) });
+const date = (win: Locator) => win.getByTestId("cal-date");
+
+test("FR-CAL-02 FR-CAL-04 FR-CAL-05 FR-CAL-07 FR-CAL-09 the window at its useful and smallest size; +1 week reaches both clients and the log; the DM copies the public part", async ({
+  browser,
+}) => {
+  const dm = await dmPage(browser);
+  const p1 = await playerPage(browser);
+  const wins = [await openWindow(dm, KIND), await openWindow(p1, KIND)] as const;
+  const [dmWin, p1Win] = wins;
+  for (const [page, win] of [
+    [dm, dmWin],
+    [p1, p1Win],
+  ] as const) {
+    await expect(date(win)).toHaveText("Millday 14 Early Winter 1492");
+    await resizeTo(page, win, 400, 400);
+    await expect(win.getByTestId("cal-day")).toHaveCount(30);
+    expect(await wholeIn(win, win.getByTestId("cal-day").last())).toBe(true);
+    expect(await wholeIn(win, win.getByTestId("cal-event").first())).toBe(true);
+    expect(await sideways(win)).toEqual([]);
+    await resizeTo(page, win, 320, 280);
+    expect(await sideways(win)).toEqual([]);
+    await resizeTo(page, win, 400, 400);
+  }
+  await expect(dmWin.getByTestId("cal-event")).toHaveCount(3);
+  await expect(p1Win.getByTestId("cal-event")).toHaveCount(2);
+
+  // The keyboard: from today one day right and one week down, Enter picks; ‹ month › and Today.
+  await dayNamed(p1Win, "14 Early Winter 1492").focus();
+  await p1.keyboard.press("ArrowRight");
+  await p1.keyboard.press("ArrowDown");
+  await p1.keyboard.press("ArrowDown");
+  await p1.keyboard.press("ArrowDown"); // the 36th: over the month's edge
+  await expect(p1Win.getByTestId("cal-month")).toHaveText("Mid Winter 1492");
+  await p1.keyboard.press("Enter");
+  await expect(p1Win.getByTestId("cal-picked")).toContainText("6 Mid Winter 1492");
+  await expect(p1Win.getByTestId("cal-picked-distance")).toHaveText("in 22 days");
+  await p1Win.getByTestId("cal-today").click();
+  await expect(p1Win.getByTestId("cal-month")).toHaveText("Early Winter 1492");
+  await expect(p1Win.getByTestId("cal-coming")).toBeVisible();
+
+  await dmWin.getByTestId("cal-week-on").click();
+  for (const win of wins) await expect(date(win)).toHaveText("Millday 21 Early Winter 1492");
+  const line = (page: Page) =>
+    page.getByTestId("dice-log-entry").filter({ hasText: "It is 21 Early Winter 1492" });
+  await openWindow(dm, "dice.log");
+  await openWindow(p1, "dice.log");
+  await expect(line(dm)).toContainText("CAL-SECRET");
+  await expect(line(p1)).toContainText("Harvest fair");
+  expect(await p1.locator("body").innerHTML()).not.toContain("CAL-SECRET");
+
+  // Copy: from the row menu, then by selecting the row.
+  await dm.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const clip = () => dm.evaluate(() => navigator.clipboard.readText());
+  await line(dm).click({ button: "right" });
+  await dm.locator('[data-testid="dice-log-menu-item"][data-value="copy"]').click();
+  await expect.poll(clip).toContain("Harvest fair");
+  expect(await clip()).not.toContain("CAL-SECRET");
+  await dm.evaluate(() => navigator.clipboard.writeText(""));
+  await line(dm).evaluate((li) => {
+    const r = document.createRange();
+    r.selectNodeContents(li);
+    getSelection()?.removeAllRanges();
+    getSelection()?.addRange(r);
+  });
+  await dm.keyboard.press("ControlOrMeta+c");
+  await expect.poll(clip).toContain("Harvest fair");
+  expect(await clip()).not.toContain("CAL-SECRET");
+
+  for (const page of [dm, p1]) await page.context().close();
+});
+
+test("FR-CAL-06 FR-CAL-11 FR-CAL-12 FR-CAL-13 an event starts hidden, is shown, hidden, moved and deleted; Pass days there and back; the search knows no event", async ({
+  browser,
+}) => {
+  const dm = await dmPage(browser);
+  const p1 = await playerPage(browser);
+  const dmWin = await openWindow(dm, KIND);
+  const p1Win = await openWindow(p1, KIND);
+  await expect(date(dmWin)).toHaveText("Millday 21 Early Winter 1492");
+
+  // Pass 11 days over the month's edge, then back; a too large number can't be sent.
+  await dmWin.getByTestId("cal-set-date").click();
+  const setDate = dm.getByTestId("cal-set-date-form");
+  await setDate.getByTestId("cal-pass-days").fill("10000");
+  await expect(setDate.getByTestId("cal-pass")).toBeDisabled();
+  await setDate.getByTestId("cal-pass-days").fill("11");
+  await setDate.getByTestId("cal-pass").click();
+  await expect(date(p1Win)).toContainText("2 Mid Winter 1492");
+  await dmWin.getByTestId("cal-set-date").click();
+  await setDate.getByTestId("cal-pass-days").fill("11");
+  await setDate.getByTestId("cal-go-back").click();
+  await expect(date(p1Win)).toContainText("21 Early Winter 1492");
+
+  await dayNamed(dmWin, "25 Early Winter 1492").click();
+  await dmWin.getByTestId("cal-event-add").click();
+  const form = dmWin.getByTestId("cal-event-form");
+  await expect(form.getByTestId("cal-date-day")).toHaveValue("25");
+  await expect(form.getByTestId("cal-event-shown")).toHaveAttribute("data-state", "unchecked");
+  await form.getByTestId("cal-event-title").fill("Duke's wedding");
+  await form.getByTestId("cal-event-text-input").fill("Bring a gift.");
+  await form.getByTestId("cal-event-save").click();
+  await expect(dmWin.getByTestId("cal-picked")).toContainText("Duke's wedding");
+  await expect(dmWin.getByTestId("cal-picked")).toContainText("DM only");
+  await expect(event(p1Win, "Duke's wedding")).toHaveCount(0);
+
+  const edit = async () => {
+    await dmWin.getByRole("button", { name: "Edit Duke's wedding" }).click();
+    await expect(form).toBeVisible();
+  };
+  await edit();
+  await form.getByTestId("cal-event-shown").click();
+  await form.getByTestId("cal-event-save").click();
+  await expect(event(p1Win, "Duke's wedding")).toContainText("in 4 days");
+  await edit();
+  await form.getByTestId("cal-date-day").fill("23");
+  await form.getByTestId("cal-event-save").click();
+  await expect(event(p1Win, "Duke's wedding")).toContainText("in 2 days");
+  await expect(dmWin.getByTestId("cal-picked")).toContainText("23 Early Winter 1492");
+
+  // FR-CAL-13: the search finds the window, not the event.
+  const palette = p1.getByTestId("ui-palette");
+  const found = palette.getByTestId("ui-palette-item");
+  await p1.keyboard.press("ControlOrMeta+k");
+  await palette.getByTestId("ui-palette-input").fill("calendar");
+  await expect(found.filter({ hasText: "Calendar" }).first()).toBeVisible();
+  await palette.getByTestId("ui-palette-input").fill("wedding");
+  await expect(found.filter({ hasText: "Calendar" })).toHaveCount(0);
+  await expect(found.filter({ hasText: "Duke's wedding" })).toHaveCount(0);
+  await p1.keyboard.press("Escape"); // clears the text
+  await expect(palette.getByTestId("ui-palette-input")).toHaveValue("");
+  await p1.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+  await expect(p1Win).toBeVisible();
+
+  await edit();
+  await form.getByTestId("cal-event-shown").click();
+  await form.getByTestId("cal-event-save").click();
+  await expect(event(p1Win, "Duke's wedding")).toHaveCount(0);
+  await edit();
+  await form.getByTestId("cal-event-delete").click();
+  await form.getByTestId("cal-event-delete-confirm").click();
+  await expect(form).toHaveCount(0);
+  await expect(event(dmWin, "Duke's wedding")).toHaveCount(0);
+
+  // Show all: past ones too, for the player the shared ones only.
+  await p1Win.getByTestId("cal-show-all").click();
+  await expect(p1Win.getByTestId("cal-all")).toHaveAttribute("data-count", "2");
+  await expect(event(p1Win, "Harvest fair")).toContainText("5 days ago");
+  await event(p1Win, "Founding day").click();
+  await expect(p1Win.getByTestId("cal-picked")).toContainText("Every year");
+
+  for (const page of [dm, p1]) await page.context().close();
+});
+
+// Runs last: changes the months, then switches the active campaign.
+test("FR-CAL-14 FR-CAL-16 FR-CAL-02 Settings opens the form, it lists what moves; a campaign switch drops it; the second campaign's set-up with ten weekdays fits the smallest window", async ({
+  browser,
+}) => {
+  const dm = await dmPage(browser);
+  const p1 = await playerPage(browser);
+  const p1Win = await openWindow(p1, KIND);
+  const settings = await openCampaignSettings(dm);
+  await settings.getByTestId("cal-settings-edit").click();
+  const win = shellWindow(dm, KIND);
+  const form = win.getByTestId("cal-form");
+  await expect(form).toHaveAttribute("data-first", "false");
+  await expect(form.getByTestId("cal-form-save")).toBeDisabled(); // nothing changed yet
+  const days = form.locator('[data-testid="cal-form-month-days"][data-index="9"]');
+  await days.fill("20");
+  await expect(form.getByTestId("cal-moves-today")).toHaveText("Today: 21 → 20 Early Winter");
+  await expect(form.getByTestId("cal-moves")).toContainText("Founding day, 30 → 20 Early Winter");
+  await days.fill("28");
+  await expect(form.getByTestId("cal-moves-today")).toHaveCount(0);
+  await form.getByTestId("cal-form-save").click();
+  await expect(form).toHaveCount(0);
+  await expect(event(p1Win, "Founding day")).toContainText("28 Early Winter");
+  await expect(date(p1Win)).toHaveText("Millday 21 Early Winter 1492");
+  await p1.context().close();
+
+  // An open form is gone with its campaign; the new one has no calendar yet.
+  await dayNamed(win, "25 Early Winter 1492").click();
+  await win.getByTestId("cal-event-add").click();
+  await win.getByTestId("cal-event-title").fill("Half typed");
+  await expect(dm.getByTestId("ui-presence-badge")).toHaveAttribute("data-online", "0");
+  await dm.getByTestId("camp-campaign-switcher").click();
+  await dm.getByTestId("camp-campaign-option").filter({ hasText: "Second Campaign" }).click();
+  await expect(dm.getByTestId("camp-campaign-name")).toHaveText("Second Campaign");
+  await expect(win).toHaveCount(0);
+  const second = await openCampaignSettings(dm);
+  await expect(second.getByTestId("cal-settings-edit")).toHaveCount(0);
+  await second.locator('[data-testid="camp-feature-switch"][data-value="calendar"]').click();
+  await second.getByTestId("cal-settings-edit").click();
+  await expect(form).toHaveAttribute("data-first", "true");
+  await expect(win.getByTestId("cal-event-title")).toHaveCount(0);
+
+  await form.locator('[data-testid="cal-preset"][data-value="ours"]').click();
+  for (const name of ["Eighthday", "Ninthday", "Tenthday"]) {
+    await form.getByTestId("cal-form-weekday-add").click();
+    await form.getByTestId("cal-form-weekday-name").last().fill(name);
+  }
+  await expect(form.getByTestId("cal-form-weekday-add")).toBeDisabled();
+  await pickSelect(form, "cal-date-month", { label: "February" });
+  await pickSelect(form, "cal-form-weekday", { label: "Tenthday" });
+  await resizeTo(dm, win, 320, 280);
+  expect(await sideways(win)).toEqual([]);
+  await form.getByTestId("cal-form-save").click();
+  await expect(date(win)).toHaveText("Tenthday 1 February 1");
+  await expect(win.getByTestId("cal-weekday")).toHaveCount(10);
+  await expect(win.getByTestId("cal-day")).toHaveCount(28);
+  expect(await sideways(win)).toEqual([]);
+  await resizeTo(dm, win, 400, 400);
+  expect(await sideways(win)).toEqual([]);
+  expect(await wholeIn(win, win.getByTestId("cal-day").last())).toBe(true);
+  await dm.context().close();
+});

@@ -116,6 +116,13 @@ const shared: Record<string, SizeRow> = {
     min: s(320, 280),
     criterion: "the list's New button and 5 rows, the note's header, status and first lines",
   },
+  // FR-CAL-02: the month grid is as tall as its weeks; long months and lists scroll.
+  "cal.calendar": {
+    default: all(400, 560),
+    useful: all(400, 400),
+    min: s(320, 280),
+    criterion: "the date, the DM's buttons, a five-week month and the first Coming up row",
+  },
   "stats.dice": {
     default: all(440, 400),
     useful: all(400, 340),

@@ -24,9 +24,11 @@ import {
   type DiceLookRecord,
   lookOf,
 } from "@shared/dice-extras/looks";
+import { getLogKind } from "@shared/dice-roll-log/kinds";
 import { formatEntry } from "@shared/dice-roll-log/line";
 import {
   copyText,
+  entryCopyText,
   ROW_RESULTS_MAX,
   type RowResult,
   rowAction,
@@ -533,7 +535,13 @@ function Entry({
       {/* FR-KIT-46: the full line (held: as shown), read aloud first and copied per row; out of
           the grid (absolute), first so the row's text reads it whole. */}
       {/* FR-SHARE-05: a share's text is real text below, so this copy of it is for copying only. */}
-      <span data-line aria-hidden={share ? true : undefined} className="sr-only">
+      {/* FR-CAL-09: a line whose copy leaves out the DM's part carries the copied text beside it. */}
+      <span
+        data-line
+        data-copy={getLogKind(e.kind)?.copyPublic ? entryCopyText(e) : undefined}
+        aria-hidden={share ? true : undefined}
+        className="sr-only"
+      >
         {copyText(shown)}
       </span>
       {/* FR-KIT-41: the actor's portrait, else its initial on its name colour (FR-DICE-60),
@@ -832,11 +840,10 @@ function EntryList({
           s.compareBoundaryPoints(Range.END_TO_START, row) < 0,
       );
     };
-    const text = copiedRows(
-      rows,
-      touched,
-      (li) => li.querySelector("[data-line]")?.textContent ?? "",
-    );
+    const text = copiedRows(rows, touched, (li) => {
+      const line = li.querySelector<HTMLElement>("[data-line]");
+      return line?.dataset.copy ?? line?.textContent ?? "";
+    });
     if (text === null) return;
     ev.clipboardData.setData("text/plain", text);
     ev.preventDefault();

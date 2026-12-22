@@ -187,8 +187,11 @@ describe("registries (FR-SET-02, -06)", () => {
       expect(f.description.length > 0 && f.description.length <= 120).toBe(true);
     }
     const html = render(<CampaignTab sections={campaignSections} />);
+    const shown = new Set(sectionIds(html));
     for (const s of campaignSections) {
       const line = lines(s)[0];
+      // A feature's own section is there only while the feature is on (FR-SET-06 `available`).
+      if (s.available && !shown.has(s.id)) continue;
       if (line) expect(html).toContain(line.replaceAll("'", "&#x27;"));
     }
     // Diagonals: the line says what the chosen option means.

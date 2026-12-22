@@ -101,6 +101,8 @@ export const REPLAY_SETS: Record<ShellClient, readonly ReplaySet[]> = {
     },
     // Linked notes N3 r1 (2026-11-05, ruling B): D1 + Notes, so D1's pinned trips keep their story.
     { name: "D4", viewer: "dm", kinds: [...D1, "stats.board", "notes.main"] },
+    // FR-CAL-02: D1 + Calendar, a set of its own for the same reason.
+    { name: "D5", viewer: "dm", kinds: [...D1, "stats.board", "cal.calendar"] },
   ],
   player: [
     // PM2 (FR-SHELL-160); RS2 (S4, FR-SHELL-171); SP2 (S4): cmp.rules untouched; SP3 (S4, FR-RECAP-10)
@@ -130,6 +132,19 @@ export const REPLAY_SETS: Record<ShellClient, readonly ReplaySet[]> = {
         "stats.board",
         "party.board",
         "notes.main",
+      ],
+    },
+    // FR-CAL-02: P3 + Calendar, a set of its own for the same reason.
+    {
+      name: "P5",
+      viewer: "player-2",
+      kinds: [
+        "char.sheet",
+        "cbt.initiative",
+        "dice.log",
+        "stats.board",
+        "party.board",
+        "cal.calendar",
       ],
     },
   ],

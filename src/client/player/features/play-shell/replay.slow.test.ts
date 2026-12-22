@@ -39,7 +39,13 @@ if (process.env.UPDATE_FAILING === "1") {
 // fitted @1600×900 resize, P1 fitted @1280×720 load, P2 moved @1280×800 memory pass: 10 → 4. Left:
 // P2 moved load / Start (note history, placed below useful at the moved camera, stays so after the
 // camera moves on; no named item).
-const EXEMPTIONS = new Map<string, string>();
+// Calendar (FR-CAL-02): its own set P5 adds 72 cells, 71 pass: 4 → 5 failing (exemption below).
+const EXEMPTIONS = new Map<string, string>([
+  [
+    "FR-SHELL-115 replay P5 fitted @1600×900 resize",
+    "Calendar 400 instead of 404 px high after a shrink and back with six windows open; the placer, not the window (orchestrator, 2026-12-22)",
+  ],
+]);
 
 test("FR-SHELL-160 named exemptions are recorded failing cells", () => {
   for (const name of EXEMPTIONS.keys()) expect(FAILING.has(name)).toBe(true);

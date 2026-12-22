@@ -5000,8 +5000,20 @@ From [calendar](../specs/calendar.md) §6, §8, §9 (FR-CAL-01–16; [ADR-0058](
 | Flag | Meaning | Readers |
 |---|---|---|
 | `offSession?: true` | Lines of the kind aren't play (FR-CAL-10) | `logTimeline` and `lastEntryAt` (`dice-roll-log/stats-read.ts`) skip them, so no session starts, grows or is bridged, and a running fight keeps its length |
-| `copyPublic?: true` | A copy of the line leaves out `dmPayload`, for the DM too (FR-CAL-09) | `entryCopyText` (`@shared/dice-roll-log/row`), used by Copy text and by a copied selection |
+| `copyPublic?: true` | A copy of the line leaves out `dmPayload`, for the DM too (FR-CAL-09) | `entryCopyText` (`@shared/dice-roll-log/row`), used by Copy text and by a copied selection (the row's `data-line` element carries it as `data-copy`) |
 
 **Sizes** (measured): the records add 0 B to a snapshot; a log line 0.5 KB, at the caps 1.4 KB for the DM and 0.9 KB for a player. Load: calendar 0.4 KB, 300 events with full texts 290 KB. A change of the months sends every moved event again in one frame (281 KB at the cap) and answers the DM with ≤ 10 KB.
+
+**Window `cal.calendar`** "Calendar" (both clients, `@ui/features/calendar/window`, FR-CAL-02): `available` = the feature is on; launcher order 61; 400 × 560, useful 400 × 400, min 320 × 280, closed by default. The body is a lazy chunk and loads both record types when it mounts; it is keyed by the campaign, so month, picked day and open form are component state, gone on close and on a campaign switch. Client-only store `calendarUi` (`ui.ts`): `requestEdit(campaignId)` = open the Edit calendar form at the next `ready`, dropped for another campaign and on close.
+
+**Settings section `cal.calendar`** (order 25, `campaign-sections.ts`, only while the feature is on): one button that calls `requestEdit` and opens the window.
+
+| Test ID | On |
+|---|---|
+| `cal-date` + `data-day` | Header |
+| `cal-day` + `data-day`, `data-events`; `cal-month`, `cal-month-prev`, `cal-month-next`, `cal-today`, `cal-weekday`, `cal-grid` | Grid; today has `aria-current="date"`, the picked day `aria-pressed` |
+| `cal-event` + `data-record-id`; `cal-coming`, `cal-show-all`, `cal-all` + `data-count`, `cal-picked`, `cal-move-here` | Lists; `cal-all` draws only the rows in view |
+| `cal-day-on`, `cal-week-on`, `cal-set-date`, `cal-pass-days`, `cal-pass`, `cal-go-back`, `cal-menu`, `cal-edit` | The DM's date row |
+| `cal-event-form`, `cal-form` + `data-first`, `cal-moves` | Forms; Selects carry `data-value`, their items `<id>-option` |
 
 **Fixtures:** units `cal-set-up` (feature on, preset Simple, 14 Early Winter 1492) and `cal-events` ("Harvest fair" on the 16th, DM-only "CAL-SECRET cult strikes" on the 15th, yearly "Founding day" on the 30th since 1480); names and dates in `fixtures/units/calendar/cal.ts`. Bundle `calendar` = `base` + `player-2`, both units, `campaign-second`; `calendar-e2e` = the same for the e2e spec.

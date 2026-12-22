@@ -920,6 +920,7 @@ const GOLDEN_KINDS = [
   "ent.statblock", // kit-parity K7 (§7.3, FR-KIT-100): appended, goldens regenerated
   "dice.details", // FR-DICE-106: appended, goldens regenerated
   "notes.main", // linked-notes N3 (NOTES §7, 760 × 560 per spec): appended, goldens regenerated
+  "cal.calendar", // calendar (FR-CAL-02): appended, goldens regenerated
 ];
 
 /** Every non-default kind, test-mode ones and the handout viewer included (FR-SHELL-61 (3)). */

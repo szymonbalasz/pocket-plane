@@ -11,9 +11,8 @@ import {
 } from "@shared/combat-tracker/schemas";
 import { labelAfterActor } from "@shared/dice-roll-log/actor-label";
 import { baseExpression } from "@shared/dice-roll-log/grammar";
-import { formatEntry } from "@shared/dice-roll-log/line";
 import { ROLL_KIND } from "@shared/dice-roll-log/roll-kind";
-import { copyText } from "@shared/dice-roll-log/row";
+import { entryCopyText } from "@shared/dice-roll-log/row";
 import {
   type GameLogEntryView,
   REVEAL_GUARDED,
@@ -157,7 +156,7 @@ export function sendEntryHidden(
 
 /** The row's full line to the clipboard (FR-KIT-46's text). */
 function copyLine(e: GameLogEntryView) {
-  const text = copyText(formatEntry(e).segments);
+  const text = entryCopyText(e);
   (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("no clipboard"))).catch(() =>
     toast.error("Couldn't copy to the clipboard"),
   );
