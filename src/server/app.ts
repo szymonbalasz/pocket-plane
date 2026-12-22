@@ -14,6 +14,7 @@ import { compendiumRoutes } from "./features/compendium/routes";
 import { petRoutes } from "./features/entities/pets";
 import { entityRoutes } from "./features/entities/routes";
 import { noteRoutes } from "./features/linked-notes/routes";
+import { productUpdateRoutes } from "./features/product-updates/routes";
 import { sceneRoutes } from "./features/scenes-map/routes";
 import { errorBody, errorResponse } from "./http";
 import type { Services } from "./services";
@@ -32,6 +33,7 @@ export function createApi(s: Services) {
       .route("/api", compendiumHomebrewRoutes(s))
       .route("/api", petRoutes(s))
       .route("/api", noteRoutes(s))
+      .route("/api", productUpdateRoutes(s))
       .route("/api", clientErrorRoutes(s))
   );
 }

@@ -22,6 +22,7 @@ const EXPECTED: Record<string, string> = {
   "roll-request": "card",
   "stats-fight-summary": "info",
   "session-recap": "info",
+  "product-updates": "info",
 };
 
 describe("FR-NOTE-52 toast classes", () => {

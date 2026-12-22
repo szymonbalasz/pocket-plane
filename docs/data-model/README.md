@@ -3157,3 +3157,18 @@ From [session-timeline](../specs/session-timeline.md#8-data-model) (#491). One *
 - **Derived (never stored):** table sessions and their days, loot ranges, a session's loot, labels, which note is a day's recap. Sessions stay derived ([ADR-0013](../architecture/adr/0013-session-journal-scope.md)).
 - **Not stored:** the page's session list and the day a label opened (page memory).
 - **Snapshot size** (CON-44): 0 B (`note` is lazy); ≈ 25 B a loaded row.
+
+## 168. Product updates (build/product-updates)
+
+From [product-updates](../specs/product-updates.md#8-data-model) (#490). One **new table**, server-wide (no campaign); nothing renamed or dropped, so `upgrade:check` has nothing to move (a DB without it starts, and its first start counts each update from the update's own day). Wire shapes and rules: [protocol §220](../protocol/README.md#220-product-updates-buildproduct-updates).
+
+| Table | Column | Type | Rule | Source |
+|---|---|---|---|---|
+| `product_update_run` | `update_id` | text, primary key | The file's name in `updates/` without `.json`. No file any more → the row stays and is ignored | FR-UPD-06 |
+| `product_update_run` | `first_run_at` | ISO | When this server first ran it; never changed | FR-UPD-06, -07 |
+| `db_meta` | key `product-updates` | ISO | Set by the first start with this feature: from then on a new id counts from the start that finds it | FR-UPD-07 |
+
+- **Visibility-relevant:** none; not a record. Players get only what a `product-updates` notification holds.
+- **Derived (never stored):** the last session, the ranges, the ticks. **Not stored:** titles and texts (the files are the source), which updates were already shown (OQ-UPD-06).
+- **State digest:** `product_update_run` is left out, as `db_meta`: the first start writes it at the wall clock.
+- **Snapshot size** (CON-44): 0 B; a Show is one `notification` row of at most ≈ 6 KB.

@@ -4945,3 +4945,18 @@ From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, 
 | `useSessionList({inView, tab?})` | The page's one session list: `{status, sessions (oldest first, null until the first answer), olderTo, ranges, retry}`. Asks when a consumer is first in view, after each snapshot, and when a public line or loot entry falls outside every range; with `tab` in view any public line asks, at most once a minute |
 | `useSessionLabels({inView})` | `{ready, at(time), of(times)}` → `{key, text, day}`: `key` = the day or `since` / `before` / `earlier`, `day` null = not a link; `of` = each session once, newest first. Loads the `note` rows (no bodies) once in view. Not `ready` → show no labels |
 | `useOpenSession()` → `(day)` | Stores the target day (`sessionTarget`), then opens Party Manager on tab `sessions`. Until slice 3 lands it shows Party status |
+
+## 220. Product updates (build/product-updates)
+
+From [product-updates](../specs/product-updates.md) §6, §9 (#490). One DM route, one intent, one notification kind; no record type, event, signal or snapshot field. Table: [data model §168](../data-model/README.md#168-product-updates-buildproduct-updates).
+
+| Surface | Who | Shape | Rule |
+|---|---|---|---|
+| `GET /api/updates` | DM secret; anything else, a player link included → 401 | `{updates: [{id, title, text, kind: "new" \| "changed", audience: "all" \| "dm", firstRunAt, firstRunDay}], lastSession: {day, from, to} \| null}` (`UpdatesResponse`, `@shared/product-updates/schemas`), `no-store` | Newest first run first, at most 500. `firstRunDay` and `day` = the server's local dates. `lastSession` = the active campaign's newest table session ([§217](#217-session-timeline-buildsession-timeline)) of at least an hour whose last line players see is 6 h old; no active campaign → null (FR-UPD-09) |
+| `upd.show {ids}` → `{notificationId}` | DM; player → `forbidden` | 1–20 different ids | The server looks each up in what it read at start: unknown → `not_found`; DM only → `invalid`, nothing sent. Texts never come from the client (FR-UPD-16) |
+| Notification kind `product-updates` | Audience `all`, state `info`, no action | Payload `{updates: [{title, text, kind}]}`, newest first, ≤ 6 KB; text "What's new: 5 updates", or "What's new: ‹title›" for one | Made only by `upd.show`, logged through `NotificationCreated`. The texts stay as shown (OQ-UPD-05) |
+
+- **Start step `upd.recordRuns`** (`r.onStart`, not an intent, not logged, no event): reads `updates/*.json` of the checkout (test mode: `fixtures/updates/`), keeps the valid ones in memory and stores each new id's first run. The first start of all counts from the end of the update's own day, never later than now (FR-UPD-06, -07). It never stops the server: one warning per file, folder or write that failed (FR-UPD-08).
+- **Shared rules** (`src/shared/product-updates/`, pure): `update-file` (`parseUpdateFile`, the plain-words check; also read by `scripts/lib/updates.test.ts`), `last-session` (`lastSessionOf`), `ranges` (`rowsInRange`, `tickedAtFirst`, `copiedText`), `first-run` (`firstRunOf`).
+- **Fixtures**: loader-only command `upd.seedRuns {ids}` (no route, no intent) writes first runs at the fixture's clock, and the mark. Bundle `product-updates` ([spec §13](../specs/product-updates.md#13-test-plan)): `upd-runs-oldest` (40 days ago), `upd-runs-older` (10 days ago), `upd-session-open` / `-close` (3 days ago, 2 h), `upd-prep` (yesterday, one hidden roll); alias `product-updates-e2e`. Names and times: `upd.ts`. Load and start with `PP_TEST_MODE=1`.
+- **Size** (measured): a Show of 20 of the longest updates = 6,013 B of payload; ten of them on the realistic-heavy session: DM snapshot 760 KB, players' largest 323 KB, both under their ceilings.
