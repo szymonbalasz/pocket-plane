@@ -5037,9 +5037,9 @@ From [calendar](../specs/calendar.md) §6, §8, §9 (FR-CAL-01–16; [ADR-0058](
 
 | Intent (DM only) | Payload → result | Rule | FR |
 |---|---|---|---|
-| `cal.save` | `{rev \| null, months: [{id?, name, days}], weekdays, weekdayOf: {day, weekday}, suffix, today?}` → `{moved: [{title, from, to}], today?: {from, to}}` | `rev: null` + `today` = the first save, later ones without `today`. Another `rev` → `conflict` "The calendar changed. Try again". No month `id` = new; unknown or repeated → `invalid`. `weekday` = an index; `weekdayOf.day` counts in the stored months and is remapped before it is pinned. Every date follows `remap`; `from` → `to` are texts ("30" → "28 Deepfrost"). Nothing changed → ack. No log line | FR-CAL-14, -16 |
+| `cal.save` | `{rev \| null, months: [{id?, name, days}], weekdays, weekdayOf: {day, weekday}, suffix, today?}` → `{moved: [{title, from, to}], today?: {from, to}}` | `rev: null` + `today` = the first save, later ones without `today`. Another `rev` → `conflict` "The calendar changed. Close this form and open it again." No month `id` = new; unknown or repeated → `invalid`. `weekday` = an index; `weekdayOf.day` counts in the stored months and is remapped before it is pinned. Every date follows `remap`; `from` → `to` are texts ("30" → "28 Deepfrost"). Nothing changed → ack. No log line | FR-CAL-14, -16 |
 | `cal.move` | `{by}` or `{to, rev}` → `{}` | Not set up → `conflict`. Same day → ack, nothing written. Years −99,999 to 99,999, else `invalid`. Never changes `rev` | FR-CAL-07 |
-| `cal.saveEvent` | `{id?, rev, day, title, text, yearly, dmOnly}` → `{eventId}` | No `id` = new, else full replacement; same values → ack. 300 per campaign → `conflict` | FR-CAL-11 |
+| `cal.saveEvent` | `{id?, was?, rev, day, title, text, yearly, dmOnly}` → `{eventId}` | No `id` = new, else full replacement; same values → ack. An edit carries `was` = `{day, title, text, yearly, dmOnly}` as its form was opened on, the day in the months of `rev` (`id` without `was`, or the reverse → `invalid`); the stored event is another → `conflict` "This event changed. Close this form and open it again.", so an edit never undoes another tab's. 300 per campaign → `conflict` | FR-CAL-11 |
 | `cal.deleteEvent` | `{id}` → `{}` | Unknown → `not_found` | FR-CAL-11 |
 
 | Domain event (logged, not undoable) | Changes | Players |
@@ -5048,7 +5048,7 @@ From [calendar](../specs/calendar.md) §6, §8, §9 (FR-CAL-01–16; [ADR-0058](
 | `CalendarMoved` | `calendar`, `game-log-entry` | Both, the line without `dmPayload` |
 | `CalendarEventSaved`, `CalendarEventDeleted` (`quietWhenUnchanged`) | `calendar-event` | A DM-only event: no frame. Shown → an upsert, hidden → a delete |
 
-**Log kind `cal.move`** (feature `calendar`, category `other`, always public): `payload {text, events: string[] ≤ 5, more}`, `dmPayload {events ≤ 5, more}` or null. All texts are finished, so a later change of the months never rewrites a line. `payload` is built from the shared events alone: a move that reaches only a DM-only event is the same frame for players as one that reaches nothing.
+**Log kind `cal.move`** (feature `calendar`, category `other`, always public): `payload {text, events: string[] ≤ 5, more}`, `dmPayload {events ≤ 5, more}` or null. All texts are finished, so a later change of the months never rewrites a line. `payload` is built from the shared events alone: a move that reaches only a DM-only event is the same frame for players as one that reaches nothing. The new day's own events are named first, then the others by date.
 
 **Log kind flags** (`LogKindDef`, amend §26; FR-DICE-18):
 
@@ -5056,6 +5056,7 @@ From [calendar](../specs/calendar.md) §6, §8, §9 (FR-CAL-01–16; [ADR-0058](
 |---|---|---|
 | `offSession?: true` | Lines of the kind aren't play (FR-CAL-10) | `logTimeline` and `lastEntryAt` (`dice-roll-log/stats-read.ts`) skip them, so no session starts, grows or is bridged, and a running fight keeps its length |
 | `copyPublic?: true` | A copy of the line leaves out `dmPayload`, for the DM too (FR-CAL-09) | `entryCopyText` (`@shared/dice-roll-log/row`), used by Copy text and by a copied selection (the row's `data-line` element carries it as `data-copy`) |
+| `wraps?: true` | The row shows the whole line, wrapped, without the room for result boxes and chips (FR-CAL-08): only for kinds that have none | `GameLog` |
 
 **Sizes** (measured): the records add 0 B to a snapshot; a log line 0.5 KB, at the caps 1.4 KB for the DM and 0.9 KB for a player. Load: calendar 0.4 KB, 300 events with full texts 290 KB. A change of the months sends every moved event again in one frame (281 KB at the cap) and answers the DM with ≤ 10 KB.
 

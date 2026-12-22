@@ -42,14 +42,18 @@ export function moveText(c: CalendarShape, from: number, to: number): string {
   return `${what} It is ${dateText(c, to)}.`;
 }
 
-/** The names of one audience's events: an earlier one with its date, another year's in full. */
+/**
+ * The names of one audience's events: the new day's own first (a long jump never hides them in
+ * "+2 more"), then the others by date, each with it, another year's in full.
+ */
 function namesReached(
   c: CalendarShape,
   events: readonly { id: string; title: string; day: number; yearly: boolean }[],
   from: number,
   to: number,
 ): CalMoveDmPayload {
-  const reached = eventsReached(events, from, to, yearLength(c.months));
+  const byDate = eventsReached(events, from, to, yearLength(c.months));
+  const reached = [...byDate.filter((e) => e.day === to), ...byDate.filter((e) => e.day !== to)];
   const year = (day: number) => dateOfDay(c.months, day).year;
   const when = (day: number) => (year(day) === year(to) ? monthDayText(c, day) : dateText(c, day));
   return {
@@ -92,6 +96,7 @@ export const calMoveKind = defineLogKind<CalMovePayload, CalMoveDmPayload>({
   feature: CALENDAR_FEATURE,
   offSession: true,
   copyPublic: true,
+  wraps: true,
   payload: CalMovePayload,
   dmPayload: CalMoveDmPayload,
   formatLine({ payload: p, dmPayload }) {

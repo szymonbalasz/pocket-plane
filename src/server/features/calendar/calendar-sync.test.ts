@@ -9,8 +9,10 @@ import {
   CAL_INTENTS,
   CALENDAR_EVENT_TYPE,
   CALENDAR_TYPE,
+  type CalendarEventRecord,
   type CalendarEventView,
   type CalendarRecord,
+  EVENT_CHANGED,
   type SaveCalendarResult,
 } from "@shared/calendar/schemas";
 import { CALENDAR_FEATURE } from "@shared/campaign-management/features";
@@ -94,6 +96,13 @@ const titles = (c: TestClient) =>
 const secretId = () =>
   recordsOf<CalendarEventView>(dm.store, CALENDAR_EVENT_TYPE).find((e) => e.title === CAL_SECRET)
     ?.id as string;
+/** `cal.saveEvent` on an event as the DM's window has it now. */
+const edit = (id: string, over: Record<string, unknown>) => {
+  const e = recordsOf<CalendarEventRecord>(dm.store, CALENDAR_EVENT_TYPE).find((x) => x.id === id);
+  if (!e) throw new Error("no such event");
+  const { id: _id, campaignId: _c, ...was } = e;
+  return ok(dm, CAL_INTENTS.saveEvent, { id, rev: cal(dm)?.rev, was, ...was, ...over });
+};
 const expectClean = (c: TestClient) => {
   const raw = c.raw();
   expect(FORBIDDEN.filter((s) => raw.includes(s))).toEqual([]);
@@ -173,7 +182,8 @@ test("FR-CAL-12 leak: adding, editing and deleting a DM-only event sends players
       ...event,
       title: "CAL-SECRET two",
     });
-    await ok(dm, CAL_INTENTS.saveEvent, { ...event, id: eventId, title: "CAL-SECRET 2", day: 3 });
+    await until(() => titles(dm).includes("CAL-SECRET two"));
+    await edit(eventId, { title: "CAL-SECRET 2", day: 3 });
     await ok(dm, CAL_INTENTS.deleteEvent, { id: eventId });
   });
   expect(frames).toEqual([]);
@@ -188,13 +198,16 @@ test("FR-CAL-12 leak: shown, a player has it; hidden, it is a delete, then nothi
   ]);
   expect(titles(p1)).toContain("Wedding");
   const id = shown[0]?.changes[0]?.id as string;
-  const hidden = await during(p1, () =>
-    ok(dm, CAL_INTENTS.saveEvent, { ...event, id, dmOnly: true }),
-  );
+  const { rev: _rev, ...opened } = event;
+  const hidden = await during(p1, () => edit(id, { dmOnly: true }));
   expect(hidden.map((f) => f.changes)).toEqual([[{ type: CALENDAR_EVENT_TYPE, id, op: "delete" }]]);
   expect(titles(p1)).not.toContain("Wedding");
   const after = await during(p1, async () => {
-    await ok(dm, CAL_INTENTS.saveEvent, { ...event, id, title: "CAL-SECRET 3", dmOnly: true });
+    // A form another tab opened while it was still shown: refused, so it stays hidden (FR-CAL-11).
+    const stale = { ...event, id, was: { ...opened, dmOnly: false }, text: "New", dmOnly: false };
+    const refused = await reply(dm, dm.intent(CAL_INTENTS.saveEvent, stale));
+    expect(refused).toMatchObject({ type: "reject", message: EVENT_CHANGED });
+    await edit(id, { title: "CAL-SECRET 3" });
     await ok(dm, CAL_INTENTS.deleteEvent, { id });
   });
   expect(after).toEqual([]);
@@ -204,8 +217,8 @@ test("FR-CAL-12 leak: shown, a player has it; hidden, it is a delete, then nothi
 test("FR-CAL-16 leak: a month change that moves a DM-only event tells players about the shared ones alone; the list goes to the DM", async () => {
   const c = cal(dm) as CalendarRecord;
   // The secret one to the 30th, beside the yearly shared one.
-  const secret = { id: secretId(), rev: 1, title: CAL_SECRET, text: "", yearly: false };
-  await ok(dm, CAL_INTENTS.saveEvent, { ...secret, day: earlyWinter(30), dmOnly: true });
+  const secret = secretId();
+  await edit(secret, { day: earlyWinter(30), text: "" });
   const shorter = (days: number) => c.months.map((m, i) => (i === 9 ? { ...m, days } : m));
   const months = {
     rev: 1,
@@ -221,7 +234,7 @@ test("FR-CAL-16 leak: a month change that moves a DM-only event tells players ab
   expect(frames).toHaveLength(1);
   const shared = recordsOf<CalendarEventView>(p1.store, CALENDAR_EVENT_TYPE).map((e) => e.id);
   const changed = frames[0]?.changes.map((x) => x.id) ?? [];
-  expect(changed).not.toContain(secret.id);
+  expect(changed).not.toContain(secret);
   expect(changed.filter((id) => id !== c.id).every((id) => shared.includes(id))).toBe(true);
   expect(frames[0]?.changes[0]).toMatchObject({ type: CALENDAR_TYPE, op: "upsert" });
   expectClean(p1);

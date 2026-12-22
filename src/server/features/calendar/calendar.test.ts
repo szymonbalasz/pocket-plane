@@ -5,8 +5,10 @@ import { applyPreset, PRESETS } from "@shared/calendar/presets";
 import {
   CALENDAR_CHANGED,
   CALENDAR_EVENT_TYPE,
+  CALENDAR_FORM_CHANGED,
   CALENDAR_TYPE,
   CalendarEventRecord,
+  EVENT_CHANGED,
   EVENT_LIMIT,
   EVENTS_PER_CAMPAIGN,
   NOT_SET_UP,
@@ -297,6 +299,35 @@ describe("FR-CAL-11 events", () => {
     t.event();
   });
 
+  test("FR-CAL-11 an edit never undoes another tab's: refused when the event isn't the one the form was opened on, whichever field changed", () => {
+    const t = calendarSetup();
+    const id = t.event({ dmOnly: false });
+    const opened = t.was(id);
+    for (const other of [
+      { title: "Market" },
+      { text: "Noon" },
+      { day: SMALL_TODAY + 2 },
+      { yearly: true },
+      { dmOnly: true },
+    ]) {
+      const changed = { ...opened, ...other };
+      t.event({ id, ...changed });
+      const n = t.events.length;
+      expect(errorOf(() => t.event({ id, ...opened, was: opened, text: "Mine" }))).toEqual({
+        code: "conflict",
+        message: EVENT_CHANGED,
+      });
+      expect(t.was(id)).toEqual(changed);
+      // Both tabs typed the same: nothing to do, nothing to refuse.
+      t.event({ id, ...changed, was: opened });
+      expect(t.events).toHaveLength(n);
+      t.event({ id, ...opened });
+    }
+    // An edit always says what it was opened on, a new event never does.
+    expect(codeOf(() => t.event({ id, was: undefined }))).toBe("invalid");
+    expect(codeOf(() => t.event({ was: opened }))).toBe("invalid");
+  });
+
   test("FR-CAL-12 show and hide: what each viewer loads; no creation time or counter for anyone", () => {
     const t = calendarSetup();
     const id = t.event({ dmOnly: true });
@@ -333,7 +364,7 @@ describe("FR-CAL-14 the calendar itself", () => {
     expect(c).toMatchObject({ id: t.campaignId, rev: 1, today: SMALL_TODAY, suffix: "" });
     expect(new Set(c.months.map((m) => m.id)).size).toBe(3);
     expect(weekdayOfDay(c, SMALL_TODAY)).toBe(0);
-    expect(errorOf(() => t.first())).toEqual({ code: "conflict", message: CALENDAR_CHANGED });
+    expect(errorOf(() => t.first())).toEqual({ code: "conflict", message: CALENDAR_FORM_CHANGED });
     const n = t.events.length;
     expect(t.edit({})).toEqual({ moved: [] });
     expect(t.events).toHaveLength(n);

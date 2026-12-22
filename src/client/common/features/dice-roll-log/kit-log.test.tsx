@@ -280,6 +280,28 @@ describe("FR-KIT-41 actor portrait", () => {
   });
 });
 
+test("FR-CAL-08 the date line wraps and shows whole, without the room for result boxes and a chip", () => {
+  const move = entry({
+    id: "cal",
+    kind: "cal.move",
+    payload: { text: "11 days pass. It is 25 Early Winter 1492.", events: ["Fair"], more: 0 },
+    rollIds: [],
+  });
+  const html = render([entry(), move]);
+  const [roll, date] = [row(html, "e1"), row(html, "cal")];
+  expect(tag(date.body, "dice-log-entry-text")).toContain("break-words");
+  expect(tag(date.body, "dice-log-entry-text")).not.toContain("truncate");
+  expect(date.li).toMatch(/\bmin-h-10\b/);
+  for (const slot of ["log-results", "log-chips"]) {
+    const shown = (body: string) =>
+      !/(^| )hidden( |$)/.test(
+        new RegExp(`data-slot="${slot}" class="([^"]*)"`).exec(body)?.[1] ?? "",
+      );
+    expect([shown(roll.body), shown(date.body)]).toEqual([true, false]);
+  }
+  expect(date.body).toContain('data-slot="log-time"');
+});
+
 describe("FR-KIT-42 row action text", () => {
   test("FR-KIT-42 row action text: 'Name · action' on one line; other kinds without the actor", () => {
     const html = render([entry(), hp]);

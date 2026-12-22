@@ -173,7 +173,7 @@ describe("FR-CAL-09 reached", () => {
     const line = moveLine(c, events, on(SMALL, 9, 0, 1), to);
     const player = formatEntry({ kind: "cal.move", actorName: "DM", payload: line.payload });
     expect(lineText(player.segments)).toBe(
-      "35 days pass. It is 5 Dusk 10. Last year (3 Dawn 9), Feast day (Feast), Fair.".replace(
+      "35 days pass. It is 5 Dusk 10. Fair, Last year (3 Dawn 9), Feast day (Feast).".replace(
         "35",
         String(to - on(SMALL, 9, 0, 1)),
       ),
@@ -188,6 +188,12 @@ describe("FR-CAL-09 reached", () => {
     const l = moveLine(c, [...many, ...many.map((e) => ({ ...e, dmOnly: true }))], to - 1, to);
     expect(l.payload).toMatchObject({ events: ["E0", "E1", "E2", "E3", "E4"], more: 2 });
     expect(l.dmPayload).toEqual({ events: ["E0", "E1", "E2", "E3", "E4"], more: 2 });
+    // A long jump over many: the new day's own are named first, the others by date after them.
+    const fair = Array.from({ length: 6 }, (_, i) => at(`F${i}`, to - 6 + i));
+    expect(moveLine(c, [...fair, at("Lanterns", to)], to - 7, to).payload).toMatchObject({
+      events: ["Lanterns", "F0 (10 Dawn)", "F1 (Feast)", "F2 (1 Dusk)", "F3 (2 Dusk)"],
+      more: 2,
+    });
     // Only a DM-only event reached: the public part is the one of a move that reaches nothing.
     const hidden = events.filter((e) => e.dmOnly);
     expect(moveLine(c, hidden, to - 1, to).payload).toEqual(moveLine(c, [], to - 1, to).payload);

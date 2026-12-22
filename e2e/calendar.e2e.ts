@@ -246,6 +246,104 @@ test("FR-CAL-06 FR-CAL-11 FR-CAL-12 FR-CAL-13 an event starts hidden, is shown, 
   for (const page of [dm, p1]) await page.context().close();
 });
 
+test("FR-CAL-08 FR-CAL-09 FR-CAL-11 after the walkthrough: the date line shows whole for both; a cut title shows on hover; a form left open in another tab can't show a hidden event again", async ({
+  browser,
+}) => {
+  const dm = await dmPage(browser);
+  const p1 = await playerPage(browser);
+  const dmWin = await openWindow(dm, KIND);
+  const p1Win = await openWindow(p1, KIND);
+  await setToday(dm, dmWin, 14);
+
+  // 16 days on: both shared events and the DM's own, the new day's first.
+  await openWindow(dm, "dice.log");
+  await openWindow(p1, "dice.log");
+  await setToday(dm, dmWin, 30);
+  const text =
+    "16 days pass. It is 30 Early Winter 1492. Founding day, Harvest fair (16 Early Winter).";
+  for (const [name, page, whole] of [
+    ["dm", dm, `${text} DM only: CAL-SECRET cult strikes (15 Early Winter).`],
+    ["player", p1, text],
+  ] as const) {
+    const row = page.getByTestId("dice-log-entry").filter({ hasText: text }).last();
+    const line = row.getByTestId("dice-log-entry-text");
+    await expect(line).toHaveText(whole);
+    const fits = await line.evaluate((el) => {
+      const [a, li] = [el.getBoundingClientRect(), el.closest("li")?.getBoundingClientRect()];
+      return {
+        cut: el.scrollWidth > el.clientWidth || getComputedStyle(el).whiteSpace === "nowrap",
+        inRow: !!li && a.top >= li.top && a.bottom <= li.bottom,
+      };
+    });
+    expect(fits).toEqual({ cut: false, inRow: true });
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/log-${name}.png` });
+  }
+  await setToday(dm, dmWin, 14);
+
+  // The other tab hides the event while this one's form is open.
+  const add = async (title: string, day: number) => {
+    await dayNamed(dmWin, `${day} Early Winter 1492`).click();
+    await dmWin.getByTestId("cal-event-add").click();
+    await dmWin.getByTestId("cal-event-title").fill(title);
+    await dmWin.getByTestId("cal-event-shown").click();
+    await dmWin.getByTestId("cal-event-save").click();
+    await expect(dmWin.getByTestId("cal-picked")).toContainText(title);
+  };
+  await add("Masked ball", 20);
+  await expect(event(p1Win, "Masked ball")).toHaveCount(1);
+  await dmWin.getByRole("button", { name: "Edit Masked ball" }).click();
+  await dmWin.getByTestId("cal-event-text-input").fill("Typed in the first tab");
+  const tab2 = await dmPage(browser);
+  const win2 = await openWindow(tab2, KIND);
+  await event(win2, "Masked ball").click();
+  await win2.getByRole("button", { name: "Edit Masked ball" }).click();
+  await win2.getByTestId("cal-event-shown").click();
+  await win2.getByTestId("cal-event-save").click();
+  await expect(event(p1Win, "Masked ball")).toHaveCount(0);
+  await expect(dmWin.getByTestId("cal-event-error")).toHaveText(
+    "This event changed. Close this form and open it again.",
+  );
+  await expect(dmWin.getByTestId("cal-event-save")).toBeDisabled();
+  await dmWin.getByTestId("cal-event-cancel").click();
+  await expect(dmWin.getByTestId("cal-picked")).toContainText("DM only");
+  await expect(event(p1Win, "Masked ball")).toHaveCount(0);
+
+  // The calendar form in the same place: says what to do.
+  await dmWin.getByTestId("cal-menu").click();
+  await dm.getByTestId("cal-edit").click();
+  await win2.getByTestId("cal-menu").click();
+  await tab2.getByTestId("cal-edit").click();
+  await win2.getByTestId("cal-form-suffix").fill("DR");
+  await win2.getByTestId("cal-form-save").click();
+  await expect(dmWin.getByTestId("cal-form-error")).toHaveText(
+    "The calendar changed. Close this form and open it again.",
+  );
+  await dmWin.getByTestId("cal-form-cancel").click();
+  await win2.getByTestId("cal-menu").click();
+  await tab2.getByTestId("cal-edit").click();
+  await win2.getByTestId("cal-form-suffix").fill("");
+  await win2.getByTestId("cal-form-save").click();
+  await expect(date(dmWin)).toHaveText("Millday 14 Early Winter 1492");
+  await tab2.context().close();
+
+  // A title too long for its row is whole on hover.
+  const long = "The long procession of the lantern makers through the town";
+  await add(long, 15);
+  await dmWin.getByTestId("cal-today").click();
+  const title = event(dmWin, long).getByTestId("cal-event-row-title");
+  await expect(title).toHaveAttribute("data-cut", "true");
+  if (process.env.E2E_SHOTS)
+    await dmWin.screenshot({ path: `${process.env.E2E_SHOTS}/coming-dm.png` });
+  await title.hover();
+  await expect(dm.getByTestId("ui-tooltip").filter({ hasText: long })).toBeVisible();
+  await expect(event(dmWin, "Harvest fair").getByTestId("cal-event-row-title")).toHaveAttribute(
+    "data-cut",
+    "false",
+  );
+  for (const page of [dm, p1]) await page.context().close();
+});
+
 // Runs last: changes the months, then switches the active campaign.
 test("FR-CAL-14 FR-CAL-16 FR-CAL-02 Settings opens the form, it lists what moves; a campaign switch drops it; the second campaign's set-up with ten weekdays fits the smallest window", async ({
   browser,

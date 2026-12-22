@@ -449,6 +449,8 @@ function Entry({
   const results = useMemo(() => rowResults(e), [e]);
   // FR-SHARE-05: taller than the 40-px row; no Tooltip or details: the row shows it all.
   const share = useMemo(() => shareOf(e), [e]);
+  // FR-CAL-08: this kind's line wraps too, over the boxes' and chips' room it never uses.
+  const wraps = getLogKind(e.kind)?.wraps === true;
   // FR-DICE-40: only entries this client's live-throw path holds (FR-DICEX-49) wait.
   const landed = useLanded(e.id);
   const shown = useMemo(() => (landed ? segments : heldSegments(segments)), [segments, landed]);
@@ -474,7 +476,11 @@ function Entry({
       data-slot="log-what"
       aria-hidden={share ? undefined : true}
       // The kit's 15 px (`.what`) in the 40-px row (K12).
-      className={cn("min-w-0 flex-1 text-[15px]", share ? "break-words" : "truncate", struck)}
+      className={cn(
+        "min-w-0 flex-1 text-[15px]",
+        share || wraps ? "break-words" : "truncate",
+        struck,
+      )}
     >
       {row.actor !== null && (
         <>
@@ -527,7 +533,7 @@ function Entry({
       // FR-DICE-37: a focused entry gets the accent ring for 2 s.
       className={cn(
         "group/entry relative grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-sm border-b border-border/60 px-1 text-sm transition-shadow",
-        share ? "min-h-10 pt-1.5" : "h-10",
+        share ? "min-h-10 pt-1.5" : wraps ? "min-h-10 py-1.5" : "h-10",
         hidden && "text-visibility-hidden",
         focused && "ring-2 ring-ring",
       )}
@@ -595,7 +601,7 @@ function Entry({
               <ResultBox value="00" data-testid="dice-log-ghost" />
             </>
           }
-          className="justify-end"
+          className={cn("justify-end", wraps && "hidden")}
         >
           {results.slice(0, ROW_RESULTS_MAX).map((r, i) => {
             const box = (
@@ -633,7 +639,10 @@ function Entry({
         <FixedSlot
           slot="log-chips"
           ghost={<ChipBadge>physical</ChipBadge>}
-          className="group-has-[[data-testid=dice-log-action-confirm]]/entry:hidden"
+          className={cn(
+            "group-has-[[data-testid=dice-log-action-confirm]]/entry:hidden",
+            wraps && "hidden",
+          )}
         >
           {rowBadges(segments).map((b) => (
             <ChipBadge

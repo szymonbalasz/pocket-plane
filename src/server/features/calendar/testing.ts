@@ -59,6 +59,13 @@ export function calendarSetup(o: { on?: boolean; setUp?: boolean } = {}) {
   };
   const move = (input: Record<string, unknown>, actor?: Actor) =>
     run(CAL_INTENTS.move, input, actor);
+  /** An event as an edit finds it now (`cal.saveEvent`'s `was`). */
+  const was = (id: string) => {
+    const e = events().find((x) => x.id === id);
+    if (!e) return { day: 0, title: "?", text: "", yearly: false, dmOnly: true };
+    const { id: _id, campaignId: _c, ...fields } = e;
+    return fields;
+  };
   const event = (over: Partial<SaveEventIntent> = {}, actor?: Actor) =>
     run<{ eventId: string }>(
       CAL_INTENTS.saveEvent,
@@ -69,6 +76,7 @@ export function calendarSetup(o: { on?: boolean; setUp?: boolean } = {}) {
         text: "",
         yearly: false,
         dmOnly: true,
+        ...(over.id === undefined ? {} : { was: was(over.id) }),
         ...over,
       },
       actor,
@@ -91,7 +99,21 @@ export function calendarSetup(o: { on?: boolean; setUp?: boolean } = {}) {
   if (o.on !== false) sw(true);
   if (o.on !== false && o.setUp !== false) first();
   t.events.length = 0;
-  return { ...t, sw, cal, calEvents: events, save, first, edit, move, event, remove, lines, load };
+  return {
+    ...t,
+    sw,
+    cal,
+    calEvents: events,
+    was,
+    save,
+    first,
+    edit,
+    move,
+    event,
+    remove,
+    lines,
+    load,
+  };
 }
 
 export type CalendarSetup = ReturnType<typeof calendarSetup>;

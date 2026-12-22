@@ -12,7 +12,7 @@ import type {
 } from "@shared/calendar/schemas";
 import {
   CAL_INTENTS,
-  CALENDAR_CHANGED,
+  CALENDAR_FORM_CHANGED,
   MONTH_NAME_MAX,
   MONTHS_MAX,
   SUFFIX_MAX,
@@ -185,7 +185,7 @@ export function CalendarForm({
       weekdays: swapped(x.weekdays, i, by),
       weekday: x.weekday === i ? i + by : x.weekday === i + by ? i : x.weekday,
     }));
-  const problem = stale ? CALENDAR_CHANGED : intent.error;
+  const problem = stale ? CALENDAR_FORM_CHANGED : intent.error;
   return (
     <form
       data-testid="cal-form"
@@ -200,6 +200,44 @@ export function CalendarForm({
         {base ? "Edit calendar" : "Set up the calendar"}
       </h3>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-0.5">
+        {/* First: nobody saves a calendar without seeing which day it is. */}
+        {d.today && (
+          <fieldset className="flex min-w-0 flex-col gap-1">
+            <legend className="mb-1 text-xs font-medium">Today's date</legend>
+            <DateFields
+              months={draftChoices(d)}
+              value={d.today}
+              onChange={(today) => set((x) => ({ ...x, today }))}
+            />
+          </fieldset>
+        )}
+        <Label className="flex flex-col gap-1 text-xs">
+          {base ? `${dateText(base, base.today)} is a` : "That day is a"}
+          <Select
+            value={String(d.weekday)}
+            onValueChange={(v) => set((x) => ({ ...x, weekday: Number(v) }))}
+          >
+            <SelectTrigger
+              data-testid="cal-form-weekday"
+              data-value={d.weekday}
+              className="h-8 w-full min-w-0 [&>span]:truncate"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {d.weekdays.map((w, i) => (
+                <SelectItem
+                  key={w.key}
+                  value={String(i)}
+                  data-testid="cal-form-weekday-option"
+                  data-value={i}
+                >
+                  {w.name.trim() || `Weekday ${i + 1}`}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Label>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-medium">Fill in</span>
           {PRESETS.map((p) => (
@@ -367,43 +405,6 @@ export function CalendarForm({
             value={d.suffix}
             onChange={(e) => set((x) => ({ ...x, suffix: e.target.value }))}
           />
-        </Label>
-        {d.today && (
-          <fieldset className="flex min-w-0 flex-col gap-1">
-            <legend className="mb-1 text-xs font-medium">Today's date</legend>
-            <DateFields
-              months={draftChoices(d)}
-              value={d.today}
-              onChange={(today) => set((x) => ({ ...x, today }))}
-            />
-          </fieldset>
-        )}
-        <Label className="flex flex-col gap-1 text-xs">
-          {base ? `${dateText(base, base.today)} is a` : "That day is a"}
-          <Select
-            value={String(d.weekday)}
-            onValueChange={(v) => set((x) => ({ ...x, weekday: Number(v) }))}
-          >
-            <SelectTrigger
-              data-testid="cal-form-weekday"
-              data-value={d.weekday}
-              className="h-8 w-full min-w-0 [&>span]:truncate"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {d.weekdays.map((w, i) => (
-                <SelectItem
-                  key={w.key}
-                  value={String(i)}
-                  data-testid="cal-form-weekday-option"
-                  data-value={i}
-                >
-                  {w.name.trim() || `Weekday ${i + 1}`}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </Label>
       </div>
       {base && now && !stale && <Moves base={now} draft={d} events={events} />}

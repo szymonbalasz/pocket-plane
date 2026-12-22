@@ -28,7 +28,12 @@ export const SUFFIX_MAX = 12;
 /** FR-CAL-06: "Pass days" takes 1 to this many (the command itself only checks the years). */
 export const PASS_DAYS_MAX = 9_999;
 
+/** A date sent for the months of an older `rev` (Move to this day, Set date, an event's day). */
 export const CALENDAR_CHANGED = "The calendar changed. Try again";
+/** FR-CAL-14: the calendar form was opened on an older `rev`. */
+export const CALENDAR_FORM_CHANGED = "The calendar changed. Close this form and open it again.";
+/** FR-CAL-11: the event isn't the one the form was opened on any more. */
+export const EVENT_CHANGED = "This event changed. Close this form and open it again.";
 export const NOT_SET_UP = "Set up the calendar first";
 export const EVENT_LIMIT = `Event limit reached (${EVENTS_PER_CAMPAIGN})`;
 export const EVENT_NOT_FOUND = "This event was removed";
@@ -144,16 +149,43 @@ export const MoveDateIntent = z.union([
 ]);
 export type MoveDateIntent = z.infer<typeof MoveDateIntent>;
 
-/** `cal.saveEvent` (FR-CAL-11): no `id` = a new event; with one = full replacement. */
-export const SaveEventIntent = z.strictObject({
-  id: Id.optional(),
-  rev: z.int(),
+/** An event as an edit found it, its day counted in the months of the intent's `rev`. */
+const EventWas = z.strictObject({
   day: DayNumber,
-  title: cleanLine(1, EVENT_TITLE_MAX, "Title"),
-  text: cleanMultiline(0, EVENT_TEXT_MAX, "Text"),
+  title: z.string().max(EVENT_TITLE_MAX),
+  text: z.string().max(EVENT_TEXT_MAX),
   yearly: z.boolean(),
   dmOnly: z.boolean(),
 });
+export type EventFields = z.infer<typeof EventWas>;
+
+export const sameEvent = (a: EventFields, b: EventFields): boolean =>
+  a.day === b.day &&
+  a.title === b.title &&
+  a.text === b.text &&
+  a.yearly === b.yearly &&
+  a.dmOnly === b.dmOnly;
+
+/**
+ * `cal.saveEvent` (FR-CAL-11): no `id` = a new event; with one = full replacement of the event
+ * `was` describes. Another tab's change meanwhile is refused, so an edit never undoes it (a hidden
+ * event stays hidden).
+ */
+export const SaveEventIntent = z
+  .strictObject({
+    id: Id.optional(),
+    was: EventWas.optional(),
+    rev: z.int(),
+    day: DayNumber,
+    title: cleanLine(1, EVENT_TITLE_MAX, "Title"),
+    text: cleanMultiline(0, EVENT_TEXT_MAX, "Text"),
+    yearly: z.boolean(),
+    dmOnly: z.boolean(),
+  })
+  .refine((v) => (v.id === undefined) === (v.was === undefined), {
+    message: "An edit says what the event was",
+    path: ["was"],
+  });
 export type SaveEventIntent = z.input<typeof SaveEventIntent>;
 
 export const SaveEventResult = z.strictObject({ eventId: z.string() });

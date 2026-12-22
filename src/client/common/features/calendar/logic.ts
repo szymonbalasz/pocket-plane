@@ -15,6 +15,7 @@ import {
   movedDates,
   nextDayOf,
   occursOn,
+  remap,
   weekdayOfDay,
   YEAR_MAX,
   yearLength,
@@ -25,12 +26,14 @@ import {
   type CalendarEventView,
   type CalendarRecord,
   EVENT_TITLE_MAX,
+  type EventFields,
   MONTH_DAYS_MAX,
   MONTH_NAME_MAX,
   monthNameKey,
   PASS_DAYS_MAX,
   type SaveCalendarIntent,
   type SaveEventIntent,
+  sameEvent,
   WEEKDAY_NAME_MAX,
   YEARS_ONLY,
 } from "@shared/calendar/schemas";
@@ -253,6 +256,8 @@ export function readPassDays(text: string): number | null {
 
 export interface EventDraft {
   id?: string;
+  /** An edit: the event it was opened on, and the months its day counted in. */
+  opened?: { event: EventFields; months: CalendarRecord["months"] };
   title: string;
   text: string;
   date: DateDraft;
@@ -269,17 +274,45 @@ export const newEventDraft = (c: Pick<CalendarRecord, "months">, day: number): E
   shown: false,
 });
 
+const fieldsOf = (e: CalendarEventView): EventFields => ({
+  day: e.day,
+  title: e.title,
+  text: e.text,
+  yearly: e.yearly,
+  dmOnly: e.dmOnly === true,
+});
+
 export const eventDraftOf = (
   c: Pick<CalendarRecord, "months">,
   e: CalendarEventView,
 ): EventDraft => ({
   id: e.id,
+  opened: { event: fieldsOf(e), months: c.months },
   title: e.title,
   text: e.text,
   date: dateDraftOf(c.months, e.day),
   yearly: e.yearly,
   shown: !e.dmOnly,
 });
+
+/** The event an edit was opened on, its day in the months of now (FR-CAL-16 moves days, not events). */
+function openedNow(c: Pick<CalendarRecord, "months">, d: EventDraft): EventFields | undefined {
+  if (!d.opened) return undefined;
+  const { event, months } = d.opened;
+  return { ...event, day: remap(months, c.months, event.day).day };
+}
+
+/** FR-CAL-11: another tab changed the event since this form opened, and not to what it says. */
+export function eventChanged(
+  c: Pick<CalendarRecord, "months" | "rev">,
+  d: EventDraft,
+  row: CalendarEventView | undefined,
+): boolean {
+  const was = openedNow(c, d);
+  if (!was || !row || sameEvent(fieldsOf(row), was)) return false;
+  const read = readEvent(c, d);
+  return "error" in read || !sameEvent(fieldsOf(row), read.intent);
+}
 
 /** The intent, read against the months of now (`rev` with them), or what is still wrong. */
 export function readEvent(
@@ -293,7 +326,7 @@ export function readEvent(
   if ("error" in date) return date;
   return {
     intent: {
-      ...(d.id === undefined ? {} : { id: d.id }),
+      ...(d.id === undefined ? {} : { id: d.id, was: openedNow(c, d) }),
       rev: c.rev,
       day: date.day,
       title: d.title,

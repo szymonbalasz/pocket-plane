@@ -13,9 +13,11 @@ import {
   CAL_INTENTS,
   CALENDAR_CHANGED,
   CALENDAR_EVENT_TYPE,
+  CALENDAR_FORM_CHANGED,
   CALENDAR_TYPE,
   type CalendarRecord,
   DeleteEventIntent,
+  EVENT_CHANGED,
   EVENT_LIMIT,
   EVENT_NOT_FOUND,
   EVENTS_PER_CAMPAIGN,
@@ -25,6 +27,7 @@ import {
   type SaveCalendarResult,
   SaveEventIntent,
   type SaveEventResult,
+  sameEvent,
   YEARS_ONLY,
 } from "@shared/calendar/schemas";
 import { CALENDAR_FEATURE } from "@shared/campaign-management/features";
@@ -82,7 +85,7 @@ export const saveCalendar = defineCommand({
   execute(input, env): SaveCalendarResult {
     const cid = enter(env);
     const before = getCalendar(env.tx, cid);
-    if ((before?.rev ?? null) !== input.rev) throw conflict(CALENDAR_CHANGED);
+    if ((before?.rev ?? null) !== input.rev) throw conflict(CALENDAR_FORM_CHANGED);
     const months = monthsOf(env, input.months, before);
     const { weekdays, suffix } = input;
     const { day, weekday } = input.weekdayOf;
@@ -175,11 +178,14 @@ export const moveDate = defineCommand({
   },
 });
 
-/** FR-CAL-11: a new event, or the full replacement of one. The same values → ack, no write. */
+/**
+ * FR-CAL-11: a new event, or the full replacement of the one the form was opened on (`was`). The
+ * same values → ack, no write.
+ */
 export const saveEvent = defineCommand({
   name: CAL_INTENTS.saveEvent,
   input: SaveEventIntent,
-  execute({ id, rev, ...fields }, env): SaveEventResult {
+  execute({ id, was, rev, ...fields }, env): SaveEventResult {
     const cid = enter(env);
     const cal = setUp(env, cid);
     const before = id === undefined ? null : getEvent(env.tx, cid, id);
@@ -188,15 +194,8 @@ export const saveEvent = defineCommand({
     if (!inYears(cal.months, fields.day)) throw invalid(YEARS_ONLY);
     if (!before && eventCount(env.tx, cid) >= EVENTS_PER_CAMPAIGN) throw conflict(EVENT_LIMIT);
     const after = { id: before?.id ?? env.ctx.ids.next(), campaignId: cid, ...fields };
-    if (
-      before &&
-      before.day === after.day &&
-      before.title === after.title &&
-      before.text === after.text &&
-      before.yearly === after.yearly &&
-      before.dmOnly === after.dmOnly
-    )
-      return { eventId: before.id };
+    if (before && sameEvent(before, after)) return { eventId: before.id };
+    if (before && was && !sameEvent(before, was)) throw conflict(EVENT_CHANGED);
     if (before)
       env.tx.update(calendarEvent).set(fields).where(eq(calendarEvent.id, before.id)).run();
     else env.tx.insert(calendarEvent).values(after).run();

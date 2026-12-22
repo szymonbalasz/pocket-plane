@@ -80,6 +80,11 @@ export interface LogKindDef<P = unknown, D = unknown> {
   offSession?: true;
   /** FR-CAL-09: a copy of the line leaves out `dmPayload`, for the DM too. */
   copyPublic?: true;
+  /**
+   * FR-CAL-08: the row shows the whole line, wrapped, in the room of the result boxes and chips.
+   * Only for kinds without results or badges.
+   */
+  wraps?: true;
 }
 
 export type AnyLogKind = LogKindDef<unknown, unknown>;

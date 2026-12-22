@@ -1,5 +1,5 @@
 // The Calendar's lists: Coming up (FR-CAL-05), Show all (drawn as you scroll) and a picked day
-// (FR-CAL-04). DM-only events in the hidden colour with the eye-off marker, as in the Game log.
+// (FR-CAL-04). DM-only events in muted text with the eye-off marker, which says it.
 import type { CalendarShape } from "@shared/calendar/dates";
 import { distanceText, longDateText } from "@shared/calendar/dates";
 import type { CalendarEventView } from "@shared/calendar/schemas";
@@ -30,6 +30,29 @@ const HEADING = "text-xs font-medium text-muted-foreground";
 /** A list row's height, px (`h-7`): Show all places its rows by it. */
 const ROW = 28;
 
+/** A row's title; one too long for the row shows whole in a Tooltip (FR-SHELL-30). */
+function RowTitle({ title }: { title: string }) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const [cut, setCut] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again for a new title, and attached again once the Tooltip wraps or unwraps it
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setCut(el.scrollWidth > el.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [title, cut]);
+  const text = (
+    <span ref={ref} data-testid="cal-event-row-title" data-cut={cut} className="min-w-0 truncate">
+      {title}
+    </span>
+  );
+  return cut ? <Tip content={title}>{text}</Tip> : text;
+}
+
 function EventRow({
   cal,
   today,
@@ -59,11 +82,11 @@ function EventRow({
       <span
         className={cn(
           "flex min-w-0 flex-1 items-center gap-1 text-left",
-          event.dmOnly && "text-visibility-hidden",
+          event.dmOnly && "text-muted-foreground",
         )}
       >
         {event.dmOnly && <EyeOffIcon aria-label="DM only" className="size-3.5 shrink-0" />}
-        <span className="min-w-0 truncate">{event.title}</span>
+        <RowTitle title={event.title} />
       </span>
       <span
         data-testid="cal-event-distance"
@@ -275,7 +298,7 @@ export function PickedDay({
               <span
                 className={cn(
                   "min-w-0 text-sm [overflow-wrap:anywhere]",
-                  event.dmOnly && "text-visibility-hidden",
+                  event.dmOnly && "text-muted-foreground",
                 )}
               >
                 {event.title}

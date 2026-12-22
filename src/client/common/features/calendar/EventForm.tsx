@@ -5,6 +5,7 @@ import type { EventDays } from "@shared/calendar/dates";
 import type { CalendarEventView, CalendarRecord } from "@shared/calendar/schemas";
 import {
   CAL_INTENTS,
+  EVENT_CHANGED,
   EVENT_NOT_FOUND,
   EVENT_TEXT_MAX,
   EVENT_TITLE_MAX,
@@ -15,7 +16,7 @@ import { Checkbox, Switch } from "../../components/ui/controls";
 import { Input, Label } from "../../components/ui/primitives";
 import { Textarea } from "../party-board/controls";
 import { DateFields } from "./DateControls";
-import { type EventDraft, monthChoices, readEvent } from "./logic";
+import { type EventDraft, eventChanged, monthChoices, readEvent } from "./logic";
 import { useCalIntent, useLive } from "./send";
 
 export function EventForm({
@@ -45,7 +46,9 @@ export function EventForm({
   };
   const read = readEvent(cal, d);
   const gone = ready && d.id !== undefined && row === undefined && !intent.busy;
-  const off = !live || intent.busy || !ready || gone;
+  // Changed in another tab: saving would undo that (a hidden event would be shown again).
+  const changed = ready && !intent.busy && eventChanged(cal, d, row);
+  const off = !live || intent.busy || !ready || gone || changed;
   const save = async () => {
     if (off || "error" in read) return;
     if (await intent.send(CAL_INTENTS.saveEvent, read.intent)) onDone(read.intent);
@@ -54,7 +57,7 @@ export function EventForm({
     setConfirm(false);
     if (await intent.send(CAL_INTENTS.deleteEvent, { id: d.id })) onDone();
   };
-  const problem = gone ? EVENT_NOT_FOUND : intent.error;
+  const problem = gone ? EVENT_NOT_FOUND : changed ? EVENT_CHANGED : intent.error;
   return (
     <form
       data-testid="cal-event-form"

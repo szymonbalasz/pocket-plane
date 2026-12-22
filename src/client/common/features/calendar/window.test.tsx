@@ -2,12 +2,13 @@
 // rules. The registries' own checks (goldens, replay sets, label thresholds) list `cal.calendar`
 // in each client's play-shell tests; clicks and sizes in the browser: e2e/calendar.e2e.ts.
 import { describe, expect, test } from "bun:test";
-import { dateText, longDateText } from "@shared/calendar/dates";
+import { dateText, longDateText, remap } from "@shared/calendar/dates";
 import { calMoveKind } from "@shared/calendar/log-kind";
 import { type CalendarPreset, PRESETS } from "@shared/calendar/presets";
 import { SaveCalendarIntent, SaveEventIntent } from "@shared/calendar/schemas";
 import { entryCopyText } from "@shared/dice-roll-log/row";
 import { SIZE_TABLE } from "../play-shell/size-table";
+import { CalendarForm } from "./CalendarForm";
 import CalendarWindow, { calendarBody } from "./CalendarWindow";
 import { AllEvents, PickedDay } from "./EventLists";
 import {
@@ -18,6 +19,8 @@ import {
   comingUp,
   dayLabel,
   draftMoves,
+  eventChanged,
+  eventDraftOf,
   eventsOn,
   firstDraft,
   lengthOf,
@@ -340,6 +343,50 @@ describe("FR-CAL-11 event form", () => {
     expect(again.intent.rev).toBe(2);
     expect(dateText(longer, again.intent.day)).toBe("20 Early Winter 1492");
   });
+});
+
+test("FR-CAL-11 another tab's change: the open form says so and can't save over it; moved months or the same words are no change", () => {
+  const c = calendar();
+  const row = event({ id: "w", title: "Wedding", day: winter(20) });
+  const d = eventDraftOf(c, row);
+  expect(eventChanged(c, d, row)).toBe(false);
+  expect(eventChanged(c, { ...d, title: "Mine" }, row)).toBe(false);
+  // The walkthrough's case: hidden in the other tab, "Shown to players" still on in this one.
+  expect(eventChanged(c, { ...d, text: "Mine" }, { ...row, dmOnly: true })).toBe(true);
+  expect(eventChanged(c, { ...d, title: "" }, { ...row, text: "New" })).toBe(true);
+  // This form's own save came back after a lost answer.
+  expect(eventChanged(c, { ...d, title: "Mine" }, { ...row, title: "Mine" })).toBe(false);
+  // Early Spring got longer: the event has another number on the same date.
+  const longer = calendar({
+    rev: 2,
+    months: c.months.map((m, i) => (i === 0 ? { ...m, days: 40 } : m)),
+  });
+  const day = remap(c.months, longer.months, row.day).day;
+  expect(day).not.toBe(row.day);
+  expect(eventChanged(longer, d, { ...row, day })).toBe(false);
+  const read = readEvent(longer, d);
+  if ("error" in read) throw new Error(read.error);
+  expect(read.intent.was?.day).toBe(day);
+  expect(SaveEventIntent.safeParse(read.intent).success).toBe(true);
+});
+
+test("FR-CAL-14 the form shows today's date first, above the months", () => {
+  for (const cals of [[], [calendar()]]) {
+    const html = renderWith(
+      DM,
+      <CalendarForm
+        base={cals[0] ?? null}
+        now={cals[0] ?? null}
+        events={[]}
+        ready
+        onDone={() => {}}
+      />,
+    );
+    const at = (id: string) => html.indexOf(`data-testid="${id}"`);
+    expect(at("cal-form-weekday")).toBeGreaterThan(0);
+    expect(at("cal-form-weekday")).toBeLessThan(at("cal-form-month"));
+    if (cals.length === 0) expect(at("cal-date-day")).toBeLessThan(at("cal-form-weekday"));
+  }
 });
 
 describe("FR-CAL-14 calendar form", () => {
