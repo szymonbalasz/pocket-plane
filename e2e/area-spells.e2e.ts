@@ -6,7 +6,9 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { footprintsOf, overlaps } from "./support/canvas";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
+import { mapPoint } from "./support/map";
 import { rollNow } from "./support/rolls";
+import { sceneRow } from "./support/scenes";
 import { openWindow } from "./support/shell";
 import { dmIntent } from "./support/text-fit";
 
@@ -35,6 +37,188 @@ const rollSpell = (sheet: Locator, name: string) =>
       .getByRole("button", { name: /damage/i })
       .first(),
   );
+
+/** The templates' label pills on the map canvas: `eph-…` = one not kept. */
+const templatesOn = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    type KNode = { id(): string };
+    const K = (window as unknown as { Konva?: { stages: { find(s: string): KNode[] }[] } }).Konva;
+    return (K?.stages[0]?.find(".scn-template-label") ?? []).map((n) => n.id());
+  });
+const ephemerals = async (page: Page) =>
+  (await templatesOn(page)).filter((id) => id.startsWith("eph-"));
+
+/** The AoE tool's 20 ft sphere on cell (12, 6): everyone but Mira stands in it. */
+async function drawSphere(page: Page) {
+  await page.getByTestId("map-tool-aoe").click();
+  await page.getByTestId("scn-aoe-shape-sphere").click();
+  await page.getByTestId("scn-aoe-size").fill("20");
+  await page.getByTestId("scn-aoe-size").press("Enter");
+  const p = await mapPoint(page, 12, 6);
+  await page.mouse.click(p.x, p.y);
+  await expect.poll(() => ephemerals(page)).toHaveLength(1);
+}
+
+/** `floor` twice: what a target takes of `total` (FR-AREA-18). */
+const taken = (total: number, save: string, defense: string) =>
+  Math.floor(
+    Math.floor(total * (save === "full" ? 1 : save === "half" ? 0.5 : 0)) *
+      (defense === "half" ? 0.5 : 1),
+  );
+
+test("FR-AREA-01 to -04 / -12 / -13 / -17 / -21 player-1's sphere → Targets in area → Roll saves → presets as rolled → Apply → HP → Undo → the saves still there", async ({
+  browser,
+}) => {
+  const { secret, link } = e2eEnv();
+  const dm = await rolePage(browser);
+  await dm.setViewportSize({ width: 1440, height: 900 });
+  await loginDm(dm, secret);
+  await live(dm);
+  const player = await rolePage(browser);
+  await player.goto(link("Player 1"));
+  await live(player);
+  await expect(player.getByTestId("map-canvas")).toHaveAttribute("data-loading", "false");
+  await drawSphere(player);
+  await expect.poll(() => ephemerals(dm)).toHaveLength(1);
+  const sheet = await miraSheet(player);
+  await rollSpell(sheet, "Fireball");
+
+  const init = await openWindow(dm, "cbt.initiative");
+  await init.getByTestId("cbt-init-card").last().click();
+  const popup = dm.getByTestId("cbt-popup");
+  const rows = popup.getByTestId("cbt-popup-target-row");
+  const rowOf = (name: string) =>
+    rows.filter({ has: dm.locator("[data-target-name]").getByText(name, { exact: true }) });
+  const targets = popup.getByTestId("area-targets");
+  const roll = popup.getByTestId("area-roll-saves");
+  const totals = () => popup.getByTestId("area-save-result").allTextContents();
+
+  // Hers, though "Fog Cloud" is there too: no list. Hidden, renamed and Thorn included, Mira not.
+  await expect(targets).toHaveAttribute("data-value", /^eph-/);
+  await targets.click();
+  await expect(rows).toHaveCount(11);
+  await expect(dm.getByTestId("area-template-option")).toHaveCount(0);
+  await expect(rowOf("Mira")).toHaveCount(0);
+  await expect(rowOf("Thorn").getByTestId("area-adv")).toHaveCount(0);
+  await expect(rowOf("Quasit").getByTestId("area-adv")).toHaveAttribute("data-value", "on");
+  await expect(rowOf("Goblin 2").getByTestId("area-adv")).toHaveAttribute("data-value", "off");
+  await expect(rowOf("Goblin 8").getByTestId("cbt-popup-target-mult")).toHaveAttribute(
+    "data-value",
+    "half",
+  );
+
+  await expect(roll).toHaveText("Roll saves (10)");
+  await roll.click();
+  await expect(roll).toHaveText("Saves rolled");
+  await expect(rowOf("Thorn").getByTestId("area-save-result")).toHaveText("—");
+  const rolled = await totals();
+
+  // Small damage, so every step shows in the HP: 8, 4, 4 → 2.
+  await popup.getByTestId("cbt-popup-damage").fill("8");
+  await dm.screenshot({ path: test.info().outputPath("rolled.png") });
+  const seen = await rows.evaluateAll((els) =>
+    els.map((e) => {
+      const value = (id: string) =>
+        e.querySelector(`[data-testid="${id}"]`)?.getAttribute("data-value") ?? "";
+      return {
+        id: e.getAttribute("data-record-id") ?? "",
+        name: e.querySelector("[data-target-name]")?.textContent ?? "",
+        result: value("area-save-result"),
+        save: value("area-save"),
+        defense: value("cbt-popup-target-mult"),
+        preview:
+          e.querySelector('[data-testid="cbt-popup-target-preview"]')?.textContent?.trim() ?? "",
+      };
+    }),
+  );
+  for (const t of seen) {
+    expect([t.name, t.save]).toEqual([t.name, t.result === "success" ? "half" : "full"]);
+    if (t.name === "Thorn") continue;
+    const left = Math.max(0, 7 - taken(8, t.save, t.defense));
+    expect([t.name, t.preview]).toEqual([t.name, `7 → ${left}`]);
+  }
+  await popup.getByTestId("cbt-popup-apply").click();
+  await expect(popup).toHaveCount(0);
+  const hpOf = (id: string) =>
+    init.locator(`[data-testid="cbt-init-row-hp"][data-record-id="${id}"]`);
+  for (const t of seen.filter((x) => x.name !== "Thorn")) {
+    await expect(hpOf(t.id)).toHaveText(new RegExp(`^${t.preview.split("→ ")[1]}\\s*/\\s*7`));
+  }
+
+  // Her log's saves line: the creatures she knows of, no DC; nobody hidden or renamed.
+  const line = player.getByTestId("dice-log-entry").filter({ hasText: "DEX saves" });
+  await expect(line).toHaveCount(1);
+  await expect(line).toContainText("Quasit");
+  await expect(line).not.toContainText(/Goblin 7|Cloaked|DC/);
+
+  // Undo: HP and the card back, with the saves already rolled.
+  await init.getByTestId("cbt-init-undo").click();
+  for (const t of seen.filter((x) => x.name !== "Thorn")) {
+    await expect(hpOf(t.id)).toHaveText(/^7\s*\/\s*7/);
+  }
+  await init.getByTestId("cbt-init-card").last().click();
+  await popup.getByTestId("area-targets").click();
+  await expect(rows).toHaveCount(11);
+  await expect(roll).toHaveText("Saves rolled");
+  expect(await totals()).toEqual(rolled);
+  await popup.getByTestId("cbt-popup-dismiss").click();
+  await expect(popup).toHaveCount(0);
+  await player.context().close();
+  await dm.context().close();
+});
+
+test("FR-AREA-24 the DM's own sphere stays while the popup is open; Later brings back the AoE tool with it", async ({
+  browser,
+}) => {
+  const { secret, recordId } = e2eEnv();
+  const dm = await rolePage(browser);
+  await dm.setViewportSize({ width: 1440, height: 900 });
+  await loginDm(dm, secret);
+  await live(dm);
+  await expect(dm.getByTestId("map-canvas")).toHaveAttribute("data-loading", "false");
+  await drawSphere(dm);
+  const init = await openWindow(dm, "cbt.initiative");
+  const goblin = init.getByTestId("cbt-init-row").filter({
+    has: dm.getByTestId("cbt-init-row-name").getByText("Goblin 2", { exact: true }),
+  });
+  await goblin.getByTestId("cbt-init-row-attack").click();
+  await rollNow(
+    dm.locator('[data-testid="cbt-init-row-attack-option"][data-value="damage"]').first(),
+  );
+  const popup = dm.getByTestId("cbt-popup");
+  await expect(popup).toBeVisible();
+  await expect(dm.getByTestId("map-tool-select")).toHaveAttribute("data-state", "on");
+  await dm.waitForTimeout(500);
+  expect(await ephemerals(dm)).toEqual(["eph-own"]);
+  await expect(popup.getByTestId("area-roll-saves")).toHaveCount(0);
+  await expect(popup.getByTestId("area-targets")).toHaveAttribute("data-value", "eph-own");
+  await popup.getByTestId("area-targets").click();
+  // The attacker isn't in its own area.
+  await expect(popup.getByTestId("cbt-popup-target-row")).toHaveCount(10);
+  await popup.getByTestId("cbt-popup-later").click();
+  await expect(popup).toHaveCount(0);
+  await expect(dm.getByTestId("map-tool-aoe")).toHaveAttribute("data-state", "on");
+  expect(await ephemerals(dm)).toEqual(["eph-own"]);
+
+  // Another scene with the popup open: it ends there and then, and doesn't come back with the tool.
+  await init.getByTestId("cbt-init-card").last().click();
+  await expect(popup).toBeVisible();
+  expect(await ephemerals(dm)).toEqual(["eph-own"]);
+  const res = await dm.request.post("/api/scenes", {
+    headers: { Authorization: `Bearer ${secret}` },
+    data: { name: "Next room", mapAssetId: recordId("images", "asset", 0) },
+  });
+  expect(res.ok()).toBe(true);
+  const scenes = await openWindow(dm, "map.scenes");
+  await sceneRow(dm, "Next room").getByRole("button").first().click();
+  await expect(popup.getByTestId("area-targets")).toBeDisabled();
+  await sceneRow(dm, "Goblin Warren").getByRole("button").first().click();
+  await expect(popup.getByTestId("area-targets")).toBeEnabled(); // "Fog Cloud"
+  expect(await ephemerals(dm)).toEqual([]);
+  await scenes.getByTestId("ui-window-close").click();
+  await popup.getByTestId("cbt-popup-dismiss").click();
+  await dm.context().close();
+});
 
 test("FR-AREA-05 / -16 sec. 7 20 rows at 1280×720: one line each, the list scrolls, buttons and Apply in view, no player's token covered; a 21st turns both off", async ({
   browser,
