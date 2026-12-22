@@ -4944,7 +4944,7 @@ From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, 
 | `useInView()` (`party-board/in-view.ts`) | The surrounding tab is the chosen one and the window isn't minimised. Board provides `TabChosen`; another tabbed window wraps its tabs in `TabChosen.Provider` |
 | `useSessionList({inView, tab?})` | The page's one session list: `{status, sessions (oldest first, null until the first answer), olderTo, ranges, retry}`. Asks when a consumer is first in view, after each snapshot, and when a public line or loot entry falls outside every range; with `tab` in view any public line asks, at most once a minute |
 | `useSessionLabels({inView})` | `{ready, at(time), of(times)}` → `{key, text, day}`: `key` = the day or `since` / `before` / `earlier`, `day` null = not a link; `of` = each session once, newest first. Loads the `note` rows (no bodies) once in view. Not `ready` → show no labels |
-| `useOpenSession()` → `(day)` | Stores the target day (`sessionTarget`), then opens Party Manager on tab `sessions`. Until slice 3 lands it shows Party status |
+| `useOpenSession()` → `(day)` | Stores the target day (`sessionTarget`), then opens Party Manager on tab `sessions`. |
 
 **A note open twice (slice 2, amends [§197](#197-linked-notes-co-writing-buildnotes-collab)).** No new intent, signal or record.
 
@@ -4957,7 +4957,7 @@ From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, 
 - **Signals** `notes.updates` / `here` / `backlinks` / `closed` go once per **connection**, whatever its number of editors; the page hands them to each. `here` keeps one entry per editor. `notes.cursor` never comes back to the page that sent it, so your other editor shows no caret.
 - **Client rules** (`linked-notes/session.ts`): a refused push re-opens from its version and pushes once more; refused again, the note reloads with Copy my text (FR-TLINE-25). A refused open shows its reason with Retry (`notes-open-retry`). A closed editor always sends `notes.close`, even before its open was answered: the server takes both in order (FR-TLINE-26).
 - **Leaving with unsent typing** (`leaving.ts`, `page-notes.ts`; FR-TLINE-09): the session stays in page memory, pushes at once or after the next snapshot, then closes. The same note opened again on the page picks it up, undo included. Gone, full or refused by then → a toast with Copy my text.
-- **`NotePane`** (default export, holds CodeMirror; outside the Notes window load it with `lazyChunk`): `{noteId, note, gone, live, fit: "window" | "text", heading, actions, backlinks?, openNote}`.
+- **`NotePane`** (default export, holds CodeMirror; outside the Notes window load it with `lazyChunk`): `{noteId, note, gone, live, fit: "window" | "text", heading?, actions?, headSlot?, bannerSlot?, coveredTop?, autoFocus?, backlinks?, openNote}`. `headSlot` / `bannerSlot`: elements of the host's own (pinned) header for who is here + status, and the banner; `coveredTop()` = the pixels it covers, so the caret stays below.
 
 ## 219. Settings (build/settings)
 
