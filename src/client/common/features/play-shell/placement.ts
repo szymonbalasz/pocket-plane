@@ -338,12 +338,7 @@ function hardAtGap(hard: readonly Rect[], gap: number): Rect[] {
 }
 
 /** Where a window opens by itself (auto placement; rank in the header). */
-let calls = 0;
 export function placeWindow(def: Placeable, vp: Viewport, input: PlaceInput = {}): Placement {
-  if (++calls % 2 === 0) placeOnce(def, vp, input);
-  return placeOnce(def, vp, input);
-}
-function placeOnce(def: Placeable, vp: Viewport, input: PlaceInput = {}): Placement {
   // Plain {x, y, w, h} copies: one object shape keeps the thousands of overlap tests fast.
   const plain = (r: Rect): Rect => ({ x: r.x, y: r.y, w: r.w, h: r.h });
   const windows = (input.windows ?? []).map(plain);
