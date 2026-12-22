@@ -86,7 +86,7 @@ The ⋯ menus of Initiative, Encounters, Scenes, Props, Reminders and Stronghold
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-SET-06 | **Section registry** `src/client/dm/campaign-sections.ts` (append-only): a [`PrefSection`](play-shell.md#6-functional-requirements) plus `line?` (FR-SET-07) and `keywords?` (its options' names, FR-SET-14). Sections stack in `order` under their headings. Ids follow FR-SHELL-75 (`<spec prefix>.<name>`, unique); the same test checks them. | The calendar adds its line here |
+| FR-SET-06 | **Section registry** `src/client/dm/campaign-sections.ts` (append-only): a [`PrefSection`](play-shell.md#6-functional-requirements) plus `line?` (FR-SET-07; a function when it depends on the value), `keywords?` (its options' names, FR-SET-14; one typed in full always finds it, "5 ft" too) and `inline?` (the control on the heading's row). Sections stack in `order` under their headings. Ids follow FR-SHELL-75 (`<spec prefix>.<name>`, unique); the same test checks them. | The calendar adds its line here |
 | FR-SET-07 | Every option has a label and its control. Every section has **one line (at most 120 characters)** saying what it does; Optional features has one per feature instead. | Texts below |
 | FR-SET-08 | A change applies **at once**, with no Save, except the campaign name (Dialog) and the reference folder (path field), as today. Controls follow the stored record, so a refused change leaves the control as it was and shows the reason. | |
 
@@ -94,11 +94,11 @@ The ⋯ menus of Initiative, Encounters, Scenes, Props, Reminders and Stronghold
 |---|---|---|---|---|---|
 | 10 | `camp.name` | Campaign | Name, **Rename…** | "The name everyone sees at the top." | `PATCH /api/campaigns/:id` |
 | 20 | `camp.features` | Optional features | One Switch per registered feature | The feature's own description | `camp.setFeature` |
-| 30 | `dice.public` | Rolls players see | 9 checkboxes, one per kind of roll | "Ticked kinds show in the players' Game log. New rolls only." | `dice.setCategoryPublic` |
-| 40 | `fog.party-vision` | Party vision | Switch | "Every player sees what any player sees, on every scene." | `fog.setPartyVision` |
-| 50 | `scn.diagonals` | Diagonals | 5/10/5 · 5 ft | "How distance counts on diagonals: ruler, templates and sight." | `scn.setDiagonalRule` |
+| 30 | `fog.party-vision` | Party vision | Switch | "Every player sees what any player sees, on every scene." | `fog.setPartyVision` |
+| 40 | `scn.diagonals` | Diagonals | 5/10/5 · 5 ft | What the chosen option means, e.g. "Every second diagonal counts 10 ft. Used by the ruler, templates and sight." | `scn.setDiagonalRule` |
+| 50 | `dice.public` | Rolls players see | 9 checkboxes, one per kind of roll | "Ticked kinds show in the players' Game log. New rolls only." | `dice.setCategoryPublic` |
 | 60 | `camp.sounds` | Alert sounds | 4 Selects with Test, **Upload sound…** | "What players hear at these moments. Their own mute and volume still apply." | `camp.setAlertSound`, `POST /api/assets` |
-| 70 | `camp.reference` | Reference folder | Path, Save, Clear, status | "A folder with this campaign's notes. Your assistant reads it; players never see it." | `PUT …/reference-dir` |
+| 70 | `camp.reference` | Reference folder | Path, Save, Clear, status | "A folder on the game's computer with this campaign's notes. Your assistant reads it; players never see it." | `PUT …/reference-dir` |
 
 | ID | Requirement | Notes |
 |---|---|---|
