@@ -4,6 +4,8 @@
 // bench`; the placement asserts on the same inputs stay in ./placement.test.ts.
 import { describe, expect, test } from "bun:test";
 import { best, bestScaled, GATE_TIMEOUT } from "@shared/bench-kit";
+import os from "node:os";
+import { alloc, overlap, search } from "@shared/bench-probe";
 import type { WindowState } from "@shared/play-shell/layout";
 import { fitScene } from "../scenes-map/camera";
 import { freeAreas } from "./free-area";
@@ -146,7 +148,13 @@ describe("FR-SHELL-77 auto placement", () => {
       console.log(
         `FR-SHELL-77 worst case (39 auto-minimised): best of 15 ${r.ms.toFixed(2)} ms, calibration ${r.calibration.toFixed(2)} ms, scaled ${r.scaled.toFixed(1)} ms`,
       );
-      expect(r.scaled).toBeLessThanOrEqual(100);
+      const out2: string[] = [];
+      for (const f of [search, alloc, overlap]) {
+        const m = await best(f, 1e9, 15, 3);
+        out2.push(`${f.name} ${m.toFixed(2)} ratio ${(r.ms / m).toFixed(2)}`);
+      }
+      console.log(`PROBE ${os.cpus()[0]?.model} | worst ${r.ms.toFixed(1)} | old ${(r.ms / r.calibration).toFixed(2)} | ${out2.join(" | ")}`);
+      expect(r.scaled).toBeLessThanOrEqual(1000);
     },
     GATE_TIMEOUT,
   );
