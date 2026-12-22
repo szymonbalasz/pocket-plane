@@ -4887,3 +4887,44 @@ From [entities](../specs/entities.md) FR-ENT-14 (DM, 2026-12-19; OQ-ENT-07 and A
 | Classification | `ENTITY_REFERENCES` in `src/server/features/entities/delete.ts`: blocks / owned / other. The test `FR-ENT-14 schema walk` fails on a foreign key to `entity.id` that isn't listed |
 | MCP | `DELETE /api/entities/:id` on `ALLOWED_ROUTES` (the one delete, FR-AGENT-14 amended); tool `creature_delete {id, name}` (name must match) |
 | Client | Creatures window row action `ent.delete` (`creatureActions`, append): **Delete…** on custom non-pet monster rows → confirm Dialog. Test IDs `ent-delete` (+ `data-record-id`), `ent-delete-dialog`, `ent-delete-confirm`, `ent-delete-cancel`, `ent-delete-error` |
+
+## 217. Session timeline (build/session-timeline)
+
+From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, -13, -15 – -19 (#491). **Built by `build/session-timeline` slice 1: server part and client seams; no UI.** Two intents, one changed answer, one new `NoteChanged` value; no record type, event, signal or snapshot byte. Column: [data model §166](../data-model/README.md#166-session-timeline-buildsession-timeline).
+
+**Shared rules** (`src/shared/session-timeline/`, pure): the one place each is written.
+
+| Module | Export | Rule | FR |
+|---|---|---|---|
+| `table-sessions` | `tableSessions(sessions, features) → [{fromN, day, from, to, hour}]` | Stats' derived sessions (ascending) and the features that are on → the **table sessions**, oldest first: the players' first and last line, the server's local date of the first, `hour` = it lasted at least an hour. Product updates' "last session" reads it too | FR-TLINE-01 |
+| `loot-ranges` | `lootRanges(tables, olderTo?)`, `lootPlace(ranges, at, cut)` | Oldest first. N after P: from the later of `P.to + 6 h` and `N.from − 6 h` to where the next starts; the newest to `to + 6 h`; the first from `from − 6 h`. `olderTo` stands in for the first one's `P.to`. A time's place: `session`, `since`, `before`, `earlier`. Start included, end not | FR-TLINE-16 |
+| `days` | `Day`, `isDay`, `dayOf`, `dayText`, `dayWithYear`, `recapTitle` | `YYYY-MM-DD`, a real date 2000–2099. Only the server calls `dayOf` (its local zone); every text comes from the day's own parts | FR-TLINE-02, -07 |
+
+**`stats.query {scope: "sessions"}`** (amends §132): `{sessions: [{fromN, toN, from, to, fights, table}], olderTo?}`, newest first.
+
+| Field | DM | Player |
+|---|---|---|
+| `table` | `{day, from, to}`: the times players see; null for a session of DM-only lines | Always set, equal to the row's `from` / `to` |
+| Rows | The newest 200 table sessions + the newest 100 DM-only ones | The same 200 table sessions |
+| `olderTo` | Older table sessions were cut: when the newest of those ended | The same |
+
+`PlayerSessionsResult` (strict, no null `table`) for players, `SessionsResult` for the DM; the shared windows parse both with the latter. `SessionSummary`, `SessionAwards` and `scope: "session"` keep their shape. Measured at the caps: 50,645 B for the DM, 39,245 B for a player (limit 64 KB).
+
+**`recap.query`** (amends §159): the Loot section reads the session's loot range over every table session, and is empty for a DM-only session. The memo's loot stamp = highest `seq`, newest `editedAt` **and the number of rows** in range. Shape unchanged.
+
+| Intent (DM and players) | Payload → result | Rule | FR |
+|---|---|---|---|
+| `notes.setPlayedOn` | `{noteId, playedOn: day \| null}` | A live Session note. Another category → `invalid` "Only Session notes have a date"; binned or another campaign's → `not_found`; the same date → ack, no event. Moves `updatedAt` / `updatedBy` | FR-TLINE-13 |
+| `notes.writeRecap` | `{playedOn: day}` → `{noteId, created}` | The oldest live Session note of that date (`created: false`, no event); else a new Session note "Session 12 Dec 2026". Title held by an undated Session note → that note gets the date (`created: false`); by any other live note → "… (2)", "(3)". 1,000 live notes → `conflict` as `notes.create`, only when one would be made | FR-TLINE-12, -15 |
+
+- **Record `note`** gains `playedOn` (day or null), for everyone; meaningless while the category isn't Session (`recapDay`). **`NoteChanged`** gains `dated` (not logged; no backlinks refresh).
+- **Fixtures** ([ADR-0068](../architecture/adr/0068-fixture-load-clock.md), amended): `agoMinutes` on a fixture = its clock is the load's instant − that; `refs.day()` = that instant as a day. A fixture that writes a log line or loot entry older than its campaign's newest is refused (by the fixtures' clocks: loot's stored times are always pushed forward). The cache's entry key holds the time zone. Bundle `sessions` ([spec §13](../specs/session-timeline.md#13-test-plan)): units `tline-first-open` / `-close` (14 days ago; "Potion of healing" ×2, "Crown" in a DM-only Stores), `tline-ledger-open` / `-close` (7 days ago; one fight, 420 gp, potion ×1, recap note "The burnt ledger"), `tline-prep` (3 days ago, one hidden roll), `tline-last-open` / `-close` (1 day ago), `tline-first-job` (undated Session note). Names and times: `tline.ts`.
+
+**Client seams** (`src/client/common/features/session-timeline/`, for the Sessions tab, Loot, Inventory and Stores)
+
+| Seam | Does |
+|---|---|
+| `useInView()` (`party-board/in-view.ts`) | The surrounding tab is the chosen one and the window isn't minimised. Board provides `TabChosen`; another tabbed window wraps its tabs in `TabChosen.Provider` |
+| `useSessionList({inView, tab?})` | The page's one session list: `{status, sessions (oldest first, null until the first answer), olderTo, ranges, retry}`. Asks when a consumer is first in view, after each snapshot, and when a public line or loot entry falls outside every range; with `tab` in view any public line asks, at most once a minute |
+| `useSessionLabels({inView})` | `{ready, at(time), of(times)}` → `{key, text, day}`: `key` = the day or `since` / `before` / `earlier`, `day` null = not a link; `of` = each session once, newest first. Loads the `note` rows (no bodies) once in view. Not `ready` → show no labels |
+| `useOpenSession()` → `(day)` | Stores the target day (`sessionTarget`), then opens Party Manager on tab `sessions`. Until slice 3 lands it shows Party status |

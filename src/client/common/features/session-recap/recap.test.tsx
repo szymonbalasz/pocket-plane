@@ -63,7 +63,7 @@ function wrap(node: ReactNode) {
 }
 
 const LIST: SessionsResult = {
-  sessions: [{ fromN: 1, toN: 46, from: DM_RECAP.from, to: DM_RECAP.to, fights: 1 }],
+  sessions: [{ fromN: 1, toN: 46, from: DM_RECAP.from, to: DM_RECAP.to, fights: 1, table: null }],
 };
 
 function body(

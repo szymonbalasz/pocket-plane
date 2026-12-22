@@ -157,6 +157,14 @@ import thornTown from "./scenes-map/thorn-town";
 import town from "./scenes-map/town";
 import recapLootHaul from "./session-recap/recap-loot-haul";
 import recapShareNote from "./session-recap/recap-share-note";
+import tlineFirstClose from "./session-timeline/tline-first-close";
+import tlineFirstJob from "./session-timeline/tline-first-job";
+import tlineFirstOpen from "./session-timeline/tline-first-open";
+import tlineLastClose from "./session-timeline/tline-last-close";
+import tlineLastOpen from "./session-timeline/tline-last-open";
+import tlineLedgerClose from "./session-timeline/tline-ledger-close";
+import tlineLedgerOpen from "./session-timeline/tline-ledger-open";
+import tlinePrep from "./session-timeline/tline-prep";
 import fireCard from "./spell-fx/fire-card";
 import moilRow from "./spell-fx/moil-row";
 import sgRow from "./spell-fx/sg-row";
@@ -416,4 +424,13 @@ export const units: readonly Fixture[] = [
   trapsRequestClosed,
   // Encounters list organisation (fix/encounters-organise)
   encList,
+  // Session timeline (build/session-timeline)
+  tlineFirstOpen,
+  tlineFirstClose,
+  tlineLedgerOpen,
+  tlineLedgerClose,
+  tlinePrep,
+  tlineLastOpen,
+  tlineLastClose,
+  tlineFirstJob,
 ];

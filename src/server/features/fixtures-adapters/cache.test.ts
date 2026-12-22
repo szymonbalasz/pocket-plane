@@ -340,6 +340,8 @@ describe("fixture cache (FR-FIX-08, FR-FIX-11)", () => {
       PP_FIXTURE_CACHE: "1",
       PP_FIXTURE_CACHE_DIR: dir,
       PP_FIXTURE_CACHE_KEY: "race-code-key",
+      // The entry key holds the time zone, and `bun test` runs in UTC whatever the machine's is.
+      TZ: new Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
     const spawn = () => Bun.spawn(["bun", "-e", child], { env, stdout: "pipe", stderr: "pipe" });
     const procs = [spawn(), spawn()];
