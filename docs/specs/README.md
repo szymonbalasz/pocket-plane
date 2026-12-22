@@ -186,6 +186,12 @@ DM picks #351 (ADR-0069), #355–#356 (Gilt & Stone default, Simple Dark; kit pa
 |---|---|---|---|
 | [Traps](traps.md) | TRAP | complete (#483) | spec-traps |
 
+## Area spells (2026-12-22)
+
+| Spec | Prefix | Status | Owner |
+|---|---|---|---|
+| [Area spells against monsters](area-spells.md) | AREA | complete (#492) | spec-area-spells |
+
 ## Post-MVP
 
 Stubs only. Not to be claimed during MVP spec phase.
