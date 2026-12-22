@@ -42,88 +42,53 @@ export function best(fn: () => void, budget: number, runs = 15, warm = 3): Promi
   );
 }
 
-/**
- * The yardstick for machine speed: object copies, Sets, Maps, string keys and short arrays. No app
- * code in it, so a slowdown there never moves it. Mostly built-ins on purpose: loops of plain
- * arithmetic and overlap tests came out up to 1.6× apart on one CPU model (the JIT settles
- * differently from run to run), this one stays within 15 % of the placement worst case on every
- * GitHub machine tried. Returns a checksum so nothing is optimised away. Changing it means
- * measuring `CALIBRATION_MS` again.
- */
-export function calibrationLoop(): number {
-  let seed = 5;
-  const next = (n: number) => {
-    seed = (seed * 48_271) % 2_147_483_647;
-    return seed % n;
-  };
-  const boxes = Array.from({ length: 300 }, () => ({
-    x: next(1500),
-    y: next(800),
-    w: 30 + next(60),
-    h: 30 + next(60),
-  }));
-  let sum = 0;
-  for (let round = 0; round < 120; round++) {
-    const moved = boxes.map((b) => ({ ...b, w: b.w + round })).filter((b) => b.w > 40);
-    const edges = new Set(moved.map((b) => b.x + b.w));
-    const byKey = new Map(moved.map((b) => [`${b.x},${b.y}`, b]));
-    sum += [...edges, ...moved.flatMap((b) => [b.x, b.y])].length + byKey.size;
-  }
-  return sum;
-}
-
-/**
- * `calibrationLoop`'s ms on the reference machine, the one a scaled budget is written for: GitHub's
- * Xeon 6975P (2026-12-22).
- */
-export const CALIBRATION_MS = 8.9;
-
-export interface ScaledResult {
-  /** Fastest call, ms on this machine. */
+export interface AgainstResult {
+  /** Fastest call of the code under test and of the yardstick, ms on this machine. */
   ms: number;
-  /** This machine's calibration, ms. */
-  calibration: number;
-  /** The fastest call on the reference machine: what the budget is compared with. */
-  scaled: number;
+  yardstick: number;
+  /** `ms / yardstick`: what the limit is compared with. */
+  ratio: number;
 }
 
 /**
- * `best` for a budget too close to today's cost for GitHub's machines, which differ by 2× from
- * night to night: `fn` and the calibration loop are timed in turns, best of N each, and the result
- * is `fn`'s ms scaled to the reference machine. Same patience as `bestOf` while over budget.
+ * For a budget too close to today's cost for GitHub's machines, which differ by 2× from night to
+ * night: `fn` against a `yardstick` doing the same work (the same code at a pinned commit,
+ * play-shell's `pinned-bench-kit.ts`), in turns, best of N each. A made-up calibration loop is no
+ * substitute: every one tried drifted by about a third or more between machines, or between two runs on
+ * one CPU model. Same patience as `bestOf` while over `limit`.
  */
-export async function bestScaled(
+export async function bestAgainst(
   fn: () => void,
-  budget: number,
+  yardstick: () => void,
+  limit: number,
   runs = 15,
   warm = 3,
-): Promise<ScaledResult> {
+): Promise<AgainstResult> {
   const time = (f: () => void) => {
     const t0 = performance.now();
     f();
     return performance.now() - t0;
   };
   for (let i = 0; i < warm; i++) {
-    calibrationLoop();
+    yardstick();
     fn();
   }
-  let calibration = Number.POSITIVE_INFINITY;
-  let ms = Number.POSITIVE_INFINITY;
-  const round = () => {
-    calibration = Math.min(calibration, time(calibrationLoop));
-    ms = Math.min(ms, time(fn));
-    return (ms / calibration) * CALIBRATION_MS;
+  const r = { ms: Number.POSITIVE_INFINITY, yardstick: Number.POSITIVE_INFINITY, ratio: 0 };
+  const round = (fnFirst: boolean) => {
+    if (fnFirst) r.ms = Math.min(r.ms, time(fn));
+    r.yardstick = Math.min(r.yardstick, time(yardstick));
+    if (!fnFirst) r.ms = Math.min(r.ms, time(fn));
+    // The ratio of the two minima, never the lowest ratio seen: one slow yardstick call would
+    // hide a slowdown.
+    r.ratio = r.ms / r.yardstick;
   };
-  // The ratio of the two minima, never the lowest ratio seen: one slow calibration would hide a
-  // slowdown.
-  let scaled = 0;
-  for (let i = 0; i < runs; i++) scaled = round();
+  for (let i = 0; i < runs; i++) round(i % 2 === 1);
   const deadline = performance.now() + PATIENCE_MS;
-  while (scaled > budget && performance.now() < deadline) {
+  for (let i = 0; r.ratio > limit && performance.now() < deadline; i++) {
     await Bun.sleep(200);
-    scaled = round();
+    round(i % 2 === 1);
   }
-  return { ms, calibration, scaled };
+  return r;
 }
 
 /** A measurement for `bestOf`: the p95 ms of one batch of `n` calls, `fn(i)` for i = 0 … n − 1. */
