@@ -4,7 +4,7 @@
 // used this turn" with a Force tick. Untouched chips follow `settleTriggers`' defaults live (a Hit
 // toggle moves them); a chip the DM touched keeps the DM's state. Apply sends the ticked chips of
 // each Hit row (`targets[].triggers`); the server settles (FR-MOD-38).
-import { MULTIPLIER_FACTOR } from "@shared/combat-tracker/rules";
+import { steppedDamage } from "@shared/combat-tracker/rules";
 import type {
   ApplyTargetTrigger,
   CardTriggerPart,
@@ -60,10 +60,14 @@ export interface ChipFacts {
   defenseOf(row: PopupRowView, type: string): DamageMultiplier | null;
 }
 
+/** The row takes damage: a Hit, and its save doesn't stop all of it (FR-AREA-18). */
+const takes = (r: PopupRowView): boolean => r.hit && r.save !== "none";
+
 const settleRow = (r: PopupRowView): SettleRow => ({
   targetId: r.targetId,
   characterId: r.combatant.kind === "pc" ? (r.combatant.entityId ?? null) : null,
-  hit: r.hit,
+  // FR-AREA-18: on a Save None row the part would spend its charge for 0.
+  hit: takes(r),
   hp: r.hp ? { current: r.hp.cur, max: r.hp.max } : null,
 });
 
@@ -88,6 +92,7 @@ export function chipViews(
 ): ChipView[] {
   const settled = settleTriggers(card, rows.map(settleRow), facts.store);
   const hits = rows.filter((r) => r.hit);
+  const taking = rows.filter(takes);
   return (card.damage?.triggers ?? []).map((part, i) => {
     const d = settled[i];
     const t = touched[part.triggerId];
@@ -105,7 +110,7 @@ export function chipViews(
       ? { kind: "used", text: t.used }
       : d?.hint === "ask" && d.ask
         ? { kind: "ask", text: `Check: ${d.ask}` }
-        : targetId === null && hits.length > 0
+        : targetId === null && taking.length > 0
           ? { kind: "none", text: "No target passes" }
           : null;
     return {
@@ -113,13 +118,13 @@ export function chipViews(
       text: offerText(part, card.damageType),
       on,
       targetId,
-      shownOn: targetId ?? hits[0]?.targetId ?? rows[0]?.targetId ?? null,
+      shownOn: targetId ?? taking[0]?.targetId ?? hits[0]?.targetId ?? rows[0]?.targetId ?? null,
       value,
       multiplier,
       force: !!t?.force,
       hint,
-      lands: on ? Math.floor(value * MULTIPLIER_FACTOR[multiplier]) : 0,
-      skipped: !on && hits.length > 0,
+      lands: on ? steppedDamage(true, value, row?.save, multiplier) : 0,
+      skipped: !on && taking.length > 0,
     };
   });
 }

@@ -14,6 +14,7 @@ import { diceExtras } from "@ui/features/dice-extras/store";
 import { create } from "zustand";
 import { setMapSelection } from "../scenes-map/selection";
 import { blurField, type FieldDraft, type ResolvedCard } from "./late-fill";
+import type { AreaDraft } from "./targets";
 
 /** FR-CBT-75: the notification toast / row the popup was opened from, viewport px. */
 export interface PopupOrigin {
@@ -44,6 +45,8 @@ export interface CardDraft {
   parts: Record<string, unknown>;
   /** FR-CBT-89: ruled hits the DM dropped (✕) in the damage step. */
   dropped: string[];
+  /** FR-AREA-09, -15, -17: a save card's edits; absent = the presets. */
+  area?: AreaDraft;
 }
 
 export const emptyDraft = (): CardDraft => ({

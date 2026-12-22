@@ -23,9 +23,10 @@ import {
 } from "@shared/entities/schemas";
 import { DamageMultiplier } from "@shared/events/combat-tracker";
 import { CellIndex } from "@shared/scenes-map/schemas";
+import { OnSuccess, SaveStep } from "@shared/traps/outcome";
 import { z } from "zod";
 
-export { DamageMultiplier, HealthBand, TurnMode };
+export { DamageMultiplier, HealthBand, OnSuccess, SaveStep, TurnMode };
 
 export const ENCOUNTER_TYPE = "encounter";
 export const ENCOUNTER_ENTRY_TYPE = "encounter-entry";
@@ -33,6 +34,8 @@ export const COMBATANT_TYPE = "combatant";
 export const HP_CHANGE_TYPE = "hp-change";
 /** Sprint 5 (FR-CBT-88, ADR-0053): the DM-only hit ruling of a pending card. */
 export const HIT_RULING_TYPE = "hit-ruling";
+/** FR-AREA-13: the DM-only rolled saves of a pending save card. */
+export const CARD_SAVES_TYPE = "card-saves";
 export const DAMAGE_CARD_KIND = "damage-card";
 export const LOG_KIND_ATTACK = "cbt.attack";
 
@@ -45,6 +48,8 @@ export const attackPhrase = (name: string): string =>
 export const LOG_KIND_HP = "cbt.hp";
 /** Sprint 5 (#252, FR-CBT-99): "Goblin 2 is now an ally". */
 export const LOG_KIND_SIDE = "cbt.side";
+/** FR-AREA-21: "Fireball, DEX saves: Goblin 1 ✗ 9 · Goblin 2 ✓ 17". */
+export const LOG_KIND_SAVES = "cbt.saves";
 
 /** FR-CBT-01 limits. */
 export const ENCOUNTER_NAME_MAX = 60;
@@ -94,6 +99,8 @@ export const CBT_INTENTS = {
   clearDamage: "cbt.clearDamage",
   /** FR-CBT-180 (#457): the DM takes a combatant's last counted move back. */
   undoMove: "cbt.undoMove",
+  /** FR-AREA-10: the DM rolls a save card's saves for up to 20 monsters. */
+  rollSaves: "cbt.rollSaves",
 } as const;
 
 const Id = z.string().min(1).max(64);
@@ -437,6 +444,8 @@ export const HpChangeRecord = z.object({
   triggerParts: z.array(HpTriggerPart).max(TRIGGER_PARTS_MAX),
   /** FR-CBT-84 (sprint 4): extra weapon damage parts; null = none (every older row). */
   damageParts: z.array(HpDamagePart).min(1).max(EXTRA_DAMAGE_MAX).nullable(),
+  /** FR-AREA-19: the save step the DM applied; absent = not a save card (every older row). */
+  saveStep: SaveStep.optional(),
   entryId: z.string(),
   undone: z.boolean(),
   undoneAt: z.string().nullable(),
@@ -535,8 +544,16 @@ export const CardDamage = CardRoll.extend({
 });
 export type CardDamage = z.infer<typeof CardDamage>;
 
-/** A save spell's DC on a damage-only card ("— DC 13 DEX", FR-CBT-71). */
-export const CardSaveDc = z.strictObject({ dc: z.int().min(1).max(30), ability: Ability });
+/**
+ * A save spell's DC on a damage-only card ("— DC 13 DEX", FR-CBT-71): the card is a **save card**.
+ * `onSuccess` (FR-AREA-07) = what a success does, stamped when the card is made; absent (older
+ * cards) = half.
+ */
+export const CardSaveDc = z.strictObject({
+  dc: z.int().min(1).max(30),
+  ability: Ability,
+  onSuccess: OnSuccess.optional(),
+});
 
 /** FR-CBT-92 (sprint 5): a card keeps the owner's last 3 unused damage rolls (oldest dropped). */
 export const UNUSED_ROLLS_MAX = 3;
@@ -691,6 +708,11 @@ export const DamageCardTargetOutcome = z.strictObject({
   applied: z.int(),
   /** FR-CBT-91 (sprint 5): a ruled hit the DM dropped from the damage step (`applied: 0`). */
   dropped: z.literal(true).optional(),
+  /**
+   * FR-AREA-20: the save step, only where the saves line would list this creature for players
+   * (absent = full, or not theirs to read).
+   */
+  save: OnSuccess.optional(),
 });
 export type DamageCardTargetOutcome = z.infer<typeof DamageCardTargetOutcome>;
 
@@ -949,6 +971,11 @@ export const ApplyCardTarget = z.strictObject({
    * ≤ the card's extra count (`invalid` in the command).
    */
   extraMultipliers: z.array(DamageMultiplier).min(1).max(EXTRA_DAMAGE_MAX).optional(),
+  /**
+   * FR-AREA-19: the save step, before every multiplier (then the defense step). Save cards only
+   * (`invalid` in the command); absent = full.
+   */
+  save: SaveStep.optional(),
   /** FR-MOD-38: offered parts this target takes; only on a Hit row. */
   triggers: z
     .array(ApplyTargetTrigger)
@@ -1099,6 +1126,59 @@ export const HitRulingRecord = z.object({
   createdAt: z.string(),
 });
 export type HitRulingRecord = z.infer<typeof HitRulingRecord>;
+
+// ---------- area spells: rolled saves (FR-AREA-10–15) ----------
+
+/** FR-AREA-15: what the DM's adv switch asks for; effects may still add disadvantage. */
+export const SaveAsk = z.enum(["normal", "advantage"]);
+export type SaveAsk = z.infer<typeof SaveAsk>;
+
+/** FR-AREA-13: a card keeps this many rolled saves (the oldest drops). */
+export const CARD_SAVES_MAX = 40;
+
+/** One target's rolled save: `asked` = the switch, `mode` = the mode actually rolled. */
+export const CardSaveTarget = z.strictObject({
+  targetId: Id,
+  rollId: Id,
+  asked: SaveAsk,
+  mode: RollMode,
+  total: z.int(),
+  success: z.boolean(),
+});
+export type CardSaveTarget = z.infer<typeof CardSaveTarget>;
+
+/** `card-saves` (FR-AREA-13, DM only): one per save card, oldest roll first. */
+export const CardSavesRecord = z.object({
+  id: z.string(),
+  campaignId: z.string(),
+  encounterId: z.string(),
+  cardId: z.string(),
+  targets: z.array(CardSaveTarget).min(1).max(CARD_SAVES_MAX),
+  createdAt: z.string(),
+});
+export type CardSavesRecord = z.infer<typeof CardSavesRecord>;
+
+/**
+ * `cbt.rollSaves` (FR-AREA-10, DM): 1–20 unique targets; `replaces` = the roll id of the save this
+ * one replaces (another or an unnamed one there → `conflict`).
+ */
+export const RollSavesInput = z.strictObject({
+  cardId: Id,
+  targets: z
+    .array(z.strictObject({ targetId: Id, mode: SaveAsk, replaces: Id.optional() }))
+    .min(1)
+    .max(APPLY_TARGETS_MAX)
+    .refine((ts) => new Set(ts.map((t) => t.targetId)).size === ts.length, {
+      message: "Each target at most once",
+    }),
+});
+export type RollSavesInput = z.input<typeof RollSavesInput>;
+/** `skipped` = targets without ability scores; `entryId` null = every target was skipped. */
+export const RollSavesResult = z.object({
+  entryId: z.string().nullable(),
+  skipped: z.array(z.string()),
+});
+export type RollSavesResult = z.infer<typeof RollSavesResult>;
 
 /** `cbt.setSide` (FR-CBT-99): DM only, any combatant of the started encounter, both ways. */
 export const SetSideInput = z.strictObject({

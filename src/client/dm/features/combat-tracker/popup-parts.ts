@@ -13,6 +13,7 @@ import type {
   CombatantView,
   DamageCardPayload,
   DamageMultiplier,
+  SaveStep,
 } from "@shared/combat-tracker/schemas";
 import type { ComponentType } from "react";
 import { modDefensePart } from "../effect-modifiers/popup-facts";
@@ -34,6 +35,8 @@ export interface PopupRowView {
   /** Stored AC (null = unknown). */
   ac: number | null;
   hp: HpTemp | null;
+  /** FR-AREA-18: a save card's step, taken before every multiplier; absent = no save card. */
+  save?: SaveStep;
 }
 
 export interface PopupPartProps<V = unknown> {

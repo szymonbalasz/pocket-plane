@@ -478,6 +478,19 @@ describe("FR-CHARX-56 weapon row UI", () => {
     }
   });
 
+  test("FR-AREA-06 On a success beside the save ability, only on a save spell; its text by default", () => {
+    const html = render(<ActionsTab />, { editing: true });
+    const at = (path: string) => html.indexOf(`data-value="spells.${path}"`);
+    expect(at("sf.onSuccess")).toBeGreaterThan(at("sf.saveAbility"));
+    expect(at("gb.onSuccess")).toBe(-1);
+    expect(at("cw.onSuccess")).toBe(-1);
+    const select = html.slice(at("sf.onSuccess"), html.indexOf("</select>", at("sf.onSuccess")));
+    expect(select).toContain('aria-label="On a success"');
+    expect(select).toContain('<option value="" selected="">On a success: from its text</option>');
+    expect(select).toContain('<option value="half">On a success: half</option>');
+    expect(select).toContain('<option value="none">On a success: nothing</option>');
+  });
+
   test("FR-CHARX-56 weapon row UI: edit Magic Select, extra part rows, Add damage type disabled at two", () => {
     for (const npc of [false, true]) {
       const html = render(<ActionsTab />, {

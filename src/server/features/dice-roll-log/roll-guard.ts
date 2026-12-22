@@ -122,6 +122,19 @@ function rowsWorld(
 }
 
 /**
+ * FR-AREA-20, -22: the guard of the encounter's creatures one by one, without a roll: the answer
+ * `rollGuarded` gives for a roll made as that combatant in that encounter (same rule, same facts).
+ */
+export function creatureGuard(
+  env: CommandEnv,
+  cid: string,
+  encounterId: string,
+): (c: { entityId: string; name: string }) => boolean {
+  const world = rowsWorld(env, cid, encounterId);
+  return (c) => actorGuarded(world, { kind: "entity", id: c.entityId, name: c.name }, true);
+}
+
+/**
  * FR-DICE-13 (#367): true iff an entry listing `rollIds` must be DM-only because a roll was made
  * as a hidden or renamed monster creature. Reads only; in the caller's transaction.
  */

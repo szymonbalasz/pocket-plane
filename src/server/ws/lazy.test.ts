@@ -353,7 +353,7 @@ describe("ADR-0045 over real sockets", () => {
     ]);
     expect((await nextEvent(dm)).changes[0]?.op).toBe("upsert");
     put(all, { id: row.id, text: "revealed" });
-    expect((await nextEvent(p1)).changes[0]?.op).toBe("upsert");
+    for (const c of [dm, p1]) expect((await nextEvent(c)).changes[0]?.op).toBe("upsert");
     for (const c of [dm, p1]) {
       expect(c.lazy).toEqual(emptyLoaded());
       expect(leakScan(h.s, c)).toEqual([]);
