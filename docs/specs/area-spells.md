@@ -52,8 +52,8 @@ phase: post-mvp
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-AREA-01 | Damage cards without a to-hit show **Targets in area** in the popup. It works on the scene the DM views, with the templates the DM's map draws there now: kept ones, and **unkept ones of players and other DM tabs** (FR-SCN-23). None → disabled, Tooltip "No template on this scene". | OQ-AREA-02 |
-| FR-AREA-02 | **Which template.** The first rule that finds exactly one: (a) the one the attacker's active effect with this card's spell was cast into (`fx.spellId`, `fx.templateId`, [FR-VFX-40](spell-fx.md#6-functional-requirements)); (b) on a player's card, that player's own unkept template; (c) the one whose label is the spell's name (case ignored); (d) the only one. Otherwise the button opens a list: label or shape, size, who placed it, "N creatures". | OQ-AREA-01 |
+| FR-AREA-01 | Damage cards without a to-hit show **Targets in area** in the popup. It works on the scene the DM views, with the templates the DM's map draws there now: kept ones, and the **ephemeral templates** of players and other DM tabs ([FR-SCN-23](scene-tools.md#6-functional-requirements)). None → disabled, Tooltip "No template on this scene". | OQ-AREA-02 |
+| FR-AREA-02 | **Which template.** The first rule that finds exactly one: (a) the one the attacker's active effect with this card's spell was cast into (`fx.spellId`, `fx.templateId`, [FR-VFX-40](spell-fx.md#6-functional-requirements)); (b) on a player's card, that player's own ephemeral template; (c) the one whose label is the spell's name (case ignored); (d) the only one. Otherwise the button opens a list: label or shape, size, who placed it, "N creatures". | OQ-AREA-01 |
 | FR-AREA-03 | **Who is in it:** a token with at least one of its squares among the template's affected squares (`templateCells`, the campaign's diagonal rule). Left out: the attacker, and monsters at 0 HP. Hidden creatures are included. | Same squares as drawn |
 | FR-AREA-04 | The button **replaces the map selection** with those tokens; rows follow it as today ([FR-CBT-33](combat-tracker.md#6-functional-requirements)). Rows from Add target stay. Rows can be added and removed by hand afterwards. Tokens not in the fight show in the existing "N selected not in combat". Moving the template later changes nothing until the button is pressed again. | |
 | FR-AREA-05 | More than 20 rows: the existing "Max 20 targets" shows; **Roll saves** and **Apply** stay disabled until the DM removes some. | OQ-AREA-08 |
@@ -64,7 +64,7 @@ phase: post-mvp
 |---|---|---|
 | FR-AREA-06 | A spell row gains optional **`onSuccess: "half" \| "none"`**, allowed only with `roll: save`. The sheet's spell form shows **On a success** beside the save ability: **From its text** (absent, default) · Half · Nothing. Same editors as the row. | OQ-AREA-03 |
 | FR-AREA-07 | When a save card is made, the server stamps `saveDc.onSuccess`: the row's value; else from the text of the compendium spell of that exact name the roller may read ([FR-CMP-77](compendium.md#6-functional-requirements)'s match); else **half**. So rows already on sheets work without an edit. Old cards without the field read as half. | |
-| FR-AREA-08 | **Text rule** (pure, shared, any source). "half as much" or "half damage" → half. Else "succeed on a … saving throw or take ‹dice›", or "On a failed save, … takes ‹dice› … damage" → none. Else unknown → half. Several entries that disagree → half. | SRD, 52 spells matched: 36 half, 8 none, 8 unknown |
+| FR-AREA-08 | **Text rule** (pure, shared; reads the entry's rendered text, SRD and 5etools alike). "half as much" or "half damage" → half. Else "succeed on a … saving throw or take ‹dice›", or "On a failed save, … takes ‹dice› … damage" → none. Else unknown → half. Several entries that disagree → half. | SRD, 52 spells matched: 36 half, 8 none, 8 unknown |
 | FR-AREA-09 | The popup's save line reads "DC 15 DEX ·" and a **Half \| Nothing** switch "on a success", preset from the card. Changing it re-presets every row the DM hasn't set by hand. It changes this card's popup only, not the spell. | Replaces the fixed text |
 
 **Roll saves**
@@ -82,11 +82,11 @@ phase: post-mvp
 
 | ID | Requirement | Notes |
 |---|---|---|
-| FR-AREA-16 | **Row on a save card:** name, save result ("✓ 17" / "✗ 9" / "—"), adv, **Save** (Full · Half · None), **Defense** (Normal · Half · None · Double), HP preview. No AC, no Hit / Miss: Save None replaces Miss. | §7 |
+| FR-AREA-16 | **Row on a save card:** name, save result ("✓ 17" / "✗ 9" / "—"), adv, **Save** (Full · Half · None), **Defense** (Normal · Half · None · Double), HP preview. No AC, no Hit / Miss: Save None replaces Miss, and Apply sends `hit: true` for every row. | §7 |
 | FR-AREA-17 | **Presets:** Save = Full on a fail; on a success what FR-AREA-09 says; Full with no roll (all PCs). Defense = the target's defense for the type, as today ([FR-MOD-25](effect-modifiers.md#6-functional-requirements)). A Save the DM sets by hand stays when that row is rolled later; its roll still shows. | |
 | FR-AREA-18 | **Amount** = ⌊⌊damage × save⌋ × defense⌋, by the traps' `outcomeAmount` ([FR-TRAP-07](traps.md#6-functional-requirements)). Extra damage parts and trigger parts take the same save step, then their own defense; the parts are summed. | 28 → 14 → 7 |
 | FR-AREA-19 | `cbt.applyCard` targets gain optional **`save: "full" \| "half" \| "none"`**, only on save cards (else `invalid`); absent = full. `multiplier` is then the defense step. The server computes the amount, stores the step on the `hp_change` row, and applies the DM's steps, whatever was rolled. `raw` keeps its meaning (FR-CBT-138). | |
-| FR-AREA-20 | **Outcome line** per target as today; a save step adds "(half on a save)" or "(none on a save)", with a defense "(half on a save, then half)". The player's resolved card uses the same words. Undo is unchanged ([FR-CBT-35](combat-tracker.md#6-functional-requirements)). | |
+| FR-AREA-20 | **Outcome line** per target as today; a save step adds "(half on a save)" or "(none on a save)", with a defense "(half on a save, then half)". The rolling player's resolved card uses the same words. Undo is unchanged ([FR-CBT-35](combat-tracker.md#6-functional-requirements)). | |
 
 **Game log**
 
@@ -94,7 +94,7 @@ phase: post-mvp
 |---|---|---|
 | FR-AREA-21 | **One line per press** of Roll saves: kind `cbt.saves`, category saving throw. DM: "Fireball, DEX saves, DC 15: Goblin 1 ✗ 9 · Goblin 2 ✓ 17 · Quasit ✓ 16 adv", with dice. | |
 | FR-AREA-22 | **Players** get the line only if the DM shows saving throws ([FR-DICE-13](dice-roll-log.md#6-functional-requirements)) and the attacker isn't hidden. It holds each creature's name, total and ✓ / ✗: no DC, dice, bonus or adv. Creatures the roll guard keeps from players (hidden or renamed) are left out, with no count or gap. None left → DM only. | |
-| FR-AREA-23 | The entry's `rollIds` holds only the listed creatures' d20 rolls (≤ 20, the entry limit). Hidden creatures' and bonus dice's roll ids go in `dmPayload`. The line can't be rerolled. | As FR-MOD-57 |
+| FR-AREA-23 | The entry's `rollIds` holds only the listed creatures' d20 rolls (≤ 20, the entry limit). Left-out creatures' and bonus dice's roll ids go in `dmPayload`, so the command runs the roll guard per creature. An id gives a player nothing more: roll rows never go on the wire. The line can't be rerolled. | As FR-MOD-57 |
 
 ## 7. UI/UX notes
 
@@ -119,7 +119,7 @@ Reference [visual-direction](../design/visual-direction.md). Kit Button, ToggleG
 - **Off the party:** the popup is placed once, when it opens. For cards with Targets in area, placement counts the **full list height**, not one added row, so filling the list doesn't grow it over PC tokens (amends FR-NOTE-81).
 - **States:** no template, no rows, more than 20 → buttons disabled with the reason; while rolling → disabled; offline → disabled, as every intent.
 - **DM view:** all of the above. **Player view:** no new controls except On a success on their spell; their card, the outcome lines and the saves line if shown.
-- Test IDs `area-*` (§9.5): `area-targets`, `area-template-option`, `area-roll-saves`, `area-on-success`, `area-save-result`, `area-save`, `area-defense`, `area-adv` (+ `data-record-id`).
+- Test IDs `area-*` (§9.5): `area-targets`, `area-template-option`, `area-roll-saves`, `area-on-success`, `area-save-result`, `area-save`, `area-adv` (+ `data-record-id`). Defense keeps `cbt-popup-target-mult`.
 
 ## 8. Data model
 
@@ -171,12 +171,11 @@ All logged. `SavesRolled` is not undoable: rolls are facts (FR-CBT-52).
 
 ## 11. Edge cases & failure modes
 
-- **Player disconnect:** their unkept template goes after 3 s and leaves the choice; targets already taken stay.
-- **DM's own unkept template:** opening the popup switches to the Select tool, which clears it. The DM keeps the template first, or picks targets on the map.
+- **Player disconnect:** their ephemeral template goes after 3 s; targets already taken stay.
+- **DM's own ephemeral template:** opening the popup switches to the Select tool, which clears it. The DM presses Keep first.
 - **DM disconnect / reconnect:** rolled saves return in the snapshot. Unsent edits survive a reconnect, not a reload.
 - **Server crash:** Roll saves and Apply are one transaction each: all or nothing.
-- **Two DM tabs:** the second Roll saves gets `conflict` and shows the first one's results. Apply is protected by the pending check, as today.
-- **A rolled target leaves the fight:** its row goes, as today; its save stays stored and unused.
+- **Two DM tabs:** the second Roll saves gets `conflict` and shows the first one's results.
 - **The caster in its own area:** never a target of its own card (FR-CBT-33); the DM uses direct damage.
 - **Damage on a success too** (Heat Metal): the DM sets Full.
 - **Physical dice:** Roll saves always rolls on the server. A DM who rolls by hand sets the row, or uses the Initiative row's save (FR-CBT-44).
@@ -195,8 +194,8 @@ Bundle **`area-spells`** (on `base`): `player-2`; a started encounter on a battl
 | Level | What |
 |---|---|
 | Unit | `FR-AREA-02` each rule in order, list when none; `FR-AREA-03` part-covered large token, attacker and 0 HP left out; `FR-AREA-08` the SRD list 36 / 8 / 8 by name; `FR-AREA-15` current / not current; `FR-AREA-17` presets; `FR-AREA-18` each save × each defense, odd totals, extra and trigger parts |
-| Integration | `FR-AREA-07` row value, text, unknown, old card; `FR-AREA-10`, `-11` every refusal, second roll, skipped; `FR-AREA-13` restart, apply, dismiss, end, undo; `FR-AREA-14` imported, custom, derived, not a spell; `FR-AREA-19` amounts, `save` on another card refused, old callers unchanged; crash before commit → nothing; `upgrade:check` |
-| Leak scan | Both players' frames, snapshots and acks, with saving throws **shown** and **hidden**: no `card-saves`, no name, total or roll id of Goblin 7 or the renamed goblin's real name, no `adv`, no DC in the saves line; hidden attacker → no line |
+| Integration | `FR-AREA-08` on 5etools-rendered text; `FR-AREA-07` row value, text, unknown, old card; `FR-AREA-10`, `-11` every refusal, second roll, skipped; `FR-AREA-13` restart, apply, dismiss, end, undo; `FR-AREA-14` the bundled SRD's Quasit imported, one derived without copied text, a custom one, not a spell; `FR-AREA-19` amounts, `save` on another card refused, old callers unchanged; crash before commit → nothing; `upgrade:check` |
+| Leak scan | Both players' frames, snapshots and acks, with saving throws **shown** and **hidden**: no `card-saves`; no name, total or roll id of Goblin 7 or "Cloaked figure", nor its real name; no dice, bonus, `advantage` or DC in the saves line; hidden attacker → no line |
 | E2E | `area-spells.e2e.ts`: player's template → Targets in area → Roll saves → presets match the shown rolls → Apply → HP → Undo → saves still there; 20 rows at 1280×720: Apply in view, no PC token covered |
 
 **Walkthrough** (DM A; players B = Mira, C = Thorn). Dice are real, so check the rule, not a number.
@@ -226,33 +225,21 @@ Amendment notes are the integrator's at merge. No ADR changes.
 | [compendium](compendium.md) | Read only: name match, entry text and traits; FR-CMP-28 unchanged | complete |
 | [traps](traps.md) | Reuses `outcomeAmount`, `SaveStep`, `OnSuccess` | complete |
 
-### Build slices
-
-In order; 2, 3 and 4 can run side by side after 1, except that 3 and 4 both add to `attack-popup.tsx` (3 lands first).
-
-| # | Slice | Files |
-|---|---|---|
-| 1 | **Core:** all schemas, `cbt.rollSaves`, save step in Apply, record life cycle, log line, Magic Resistance read, bundle | **Shared:** `src/server/db/schema.ts`, `src/shared/events/combat-tracker.ts`, `src/shared/dice-roll-log/kinds.ts` (one line), `src/shared/character-sheet/sheet.ts` (`onSuccess`), `fixtures/bundles/index.ts` (one line), protocol §221, data model §169. **Own:** `src/shared/combat-tracker/{schemas,log-kinds}.ts`; `src/server/features/combat-tracker/` new `saves.ts`, `magic-resistance.ts`, and `hp.ts`, `rows.ts`, `records.ts`, `card-kind.ts`, `routes.ts`, `index.ts`; `src/server/features/effect-modifiers/apply-hook.ts`; `fixtures/units/area-spells/` |
-| 2 | **On a success:** text rule, stamp on the card, form field | new `src/shared/compendium/on-success.ts`; `src/server/features/combat-tracker/damage.ts`; `src/client/common/features/character-sheet/ActionsTab.tsx` |
-| 3 | **Popup:** save rows, Roll saves, adv, placement height, player's card words | `src/client/dm/features/combat-tracker/` new `save-rows.tsx`, and `attack-popup.tsx`, `targets.ts`, `popup-store.ts`, `popup-placement.ts`; `src/client/dm/features/effect-modifiers/popup-triggers.tsx`; `src/client/common/features/combat-tracker/` (resolved card) |
-| 4 | **Targets in area** | `src/client/dm/features/combat-tracker/` new `area-targets.ts`, `area-button.tsx`, and one line in `attack-popup.tsx`. Reads scene-tools' store; **no edit to `MapCanvas.tsx`** (being split) |
-| 5 | **E2E, walkthrough, product update entry** | `e2e/area-spells.e2e.ts` |
-
 ## 15. Open questions
 
 Every row: **Decided: orchestrator pick under [#489](../decisions-log.md), for the DM's review.** Bold = the pick.
 
 | ID | Question | Options (pick marked) and reason | Blocking? | Affects |
 |---|---|---|---|---|
-| OQ-AREA-01 | Which template is "the spell's own"? | **A. Cast into it, else the rolling player's unkept one, else one labelled with the spell's name** · B. Only a cast link. Reason: only one built-in spell effect uses a template, so B would nearly always ask | No · decided | FR-AREA-02 |
-| OQ-AREA-02 | Targets in area on damage cards without a save | **A. Yes, any card without a to-hit** · B. Save cards only. Reason: free, and helps with Fireballs rolled from the tray and breath weapons | No · decided | FR-AREA-01 |
-| OQ-AREA-03 | How imported spells learn what a success does | **A. Read from the text when the card is made; the row's setting wins** · B. Written by Add to sheet. Reason: B misses every spell already on a sheet, and Add to sheet sets no save at all | No · decided | FR-AREA-06, -07 |
-| OQ-AREA-04 | A monster's own area attacks (breath weapons) | **A. Not now; NPC spells with a save work** · B. A save on attack rows · C. DC typed in the popup. Reason: not free: attack rows have no save, and the targets are mostly PCs, set by hand anyway | No · decided | §16 |
-| OQ-AREA-05 | Resistances printed in a stat block | **A. The DM sets Defense by hand, as today** · B. Read them from the stat block. Reason: effect-modifiers keeps them out; B would change every damage card, not just these. Worth its own request | No · decided | FR-AREA-17 |
-| OQ-AREA-06 | Companions in the area | **A. Rolled with the monsters** · B. By hand, as PCs. Reason: the DM already rolls their saves the same way (FR-CBT-44) | No · decided | FR-AREA-12 |
+| OQ-AREA-01 | Which template is "the spell's own"? | **A. Cast into it, else the rolling player's ephemeral one, else one labelled with the spell's name** · B. Only a cast link. Reason: only one spell has a cast link today | No · decided | FR-AREA-02 |
+| OQ-AREA-02 | Targets in area on damage cards without a save | **A. Yes, any card without a to-hit** · B. Save cards only. Reason: free, and helps with breath weapons | No · decided | FR-AREA-01 |
+| OQ-AREA-03 | How imported spells learn what a success does | **A. Read from the text when the card is made; the row's setting wins** · B. Written by Add to sheet. Reason: B misses every spell already on a sheet | No · decided | FR-AREA-06, -07 |
+| OQ-AREA-04 | A monster's own area attacks (breath weapons) | **A. Not now; NPC spells with a save work** · B. A save on attack rows · C. DC typed in the popup. Reason: not free (attack rows have no save), and the targets are mostly PCs | No · decided | §16 |
+| OQ-AREA-05 | Resistances printed in a stat block | **A. The DM sets Defense by hand, as today** · B. Read them from the stat block. Reason: B changes every damage card; worth its own request | No · decided | FR-AREA-17 |
+| OQ-AREA-06 | Companions in the area | **A. Rolled with the monsters** · B. By hand, as PCs. Reason: the DM rolls their saves today | No · decided | FR-AREA-12 |
 | OQ-AREA-07 | Where rolled saves are kept | **A. A DM-only record per card** · B. The popup's memory · C. On the card. Reason: B loses them on reload and Undo, C sends them to the player who owns the card | No · decided | FR-AREA-13 |
-| OQ-AREA-08 | More than 20 creatures | **A. Keep the limit of 20** · B. Raise it. Reason: 20 is also the log entry's roll limit; larger groups are rare | No · decided | FR-AREA-05 |
-| OQ-AREA-09 | What players read in the saves line | **A. Name, total, ✓ / ✗** · B. Also DC and adv. Reason: adv reveals a trait, the DC an NPC's strength | No · decided | FR-AREA-22 |
+| OQ-AREA-08 | More than 20 creatures | **A. Keep the limit of 20** · B. Raise it. Reason: also the log entry's roll limit | No · decided | FR-AREA-05 |
+| OQ-AREA-09 | What players read in the saves line | **A. Name, total, ✓ / ✗** · B. Also DC and adv. Reason: adv reveals a trait | No · decided | FR-AREA-22 |
 | OQ-AREA-10 | Glossary: **Save step** (what a target takes after its save: Full, Half or None, before its defense) and **Save card** (a damage card with a save DC) | **Add both** | No · decided | glossary |
 
 ## 16. Out of scope
@@ -261,3 +248,16 @@ Every row: **Decided: orchestrator pick under [#489](../decisions-log.md), for t
 - Printed resistances (OQ-AREA-05), other traits, conditions on a failed save, saves for PCs ([roll requests](dice-extras.md#6-functional-requirements), [traps](traps.md)).
 - Add to sheet filling in a spell's save, DC or damage.
 - MCP tools for Roll saves.
+
+## 17. Build slices
+
+In order; 3 can run beside 2, and 5 beside 4 except for its one line in `attack-popup.tsx`. Existing tests that read a save card: `charx-routes.test.ts`, `split-attack.test.ts` (server), `kit-card.test.tsx`, `late-fill.test.tsx` (popup). **S** = shared file.
+
+| # | Slice | Files |
+|---|---|---|
+| 1 | **Two steps at Apply:** `save` per target, `saveStep`, trigger parts, line and card words. Lands every schema change of this feature | **S** `src/server/db/schema.ts` (table and column), `src/shared/events/combat-tracker.ts`, `src/shared/character-sheet/sheet.ts` (`onSuccess`), protocol §221, data model §169. `src/shared/combat-tracker/{schemas,log-kinds}.ts`; `src/server/features/combat-tracker/{hp,rows}.ts`; `src/server/features/effect-modifiers/apply-hook.ts`; `src/client/common/features/combat-tracker/` (resolved card) |
+| 2 | **Roll saves on the server:** command, `card-saves` life cycle, log line, Magic Resistance read, bundle | **S** `src/shared/dice-roll-log/kinds.ts`, `fixtures/bundles/index.ts` (one line each). `src/server/features/combat-tracker/`: new `saves.ts`, `magic-resistance.ts`; `records.ts`, `rows.ts`, `hp.ts` (undo), `card-kind.ts`, `routes.ts`, `index.ts`. `fixtures/units/area-spells/` |
+| 3 | **On a success:** text rule, stamp on the card, form field | new `src/shared/compendium/on-success.ts`; `src/server/features/combat-tracker/damage.ts`; `src/client/common/features/character-sheet/ActionsTab.tsx` |
+| 4 | **Popup:** save rows, Roll saves, adv, placement height | `src/client/dm/features/combat-tracker/`: new `save-rows.tsx`; `attack-popup.tsx`, `targets.ts`, `popup-store.ts`, `popup-placement.ts`, **S** `popup-parts.ts` (the row view gains the save step); `src/client/dm/features/effect-modifiers/popup-triggers.tsx` |
+| 5 | **Targets in area** | `src/client/dm/features/combat-tracker/`: new `area-targets.ts`, `area-button.tsx`; one line in `attack-popup.tsx`. Reads scene-tools' store; **no edit to `MapCanvas.tsx`** (being split) |
+| 6 | **E2E, walkthrough, product update entry** | `e2e/area-spells.e2e.ts` |
