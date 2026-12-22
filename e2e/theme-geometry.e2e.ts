@@ -11,7 +11,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { pickSheet } from "./support/sheet";
-import { openWindow, shellWindow } from "./support/shell";
+import { openWindow, openYou } from "./support/shell";
 import { storedTheme } from "./support/theme";
 
 const live = (page: Page) =>
@@ -212,8 +212,7 @@ test("FR-THEME-05 FR-THEME-10 FR-THEME-11 FR-THEME-12 FR-THEME-13 FR-THEME-14 FR
   await openWindow(dm, "dice.log");
   await expect(dm.getByTestId("dice-log-entry").first()).toBeVisible();
   await pickMira(await openWindow(dm, "char.sheet"));
-  await dm.getByTestId("ui-prefs-open").click();
-  await shellWindow(dm, "shell.prefs").waitFor({ state: "visible" });
+  await openYou(dm);
   await expect(option(dm, "default")).toHaveAttribute("data-state", "on");
   await railReady(dm, "dm");
 
@@ -313,8 +312,7 @@ test("FR-THEME-05 FR-THEME-12 FR-THEME-14 theme geometry (P2): player-1's sheet 
   await pickMira(sheet);
   expect(await sheet.boundingBox()).toMatchObject({ width: 320, height: 440 });
   await openWindow(p1, "dice.log");
-  await p1.getByTestId("ui-prefs-open").click();
-  await shellWindow(p1, "shell.prefs").waitFor({ state: "visible" });
+  await openYou(p1);
   await railReady(p1, "player");
   const before = await settled(p1);
   const rail = await railHeight(p1);

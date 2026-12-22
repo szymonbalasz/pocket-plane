@@ -4887,3 +4887,18 @@ From [entities](../specs/entities.md) FR-ENT-14 (DM, 2026-12-19; OQ-ENT-07 and A
 | Classification | `ENTITY_REFERENCES` in `src/server/features/entities/delete.ts`: blocks / owned / other. The test `FR-ENT-14 schema walk` fails on a foreign key to `entity.id` that isn't listed |
 | MCP | `DELETE /api/entities/:id` on `ALLOWED_ROUTES` (the one delete, FR-AGENT-14 amended); tool `creature_delete {id, name}` (name must match) |
 | Client | Creatures window row action `ent.delete` (`creatureActions`, append): **Delete…** on custom non-pet monster rows → confirm Dialog. Test IDs `ent-delete` (+ `data-record-id`), `ent-delete-dialog`, `ent-delete-confirm`, `ent-delete-cancel`, `ent-delete-error` |
+
+## 219. Settings (build/settings)
+
+From [settings](../specs/settings.md) §6, §9 (FR-SET-01–08, -14, -15; [ADR-0067](../architecture/adr/0067-command-registry.md) note). **Client contracts only**: no intent, event, route, record type or column is new or changed. Every campaign option keeps its owner's storage and command.
+
+| Contract | Shape | Rule |
+|---|---|---|
+| `src/client/dm/settings-tabs.ts` (append-only) | `SettingsTab {id, title, order, Component, sections?}` (`dm/features/settings/types.ts`) | Id `<spec prefix>.<name>`, unique. Rendered in `order`; a tab mounts on its first visit and stays while the window is open or minimised. `sections` = what the search lists; absent → one command for the tab itself. Registered: `set.campaign` 10, `set.you` 20 (`dmPrefSections`, unchanged) |
+| `src/client/dm/campaign-sections.ts` (append-only) | `CampaignSection` = `PrefSection` + `line?` (≤ 120 characters) + `keywords?` | Ids as FR-SHELL-75, same check (`sectionIdProblems`). The tab draws the heading, then the section's controls, then `line`; only `camp.features` has none (one description per feature). A section that throws is left out with a console warning |
+| `WindowDef.commands?` | `readonly PaletteCommand[]` | The palette lists `COMMANDS` + `windowCommands(registry)` of this client. No `keys`; ids unique across both |
+| Window `shell.prefs` | DM: titled "Settings", the tabs above, `companion`, `onClose`; players: "Preferences", unchanged | Kind, sizes, place and `restoreOpen: false` as before: stored layouts carry over |
+| Open tab | `settingsTab` (`dm/features/settings/tab-store.ts`): page memory for one campaign | Campaign first; reset by `onClose` and by a campaign switch (the companion's `bind`). `openSettings(tab, {you, open})` shows a tab |
+| Search | `settingsCommands(tabs)`: "Settings: ‹heading›", id `set.<section id>`, DM only | Opens the tab, scrolls the section to the top, focuses its first control. Sends nothing. `shell.settings` ("Settings", DM) and `shell.preferences` (players) open the window |
+
+Test IDs: `set-window` (`data-value` = tab id), `set-tab` (`data-value`), `set-section` (`data-record-id`), `set-campaign-name`, `set-campaign-rename` (+ `-name`, `-submit`, `-error` in its Dialog).
