@@ -11,7 +11,9 @@ import {
   NOTES_CLOSED_SIGNAL,
   NOTES_CURSOR_SIGNAL,
   NOTES_HERE_SIGNAL,
+  NOTES_UPDATES_SIGNAL,
   type NoteHereSignal,
+  type NoteUpdate,
 } from "@shared/linked-notes/collab";
 import { CloseCode } from "@shared/protocol/codes";
 import type { Credential } from "@shared/protocol/frames";
@@ -100,7 +102,9 @@ describe("linked-notes co-writing over WS (N2)", () => {
           // Type somewhere in the text (start, middle, end), sometimes twice before a push.
           p.type([0, "end", Math.floor(p.doc.length / 2)][(i + k) % 3] as number | "end", ch);
           if (i % 4 === k) p.type("end", ch);
-          pushes += await p.flush();
+          // Not `pushes += await …`: that reads the total before the wait and loses the others' counts.
+          const n = await p.flush();
+          pushes += n;
         }
       }),
     );
@@ -158,6 +162,61 @@ describe("linked-notes co-writing over WS (N2)", () => {
     expect(last().map((x) => x.clientId)).toEqual(["h-p1"]);
     p1.c.close();
     p2.c.close();
+  });
+
+  test("FR-TLINE-23 FR-TLINE-24 two editors on one connection converge; each server signal goes once per connection", async () => {
+    const p1 = await peer(as("Player 1"), "t-a");
+    const twin = new Peer(p1.c, ledger, "t-b");
+    await twin.open();
+    const p2 = await peer(as("Player 2"), "t-p2");
+    await p1.settle();
+    /** Signal frames the shared connection got since `from`. */
+    const got = (name: string, from: number) =>
+      p1.c.frames.slice(from).filter((f) => f.type === "signal" && f.name === name).length;
+    let from = p1.c.frames.length;
+    p2.type("end", " [p2]");
+    await p2.flush();
+    await p1.settle();
+    expect(got(NOTES_UPDATES_SIGNAL, from)).toBe(1);
+    // The one frame serves both editors of the page.
+    const missed = p2.c.frames
+      .filter((f) => f.type === "signal" && f.name === NOTES_UPDATES_SIGNAL)
+      .at(-1) as { data: { from: number; updates: NoteUpdate[] } };
+    twin.receive(missed.data.from, missed.data.updates);
+    expect([p1.doc, twin.doc]).toEqual([serverText(), serverText()]);
+    // Each of them types; one frame each time, and the other person hears both.
+    from = p1.c.frames.length;
+    twin.type("end", " [twin]");
+    await twin.flush();
+    expect(got(NOTES_UPDATES_SIGNAL, from)).toBe(1);
+    await p2.settle();
+    expect(p2.doc).toBe(serverText());
+    expect(p2.doc).toEndWith(" [p2] [twin]");
+    // Who is here: one frame, one entry per editor. Closing one leaves the other.
+    from = p1.c.frames.length;
+    await p2.answer(p2.c.intent(C.close, { noteId: ledger, clientId: "t-p2" }));
+    await p1.settle();
+    expect(got(NOTES_HERE_SIGNAL, from)).toBe(1);
+    await p1.answer(p1.c.intent(C.close, { noteId: ledger, clientId: "t-a" }));
+    await p1.settle();
+    const here = signalsOf(p1, NOTES_HERE_SIGNAL).at(-1)?.data as NoteHereSignal;
+    expect(here.here.map((x) => x.clientId)).toEqual(["t-b"]);
+    p1.c.close();
+    p2.c.close();
+  });
+
+  test("FR-TLINE-26 10 opens closed before their answers leave 0 editors", async () => {
+    const c = await h.live(as("Player 1"));
+    let last = "";
+    for (let i = 0; i < 10; i++) {
+      c.intent(C.open, { noteId: ledger, clientId: `q-${i}` });
+      last = c.intent(C.close, { noteId: ledger, clientId: `q-${i}` });
+    }
+    const p = new Peer(c, ledger, "q-last");
+    expect((await p.answer(last)).type).toBe("ack");
+    const r = await p.open();
+    expect(r.here.map((x) => x.clientId)).toEqual(["q-last"]);
+    c.close();
   });
 
   test("FR-NOTES-15 a cursor reaches the DM and the players with the note open, never the others; a foreign or binned note is not_found", async () => {

@@ -118,6 +118,10 @@ export function bannerText(b: NoteBanner): string {
       return "Note is full: your last changes didn't fit, so the note was reloaded";
     case "reload":
       return "The note changed a lot while you were away, so it was reloaded";
+    case "unsaved":
+      return "Your last changes couldn't be saved, so the note was reloaded";
+    case "refused":
+      return `Couldn't open the note: ${b.reason}`;
   }
 }
 

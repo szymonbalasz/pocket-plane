@@ -169,6 +169,59 @@ describe("linked-notes co-writing authority (N2, in-process)", () => {
     expect(open(p1, "c2", "b", undefined, ids[0]).mode).toBe("doc");
   });
 
+  test("FR-TLINE-23 a note open twice on one connection: two editors, both push; the first isn't replaced", () => {
+    open(p1, "c1", "a");
+    const second = open(p1, "c1", "b");
+    expect(second.here.map((h) => h.clientId)).toEqual(["a", "b"]);
+    expect(push(p1, "c1", 0, [ins("a", 0, 0, "one")])).toEqual({ accepted: true });
+    expect(push(p1, "c1", 1, [ins("b", 3, 3, " two")])).toEqual({ accepted: true });
+    expect(loadText(s.db, row() as typeof note.$inferSelect).toString()).toBe("one two");
+    // One push is one editor's.
+    expect(
+      refusal(() => push(p1, "c1", 2, [ins("a", 7, 0, "x"), ins("b", 8, 0, "y")])).message,
+    ).toBe(NOTE_EDITOR_MISMATCH);
+  });
+
+  test("FR-TLINE-23 the limit of 8 counts editors; re-opening one doesn't count twice", () => {
+    for (let i = 0; i < NOTES_OPEN_MAX; i++) open(p1, "c1", `e${i}`);
+    open(p1, "c1", "e0", 0);
+    expect(refusal(() => open(p1, "c1", "one-more"))).toEqual({
+      code: "conflict",
+      message: NOTE_OPEN_LIMIT,
+    });
+    run(C.close, { noteId, clientId: "e3" }, p1, "c1");
+    expect(open(p1, "c1", "one-more").here).toHaveLength(NOTES_OPEN_MAX);
+  });
+
+  test("FR-TLINE-23 an editor ID open on another connection of the same person moves alone; anyone else's is refused", () => {
+    open(p1, "c1", "a");
+    open(p1, "c1", "b");
+    open(p1, "c2", "a");
+    expect(refusal(() => push(p1, "c1", 0, [ins("a", 0, 0, "x")])).message).toBe(
+      NOTE_EDITOR_MISMATCH,
+    );
+    expect(push(p1, "c1", 0, [ins("b", 0, 0, "b")])).toEqual({ accepted: true });
+    expect(push(p1, "c2", 1, [ins("a", 1, 0, "a")])).toEqual({ accepted: true });
+    expect(refusal(() => open(p2, "c3", "b")).message).toBe(NOTE_EDITOR_IN_USE);
+    expect(refusal(() => open(dm, "c3", "a")).message).toBe(NOTE_EDITOR_IN_USE);
+  });
+
+  test("FR-TLINE-24 notes.close closes that editor; without an ID all of the connection's; never someone else's", () => {
+    const ids = () => open(dm, "c9", "watch").here.map((h) => h.clientId);
+    open(p1, "c1", "a");
+    open(p1, "c1", "b");
+    open(p1, "c1", "c");
+    open(p2, "c2", "z");
+    run(C.close, { noteId, clientId: "b" }, p1, "c1");
+    expect(ids().sort()).toEqual(["a", "c", "watch", "z"]);
+    run(C.close, { noteId, clientId: "z" }, p1, "c1");
+    expect(ids()).toContain("z");
+    run(C.close, { noteId }, p1, "c1");
+    expect(ids().sort()).toEqual(["watch", "z"]);
+    expect(refusal(() => push(p1, "c1", 0, [ins("a", 0, 0, "x")])).message).toBe(NOTE_NOT_OPEN);
+    expect(refusal(() => run(C.close, { noteId, clientId: "" }, p1, "c1")).code).toBe("invalid");
+  });
+
   test("FR-NOTES-21 a push past 32 KiB of UTF-8 is refused and stores nothing; up to the limit is fine", () => {
     open(p1, "c1", "a");
     const almost = "é".repeat(NOTE_BODY_MAX_BYTES / 2 - 1); // 2 bytes each: 2 bytes short
