@@ -3,7 +3,8 @@
 // Add to party ×2 (qty 0 keeps Add disabled) → "Added: Potion of healing ×2" in the Popover, which
 // closes after 1.5 s (FR-CMP-57); the `loot-received` toast "Party inventory: …" (FR-PARTY-49) in
 // the DM and player-1 clients, and the party Inventory shows "Potion of healing" ×4 (merged). Player-1's Compendium
-// has no Add to party. Merge, log row, forbidden for players, leak scans: bun test
+// has no Add to party. The entry also opens on player-1's screen (FR-CMP-80); they close it, so the
+// next spec's player-1 doesn't start under it. Merge, log row, forbidden for players, leak scans: bun test
 // (add-to-party.test.tsx, party-cmp.fixtures.test.ts).
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
@@ -56,6 +57,16 @@ test("FR-CMP-40 FR-CMP-41 FR-CMP-42 FR-CMP-57 FR-PARTY-49 DM adds Potion of Heal
   const toast = "Party inventory: Potion of healing ×2";
   await expect(dm.getByText(toast)).toBeVisible();
   await expect(p1.getByText(toast)).toBeVisible();
+
+  // FR-CMP-80: shown on players' screens (ticked by default) until each closes it; closed on
+  // the server too, so it stays away after a reload.
+  const popup = p1.getByTestId("cmp-present-popup");
+  await expect(popup).toContainText("Potion of Healing");
+  await popup.getByTestId("cmp-present-close").click();
+  await expect(popup).toHaveCount(0);
+  await p1.reload();
+  await live(p1);
+  await expect(popup).toHaveCount(0);
 
   const board = await openWindow(dm, "party.board");
   await board.locator('[data-testid="party-tab"][data-value="inventory"]').click();

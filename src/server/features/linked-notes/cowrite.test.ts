@@ -100,7 +100,9 @@ describe("linked-notes co-writing over WS (N2)", () => {
           // Type somewhere in the text (start, middle, end), sometimes twice before a push.
           p.type([0, "end", Math.floor(p.doc.length / 2)][(i + k) % 3] as number | "end", ch);
           if (i % 4 === k) p.type("end", ch);
-          pushes += await p.flush();
+          // Not `pushes += await …`: that reads the total before the wait and loses the others' counts.
+          const n = await p.flush();
+          pushes += n;
         }
       }),
     );

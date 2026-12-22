@@ -1,11 +1,18 @@
-# Nightly on main: the perf gates (informational: CI machines are noisier than ours) and the
-# non-slow `bun test` set on Windows, where the DM runs the app (file locks, paths, EBUSY guards).
+# Nightly on main: the perf gates, the non-slow `bun test` set on Windows (file locks, paths, EBUSY
+# guards) and on macOS (where the DM hosts), and the e2e tests that keep needing a retry on main.
+# Every job is a gate: red means something to fix. `-f only=bench` runs one job by hand.
 name: nightly
 
 on:
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
+    inputs:
+      only:
+        description: Which job to run
+        type: choice
+        default: all
+        options: [all, bench, windows, macos, flaky]
 
 permissions:
   contents: read
@@ -18,15 +25,19 @@ env:
 
 jobs:
   bench:
+    if: ${{ contains(fromJSON('["", "all", "bench"]'), inputs.only || '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    continue-on-error: true
     steps:
+      # The full history: one gate times today's code against a pinned commit's.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/setup
       - run: bun run bench
 
   windows:
+    if: ${{ contains(fromJSON('["", "all", "windows"]'), inputs.only || '') }}
     name: bun test on Windows
     runs-on: windows-latest
     timeout-minutes: 45
@@ -36,3 +47,37 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - run: bun scripts/check.ts --all --tests-only
+
+  macos:
+    if: ${{ contains(fromJSON('["", "all", "macos"]'), inputs.only || '') }}
+    name: bun test on macOS
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      # 3 cores
+      PP_TEST_SHARDS: "3"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: bun scripts/check.ts --all --tests-only
+
+  # A test that passes only on the retry leaves CI green; one that does so in more than half of the
+  # last 20 main runs fails here (scripts/flaky-tests.ts).
+  flaky:
+    if: ${{ contains(fromJSON('["", "all", "flaky"]'), inputs.only || '') }}
+    name: tests that need a retry
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # The full history: a test's runs count from the last change of its spec.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - run: bun run flaky:list
