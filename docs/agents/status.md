@@ -2,47 +2,35 @@
 
 Scratch, overwritten as things change. Not history ([orchestrator prompt §4](orchestrator-prompt.md#4-context-management)).
 
-## Now (2026-10-31)
+## Now (2026-12-22)
 
-**State:** [sprint 15](sprint-15.md) **done**: upgrade guards, play fixes, window position memory and **linked notes** (shared notes, live co-writing) are merged and green on CI; session-sim-18 22 / 22 PASS. **Notes enhancements merged** (#460): categories, Recent sort, taller Linked from, token notes. Waiting for the DM's notes playtest. The DM's real campaign runs from `bun run play` in the main checkout: never touch `%LOCALAPPDATA%/PocketPlane`, its backups or port 4090, and don't build or start servers in the main checkout. Other sessions merge to `main`: leave their branches and worktrees alone. Test agents start with `--strict-mcp-config --mcp-config .mcp.json`, so the real campaign's MCP tools can't reach them.
+**State:** [sprint 16](sprint-16.md) running (DM #489): plan, picks, rules and reserved section numbers are there. The DM's real campaign runs from `bun run play` in the main checkout: never touch its data folder, its backups or port 4090, and don't build or start servers in the main checkout. Other sessions may merge to `main`: leave their branches and worktrees alone.
 
-| Track | Branch | Agent | Worktree | State |
-|---|---|---|---|---|
-| Upgrade guards | `fix/upgrade-guards` | — | — | **merged** (#424) |
-| Play fixes: toasts | `fix/s15-toasts` | — | — | **merged** (#437) |
-| Play fixes: frame and map | `fix/s15-frame` | — | — | **merged** (#432) |
-| Linked notes spec | `spec/linked-notes` | — | — | **merged, complete** (#446) |
-| Window position memory | `fix/window-memory` | — | — | **merged** (#438) |
-| Linked notes build | N1–N7 | — | — | **merged** (#447–#452); session-sim-18 PASS (#453) |
-| Notes categories, token notes (#454) | N8, N9 | — | — | **merged** (#460) |
+| Track | Branch | Agent | State |
+|---|---|---|---|
+| S1 Campaign safety | `fix/play-safety` | `safety` | starting |
+| S2 Docs split | `fix/docs-split` | — | last, alone |
+| S3 Test signal | `fix/test-signal` | — | queued |
+| S4 Dependencies | `fix/deps-update` | `deps` | starting |
+| S5 Map canvas split | `fix/map-canvas-split` | — | queued, after S1 |
+| F1 DM and campaign options | `spec/settings` | `settings` | spec starting |
+| F2 Product updates | `build/product-updates` | — | spec with F1; build after F1 |
+| F3 Sessions tab | `spec/session-timeline` | `sessions` | spec starting |
+| F4 Loot by session | `build/loot-sessions` | — | spec with F3; build after F3's server part |
+| F5 Area spells | `spec/area-spells` | `area` | spec starting |
+| F6 In-game calendar | `spec/calendar` | — | queued, after F1 |
 
-**Memory:** ran low once with 13 agents across sessions (Claude Code stopped a background wait); check before starting more.
+**Agents:** the new Herdr's `hc` (`hc --skill`), not the old `herdr` CLI. Workers are children of the orchestrator's terminal: `hc run --bg --name <name> --cwd <worktree> claude --permission-mode auto --strict-mcp-config "<brief>"` (test agents add `--mcp-config .mcp.json`, so the real campaign's MCP tools can't reach them). They report with `hc send`.
 
-**Landing:** from the detached worktree `s15-integrate`: `git fetch`, `git checkout --detach origin/main`, `git merge --no-ff <branch>`, `git push origin HEAD:main`, `ci:watch` in the background. Status and decisions-log edits go the same way; the main checkout is only fast-forwarded.
-
-**Reserved requirement numbers:** frame `FR-SHELL-210`–`-219`, `FR-MAP-125` up, `FR-SYNC-41` up; toasts `FR-NOTE-80` up; window memory `FR-SHELL-220`–`-229`.
-
-**Next:** the DM's notes playtest ([script](sprint-15.md#playtest-notes)); then the quest log, in-game calendar, session timeline and NPC directory, re-read against #440–#446. Whole order: [priority build list](../roadmap.md#priority-build-list-2026-10-31).
-
-**Session-sim-17 (#414):** 18 / 19 PASS on `main` @ 7fe68b18, no leak, digest identical. Not clean: the recheck (BL-151, BL-164, BL-171 still open). New glitches BL-174–BL-177. Evidence `.verify/20261031-102757-session-sim-17/` in the main checkout.
-
-**Sprint 15 done:** BL-172, BL-173, BL-174, BL-175, BL-176, BL-164, BL-171, BL-151, BL-143–146; backfill BL-177; linked notes (spec #446, build #447–#452), session-sim-18. New: BL-178–192.
-
-**Backlog candidates still open:** BL-124 / BL-152; kit look BL-149 / BL-150; AoE label BL-153; CI flakes BL-154 / BL-158 / BL-159; slow commands BL-142; small BL-123, BL-155–157, BL-165–170, BL-177.
+**Landing:** from the detached worktree `integrate`: `git fetch`, `git checkout --detach origin/main`, `git merge --no-ff <branch>`, `git push origin HEAD:main`, `ci:watch` in the background. Status and decisions-log edits go the same way; the main checkout is only fast-forwarded.
 
 **Migrations (#416):** stay on schema push at start until someone else runs the app.
 
-**Shared-file locks:** none.
+**Shared-file locks:** `PreferencesWindow.tsx`, `CampaignOptions.tsx` F1; `src/server/features/linked-notes/` F3; `attack-popup.tsx` F5; `AGENTS.md` S1, then F2.
 
-**Briefs:** `%TEMP%/pocket-plane/briefs/`.
+**Resource rule (#354, #368):** heavy test runs happen in CI only; locally targeted `check` / single specs, one heavy local job at a time (`lockf` on `~/.herdr/worktrees/pocket-plane/.heavy.lock`); `PP_TEST_SHARDS=3` in every worktree `.env`.
 
-**Gates on `main`:** GitHub CI (#368). After each merge: push `main`, `bun run ci:watch` in the background; red `main` is fixed first.
-
-**Herdr:** agents `--kind claude -- --permission-mode auto` (+ `--strict-mcp-config` except test agents).
-
-**Resource rule (#354, #368):** heavy test runs happen in CI only; locally targeted `check` / single specs. One heavy local job at a time still holds for walkthrough servers and session-sims; `PP_TEST_SHARDS=3` in every worktree `.env`.
-
-## Integrator rulings this sprint (tell the DM at the recap)
+## Integrator rulings, earlier sprints
 
 Sprint 14 (reported, accepted at the recap #381):
 - F1: `tray-size.test.ts` expectation → the tray's useful 360×300 with Fit `all` at DM 1440 escort (the BL-134 rule applies to the tray; 450×375 gave Fit `pcs`). The 6 remaining K5 replay exemptions stay out of F1 (backlog rows after the report; the zone round-trip memory is a DM design question).
@@ -96,7 +84,7 @@ Sprint 10:
 
 
 
-- Session timeline (tier A, #413) vs ADR-0013's "no session entity": settle in the spec phase.
+- None (sprint 16: the DM left the picks to the orchestrator, #489).
 
 ## Resolved locally (report at gate)
 
