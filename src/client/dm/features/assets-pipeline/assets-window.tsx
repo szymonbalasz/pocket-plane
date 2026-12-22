@@ -1,7 +1,7 @@
 // `asset.library` "Assets" (DM, FR-ASSET-69, -70, decision #394): the campaign's uploads in one
 // launcher window, no host form needed. Tabs **Images** (the one picker without Select: search,
 // tags, upload, Rename / Delete, a "Used in" line, double-click → full-size preview) and **Sounds**
-// (the lazy `audio-asset` library: play, rename, delete, upload; moved here from Campaign options'
+// (the lazy `audio-asset` library: play, rename, delete, upload; moved here from Settings → Campaign's
 // upload, which stays). DM only: players have no asset UI (ASSET §7).
 import { AUDIO_ASSET_TYPE, type AudioAssetRecord } from "@shared/assets-pipeline/audio";
 import {

@@ -139,6 +139,8 @@ import sessionSim17 from "./session-sim-17";
 import sessionSim18 from "./session-sim-18";
 import sessions from "./sessions";
 import sessionsLootE2e from "./sessions-loot-e2e";
+import settings from "./settings";
+import settingsE2e from "./settings-e2e";
 import sheetLinks from "./sheet-links";
 import spPalette from "./sp-palette";
 import spPaletteE2e from "./sp-palette-e2e";
@@ -466,6 +468,9 @@ export const bundles: readonly Bundle[] = [
   trapsApply,
   // Encounters list organisation (fix/encounters-organise)
   encounterList,
+  // Settings (build/settings)
+  settings,
+  settingsE2e,
   // Map error card (fix/play-safety, #489)
   mapCrashE2e,
   // Session timeline (build/session-timeline)

@@ -2,10 +2,12 @@
 // its menu holds the campaigns, New campaign… and Rename…. Static render over an in-code DM store
 // (the menu's items through `campaignMenu`, as the menu renders them); the widths at 1280×720 /
 // 1024×768 are walkthrough FX3 step 4.
-import { expect, mock, test } from "bun:test";
+import { afterAll, beforeAll, expect, mock, test } from "bun:test";
 import type { CampaignSummary } from "@shared/campaign-management/schemas";
 import { applySnapshot } from "@shared/protocol/store";
 import { TooltipProvider } from "@ui/components/ui/overlays";
+import { createWindowRegistry } from "@ui/features/play-shell/registry";
+import { ShellProvider } from "@ui/features/play-shell/ShellContext";
 import { SyncContext, type SyncState } from "@ui/sync/store";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createStore } from "zustand";
@@ -18,6 +20,22 @@ mock.module("./session", () => ({
     sel({ loadCampaigns: () => Promise.resolve() }),
 }));
 const { CampaignBar, campaignMenu } = await import("./CampaignBar");
+
+// The shell reads the viewport, its title marker takes `document`: stubs do for a static render.
+const g = globalThis as { window?: unknown; document?: unknown };
+beforeAll(() => {
+  g.window = {
+    innerWidth: 1440,
+    innerHeight: 900,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  g.document = { title: "", hidden: false };
+});
+afterAll(() => {
+  delete g.window;
+  delete g.document;
+});
 
 const LONG = "The Very Long Campaign of Forty Chars!!!";
 
@@ -34,7 +52,10 @@ function render(name: string, campaigns: CampaignSummary[]) {
   return renderToStaticMarkup(
     <SyncContext.Provider value={sync}>
       <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-        <CampaignBar campaigns={campaigns} />
+        {/* Its menu opens Settings (FR-SET-13). */}
+        <ShellProvider registry={createWindowRegistry("dm", [])}>
+          <CampaignBar campaigns={campaigns} />
+        </ShellProvider>
       </TooltipProvider>
     </SyncContext.Provider>,
   );
@@ -56,7 +77,7 @@ test("FR-CAMP-51 switcher ellipsises", () => {
   expect(html).toContain(LONG);
 });
 
-test("FR-KIT-11 campaign menu: the title is the switcher (name in the title slot, a chevron, no box); the menu lists the campaigns, a separator, New campaign… and Rename…; no separate buttons in the bar", () => {
+test("FR-KIT-11 campaign menu: the title is the switcher (name in the title slot, a chevron, no box); the menu lists the campaigns, a separator, New campaign…, Rename… and Campaign settings… (FR-SET-13); no separate buttons in the bar", () => {
   const campaigns = [
     { id: "c1", name: "Stored name", active: true },
     { id: "c2", name: "Second", active: false },
@@ -79,12 +100,13 @@ test("FR-KIT-11 campaign menu: the title is the switcher (name in the title slot
     ["separator", undefined, undefined, ""],
     ["new", "camp-campaign-new", undefined, "New campaign…"],
     ["rename", "camp-campaign-rename", undefined, "Rename…"],
+    ["settings", "camp-campaign-settings", undefined, "Campaign settings…"],
   ]);
   // Not live: switching waits (as the Select was disabled); New and Rename stay (REST).
   const offline = campaignMenu(campaigns, "Greyhollow Pass", false);
   expect(offline.filter((i) => i.kind === "campaign").every((i) => i.disabled)).toBe(true);
   expect(offline.filter((i) => i.kind === "new" || i.kind === "rename").length).toBe(2);
-  // No active campaign: no Rename….
+  // No active campaign: no Rename…, no Campaign settings….
   const none = campaignMenu(
     [{ id: "c2", name: "Second", active: false }] as CampaignSummary[],
     "",

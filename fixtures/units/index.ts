@@ -165,6 +165,7 @@ import tlineLastOpen from "./session-timeline/tline-last-open";
 import tlineLedgerClose from "./session-timeline/tline-ledger-close";
 import tlineLedgerOpen from "./session-timeline/tline-ledger-open";
 import tlinePrep from "./session-timeline/tline-prep";
+import settingsSecondGems from "./settings/settings-second-gems";
 import fireCard from "./spell-fx/fire-card";
 import moilRow from "./spell-fx/moil-row";
 import sgRow from "./spell-fx/sg-row";
@@ -424,6 +425,8 @@ export const units: readonly Fixture[] = [
   trapsRequestClosed,
   // Encounters list organisation (fix/encounters-organise)
   encList,
+  // Settings (build/settings)
+  settingsSecondGems,
   // Session timeline (build/session-timeline)
   tlineFirstOpen,
   tlineFirstClose,
