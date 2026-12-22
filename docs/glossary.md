@@ -22,6 +22,7 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: �
 | **Campaign** | Top-level scope. Every record belongs to exactly one campaign, except imported definitions, which are global ([ADR-0018](architecture/adr/0018-global-imported-content.md)). | Session |
 | **Active campaign** | The one campaign the server serves to players; the DM switches it. | — |
 | **Session** | One sitting of play (an evening). **Not stored** by the app ([ADR-0013](architecture/adr/0013-session-journal-scope.md)); stats derive it from the log: a gap of ≥ 6 h starts a new one ([stats](specs/stats.md), #315). | Campaign; WS connection; encounter |
+| **Table session** | A session as the players see it: from its first to its last game log line players can see. A night of DM-only lines isn't one. Days, recaps and loot go by it, for the DM too ([session-timeline](specs/session-timeline.md)). | Session |
 | **Entity** | A world record: NPC, monster, item, location, faction, quest, character. Campaign-owned, except imported definitions (global, [ADR-0018](architecture/adr/0018-global-imported-content.md)). Content model: [ADR-0009](architecture/adr/0009-entity-content-model.md). | Compendium entry |
 | **Entity kind** | The type of an entity (npc, monster, item, location, faction, quest, character). MVP uses only **character** and **monster** ([ADR-0014](architecture/adr/0014-mvp-scope.md)). | — |
 | **Creature definition** | What a creature *is*: stat block, actions. Imported (read-only) or custom (editable). Same shape for all sources ([ADR-0009](architecture/adr/0009-entity-content-model.md)). | Instance |
@@ -260,6 +261,7 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: �
 | **Share / Unshare** | Making a handout visible to players or withdrawing it; "reveal" stays fog's word. Images a player already saw stay valid capabilities ([ADR-0023](architecture/adr/0023-asset-access-by-capability-id.md)). | Reveal (fog) |
 | **Note** | A shared page of text in the Notes window, written and co-edited live by everyone at the table, the DM included; nothing in notes is private ([linked-notes](specs/linked-notes.md)). Not a handout, and not session-recap's "share note". | Handout |
 | **Note category** | One of Session, NPC, Quest, Location, Item, Faction, Player, Other; every note has one, and the Notes list groups by it ([linked-notes](specs/linked-notes.md) FR-NOTES-25). Not a roll category. | Tag, folder |
+| **Recap note** | A Session note with the date it was played: the table's own recap of that day, shown in the Party Manager's Sessions tab and in Notes ([session-timeline](specs/session-timeline.md)). | Session recap (computed) |
 | **Note link** | A link to a note by title, stored as `[[Title]]` and shown as a chip; inserted from the `@` picker or typed by hand; follows a rename. | Notation link |
 | **Backlink** | A note listed under "Linked from" because it links to the open note. | — |
 | **Recycle bin** | Where a deleted note waits, with no expiry, until anyone restores it. | — |

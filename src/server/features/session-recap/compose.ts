@@ -1,6 +1,6 @@
 // Recap on read (FR-RECAP-01–18): one derived session, filtered per viewer before counting
 // (FR-RECAP-03), composed only from stats' compute helpers and formulas (FR-RECAP-04, FR-STATS-78)
-// plus the loot ledger in the session's time range (FR-RECAP-14). Nothing is stored.
+// plus the loot ledger in the session's loot range (FR-RECAP-14, FR-TLINE-16). Nothing is stored.
 //
 // Split for the memo (FR-RECAP-29): `recapBody` (fights, party, loot, rolls, awards) is memoised;
 // the header (the viewer's clipped span) and `shared` are read per query outside it.
@@ -19,6 +19,8 @@ import {
   SESSION_RECAP_KIND,
   SessionRecapPayload,
 } from "@shared/session-recap/schemas";
+import { lootRanges } from "@shared/session-timeline/loot-ranges";
+import { tableSessions } from "@shared/session-timeline/table-sessions";
 import { dayLabel, type SessionBounds, type SessionSpan, sessionAwards } from "@shared/stats/rules";
 import {
   addLuck,
@@ -153,16 +155,25 @@ function partyRows(
 
 const COIN_KEYS = ["cp", "sp", "ep", "gp", "pp"] as const;
 
-/** FR-RECAP-14: the session's `[from, next from)` (the newest: up to now). */
-export function lootRange(sessions: readonly SessionBounds[], s: SessionBounds) {
-  const i = sessions.indexOf(s);
-  return { fromAt: s.from, toAt: sessions[i + 1]?.from ?? null };
+/**
+ * FR-RECAP-14, FR-TLINE-18: the session's loot range, over every table session (never a cut list);
+ * null for a session of DM-only lines: no loot belongs to it.
+ */
+export function lootRange(
+  sessions: readonly SessionBounds[],
+  s: SessionBounds,
+  features: readonly string[],
+): { fromAt: string; toAt: string } | null {
+  const hit = lootRanges(tableSessions(sessions, features)).find(
+    (x) => x.session.fromN === s.fromN,
+  );
+  return hit ? { fromAt: hit.fromAt, toAt: hit.toAt } : null;
 }
 
 /** FR-RECAP-14: ledger rows ≤ 60, then "+N more"; totals per coin and item name over all. */
 function lootOf(r: StatsRead, sessions: readonly SessionBounds[], s: SessionBounds): RecapLoot {
-  const { fromAt, toAt } = lootRange(sessions, s);
-  const rows = lootRows(r.db, r.campaignId, fromAt, toAt);
+  const range = lootRange(sessions, s, r.viewer.features);
+  const rows = range ? lootRows(r.db, r.campaignId, range.fromAt, range.toAt) : [];
   const chars = characters(r.db, r.campaignId);
   const coins: RecapCoins = { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
   const items = new Map<string, { name: string; qty: number }>();

@@ -118,6 +118,7 @@ describe("linked-notes over WS (N1)", () => {
         "deletedAt",
         "deletedBy",
         "id",
+        "playedOn",
         "title",
         "updatedAt",
         "updatedBy",
@@ -144,7 +145,12 @@ describe("linked-notes over WS (N1)", () => {
     for (const c of [dm, p1, p2]) {
       await barrier(c);
       const n = c.store.records[NOTE_TYPE]?.[noteId] as NoteRecord | undefined;
-      expect(n).toMatchObject({ title: "Session 4", deletedAt: null, deletedBy: null });
+      expect(n).toMatchObject({
+        title: "Session 4",
+        deletedAt: null,
+        deletedBy: null,
+        playedOn: null,
+      });
     }
     const clash = await answer(p2, p2.intent(N.create, { title: "session-4", category: "other" }));
     expect(clash).toMatchObject({ type: "reject", code: "conflict", message: NOTE_TITLE_CLASH });

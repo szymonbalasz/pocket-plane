@@ -29,6 +29,7 @@ const note = (id: string, over: Partial<NoteRecord> = {}): NoteRecord => ({
   updatedBy: { role: "dm", playerId: null },
   deletedAt: null,
   deletedBy: null,
+  playedOn: null,
   ...over,
 });
 

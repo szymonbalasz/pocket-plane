@@ -2,6 +2,7 @@
 // a viewer with no `playerId`, public lines only; DM all; feature-tagged kinds skipped while off),
 // then the pure formulas of `@shared/stats/rules`. Reads only, through the owners' read helpers.
 
+import { tableSessions } from "@shared/session-timeline/table-sessions";
 import { campaignAwards, campaignRecords, campaignRows } from "@shared/stats/campaign";
 import {
   dayLabel,
@@ -24,11 +25,12 @@ import {
   trophyCase,
 } from "@shared/stats/rules-b";
 import {
+  DM_ONLY_SESSIONS_MAX,
   FIGHTS_MAX,
   type FightSummary,
   SESSIONS_MAX,
   type SessionAwards,
-  type SessionSummary,
+  type SessionRow,
 } from "@shared/stats/schemas";
 import { and, eq, sql } from "drizzle-orm";
 import { forbidden, notFound } from "../../commands/errors";
@@ -299,9 +301,12 @@ function listable(r: StatsRead, sessions: readonly SessionBounds[]) {
   });
 }
 
-/** `stats.query {scope: "sessions"}`: the newest 200 the viewer can list, newest first. */
+/**
+ * `stats.query {scope: "sessions"}`, newest first (FR-TLINE-02): the newest 200 table sessions for
+ * everyone, with the players' times in `table`, and for the DM the newest 100 of DM-only lines.
+ * `olderTo` = when the newest table session left out ended.
+ */
 export function sessionsStats(r: StatsRead, sessions: readonly SessionBounds[]) {
-  const list = listable(r, sessions);
   // Per-session fight counts from the counted facts the viewer sees (one read for all).
   const fights = new Map<SessionBounds, Set<string>>();
   for (const ref of factRefs(r.db, r.campaignId)) {
@@ -315,8 +320,20 @@ export function sessionsStats(r: StatsRead, sessions: readonly SessionBounds[]) 
     }
     set.add(ref.encounterId);
   }
-  const out: SessionSummary[] = list
-    .slice(-SESSIONS_MAX)
+  const all = tableSessions(sessions, r.viewer.features);
+  const kept = all.slice(-SESSIONS_MAX);
+  const tables = new Map(kept.map((t) => [t.fromN, { day: t.day, from: t.from, to: t.to }]));
+  const older = all.at(-SESSIONS_MAX - 1);
+  const isTable = new Set(all.map((t) => t.fromN));
+  const list = listable(r, sessions);
+  const dmOnly = new Set(
+    list
+      .filter(({ s }) => !isTable.has(s.fromN))
+      .slice(-DM_ONLY_SESSIONS_MAX)
+      .map(({ s }) => s.fromN),
+  );
+  const out: SessionRow[] = list
+    .filter(({ s }) => tables.has(s.fromN) || dmOnly.has(s.fromN))
     .reverse()
     .map(({ s, span }) => ({
       fromN: s.fromN,
@@ -324,8 +341,9 @@ export function sessionsStats(r: StatsRead, sessions: readonly SessionBounds[]) 
       from: span.from,
       to: span.to,
       fights: fights.get(s)?.size ?? 0,
+      table: tables.get(s.fromN) ?? null,
     }));
-  return { sessions: out };
+  return { sessions: out, ...(older ? { olderTo: older.to } : {}) };
 }
 
 export function characters(db: Read, campaignId: string): Map<string, StatsCharacter> {

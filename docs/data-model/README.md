@@ -3144,3 +3144,16 @@ From [traps](../specs/traps.md#8-data-model) (#483). Three **new nullable column
 - **Not stored:** the Apply panel's unsent edits (FR-TRAP-05).
 - **New rows elsewhere at Apply:** `game_log_entry` rows of kind `dicex.outcome` (one per target), `effect` rows (conditions), `notification` rows (concentration cards); no `hp_change` row (FR-TRAP-11).
 - **Snapshot size** (CON-44): a trap ≤ ≈ 280 B per DM note (DM only); `applied` ≈ 1 KB per request at 12 rows (DM only).
+
+## 166. Session timeline (build/session-timeline)
+
+From [session-timeline](../specs/session-timeline.md#8-data-model) (#491). One **new nullable column**; nothing renamed or dropped, so `upgrade:check` has nothing to move (old notes read as undated). Wire shapes and rules: [protocol §217](../protocol/README.md#217-session-timeline-buildsession-timeline).
+
+| Table | Column | Type | Rule | Source |
+|---|---|---|---|---|
+| `note` | `played_on` | text `YYYY-MM-DD` \| null | A real date, 2000–2099: the day a **recap note** is about. Set by `notes.writeRecap` and `notes.setPlayedOn`; kept through a category change (ignored until it is Session again) and the Recycle bin. Not unique: two notes may share a date | FR-TLINE-12, -13 |
+
+- **Visibility-relevant:** none; on the `note` record for the whole table.
+- **Derived (never stored):** table sessions and their days, loot ranges, a session's loot, labels, which note is a day's recap. Sessions stay derived ([ADR-0013](../architecture/adr/0013-session-journal-scope.md)).
+- **Not stored:** the page's session list and the day a label opened (page memory).
+- **Snapshot size** (CON-44): 0 B (`note` is lazy); ≈ 25 B a loaded row.
