@@ -1,7 +1,7 @@
 // `bun run play [--no-build] [--no-backup]` (#382): the real server on a play data dir outside
 // the checkout (PP_PLAY_DATA_DIR or the OS per-user default), not disposable, no test mode,
-// its own port (PP_PLAY_PORT, default 4090). Backs up the DB and assets before each start. What it
-// prints also goes to `<play dir>/logs/play-<yyyymmdd>.log`, crashes included (#489).
+// its own port (PP_PLAY_PORT, default 4090). Backs up the DB and assets before each start, then
+// installs the lockfile's packages and builds (not with --no-build). What it prints also goes to `<play dir>/logs/play-<yyyymmdd>.log`, crashes included (#489).
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import {
@@ -15,6 +15,7 @@ import { liveLock } from "../src/server/runtime/lock";
 import { checkPlayEnv, playServerEnv } from "./lib/play";
 import { BackupError, backupPlayData, backupSummary } from "./lib/play-backup";
 import { errorText, openPlayLog, type PlayLog } from "./lib/play-log";
+import { installPackages } from "./lib/play-packages";
 import { recoverRestore } from "./lib/play-restore";
 import { forwardLines, spawnServer } from "./lib/server-process";
 
@@ -88,6 +89,7 @@ if (argv.includes("--no-backup")) {
 }
 
 if (!argv.includes("--no-build")) {
+  await installPackages(say);
   const build = Bun.spawn([process.execPath, "run", "build"], {
     cwd: WORKTREE_ROOT,
     env: { ...process.env, ...(process.stdout.isTTY && { FORCE_COLOR: "1" }) },

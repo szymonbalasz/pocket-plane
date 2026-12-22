@@ -59,7 +59,7 @@ export interface PushOptions {
 
 /** What a refused schema change leaves the DM and the builder to do (AGENTS §3, ADR-0076). */
 const AFTER_REFUSAL = [
-  "Get the campaign back: stop, go back to the previous version of the app and restart, or restore a `play` start-up backup or a `<db>.pre-push-*.bak`.",
+  "Get the campaign back: stop, go back to the previous version of the app and restart, or restore a `play` start-up backup or a `<db>.pre-push-*.bak` with `bun run play:restore <file>`.",
   "Fix the code: keep the old column or table, add the new one and copy at boot (ADR-0076). Never rename or drop in place.",
   "On a disposable dir (dev, fixtures), `bun run fixtures:reset-load <bundle>` also works.",
 ].join("\n");
@@ -198,7 +198,7 @@ export async function pushSchema(
     const where = isFileDb(sqlite) ? sqlite.filename : "the DB";
     throw new SchemaPushError(
       `${where} has table(s) ${leftovers.join(", ")} left by an interrupted schema change; nothing was changed now.\n` +
-        "Get the campaign back: stop, copy the newest `<db>.pre-push-*.bak` or `play` start-up backup over the DB (delete its -wal / -shm files), and restart.\n" +
+        "Get the campaign back: stop, put the newest `<db>.pre-push-*.bak` or `play` start-up backup back with `bun run play:restore <file>`, and restart.\n" +
         "On a disposable dir (dev, fixtures), `bun run fixtures:reset-load <bundle>` also works.",
     );
   }

@@ -22,6 +22,7 @@ export function findServer(
   const lock = reader.read(dataDir);
   if (!lock) throw notRunning(profile);
   if (!reader.alive(lock.pid)) throw notRunning(profile);
+  if (lock.owner === "restore") throw busy("restore running");
   if (lock.owner !== "server") throw busy("fixture load running");
   if (lock.port === null) throw busy("server starting");
   return {

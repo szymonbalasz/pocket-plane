@@ -61,7 +61,7 @@ bun run play
 ```
 
 - `play` keeps your campaign **outside the repo**, in your per-user data folder (Windows `%LOCALAPPDATA%\PocketPlane`, macOS `~/Library/Application Support/PocketPlane`, Linux `~/.local/share/pocket-plane`), apart from demo and test data. The fixture tools can never wipe it.
-- On each start it backs up the database and images first (old ones are thinned out, see [Your data](#your-data)), builds the client, then starts the server on port 4090. If the backup fails, it doesn't start and says why.
+- On each start it backs up the database and images first (old ones are thinned out, see [Your data](#your-data)), installs the packages this version needs, builds the client, then starts the server on port 4090. If the backup fails, it doesn't start and says why. Offline, it warns and goes on with the packages it has.
 - Open the DM URL it prints and enter the DM secret.
 - First run: create a campaign, then add your players. Each player gets a private link; use **Copy link** in the player list and send it to them.
 - The database is created and upgraded automatically on start (with a `.pre-push-….bak` copy before any upgrade).
