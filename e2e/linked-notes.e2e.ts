@@ -9,6 +9,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import sharp from "sharp";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
+import { docText } from "./support/notes";
 import { openWindow } from "./support/shell";
 import { storedTheme } from "./support/theme";
 
@@ -62,22 +63,6 @@ async function openNote(page: Page, title: string): Promise<Locator> {
   await expect(win.getByTestId("notes-status")).toHaveText("Saved");
   return win;
 }
-
-/**
- * The note's text as the editor holds it (N5: the live preview draws it differently per caret,
- * so the drawn lines aren't the text). CodeMirror's own back-reference on its content element
- * (`cmTile.root.view`, as `EditorView.findFromDOM`; the version is pinned by the lockfile).
- */
-const docText = (win: Locator) =>
-  win.getByTestId("notes-editor").evaluate((el) => {
-    type Doc = { toString(): string };
-    const content = el.querySelector(".cm-content") as
-      | (Element & { cmTile?: { root?: { view?: { state: { doc: Doc } } } } })
-      | null;
-    const view = content?.cmTile?.root?.view;
-    if (!view) throw new Error("no editor view");
-    return view.state.doc.toString();
-  });
 
 /** The caret to the end of the text (CodeMirror's key differs on a Mac). */
 const docEnd = (page: Page) =>

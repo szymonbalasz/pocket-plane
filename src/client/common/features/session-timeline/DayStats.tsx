@@ -14,7 +14,7 @@ import { useSync } from "../../sync/store";
 import { coinsText, type Recap, refreshes } from "../session-recap/logic";
 import { RecapSections } from "../session-recap/RecapWindow";
 import { useRecapQuery } from "../session-recap/use-recap";
-import { noSessionText, severalText, statsSession } from "./rows";
+import { NO_SESSION_TEXT, severalText, statsSession } from "./rows";
 import type { SessionListView, TimelineSession } from "./sessions";
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -36,7 +36,6 @@ export function statsLine(fights: number, recap: Recap | null): string {
 }
 
 export function DayStats({
-  day,
   sessions,
   list,
   inView,
@@ -44,7 +43,6 @@ export function DayStats({
   open,
   onToggle,
 }: {
-  day: string;
   sessions: readonly TimelineSession[];
   list: SessionListView;
   inView: boolean;
@@ -55,8 +53,7 @@ export function DayStats({
   const session = statsSession(sessions);
   const [recap, setRecap] = useState<Recap | null>(null);
   if (list.sessions === null) return null;
-  if (session === null)
-    return <StatsNote>{noSessionText(day, { ...list, sessions: list.sessions })}</StatsNote>;
+  if (session === null) return <StatsNote>{NO_SESSION_TEXT}</StatsNote>;
   const several = severalText(sessions);
   return (
     <section className="flex flex-col gap-2 px-3 pb-2" aria-label="Stats">

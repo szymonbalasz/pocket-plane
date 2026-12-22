@@ -162,15 +162,7 @@ describe("FR-TLINE-10 FR-TLINE-11 the Stats fold", () => {
     const list = listOf(result);
     const sessions = (list.sessions ?? []).filter((s) => s.day === day);
     return html(
-      <DayStats
-        day={day}
-        sessions={sessions}
-        list={list}
-        inView
-        live
-        open={open}
-        onToggle={() => {}}
-      />,
+      <DayStats sessions={sessions} list={list} inView live open={open} onToggle={() => {}} />,
     );
   };
 

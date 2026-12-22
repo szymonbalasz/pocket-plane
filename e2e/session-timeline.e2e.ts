@@ -4,6 +4,7 @@
 // moves a note, typing left offline arrives. Rows, texts and visibility: bun test.
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
+import { docText } from "./support/notes";
 import { openWindow, shellWindow } from "./support/shell";
 
 const live = (page: Page) =>
@@ -87,6 +88,20 @@ test("FR-TLINE-12 FR-TLINE-08 FR-TLINE-10 Write recap opens one note both type i
   const notes = shellWindow(p1, "notes.main");
   await expect(editor(notes)).toContainText("It rained.");
   await expect(notes.getByTestId("notes-here")).toHaveCount(2);
+  // Typing crosses between the two editors on this page, and to the DM, in both directions.
+  await editor(notes).click();
+  await p1.keyboard.type("From Notes. ", { delay: 10 });
+  for (const at of [openRow(p1Tab), openRow(dmTab)])
+    await expect(editor(at)).toContainText("From Notes.");
+  await editor(openRow(p1Tab)).click();
+  await p1.keyboard.type("From the tab. ", { delay: 10 });
+  for (const at of [notes, openRow(dmTab)]) await expect(editor(at)).toContainText("From the tab.");
+  await expect
+    .poll(async () => {
+      const all = [notes, openRow(p1Tab), openRow(dmTab)].map(docText);
+      return new Set(await Promise.all(all)).size;
+    })
+    .toBe(1);
   await notes.getByTestId("ui-window-close").click();
   await expect(notes).toHaveCount(0);
   await editor(openRow(p1Tab)).click();

@@ -211,7 +211,10 @@ function Row({
   const reveal = open && view.reveal !== view.revealed;
   useEffect(() => {
     if (!reveal) return;
-    box.current?.scrollIntoView({ block: "start" });
+    // Only the tab's own list scrolls, never the window around it.
+    const list = box.current?.closest("[data-radix-scroll-area-viewport]");
+    if (box.current && list)
+      list.scrollTop += box.current.getBoundingClientRect().top - list.getBoundingClientRect().top;
     timelineView.revealed();
   }, [reveal]);
 
@@ -335,7 +338,6 @@ function Row({
       )}
       {open && day !== null && (
         <DayStats
-          day={day}
           sessions={row.sessions}
           list={list}
           inView={inView}

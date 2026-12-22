@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import type { NoteRecord } from "@shared/linked-notes/schemas";
 import {
   newestRecap,
-  noSessionText,
   type OpenRow,
   openKey,
   rowTitle,
@@ -130,11 +129,6 @@ describe("Sessions tab rows", () => {
     expect(severalText([a, b])).toMatch(
       /^2 sessions this day\. Stats are from the longest, \d\d:\d\d–\d\d:\d\d$/,
     );
-    const list = { sessions: ALL, olderTo: null };
-    expect(noSessionText("2025-01-02", list)).toBe("No session was played on this date");
-    const cut = { ...list, olderTo: "2026-11-20T22:00:00.000Z" };
-    expect(noSessionText("2025-01-02", cut)).toBe("Stats go back 200 sessions");
-    expect(noSessionText("2026-12-01", cut)).toBe("No session was played on this date");
   });
 });
 
