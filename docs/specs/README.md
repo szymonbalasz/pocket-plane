@@ -126,7 +126,7 @@ Gate 1 #339 (ADRs 0064–0068).
 
 ## Art track (2026-10-25)
 
-DM picks #351 (ADR-0069), #355–#356 (Gilt & Stone default, Simple Dark; kit parity, ADR-0070). Look: the Gilt & Stone kit page [gilt-stone.html](../design/art/kit/gilt-stone.html); art sources in [design/art](../design/art/README.md).
+DM picks #351 (ADR-0069), #355–#356 (Gilt & Stone default, Simple Dark; kit parity, ADR-0070). Look: the Gilt & Stone kit page [gilt-stone.html](../design/art/kit/gilt-stone.html); art sources in design/art.
 
 | Spec | Prefix | Status | Owner |
 |---|---|---|---|
