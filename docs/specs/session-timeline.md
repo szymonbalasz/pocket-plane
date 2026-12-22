@@ -1,14 +1,14 @@
 ---
 title: Session timeline
 prefix: TLINE
-status: in-review
+status: complete
 owner: spec-session-timeline
 phase: post-mvp
 ---
 
 # Session timeline
 
-> Two features in one spec: the tab and loot by session. Asked for by the DM, 2026-12-22 ([#489](../decisions-log.md)): "a session timeline would be nice, with party facing recaps", stats beside them, "all this can be under party manager", and loot linked to "the session we're currently playing" instead of a clock time. The DM saw the tab's layout and left the open points to the orchestrator; every pick is in §15, for the DM's review.
+> Two features in one spec: the tab and loot by session. Asked for by the DM, 2026-12-22 ([#489](../decisions-log.md)): "a session timeline would be nice, with party facing recaps", stats beside them, "all this can be under party manager", and loot linked to "the session we're currently playing" instead of a clock time. The DM saw the tab's layout and left the open points to the orchestrator; every pick is in §15. Complete 2026-12-22 ([#491](../decisions-log.md)): the orchestrator's picks under #489, for the DM's review.
 
 ## 1. Summary
 
@@ -45,7 +45,7 @@ phase: post-mvp
 | ID | Requirement |
 |---|---|
 | FR-TLINE-01 | **Table session** = a session ([FR-STATS-13](stats.md#6-functional-requirements)) as the players list it: from its first to its last line players see. The DM gets the same times here, so rows, days and loot match on every screen. A session of DM-only lines (a prep night) is not a table session. |
-| FR-TLINE-02 | `stats.query {scope: "sessions"}` rows gain **`table {day, from, to} \| null`**: `day` = the server's local date of `from` (`YYYY-MM-DD`), null when it is not a table session (DM only; players never get such a row). Everyone gets the same newest 200 table sessions; the DM also gets the newest 200 DM-only ones. If older table sessions were cut, the answer has **`olderTo`**: when the newest of those ended. The other fields don't change. |
+| FR-TLINE-02 | `stats.query {scope: "sessions"}` rows gain **`table {day, from, to} \| null`**: `day` = the server's local date of `from` (`YYYY-MM-DD`), null when it is not a table session (DM only; players never get such a row). Everyone gets the same newest 200 table sessions; the DM also gets the newest 100 DM-only ones. If older table sessions were cut, the answer has **`olderTo`**: when the newest of those ended. The other fields don't change. |
 | FR-TLINE-03 | A page keeps **one session list** for the tab, Loot and Inventory. It asks when one of them is first in view, after each snapshot, and when a public log line or a loot entry falls outside every loot range it knows (FR-TLINE-16). While the Sessions tab is in view, any public log line asks too, at most once a minute. |
 | FR-TLINE-04 | "In view" = the window isn't minimised and the tab is the chosen one. The board tells each tab, since hidden tabs stay mounted ([FR-PARTY-50](party-board.md#69-sprint-7-bl-48-copy-and-tabs-track-fu)). The Stronghold window does the same for its Stores tab. |
 
@@ -197,7 +197,7 @@ New nullable columns only. No table and no record type.
 Estimates; slice 1 measures them.
 
 - **Snapshot:** 0 B (`note` and `party-item` are lazy).
-- **Session list:** ≈ 220 B a row, 11 KB at 50 sessions, 44 KB at the cap of 200 (the DM, with 200 DM-only ones too: 88 KB). Memoised per role, as today.
+- **Session list:** ≈ 200 B a row, 10 KB at 50 sessions, 41 KB at the cap of 200 (the DM, with 100 DM-only ones too: 53 KB, under the 64 KB of [FR-STATS-25](stats.md#6-functional-requirements)). Memoised per role, as today.
 - **Titles for labels:** the `note` rows load once per snapshot, when Loot or Inventory is first in view: ≈ 250 B each, no bodies.
 - **`awardedAt`:** 40 B a row with one time, ≈ 300 B with ten.
 - **Editor:** stays in its own chunk ([NOTES §12](linked-notes.md#12-performance--bandwidth)). Party Manager loads it when a row first opens; the bundle size test covers it.
@@ -240,7 +240,7 @@ Estimates; slice 1 measures them.
 
 | On | What we need | Status |
 |---|---|---|
-| [stats](stats.md) | **Amends FR-STATS-13, §9:** `sessions` rows gain `table`, the answer `olderTo`, and the cap counts table and DM-only sessions apart. `SessionAwards` and the recap picker's hand-built rows keep the old shape | complete |
+| [stats](stats.md) | **Amends FR-STATS-13, -25, §9:** `sessions` rows gain `table`, the answer `olderTo`, and the cap counts table (200) and DM-only sessions (100) apart. `SessionAwards` and the recap picker's hand-built rows keep the old shape | complete |
 | [session-recap](session-recap.md) | **Amends FR-RECAP-14** (range and test), **-29** (memo stamp), **§11** "Loot between sessions". Reuses `RecapSections`, `useRecapQuery` | complete |
 | [linked-notes](linked-notes.md) | **Amends FR-NOTES-13** (8 editors, not notes), **-14** (editor per connection and ID), **-24** (a new column, not only new tables), **-25** (Write recap picks Session by itself), **§8–9**, **§12** (`note` rows also load for Loot and Inventory) | complete |
 | [ADR-0078](../architecture/adr/0078-note-co-writing.md) | **Amends** "per subscriber its bound `clientId`" and `notes.open` / `push` / `close`: a connection may hold several editors of one note, and a closed one may send what was typed offline | accepted |

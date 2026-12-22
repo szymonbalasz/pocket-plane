@@ -2,6 +2,7 @@
 
 - **Status:** accepted (DM, #446), with [linked-notes](../../specs/linked-notes.md) (FR-NOTES-07 to -22).
 - **Date:** 2026-11-05 (revised after the DM's gate, [#444](../../decisions-log.md), [#445](../../decisions-log.md) and #446: every note shared, nothing private, a Recycle bin, `@` as a picker).
+- **Amended 2026-12-22 ([#491](../../decisions-log.md), [session-timeline](../../specs/session-timeline.md#6-functional-requirements) FR-TLINE-09, -23 to -26):** a connection may hold several editors of one note, each with its own `clientId`; the limit of 8 counts editors. `notes.push` goes by its updates' `clientId`, `notes.close` gains `clientId?`, and a closed editor may still send what was typed offline. The server stays the one authority.
 - **Keeps:**
   - [ADR-0005](0005-server-authoritative-sync.md): the server owns the text and the order.
   - [ADR-0006](0006-persistence.md): session state survives a crash.

@@ -75,8 +75,8 @@ A note can have the same name as a token or creature; nothing ties them together
 
 | ID | Requirement |
 |---|---|
-| FR-NOTES-13 | Opening a note shows the editor at once; there is no Edit button or read mode. Dice notation gets a die button that rolls on click. Headings, bold and lists are styled in place. Up to 8 open notes per connection. |
-| FR-NOTES-14 | Every accepted change reaches everyone in the note ≤ 300 ms on a LAN. The server accepts a change only at the note's current version and from the editor ID that connection opened with; otherwise the client rebases and resends. Nothing typed is lost or doubled. |
+| FR-NOTES-13 | Opening a note shows the editor at once; there is no Edit button or read mode. Dice notation gets a die button that rolls on click. Headings, bold and lists are styled in place. Up to 8 open notes per connection. **Amended 2026-12-22 ([#491](../decisions-log.md)):** the limit counts 8 open **editors** per connection; one note may be open twice ([session-timeline](session-timeline.md#6-functional-requirements) FR-TLINE-23, -26). |
+| FR-NOTES-14 | Every accepted change reaches everyone in the note ≤ 300 ms on a LAN. The server accepts a change only at the note's current version and from the editor ID that connection opened with; otherwise the client rebases and resends. Nothing typed is lost or doubled. **Amended 2026-12-22 ([#491](../decisions-log.md)):** the server keeps an editor per connection **and** editor ID, and typing left unsent by a closed editor is still sent ([session-timeline](session-timeline.md#6-functional-requirements) FR-TLINE-09, -23, -24). |
 | FR-NOTES-15 | Other people's carets and selections show with a name tag in their colour (`player.color`, `campaign.dmColor`); your own other tab shows as "You". Cursors are never stored and go ≤ 10 s after the person leaves. |
 | FR-NOTES-16 | **Who is here:** name chips at the top of the note show everyone who has it open, updated ≤ 1 s after they open or close it, and gone when live-sync shows them offline. Clicking one scrolls to that person's cursor. |
 | FR-NOTES-17 | Undo and redo (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y) undo only your own changes in this tab, adjusted for what others typed since. |
@@ -91,13 +91,13 @@ A note can have the same name as a token or creature; nothing ties them together
 |---|---|
 | FR-NOTES-22 | Search covers live notes' titles and bodies with the shared matcher: up to 50 results, each with its title and a snippet. |
 | FR-NOTES-23 | **A roll from a note is labelled "Note", never the note's title,** and follows normal roll visibility. |
-| FR-NOTES-24 | Notes add nothing to the event log, game log, session recap, stats, notifications or snapshots. Server log lines name notes by ID only. No MCP tool reads notes (OQ-07). New tables only (#416): a DB without them boots, and they start empty. |
+| FR-NOTES-24 | Notes add nothing to the event log, game log, session recap, stats, notifications or snapshots. Server log lines name notes by ID only. No MCP tool reads notes (OQ-07). New tables only (#416): a DB without them boots, and they start empty. **Amended 2026-12-22 ([#491](../decisions-log.md)):** the `note` table also gains a nullable column, `played_on` ([session-timeline](session-timeline.md#8-data-model)). |
 
 **Categories, Recent and token notes** (#454)
 
 | ID | Requirement |
 |---|---|
-| FR-NOTES-25 | Every note has one **category**: Session, NPC, Quest, Location, Item, Faction, Player, Other (this order everywhere). Creating a note needs one: **+ New** asks for the title and a category, none picked in advance; the `@` picker's Create note and a click on a missing chip show the eight categories in the same popup (Enter takes the highlighted one, first Session). Anyone can change a note's category from the editor's header. Notes from before this change are Other; Restore keeps the category. |
+| FR-NOTES-25 | Every note has one **category**: Session, NPC, Quest, Location, Item, Faction, Player, Other (this order everywhere). Creating a note needs one: **+ New** asks for the title and a category, none picked in advance; the `@` picker's Create note and a click on a missing chip show the eight categories in the same popup (Enter takes the highlighted one, first Session). Anyone can change a note's category from the editor's header. Notes from before this change are Other; Restore keeps the category. **Amended 2026-12-22 ([#491](../decisions-log.md)):** **Write recap** makes a Session note without asking for a category ([session-timeline](session-timeline.md#6-functional-requirements) FR-TLINE-12). |
 | FR-NOTES-26 | **Category view (the default):** the list groups live notes in fold-outs like the Recycle bin, in the order above, each with its count; empty groups don't show. Session starts open; the others open or close as each person last left them (per browser). Inside a group: A–Z by title, each row with who last edited it and when. |
 | FR-NOTES-27 | **Recent:** a sort toggle above the list switches to one flat list, last edited first, each row with title, category, who last edited it and when. The choice is remembered per browser. Search results don't change. |
 | FR-NOTES-28 | **Linked from** is a box under the editor at least four link rows tall, with a scroll past that, its title and a count; it keeps that height when empty ("No links here yet"). |
@@ -136,6 +136,8 @@ Gilt & Stone kit and [visual-direction](../design/visual-direction.md) only.
 
 ## 8. Data model
 
+> **Amended 2026-12-22 ([#491](../decisions-log.md)):** `note` and its record gain `playedOn` (`YYYY-MM-DD` or null) ([session-timeline](session-timeline.md#8-data-model)).
+
 ### 8.1 Tables (new)
 
 | Table | Fields | Notes |
@@ -158,6 +160,8 @@ Gilt & Stone kit and [visual-direction](../design/visual-direction.md) only.
 Everything about a note goes to the campaign's DM and players. Cursors and who-is-here go to the people with that note open (cursors also to DM connections, FR-SYNC-28). Nothing reaches another campaign's connections.
 
 ## 9. API & events
+
+> **Amended 2026-12-22 ([#491](../decisions-log.md)):** new `notes.writeRecap {playedOn}` and `notes.setPlayedOn {noteId, playedOn}`; `notes.close` gains `clientId?`; `NoteChanged` gains `dated` ([session-timeline](session-timeline.md#9-api--events)).
 
 **WS intents** (DM and player): commands per ADR-0016, none logged. A note that doesn't exist or belongs to another campaign gets `not_found`; opening or pushing to a binned note too.
 
@@ -197,6 +201,8 @@ Anyone at the table may do anything to a note (FR-NOTES-01). The server checks e
 | Bad change JSON | `invalid` |
 
 ## 12. Performance & bandwidth
+
+> **Amended 2026-12-22 ([#491](../decisions-log.md)):** the `note` rows also load when Loot, Inventory or Sessions is first in view ([session-timeline](session-timeline.md#12-performance--bandwidth)).
 
 - **Snapshots: 0 B** (lazy), so the CON-44 ceilings don't move.
 - **Load on Notes open:** about 250 B per `note` row, binned included: ≈ 50 KB at 200 notes, ≈ 500 KB at both caps, under the 4 MiB result cap. Measured with `lazyLoadSizes`.
