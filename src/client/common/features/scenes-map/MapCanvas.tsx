@@ -69,10 +69,10 @@ import {
   visibleArea,
   type YieldMemory,
   yieldBack,
-  zoomAt,
 } from "./camera";
 import { CanvasContext, type CanvasContextValue, type EffectiveGrid } from "./canvas-context";
 import { canvasLayers } from "./canvas-layers";
+import type { CanvasNow, Presses } from "./canvas-now";
 import { canvasTools } from "./canvas-tools";
 import { subscribeOverlays } from "./decorations";
 import {
@@ -86,17 +86,16 @@ import {
 import { DragProbe, probesDrag } from "./drag-probe";
 import { toastReject, useLive, useMapIntent } from "./intents";
 import { grownBy, ownKeyTarget, panToShow, useArrowSteps } from "./key-move";
-import { labelHitAt, labelRowItems, tokenIdAt } from "./label-hit";
-import { LaserSender } from "./laser";
+import { tokenIdAt } from "./label-hit";
+import type { LaserSender } from "./laser";
 import {
   type LayerContextMenu,
   type LayerMenuContext,
-  layerMenuAt,
   layerSlots,
   type MenuPoint,
   stageLayers,
 } from "./layers";
-import { LONG_PRESS_SLOP, LongPress } from "./long-press";
+import { LongPress } from "./long-press";
 import { selfOf } from "./mark-colors";
 import { createMiddlePan, type MiddlePan } from "./middle-pan";
 import {
@@ -110,8 +109,8 @@ import {
   startMove,
 } from "./overlay";
 import { addPing, addTrailPoints, createPointerStore, SELF_KEY, senderKey } from "./pointers";
-import { deferredMove, rightPress } from "./right-press";
 import { isClick, tokensInBox } from "./selection-logic";
+import { stageHandlers } from "./stage-handlers";
 import { useCanvasColors } from "./theme";
 import { tokenOverlays } from "./token-overlays";
 import { useLayerToggles, useMapFit, useMapTool } from "./tool-store";
@@ -120,7 +119,6 @@ import {
   escapeOrder,
   isDrawing,
   type PointerIntent,
-  pressGoesToTool,
   stagePans,
   type ToolPointer,
   tokenTakesLeftPress,
@@ -182,8 +180,6 @@ function useSize(ref: React.RefObject<HTMLDivElement | null>) {
   }, [ref]);
   return size;
 }
-
-const tokenNodeOf = (n: Konva.Node | null) => n?.findAncestor(".map-token", true) ?? null;
 
 /** FR-MAP-89 (2): the first scene open on this page is the load fit (`data-fit-reason="load"`). */
 let loadFitDone = false;
@@ -265,6 +261,64 @@ export function MapCanvas(props: MapCanvasProps) {
         clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
       }),
   );
+  const loading = props.loading === true;
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
+  const tokensRef = useRef(tokens);
+  tokensRef.current = tokens;
+  const targeting = props.targeting ?? false;
+  const targetingRef = useRef(targeting);
+  targetingRef.current = targeting;
+  const selectedIds = props.selectedTokenIds;
+  const selected = useMemo(() => new Set(selectedIds ?? []), [selectedIds]);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const now: CanvasNow = {
+    box,
+    stageRef,
+    liveRef,
+    toolDefRef,
+    drawingRef,
+    spaceRef,
+    sceneRef,
+    gridRef,
+    tokensRef,
+    sizeRef,
+    selectedRef,
+    targetingRef,
+    dragRef,
+  };
+  // ---- the presses in progress ----
+  const ruling = useRef(false);
+  /** Left press with the Select tool: empty-canvas click detection (FR-MAP-31). */
+  const press = useRef<{ x: number; y: number; onToken: boolean } | null>(null);
+  /** DM box select in progress (FR-MAP-32). */
+  const boxing = useRef(false);
+  const laser = useRef<LaserSender | null>(null);
+  /** FR-MAP-71 step (4): a right press on a layer menu, waiting for its release or a 4 px drag. */
+  const rightRef = useRef<{
+    screen: MenuPoint;
+    p: MenuPoint;
+    laser: boolean;
+    menu: LayerContextMenu;
+    ctx: LayerMenuContext;
+  } | null>(null);
+  /** FR-SCN-58: the browser's `contextmenu` for this right press opens no token menu. */
+  const skipTokenMenu = useRef(false);
+  /** The token node under the current touch press (its drag waits past the slop meanwhile). */
+  const pressNode = useRef<Konva.Node | null>(null);
+  const presses: Presses = {
+    toolPress,
+    ruling,
+    press,
+    boxing,
+    laser,
+    rightRef,
+    skipTokenMenu,
+    pressNode,
+  };
+  /** FR-MAP-82: what a press on the canvas does to a pending reveal refit. */
+  const revealPress = useRef((_e: MouseEvent, _intent: PointerIntent) => {});
 
   // ---- camera (FR-MAP-12, -44, -45): fit the tokens into the free area ----
   const [cam, setCam] = useState<Camera>({ x: 0, y: 0, scale: 1 });
@@ -286,10 +340,6 @@ export function MapCanvas(props: MapCanvasProps) {
   const obstacles = free.obstacles;
   const obstaclesRef = useRef(obstacles);
   obstaclesRef.current = obstacles;
-  const sizeRef = useRef(size);
-  sizeRef.current = size;
-  const tokensRef = useRef(tokens);
-  tokensRef.current = tokens;
   const camRef = useRef(cam);
   camRef.current = cam;
   /** FR-MAP-82 / -89 (3): the token ids the last fit framed on its scene (the reveal baseline). */
@@ -550,7 +600,6 @@ export function MapCanvas(props: MapCanvasProps) {
   }, [pan]);
   // (a) a scene opens on this page, after the layout is applied (FR-SHELL-16).
   const fittedFor = useRef<string | null>(null);
-  const loading = props.loading === true;
   useEffect(() => {
     if (size.w === 0 || !free.ready || loading || fittedFor.current === scene.id) return;
     fittedFor.current = scene.id;
@@ -634,7 +683,6 @@ export function MapCanvas(props: MapCanvasProps) {
    * `moved` at its start and cancels a pending reveal refit; a press on a token or for a tool
    * cancels it and re-arms it at the release (the drop), the camera still `fitted`.
    */
-  const revealPress = useRef((_e: MouseEvent, _intent: PointerIntent) => {});
   revealPress.current = (e, intent) => {
     if (!refitsOnReveal(client) || intent === "ignore") return;
     if (intent === "pan") {
@@ -717,17 +765,6 @@ export function MapCanvas(props: MapCanvasProps) {
   );
 
   // ---- FR-MAP-28: a drag in progress when the connection drops snaps back, unsent ----
-  const laser = useRef<LaserSender | null>(null);
-  /** FR-MAP-71 step (4): a right press on a layer menu, waiting for its release or a 4 px drag. */
-  const rightRef = useRef<{
-    screen: MenuPoint;
-    p: MenuPoint;
-    laser: boolean;
-    menu: LayerContextMenu;
-    ctx: LayerMenuContext;
-  } | null>(null);
-  /** FR-SCN-58: the browser's `contextmenu` for this right press opens no token menu. */
-  const skipTokenMenu = useRef(false);
   useEffect(() => {
     if (live) return;
     for (const n of stageRef.current?.find(".map-token") ?? []) {
@@ -757,19 +794,11 @@ export function MapCanvas(props: MapCanvasProps) {
     [probe],
   );
 
-  const targeting = props.targeting ?? false;
-  const targetingRef = useRef(targeting);
-  targetingRef.current = targeting;
   const canMove = useCallback(
     (t: TokenView) =>
       !targeting && (client === "dm" || (myPlayerId !== null && t.ownerPlayerId === myPlayerId)),
     [client, myPlayerId, targeting],
   );
-  const selectedIds = props.selectedTokenIds;
-  const selected = useMemo(() => new Set(selectedIds ?? []), [selectedIds]);
-  const selectedRef = useRef(selected);
-  selectedRef.current = selected;
-
   const move = useCallback(
     (t: TokenView, col: number, row: number) => {
       const { overlay: next, key } = startMove(overlayRef.current, t.id, col, row);
@@ -825,8 +854,6 @@ export function MapCanvas(props: MapCanvasProps) {
   // ---- FR-NOTES-29 / FR-MAP-18: a long-press on a token (touch) opens its token menu ----
   const onTokenMenuRef = useRef(props.onTokenMenu);
   onTokenMenuRef.current = props.onTokenMenu;
-  /** The token node under the current touch press (its drag waits past the slop meanwhile). */
-  const pressNode = useRef<Konva.Node | null>(null);
   const longPress = useMemo(
     () =>
       new LongPress((at) => {
@@ -996,11 +1023,6 @@ export function MapCanvas(props: MapCanvasProps) {
 
   // ---- pointer gestures ----
   const signalsLive = signalsOn && live;
-  const ruling = useRef(false);
-  /** Left press with the Select tool: empty-canvas click detection (FR-MAP-31). */
-  const press = useRef<{ x: number; y: number; onToken: boolean } | null>(null);
-  /** DM box select in progress (FR-MAP-32). */
-  const boxing = useRef(false);
   const shownRef = useRef(shown);
   shownRef.current = shown;
   const { onEmptyClick, onBoxSelect } = props;
@@ -1113,8 +1135,6 @@ export function MapCanvas(props: MapCanvasProps) {
     return () => window.removeEventListener("keydown", on, true);
   }, [endBox]);
 
-  const mapPoint = () => stageRef.current?.getRelativePointerPosition() ?? null;
-
   // ---- canvas tools: stage events → the active tool (FR-SCN-06, FR-FOG-17) ----
   toolPointerRef.current = (evt) => {
     const stage = stageRef.current;
@@ -1197,174 +1217,6 @@ export function MapCanvas(props: MapCanvasProps) {
     toolDefRef.current?.pointer?.cancel?.("live");
   }, [live]);
 
-  /** FR-MAP-89 (1): the token whose label row (not its node) is under the pointer, if any. */
-  const labelTokenAt = (): TokenView | null => {
-    const stage = stageRef.current;
-    const p = stage?.getPointerPosition();
-    const id = stage && p ? labelHitAt(labelRowItems(stage), p) : null;
-    return (id && tokensRef.current.find((t) => t.id === id)) || null;
-  };
-
-  /** FR-MAP-18 / FR-NOTES-29: whether a right press on this token is the token menu's. */
-  const tokenHasMenu = (id: string): boolean => {
-    if (client === "dm") return true;
-    const t = props.onTokenMenu && tokensRef.current.find((x) => x.id === id);
-    return t ? (props.hasTokenMenu?.(t) ?? false) : false;
-  };
-
-  const onMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    const p = mapPoint();
-    if (!p) return;
-    const tokenNode = tokenNodeOf(e.target);
-    const onToken = tokenNode !== null;
-    if (e.evt.button === 2) {
-      // FR-MAP-71: doors' and props' menus never get here (`cancelBubble`).
-      rightRef.current = null;
-      const isLive = liveRef.current;
-      // A drawing tool may take the right press for its own menu (FR-FOG-42).
-      const menuTool = !onToken && drawingRef.current && isLive ? toolDefRef.current : null;
-      const tp = menuTool?.pointer?.menu ? toolPointerRef.current(e.evt) : null;
-      const toolMenu = tp !== null && menuTool?.pointer?.menu?.(tp) === true;
-      const menuCtx: LayerMenuContext = { ...ctx, off: useLayerToggles.getState().off };
-      const found = isLive && !toolMenu ? layerMenuAt(canvasLayers, p, menuCtx) : null;
-      // The token menu goes first, unless the layer's menu asks to go ahead (FR-SCN-58); a
-      // player's only on a token with a menu (FR-NOTES-29).
-      const menuToken = tokenNode !== null && tokenHasMenu(tokenNode.id());
-      const ahead = menuToken && found?.contextMenu?.first?.(menuCtx) === true;
-      const hit = menuToken && !ahead ? null : found;
-      skipTokenMenu.current = ahead;
-      const action = rightPress({
-        client,
-        live: isLive,
-        signalsLive,
-        nodeMenu: false,
-        onToken: onToken && !ahead,
-        toolMenu,
-        layerHit: hit !== null,
-      });
-      if (action.kind === "deferred" && hit?.contextMenu) {
-        const screen = { x: e.evt.clientX, y: e.evt.clientY };
-        rightRef.current = { screen, p, laser: action.laser, menu: hit.contextMenu, ctx: menuCtx };
-      } else if (action.kind === "laser") {
-        startLaser([p]);
-      }
-      return;
-    }
-    if (e.evt.button !== 0) return;
-    const def = toolDefRef.current;
-    // FR-MAP-89 (1): a left press on a token's label row is one on the token (no empty click).
-    const onTokenRow = onToken || labelTokenAt() !== null;
-    if (drawingRef.current) {
-      // FR-SCN-06: a drawing tool takes the left press (Space held: the stage pans instead).
-      if (!pressGoesToTool(def, { button: 0, space: spaceRef.current, live: liveRef.current })) {
-        return;
-      }
-      toolPress.current = true;
-      const tp = toolPointerRef.current(e.evt);
-      if (tp) def?.pointer?.down?.(tp);
-      return;
-    }
-    if (spaceRef.current && tool !== "select") return;
-    if (tool === "ruler") {
-      const cell = pxToCell(gridRef.current, p.x, p.y);
-      ruling.current = true;
-      pointers.setState({ ruler: { from: cell, to: cell } });
-    } else if (tool === "ping") {
-      if (!signalsLive) return;
-      const data = { sceneId: scene.id, x: p.x, y: p.y };
-      const pull = client === "dm" && e.evt.shiftKey;
-      sendSignal(pull ? MAP_SIGNALS.pull : MAP_SIGNALS.ping, data);
-      addPing(pointers, p.x, p.y, self, performance.now(), true);
-    } else {
-      press.current = { x: e.evt.clientX, y: e.evt.clientY, onToken: onTokenRow };
-      if (!onTokenRow && onBoxSelect && (e.evt.ctrlKey || e.evt.shiftKey)) {
-        // Box select instead of pan (FR-MAP-12 / -32).
-        boxing.current = true;
-        stageRef.current?.draggable(false);
-        pointers.setState({ box: { x0: p.x, y0: p.y, x1: p.x, y1: p.y } });
-      }
-    }
-  };
-
-  /** FR-MAP-24: this client's laser from `points` (a deferred one from its press point). */
-  const startLaser = (points: readonly MenuPoint[]) => {
-    const sender = new LaserSender(scene.id, (d) => sendSignal(MAP_SIGNALS.laser, d));
-    laser.current = sender;
-    for (const q of points) sender.push(q.x, q.y);
-    const trail = points.map((q): [number, number] => [q.x, q.y]);
-    addTrailPoints(pointers, SELF_KEY, self, trail, false, performance.now());
-  };
-
-  const onMouseMove = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    // A middle pan keeps the map point under the pointer: nothing for the tools (FR-MAP-12).
-    if (pan.active) return;
-    // FR-MAP-71 (4): a deferred right press dragged ≥ 4 px is the laser (or nothing on a token).
-    const right = rightRef.current;
-    if (right) {
-      const dx = e.evt.clientX - right.screen.x;
-      const dy = e.evt.clientY - right.screen.y;
-      const step = deferredMove(right.laser && signalsLive, dx, dy);
-      if (step !== "menu") rightRef.current = null;
-      // Its first point is the press point; this move's point follows below.
-      if (step === "laser") startLaser([right.p]);
-    }
-    if (drawingRef.current && liveRef.current && !spaceRef.current) {
-      const tp = toolPointerRef.current(e.evt);
-      if (tp) toolDefRef.current?.pointer?.move?.(tp);
-    }
-    if (!ruling.current && !laser.current) return;
-    const p = mapPoint();
-    if (!p) return;
-    if (ruling.current) {
-      const to = pxToCell(gridRef.current, p.x, p.y);
-      const r = pointers.getState().ruler;
-      if (r && (r.to.col !== to.col || r.to.row !== to.row))
-        pointers.setState({ ruler: { ...r, to } });
-    }
-    if (laser.current) {
-      laser.current.push(p.x, p.y);
-      addTrailPoints(pointers, SELF_KEY, self, [[p.x, p.y]], false, performance.now());
-    }
-  };
-
-  /** FR-NOTES-29: a touch press on a token with a menu, Select tool, live: time the hold. */
-  const onPointerDown = (e: Konva.KonvaEventObject<PointerEvent>) => {
-    if (e.evt.pointerType !== "touch") return;
-    // A second finger (pinch) ends any long-press.
-    const second = longPress.waiting;
-    endPress();
-    if (second) return;
-    const node = tokenNodeOf(e.target);
-    if (!node || !liveRef.current || !props.onTokenMenu || tool !== "select") return;
-    if (drawingRef.current || !tokenHasMenu(node.id())) return;
-    pressNode.current = node;
-    // A drag waits past the slop, so a still finger's wobble doesn't start one.
-    node.dragDistance(LONG_PRESS_SLOP);
-    longPress.start(node.id(), e.evt.clientX, e.evt.clientY);
-  };
-
-  const onContextMenu = (e: Konva.KonvaEventObject<PointerEvent>) => {
-    e.evt.preventDefault();
-    // FR-SCN-58: this right press went to a layer's menu ahead of the token's.
-    const skip = skipTokenMenu.current;
-    skipTokenMenu.current = false;
-    if (skip) return;
-    const node = tokenNodeOf(e.target);
-    if (!node || !props.onTokenMenu || !liveRef.current || !tokenHasMenu(node.id())) return;
-    const t = tokens.find((x) => x.id === node.id());
-    if (t) props.onTokenMenu(t, { x: e.evt.clientX, y: e.evt.clientY });
-  };
-
-  const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
-    e.evt.preventDefault();
-    const p = stageRef.current?.getPointerPosition();
-    if (!p) return;
-    setCam((c) => zoomAt(c, p, e.evt.deltaY));
-    // FR-MAP-82: a zoom gesture cancels a pending reveal refit.
-    reveal.gesture();
-    onCamera("zoom");
-  };
-
   const ctx: CanvasContextValue = {
     client,
     scene,
@@ -1386,6 +1238,28 @@ export function MapCanvas(props: MapCanvasProps) {
     canMove,
     token: tokenHandlers,
   };
+
+  const onStage = stageHandlers(
+    {
+      ctx,
+      tokens,
+      self,
+      signalsLive,
+      sendSignal,
+      setCam,
+      onCamera,
+      pan,
+      reveal,
+      longPress,
+      endPress,
+      toolPointerRef,
+      onTokenMenu: props.onTokenMenu,
+      hasTokenMenu: props.hasTokenMenu,
+      onBoxSelect,
+    },
+    now,
+    presses,
+  );
 
   // FR-SCN-02/03/05: this client's layers; DM toggles that are off drop theirs. FR-MAP-29: in at
   // most four Konva layers (BL-07).
@@ -1482,17 +1356,7 @@ export function MapCanvas(props: MapCanvasProps) {
             setCam((c) => ({ ...c, x: stage.x(), y: stage.y() }));
             onCamera("pan");
           }}
-          onWheel={onWheel}
-          onDblClick={(e) => {
-            // FR-MAP-89 (1): a double-click on a label row is one on its token (FR-MAP-77).
-            if (tokenNodeOf(e.target) !== null) return;
-            const t = labelTokenAt();
-            if (t) tokenHandlers.dblClick(t);
-          }}
-          onMouseDown={onMouseDown}
-          onMouseMove={onMouseMove}
-          onContextMenu={onContextMenu}
-          onPointerDown={onPointerDown}
+          {...onStage}
         >
           <SyncContext.Provider value={syncStore}>
             <CanvasContext.Provider value={ctx}>
