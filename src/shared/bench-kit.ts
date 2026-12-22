@@ -42,60 +42,41 @@ export function best(fn: () => void, budget: number, runs = 15, warm = 3): Promi
   );
 }
 
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 /**
- * The yardstick for machine speed: a fixed mix of what our pure TypeScript does (small objects,
- * overlap tests over arrays, Sets, a many-key sort). No app code in it, so a slowdown there never
- * moves it. Returns a checksum so nothing is optimised away. Changing it changes every budget
- * scaled by it (`CALIBRATION_MS`).
+ * The yardstick for machine speed: object copies, Sets, Maps, string keys and short arrays. No app
+ * code in it, so a slowdown there never moves it. Mostly built-ins on purpose: loops of plain
+ * arithmetic and overlap tests came out up to 1.6× apart on one CPU model (the JIT settles
+ * differently from run to run), this one stays within 15 % of the placement worst case on every
+ * GitHub machine tried. Returns a checksum so nothing is optimised away. Changing it means
+ * measuring `CALIBRATION_MS` again.
  */
 export function calibrationLoop(): number {
-  let seed = 1;
+  let seed = 5;
   const next = (n: number) => {
     seed = (seed * 48_271) % 2_147_483_647;
     return seed % n;
   };
-  const box = (): Box => ({ x: next(1500), y: next(800), w: 40 + next(80), h: 40 + next(80) });
-  const blocks = Array.from({ length: 60 }, box);
-  const edges = Array.from({ length: 200 }, box);
+  const boxes = Array.from({ length: 300 }, () => ({
+    x: next(1500),
+    y: next(800),
+    w: 30 + next(60),
+    h: 30 + next(60),
+  }));
   let sum = 0;
-  for (let round = 0; round < 8; round++) {
-    const xs = new Set(edges.map((t) => t.x + t.w + round));
-    const ys = new Set(edges.map((t) => t.y - round));
-    const spots: { r: Box; free: boolean; area: number; d: number }[] = [];
-    for (const x of xs) {
-      for (const y of ys) {
-        if ((x + y) % 7 !== 0) continue;
-        const r = { x, y, w: 30, h: 30 };
-        let free = true;
-        let area = 0;
-        for (const b of blocks) {
-          const w = Math.min(r.x + r.w, b.x + b.w) - Math.max(r.x, b.x);
-          const h = Math.min(r.y + r.h, b.y + b.h) - Math.max(r.y, b.y);
-          if (w > 0 && h > 0) {
-            free = false;
-            area += w * h;
-          }
-        }
-        spots.push({ r, free, area, d: Math.abs(x - 68) + Math.abs(y - 60) });
-      }
-    }
-    spots.sort((a, b) => Number(b.free) - Number(a.free) || a.area - b.area || a.d - b.d);
-    sum += spots[0]!.d + spots.at(-1)!.area;
+  for (let round = 0; round < 120; round++) {
+    const moved = boxes.map((b) => ({ ...b, w: b.w + round })).filter((b) => b.w > 40);
+    const edges = new Set(moved.map((b) => b.x + b.w));
+    const byKey = new Map(moved.map((b) => [`${b.x},${b.y}`, b]));
+    sum += [...edges, ...moved.flatMap((b) => [b.x, b.y])].length + byKey.size;
   }
   return sum;
 }
 
 /**
- * `calibrationLoop`'s ms on the reference machine: the one a scaled budget is written for.
+ * `calibrationLoop`'s ms on the reference machine, the one a scaled budget is written for: GitHub's
+ * Xeon 6975P (2026-12-22).
  */
-export const CALIBRATION_MS = 20;
+export const CALIBRATION_MS = 8.9;
 
 export interface ScaledResult {
   /** Fastest call, ms on this machine. */

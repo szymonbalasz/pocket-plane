@@ -1,11 +1,12 @@
 // FR-SHELL-46 / FR-SHELL-58 perf gates: `placeWindow` for 10 windows × 200 token boxes, best of 5
 // ≤ 5 ms (narrowing window ≤ 10 ms); FR-SHELL-77: a whole auto placement ≤ 25 ms, worst ≤ 100 ms;
+// The worst case is scaled to one reference machine (`bestScaled`): unscaled it measured 56–113 ms
+// on the same code, depending on the machine GitHub gave the night.
 // FR-SHELL-119: one `settle` with a dry fit ≤ 25 ms, 40 windows ≤ 100 ms. Run alone via `bun run
 // bench`; the placement asserts on the same inputs stay in ./placement.test.ts.
 import { describe, expect, test } from "bun:test";
+import { cpus } from "node:os";
 import { best, bestScaled, GATE_TIMEOUT } from "@shared/bench-kit";
-import os from "node:os";
-import { alloc, overlap, search } from "@shared/bench-probe";
 import type { WindowState } from "@shared/play-shell/layout";
 import { fitScene } from "../scenes-map/camera";
 import { freeAreas } from "./free-area";
@@ -146,15 +147,10 @@ describe("FR-SHELL-77 auto placement", () => {
       expect(out.filter((w) => w.state === "minimised").length).toBe(n - 1);
       const r = await bestScaled(() => reduce(ws, { type: "open", kind: last }, ctx), 100, 15, 3);
       console.log(
-        `FR-SHELL-77 worst case (39 auto-minimised): best of 15 ${r.ms.toFixed(2)} ms, calibration ${r.calibration.toFixed(2)} ms, scaled ${r.scaled.toFixed(1)} ms`,
+        `FR-SHELL-77 worst case (39 auto-minimised), ${cpus()[0]?.model}: best of 15 ${r.ms.toFixed(2)} ms, calibration ${r.calibration.toFixed(2)} ms, scaled ${r.scaled.toFixed(1)} ms`,
       );
-      const out2: string[] = [];
-      for (const f of [search, alloc, overlap]) {
-        const m = await best(f, 1e9, 15, 3);
-        out2.push(`${f.name} ${m.toFixed(2)} ratio ${(r.ms / m).toFixed(2)}`);
-      }
-      console.log(`PROBE ${os.cpus()[0]?.model} | worst ${r.ms.toFixed(1)} | old ${(r.ms / r.calibration).toFixed(2)} | ${out2.join(" | ")}`);
-      expect(r.scaled).toBeLessThanOrEqual(1000);
+      // Today ≈ 77–88 ms scaled on GitHub's machines, so 50 % slower fails on each of them.
+      expect(r.scaled).toBeLessThanOrEqual(100);
     },
     GATE_TIMEOUT,
   );
