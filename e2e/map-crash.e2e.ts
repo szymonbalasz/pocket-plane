@@ -118,4 +118,8 @@ test("#489 a layer that throws shows The map stopped and is reported, DM and pla
   await Promise.all([pc.waitForEvent("load"), pc.getByTestId("ui-page-stopped-reload").click()]);
   await live(pc);
   await expect(pc.getByTestId("map-canvas")).toBeVisible();
+
+  // That reload may still be fetching chunks: without this, a handler reading one after the page has
+  // closed fails the whole run.
+  for (const page of [dm, pc]) await page.unrouteAll({ behavior: "ignoreErrors" });
 });
