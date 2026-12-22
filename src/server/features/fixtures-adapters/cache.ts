@@ -8,7 +8,7 @@
 //   bench files left out), Bun version and platform. Computed once per process (~0.1 s for
 //   ~1300 files), or taken from `PP_FIXTURE_CACHE_KEY` (a parent runner computes it once).
 // - entry key: bundle, resolved fixture order + each fixture's definition (functions by
-//   source), test mode and the FR-FIX-29 clock anchor. Not stored, so not in it: the DM secret,
+//   source), test mode, the FR-FIX-29 clock anchor and the time zone. Not stored, so not in it: the DM secret,
 //   host, port, public base URL (the manifest's URLs are rebuilt per load), `durable`.
 // - An entry dir appears by one rename of a complete temp dir: parallel writers race safely,
 //   the loser drops its copy. `meta.json` present = entry complete.
@@ -182,6 +182,8 @@ export function entryKey(input: EntryInput): string {
       bundle: input.bundle,
       testMode: input.testMode,
       anchor: input.anchor,
+      // `refs.day()` is a local date (TLINE §13).
+      zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
       fixtures: input.order.map((f) => [f.key, fingerprint(f)]),
     }),
   );

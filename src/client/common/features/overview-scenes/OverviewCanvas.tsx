@@ -28,6 +28,7 @@ import { CanvasContext, type CanvasContextValue } from "../scenes-map/canvas-con
 import { clearPreviews, prunePreviews } from "../scenes-map/drag-preview";
 import { useLive, useMapIntent } from "../scenes-map/intents";
 import { grownBy, panToShow, useArrowSteps } from "../scenes-map/key-move";
+import { LayerGuard } from "../scenes-map/LayerGuard";
 import { LaserSender } from "../scenes-map/laser";
 import type { CanvasClient } from "../scenes-map/layers";
 import { PointersLayer } from "../scenes-map/layers/PointersLayer";
@@ -641,25 +642,27 @@ export function OverviewCanvas(props: OverviewCanvasProps) {
             onMouseDown={onMouseDown}
             onMouseMove={onMouseMove}
           >
-            <SyncContext.Provider value={syncStore}>
-              <OverviewCanvasContext.Provider value={context}>
-                {/* OVW §12: the marks' 20 frames/s never redraw the items' layer. */}
-                <Layer name="ovw-layer-items">
-                  {band(bands.image, "ovw-band-image")}
-                  {band(bands.label, "ovw-band-label")}
-                  {band(bands.miniature, "ovw-band-miniature")}
-                </Layer>
-                <Layer name="ovw-layer-top">
-                  {client === "dm" && <SelectionLayer />}
-                  {/* map-notes (FR-MAPN-18): pins above every item, under every tool. */}
-                  <OverviewNotesLayer />
-                  {ToolLayer && <ToolLayer />}
-                  <CanvasContext.Provider value={marks}>
-                    <PointersLayer />
-                  </CanvasContext.Provider>
-                </Layer>
-              </OverviewCanvasContext.Provider>
-            </SyncContext.Provider>
+            <LayerGuard id="overview">
+              <SyncContext.Provider value={syncStore}>
+                <OverviewCanvasContext.Provider value={context}>
+                  {/* OVW §12: the marks' 20 frames/s never redraw the items' layer. */}
+                  <Layer name="ovw-layer-items">
+                    {band(bands.image, "ovw-band-image")}
+                    {band(bands.label, "ovw-band-label")}
+                    {band(bands.miniature, "ovw-band-miniature")}
+                  </Layer>
+                  <Layer name="ovw-layer-top">
+                    {client === "dm" && <SelectionLayer />}
+                    {/* map-notes (FR-MAPN-18): pins above every item, under every tool. */}
+                    <OverviewNotesLayer />
+                    {ToolLayer && <ToolLayer />}
+                    <CanvasContext.Provider value={marks}>
+                      <PointersLayer />
+                    </CanvasContext.Provider>
+                  </Layer>
+                </OverviewCanvasContext.Provider>
+              </SyncContext.Provider>
+            </LayerGuard>
           </Stage>
         )}
         {ToolOverlay && (

@@ -181,7 +181,16 @@ export const SP1_COMMANDS: readonly PaletteCommand[] = [
     title: "Preferences",
     keywords: ["settings", "options"],
     group: "Commands",
-    clients: ["dm", "player"],
+    clients: ["player"],
+    run: (ctx) => ctx.shell.openWindow(PREFS_KIND),
+  },
+  {
+    // FR-SET-04: the DM's window is Settings; Preferences is its You tab.
+    id: "shell.settings",
+    title: "Settings",
+    keywords: ["preferences", "options"],
+    group: "Commands",
+    clients: ["dm"],
     run: (ctx) => ctx.shell.openWindow(PREFS_KIND),
   },
   turnCommand("next"),

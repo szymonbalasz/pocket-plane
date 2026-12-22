@@ -6,6 +6,7 @@ import { type Context, Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { assetRoutes } from "./features/assets-pipeline/routes";
 import { campaignRoutes } from "./features/campaign-management/routes";
+import { clientErrorRoutes } from "./features/client-errors/routes";
 import { encounterRoutes } from "./features/combat-tracker/routes";
 import { compendiumHomebrewRoutes } from "./features/compendium/homebrew-routes";
 import { compendiumImportRoutes } from "./features/compendium/import-route";
@@ -31,6 +32,7 @@ export function createApi(s: Services) {
       .route("/api", compendiumHomebrewRoutes(s))
       .route("/api", petRoutes(s))
       .route("/api", noteRoutes(s))
+      .route("/api", clientErrorRoutes(s))
   );
 }
 

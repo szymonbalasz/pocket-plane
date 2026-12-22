@@ -43,7 +43,7 @@ export function testRegistry(client: ShellClient, extra: readonly string[] = [])
     win(CMP_KIND, "Compendium", 50),
     win(PARTY_BOARD_KIND, "Party", 60),
     win(STATS_WINDOW_KIND, "Stats", 70),
-    win(PREFS_KIND, "Preferences", 0, false),
+    win(PREFS_KIND, client === "dm" ? "Settings" : "Preferences", 0, false),
     { ...shellTestWindow, clients: [client] },
     ...extra.map((k, i) => win(k, k, 100 + i)),
   ].map((d) => ({ ...d, clients: [client] }));

@@ -1,6 +1,7 @@
 // stats boundary schemas (STATS §9, ADR-0059): `stats.query` / `stats.showAwards` inputs, the
 // per-role results (FR-STATS-05: the player schemas have no field for a hidden number) and the
 // `stats-awards` notification payload (FR-NOTE-48). Nothing here is a record type.
+import { Day } from "@shared/session-timeline/days";
 import { z } from "zod";
 
 export const STATS_QUERY_INTENT = "stats.query";
@@ -14,7 +15,9 @@ export const SESSION_GAP_MS = 6 * 60 * 60 * 1000;
 /** FR-STATS-25 limits. */
 export const FIGHT_ROWS_MAX = 70;
 export const TIED_MAX = 8;
+/** FR-TLINE-02: the newest table sessions everyone gets, and the DM's newest DM-only ones. */
 export const SESSIONS_MAX = 200;
+export const DM_ONLY_SESSIONS_MAX = 100;
 export const ACK_MAX_BYTES = 64 * 1024;
 /** The fight picker's list (FR-STATS-18), newest first. */
 export const FIGHTS_MAX = 50;
@@ -317,9 +320,29 @@ export type SessionAwards = z.infer<typeof SessionAwards>;
 /** `session` null = no session the viewer can list yet (FR-STATS-24). */
 export const SessionResult = z.strictObject({ session: SessionAwards.nullable() });
 export type SessionResult = z.infer<typeof SessionResult>;
-export const SessionsResult = z.strictObject({
-  sessions: z.array(SessionSummary).max(SESSIONS_MAX),
-});
+
+/**
+ * FR-TLINE-02: a session as the players list it: `day` = the server's local date of `from`; the
+ * times are the players' for the DM too.
+ */
+export const SessionTable = z.strictObject({ day: Day, from: Iso, to: Iso });
+export type SessionTable = z.infer<typeof SessionTable>;
+
+/** Players only list table sessions, so theirs always has `table`. */
+export const PlayerSessionRow = SessionSummary.extend({ table: SessionTable });
+/** The DM's: `table` null = a session of DM-only lines. */
+export const DmSessionRow = SessionSummary.extend({ table: SessionTable.nullable() });
+export type SessionRow = z.infer<typeof DmSessionRow>;
+
+const sessionsResultOf = <R extends z.ZodType>(row: R, max: number) =>
+  z.strictObject({
+    sessions: z.array(row).max(max),
+    /** Older table sessions were cut: when the newest of those ended (FR-TLINE-16). */
+    olderTo: Iso.optional(),
+  });
+export const PlayerSessionsResult = sessionsResultOf(PlayerSessionRow, SESSIONS_MAX);
+/** The DM's; a player's answer parses with it too, so the shared windows use this one. */
+export const SessionsResult = sessionsResultOf(DmSessionRow, SESSIONS_MAX + DM_ONLY_SESSIONS_MAX);
 export type SessionsResult = z.infer<typeof SessionsResult>;
 
 // ---------- luck (sprint 8, FR-STATS-37–41) ----------
@@ -509,7 +532,7 @@ export type CampaignResult = z.infer<typeof CampaignResult>;
 export const PlayerStatsResult = z.union([
   PlayerFightResult,
   SessionResult,
-  SessionsResult,
+  PlayerSessionsResult,
   PlayerLuckResult,
   TrophiesResult,
   CampaignResult,

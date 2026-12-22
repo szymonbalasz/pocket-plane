@@ -1,8 +1,7 @@
 // Players panel: name, online dot, copy link, rename; add player (CAMP §7, FR-CAMP-12–15).
 // Under each player, their characters at a glance; a line opens the sheet (FR-CAMP-21/22, N3).
 // Colour swatches: the DM's own above the table, one per player row, each opening the colour
-// picker in a Popover (FR-CAMP-35). Sprint 7: "Options" opens Campaign options (FR-CAMP-42);
-// with gems on, each character line gains its gem counts (FR-CAMP-43).
+// picker in a Popover (FR-CAMP-35). With gems on, each character line gains its gem counts (FR-CAMP-43).
 import {
   isLoopbackUrl,
   PlayerName,
@@ -33,7 +32,6 @@ import { usePresence, useRecords, useSync } from "@ui/sync/store";
 import { CopyIcon, TriangleAlertIcon } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CampaignOptions } from "./CampaignOptions";
 import { NameDialog } from "./NameDialog";
 import {
   hpText,
@@ -209,9 +207,6 @@ export function PlayersPanel() {
         <div className="flex h-4 items-center gap-1.5 px-1 text-xs">
           Your colour (DM)
           <ColorPickerPopover target={null} testId="camp-color-dm" tip="Your colour (DM)" />
-          <span className="ml-auto">
-            <CampaignOptions />
-          </span>
         </div>
         {players.length === 0 ? (
           <p className="text-sm text-muted-foreground" data-testid="camp-players-empty">

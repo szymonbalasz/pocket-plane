@@ -193,6 +193,12 @@ DM picks #351 (ADR-0069), #355–#356 (Gilt & Stone default, Simple Dark; kit pa
 | [Settings](settings.md) | SET | complete (#490) | spec-settings |
 | [Product updates](product-updates.md) | UPD | complete (#490) | spec-settings |
 
+## Session timeline (2026-12-22)
+
+| Spec | Prefix | Status | Owner |
+|---|---|---|---|
+| [Session timeline](session-timeline.md) | TLINE | complete (#491) | spec-session-timeline |
+
 ## Post-MVP
 
 Stubs only. Not to be claimed during MVP spec phase.

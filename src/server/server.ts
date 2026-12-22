@@ -1,4 +1,5 @@
 // Server bootstrap: guards, lock, DB, services, Hono + WS on one port.
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { WS_PATH, WS_PROBE_PARAM } from "@shared/protocol/frames";
 import type { Server, ServerWebSocket } from "bun";
@@ -9,7 +10,7 @@ import { type Config, formatCrashSpec, localUrl } from "./config";
 import { closeDb, type Db, openFileDb } from "./db/client";
 import { pushSchema, SchemaPushError } from "./db/push";
 import type { Logger } from "./log";
-import { acquireLock, type HeldLock } from "./runtime/lock";
+import { acquireLock, type HeldLock, RESTORE_ASIDE } from "./runtime/lock";
 import { readManifest } from "./runtime/manifest";
 import { createServices, type Services } from "./services";
 import { type Connection, Hub, type HubOptions, SEND_BUFFER_LIMIT } from "./ws/hub";
@@ -67,6 +68,11 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
   try {
     let db = opts.db;
     if (!db) {
+      if (existsSync(config.dbPath + RESTORE_ASIDE)) {
+        throw new StartupError(
+          `A restore of ${config.dbPath} was interrupted. \`bun run play\` puts it right; no server starts before that.`,
+        );
+      }
       db = openFileDb(config.dbPath);
       try {
         const { applied, backup } = await pushSchema(db.$client);

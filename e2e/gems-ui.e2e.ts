@@ -1,14 +1,14 @@
 // e2e-bundle: gems-ui-e2e
 // Gems UI (GM3; GEM §13 walkthrough 2, 3, 9, 10, 12): DM, player-1 (Mira, Brakka), player-2
 // (Thorn). Gems start off with counts kept: no block, summary counts or party counts anywhere.
-// The DM turns gems on in Campaign options → blocks, counts and the "max 5" label everywhere
+// The DM turns gems on in Settings → Campaign → blocks, counts and the "max 5" label everywhere
 // (Brakka's Fortune 6 plain). DM + Inspiration on Mira; player-1 spends Fortune (confirm), cancels
 // a recall, spends Brakka's Action (2); player-2 sees counts only. Off asks once (Cancel keeps it
 // on); Turn off → every gem surface goes without a reload. Rules, leaks: bun test.
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { pickSheet } from "./support/sheet";
-import { openWindow } from "./support/shell";
+import { openCampaignSettings, openWindow } from "./support/shell";
 
 const live = (page: Page) =>
   expect(page.getByTestId("sync-connection-status")).toHaveAttribute("data-state", "live");
@@ -68,17 +68,17 @@ test("FR-CAMP-42 FR-CAMP-43 FR-CHARX-71 FR-CHARX-72 FR-CHARX-73 FR-GEM-08 FR-GEM
     await expect(s.getByTestId("gem-summary-count")).toHaveCount(0);
   }
 
-  // DM: Options → gems on (no confirm on the way on).
-  await panel.getByTestId("camp-options-open").click();
-  const options = dm.getByTestId("camp-options");
+  // DM: Settings → Campaign → gems on (no confirm on the way on). No Options button any more.
+  await expect(panel.getByTestId("camp-options-open")).toHaveCount(0);
+  const options = await openCampaignSettings(dm);
   const row = by(options, "camp-feature", "gems");
   await expect(row).toHaveAttribute("data-state", "off");
   await expect(row).toContainText("Gems (homebrew)");
   await row.getByTestId("camp-feature-switch").click();
   await expect(row).toHaveAttribute("data-state", "on");
-  // The switch's resync keeps the open Dialog (FR-CAMP-40).
-  await expect(options).toBeVisible();
-  await dm.keyboard.press("Escape");
+  // The switch's resync keeps the open window and its tab (FR-CAMP-40).
+  await expect(options.getByTestId("set-window")).toHaveAttribute("data-value", "set.campaign");
+  await options.getByTestId("ui-window-close").click();
   await expect(options).toHaveCount(0);
 
   // Party lines: the kept counts; Brakka's Fortune 6 shown plainly.
@@ -132,7 +132,7 @@ test("FR-CAMP-42 FR-CAMP-43 FR-CHARX-71 FR-CHARX-72 FR-CHARX-73 FR-GEM-08 FR-GEM
   await expect(summary(brakkaLine, "action")).toHaveAttribute("data-count", "1");
 
   // DM: off asks once; Cancel keeps gems on; Turn off hides every gem surface live.
-  await panel.getByTestId("camp-options-open").click();
+  await openCampaignSettings(dm);
   await row.getByTestId("camp-feature-switch").click();
   await expect(row).toContainText("Hide gems? Counts are kept");
   await row.getByTestId("camp-feature-cancel").click();
@@ -140,7 +140,6 @@ test("FR-CAMP-42 FR-CAMP-43 FR-CHARX-71 FR-CHARX-72 FR-CHARX-73 FR-GEM-08 FR-GEM
   await row.getByTestId("camp-feature-switch").click();
   await row.getByTestId("camp-feature-confirm").click();
   await expect(row).toHaveAttribute("data-state", "off");
-  await dm.keyboard.press("Escape");
   await expect(panel.getByTestId("camp-player-char-gems")).toHaveCount(0);
   await expect(dmSheet.getByTestId("gem-block")).toHaveCount(0);
   await expect(brakkaSheet.getByTestId("gem-block")).toHaveCount(0);

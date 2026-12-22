@@ -186,7 +186,7 @@ describe("identity chip", () => {
     // Muted (or volume 0): the volume-x glyph after the name.
     const muted = renderToStaticMarkup(
       <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-        <ChipView name="Player 1" color={JADE} state="closed" sound="muted" />
+        <ChipView client="player" name="Player 1" color={JADE} state="closed" sound="muted" />
       </TooltipProvider>,
     );
     expect(tagOf(muted, "ui-prefs-open")).toContain('data-sound-state="muted"');
@@ -194,13 +194,15 @@ describe("identity chip", () => {
     expect(muted).toContain("lucide-volume-x");
     const on = renderToStaticMarkup(
       <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-        <ChipView name="Player 1" color={JADE} state="open" sound="on" />
+        <ChipView client="player" name="Player 1" color={JADE} state="open" sound="on" />
       </TooltipProvider>,
     );
     expect(on).not.toContain("ui-prefs-chip-sound");
-    expect(chipTip("on")).toBe("Preferences");
-    expect(chipTip("muted")).toBe("Preferences · sound muted");
-    expect(chipTip(null)).toBe("Preferences");
+    expect(chipTip("player", "on")).toBe("Preferences");
+    expect(chipTip("player", "muted")).toBe("Preferences · sound muted");
+    // FR-SET-04: the DM's gear says Settings; it has no sound state.
+    expect(chipTip("dm", null)).toBe("Settings");
+    expect(tagOf(dm, "ui-prefs-open")).toContain('aria-label="Settings"');
 
     // Clicks: closed → open (user); on top → closed; behind another window → front.
     const s = shell();

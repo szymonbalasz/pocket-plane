@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ConnectionIndicator, ReconnectBannerSlot } from "../live-sync/ConnectionStatus";
 import { AlertFlash } from "./AlertLayer";
 import { testSoundAttr } from "./alerts";
+import { MapBoundary } from "./crash";
 import { TOP_BAR_H } from "./geometry";
 import { useBaseKeyDown, useViewport } from "./hooks";
 import { IdentityChip } from "./IdentityChip";
@@ -168,7 +169,9 @@ export function PlayFrame({ client, topLeft, topStatus, topEnd, base, toolRail }
         e.currentTarget.scrollLeft = 0;
       }}
     >
-      <BaseLayer testMode={testMode}>{base ?? <BaseEmpty client={client} />}</BaseLayer>
+      <BaseLayer testMode={testMode}>
+        <MapBoundary>{base ?? <BaseEmpty client={client} />}</MapBoundary>
+      </BaseLayer>
 
       <div
         className="pointer-events-none absolute inset-0 isolate z-10 overflow-clip"

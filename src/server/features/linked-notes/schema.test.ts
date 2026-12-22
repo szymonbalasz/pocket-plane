@@ -58,6 +58,7 @@ describe("linked-notes schema (N1)", () => {
       "body_fold",
       "body_version",
       "version",
+      "played_on",
     ]);
     expect(columns(db, "note_change")).toEqual([
       "note_id",
@@ -71,6 +72,25 @@ describe("linked-notes schema (N1)", () => {
     expect(indexes(db, "note_link")).toContain("note_link_target");
     for (const t of ["note", "note_change", "note_link"]) expect([t, rows(db, t)]).toEqual([t, 0]);
     expect(db.query("SELECT id, name FROM campaign").all()).toEqual([{ id: "c1", name: "C" }]);
+    expect((await pushSchema(db)).applied).toBe(0);
+    db.close();
+  });
+
+  test("FR-TLINE-13 a note table from before recap dates gains the column: every note is undated, nothing lost", async () => {
+    const db = new Database(":memory:", { strict: true });
+    await createSchema(db);
+    db.run("ALTER TABLE note DROP COLUMN played_on");
+    db.query(
+      "INSERT INTO campaign (id, name, active, created_at, updated_at) VALUES ('c1', 'C', 1, ?, ?)",
+    ).run(AT, AT);
+    db.query(
+      `INSERT INTO note (id, campaign_id, title, title_fold, category, created_by_role, created_at, updated_at, updated_by_role, body)
+       VALUES ('n1', 'c1', 'Session 4', 'session 4', 'session', 'dm', ?, ?, 'dm', 'kept')`,
+    ).run(AT, AT);
+    expect((await pushSchema(db)).applied).toBeGreaterThan(0);
+    expect(db.query("SELECT id, category, played_on, body FROM note").all()).toEqual([
+      { id: "n1", category: "session", played_on: null, body: "kept" },
+    ]);
     expect((await pushSchema(db)).applied).toBe(0);
     db.close();
   });

@@ -7,7 +7,7 @@ import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { konvaNodes } from "./support/konva";
-import { shellWindow } from "./support/shell";
+import { openYou } from "./support/shell";
 
 const WISP = path.join(
   import.meta.dirname,
@@ -99,8 +99,7 @@ test("FR-ANIM-08 FR-ANIM-10 FR-ANIM-11 FR-ANIM-12 FR-ANIM-14 DM uploads a WebM t
   expect(await art(p, lurker)).toBeNull();
 
   // Map effects ▸ Still: the still frame (thumb image), the video paused; Full plays again.
-  await p.getByTestId("ui-prefs-open").click();
-  const prefs = shellWindow(p, "shell.prefs");
+  const prefs = await openYou(p);
   await prefs.getByTestId("vfx-pref-level-still").click();
   await expect.poll(async () => (await art(p, wisp))?.kind).toBe("image");
   expect((await art(p, wisp))?.src).toContain(`/api/assets/${encodeURIComponent(wispAsset)}/thumb`);
