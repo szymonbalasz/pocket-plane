@@ -1,13 +1,11 @@
 // Colour picker helpers (CAMP §7 FR-CAMP-35 test IDs): the own picker in Preferences "Your
 // colour", the DM's Players panel Popover, palette swatches by hex, and a whole pick + Apply.
 import { expect, type Locator, type Page } from "@playwright/test";
-import { shellWindow } from "./shell";
+import { openYou } from "./shell";
 
-/** Opens Preferences from the identity chip (unless open) → its "Your colour" picker. */
+/** Opens Preferences (the DM's: Settings → You) unless open → its "Your colour" picker. */
 export async function ownPicker(page: Page): Promise<Locator> {
-  const prefs = shellWindow(page, "shell.prefs");
-  if (!(await prefs.isVisible())) await page.getByTestId("ui-prefs-open").click();
-  await prefs.waitFor({ state: "visible" });
+  const prefs = await openYou(page);
   return prefs
     .locator('[data-testid="ui-prefs-section"][data-record-id="camp.color"]')
     .getByTestId("camp-color-picker");

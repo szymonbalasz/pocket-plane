@@ -1,5 +1,5 @@
 // Identity chip (FR-SHELL-70): the far right of the top bar, both clients. "● Name ⚙" in the
-// viewer's colour; opens Preferences (`shell.prefs`, no launcher entry), restores it when
+// viewer's colour; opens Preferences, on the DM Settings (`shell.prefs`, FR-SET-04), restores it when
 // minimised, closes it when on top. Players see the sound state after the name (the speaker
 // Button retired, FR-SHELL-24 / -73). Browser-only: works while not `live`.
 import type { PlayerRecord } from "@shared/campaign-management/schemas";
@@ -35,13 +35,14 @@ const SOUND_TIP: Record<SpeakerState, string> = {
   locked: " · click anywhere to enable sounds",
 };
 
-/** Tooltip text: "Preferences", plus the players' sound state. */
-export const chipTip = (sound: SpeakerState | null) =>
-  `Preferences${sound ? SOUND_TIP[sound] : ""}`;
+/** Tooltip text: the DM's "Settings" (FR-SET-04); "Preferences" plus the players' sound state. */
+export const chipTip = (client: ShellClient, sound: SpeakerState | null) =>
+  client === "dm" ? "Settings" : `Preferences${sound ? SOUND_TIP[sound] : ""}`;
 
 const SOUND_ICON = { muted: VolumeXIcon, locked: VolumeOffIcon } as const;
 
 export interface ChipViewProps {
+  client: ShellClient;
   name: string;
   /** The CSS colour drawn (`colorOf(you)`); null → no fill. */
   color: string | null;
@@ -55,10 +56,10 @@ export interface ChipViewProps {
  * The chip as drawn: dot, name, the players' muted / locked glyph, settings icon. K13 (DM #363):
  * a framed stone chip with the gear inside, as the kit's `.ident` (30 px, 14-px body type).
  */
-export function ChipView({ name, color, state, sound, onClick }: ChipViewProps) {
+export function ChipView({ client, name, color, state, sound, onClick }: ChipViewProps) {
   const SoundIcon = sound === "muted" || sound === "locked" ? SOUND_ICON[sound] : null;
   return (
-    <Tooltip content={chipTip(sound)}>
+    <Tooltip content={chipTip(client, sound)}>
       <Button
         variant="outline"
         size="sm"
@@ -66,7 +67,7 @@ export function ChipView({ name, color, state, sound, onClick }: ChipViewProps) 
         data-testid="ui-prefs-open"
         data-state={state}
         data-sound-state={sound ?? undefined}
-        aria-label={chipTip(sound)}
+        aria-label={chipTip(client, sound)}
         onClick={onClick}
       >
         {/* Icons ignore the pointer: the unlock on this pointerdown may swap one (FR-SHELL-25). */}
@@ -106,6 +107,7 @@ export function IdentityChip({ client }: { client: ShellClient }) {
     : null;
   return (
     <ChipView
+      client={client}
       name={name}
       color={color}
       state={prefsState(windows)}

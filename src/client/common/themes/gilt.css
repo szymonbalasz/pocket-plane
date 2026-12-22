@@ -1843,8 +1843,9 @@
   border-radius: 2px;
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.8);
 }
-/* Preferences: the section headings in label type, gold (the kit's `.lbl`). */
-:root[data-theme="gilt"] [data-testid="ui-prefs-section"] > h3 {
+/* Preferences and Settings → Campaign: the section headings in label type, gold (the kit's `.lbl`). */
+:root[data-theme="gilt"] [data-testid="ui-prefs-section"] > h3,
+:root[data-theme="gilt"] [data-testid="set-section"] h3 {
   --muted-foreground: var(--gold);
 }
 /* The colour picker's field framed like the portrait: a gold rule between two black hairlines; its
@@ -1871,6 +1872,7 @@
 @layer base {
   :root[data-theme="gilt"] [data-slot="select-label"],
   :root[data-theme="gilt"] [data-testid="ui-prefs-section"] > h3,
+  :root[data-theme="gilt"] [data-testid="set-section"] h3,
   :root[data-theme="gilt"] [data-slot="party-line-label"] {
     font-family: var(--font-label);
   }

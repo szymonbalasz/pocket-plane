@@ -8,7 +8,7 @@
 // font fetched; their picks don't touch A's. Client-only: nothing is sent.
 import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, rolePage } from "./support/env";
-import { shellWindow } from "./support/shell";
+import { openYou } from "./support/shell";
 import { storedTheme } from "./support/theme";
 
 const GILT_BG = "rgb(7, 10, 10)";
@@ -88,9 +88,7 @@ const look = (page: Page) =>
   });
 
 async function openAppearance(page: Page) {
-  await page.getByTestId("ui-prefs-open").click();
-  const prefs = shellWindow(page, "shell.prefs");
-  await prefs.waitFor({ state: "visible" });
+  const prefs = await openYou(page);
   return prefs.getByTestId("theme-section");
 }
 

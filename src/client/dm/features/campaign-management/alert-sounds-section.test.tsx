@@ -1,4 +1,4 @@
-// FR-CAMP-49 Alert sounds in Campaign options (TT3): static renders of the rows over props, the
+// FR-CAMP-49 Alert sounds in Settings (TT3, FR-SET-09): static renders of the rows over props, the
 // option list, and the upload's outcomes. Clicks (pick, Test, upload rejects) run in
 // e2e/alert-sounds.e2e.ts.
 import { describe, expect, test } from "bun:test";
@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   AlertSoundRows,
   type AlertSoundRowsProps,
+  alertSoundsSection,
   pickValue,
   SOUND_ACCEPT,
   soundOptions,
@@ -58,7 +59,13 @@ const tag = (html: string, id: string) =>
 describe("FR-CAMP-49 alert sounds section", () => {
   test("FR-CAMP-49 alert sounds section: a row per key with its pick, Test, one Upload; disabled unless live", () => {
     const html = render();
-    expect(html).toContain("Alert sounds");
+    // FR-SET-09: the heading, the text and the rule above are the Campaign tab's.
+    expect(html).not.toContain("<h3");
+    expect(alertSoundsSection).toMatchObject({
+      id: "camp.sounds",
+      title: "Alert sounds",
+      order: 60,
+    });
     for (const [key, value] of [
       ["turn", "default"],
       ["request", CHIME],
