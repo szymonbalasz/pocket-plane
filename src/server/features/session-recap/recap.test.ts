@@ -255,6 +255,57 @@ describe("FR-RECAP-12–16 sections", () => {
     expect(t.recap<PlayerRecap>(t.p1)?.loot).toEqual(second.loot);
   });
 
+  test("FR-RECAP-14 FR-TLINE-18 loot before the first roll counts for tonight; midweek loot for the session before; later loot for none yet", () => {
+    const t = recapSetup();
+    t.hp("Goblin", "damage", 1, { from: "Thorn" });
+    t.clock.advance(7 * HOUR);
+    // No session since: in no recap yet.
+    t.loot({ text: "Midweek", gp: 1 });
+    expect((t.recap() as DmRecap).loot.rows).toEqual([]);
+    t.clock.advance(12 * HOUR);
+    t.loot({ text: "Sitting down", gp: 2 });
+    t.clock.advance(HOUR);
+    t.hp("Goblin 2", "damage", 1, { from: "Thorn" });
+    const texts = (r: DmRecap | PlayerRecap | null) => r?.loot?.rows.map((x) => x.text);
+    for (const actor of [t.h.dm, t.p1]) {
+      expect(texts(t.recap(actor))).toEqual(["Sitting down"]);
+      expect(texts(t.recap(actor, 1))).toEqual(["Midweek"]);
+    }
+  });
+
+  test("FR-TLINE-18 midweek loot recomputes the older recap: a range that grew is never answered from the old memo", () => {
+    const t = recapSetup();
+    t.hp("Goblin", "damage", 1, { from: "Thorn" });
+    t.clock.advance(5 * HOUR);
+    t.loot({ text: "Late", gp: 1 });
+    t.clock.advance(3 * HOUR);
+    t.loot({ text: "Midweek", gp: 2 });
+    const texts = () => (t.recap(t.h.dm, 1) as DmRecap).loot.rows.map((x) => x.text);
+    expect(texts()).toEqual(["Late"]);
+    t.clock.advance(20 * HOUR);
+    // A public line without a roll: no counted fact, so only the loot part of the stamp moves.
+    t.run(SET_FEATURE_INTENT, { feature: GEMS_FEATURE, on: true });
+    expect(texts()).toEqual(["Late"]);
+    const version = t.gate().version(t.h.campaignId);
+    t.run(GEM_ADJUST_INTENT, { characterId: t.thornId, gem: "inspiration", delta: 1 });
+    expect(t.gate().version(t.h.campaignId)).toBe(version);
+    expect(texts()).toEqual(["Late", "Midweek"]);
+  });
+
+  test("FR-TLINE-18 a session of DM-only lines has no loot", () => {
+    const t = recapSetup();
+    t.hp("Goblin", "damage", 1, { from: "Thorn" });
+    t.clock.advance(48 * HOUR);
+    t.roll("Thorn", 11, { public: false });
+    t.loot({ text: "Prep night", gp: 5 });
+    const prep = t.recap() as DmRecap;
+    expect(prep.fromN).toBeGreaterThan(1);
+    expect(prep.loot).toEqual({
+      rows: [],
+      totals: { coins: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }, items: [] },
+    });
+  });
+
   test("FR-RECAP-14 stores rows never in a recap (a hidden Stores with coins and an item)", () => {
     const t = recapSetup();
     t.hp("Goblin", "damage", 1, { from: "Thorn" });

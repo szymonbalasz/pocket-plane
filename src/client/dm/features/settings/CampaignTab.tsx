@@ -2,11 +2,12 @@
 // `campaign-sections.ts`, stacked in `order` with the headings and rules of Preferences. Each
 // section draws its controls; the tab draws the heading and the line saying what it does.
 import { shownSections } from "@ui/features/play-shell/PreferencesWindow";
+import { reportClientError } from "@ui/lib/client-errors";
 import { useSync } from "@ui/sync/store";
 import { Component, type ReactNode } from "react";
 import { type CampaignSection, sectionHeadingId } from "./types";
 
-/** SET §11: a section that throws is left out, with a console warning; the others stay. */
+/** SET §11: a section that throws is left out, with a console warning and a report (protocol §216). */
 class SectionBoundary extends Component<{ id: string; children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() {
@@ -14,6 +15,7 @@ class SectionBoundary extends Component<{ id: string; children: ReactNode }, { f
   }
   override componentDidCatch(error: Error) {
     console.warn(`campaign section ${this.props.id} failed`, error);
+    reportClientError(error, `settings section ${this.props.id}`);
   }
   override render() {
     return this.state.failed ? null : this.props.children;

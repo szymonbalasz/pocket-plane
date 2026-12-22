@@ -1,0 +1,6 @@
+{
+  "title": "Smoother big maps",
+  "text": "Very large maps and props are drawn in pieces, so zooming in stays sharp with fewer hiccups.",
+  "kind": "changed",
+  "audience": "all"
+}

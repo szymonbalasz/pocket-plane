@@ -1,0 +1,6 @@
+{
+  "title": "Choose what players see on a scene",
+  "text": "Hide fog, tokens, props or doors from the players, scene by scene. Your own view stays the same.",
+  "kind": "new",
+  "audience": "dm"
+}

@@ -4,6 +4,7 @@
 - Date: 2026-10-22
 - Amends: [ADR-0022](0022-deterministic-seams.md), decision row "Fixed clock", **for CLI loads only**. IDs, tokens, the per-key seed, "disposable only", the scope and the tiebreak are unchanged.
 - Affects: [fixtures-adapters](../../specs/fixtures-adapters.md) FR-FIX-08, FR-FIX-29; [stats](../../specs/stats.md) (fight labels, durations, sessions on fixture data); BL-69
+- Amended 2026-12-22 ([#491](../../decisions-log.md), [session-timeline](../../specs/session-timeline.md#13-test-plan)): the load still has one anchor, but a fixture may run at the anchor minus its `agoMinutes`, so one bundle can hold several sessions. Without `agoMinutes` nothing changes.
 
 ## Context
 

@@ -2,15 +2,25 @@
 // (FR-FIX-01–11, 27, 28; AGENTS §9.3). Loads via server commands, in-process, DM authority.
 // FR-FIX-29 (ADR-0068): a CLI load passes its start (`now`) and every fixture's seeded clock is
 // that instant truncated to the minute; without `now` (bun test, e2e) it is `FIXTURE_INSTANT`.
+// A fixture with `agoMinutes` runs that long before it (TLINE §13).
 // `cache` (./cache.ts): reset-and-load may copy a stored snapshot of the same bundle + options +
 // code instead of replaying the commands; on by default in `loadInProcess` only.
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { playerLinkUrl } from "@shared/campaign-management/schemas";
+import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
 import { AssetIngested } from "@shared/events/assets-pipeline";
+import { LOOT_ENTRY_TYPE } from "@shared/party-loot/schemas";
+import { dayOf } from "@shared/session-timeline/days";
 import { asc, eq, sql } from "drizzle-orm";
-import { type Clock, fixedClock, seededContext, systemClock } from "../../commands/context";
+import {
+  type Clock,
+  FIXTURE_INSTANT,
+  fixedClock,
+  seededContext,
+  systemClock,
+} from "../../commands/context";
 import { armedCrashHook } from "../../commands/crash";
 import { CommandError } from "../../commands/errors";
 import { type Config, disposableRoots, localUrl, parseConfig } from "../../config";
@@ -41,6 +51,9 @@ import type { Fixture, FixtureLibrary, Refs } from "./fixture-types";
 import { validateBatch } from "./import-pipeline";
 
 export const ASSETS_ROOT = "fixtures/assets";
+
+/** What sessions and loot ranges are read from: written in time order only (TLINE §13). */
+const TIMELINE_TYPES: ReadonlySet<string> = new Set([GAME_LOG_ENTRY_TYPE, LOOT_ENTRY_TYPE]);
 
 export class FixtureError extends Error {
   override name = "FixtureError";
@@ -232,12 +245,24 @@ async function runFixtures(
 ) {
   const records: Record<string, Record<string, string[]>> = {};
   let current: string | null = null;
+  const anchor = clock ?? fixedClock(FIXTURE_INSTANT);
+  // The running fixture's clock: the anchor, minus its `agoMinutes`.
+  let own: Clock = anchor;
+  // Per campaign, the newest clock a log line or loot entry was written at. By clock, not by the
+  // stored time: loot's `createdAt` is pushed past the newest row, which would hide a wrong order.
+  const newest = new Map<string, number>();
+  let outOfOrder: string | null = null;
   services.bus.subscribe("fixture-records", ({ event }) => {
     if (!current) return;
     const bucket = records[current] ?? {};
     records[current] = bucket;
     for (const ch of event.changes) {
       if (ch.before !== null || ch.after === null) continue;
+      if (TIMELINE_TYPES.has(ch.type) && event.campaignId !== null) {
+        const at = newest.get(event.campaignId);
+        if (at !== undefined && own.now() < at) outOfOrder = ch.type;
+        else newest.set(event.campaignId, own.now());
+      }
       const list = bucket[ch.type] ?? [];
       bucket[ch.type] = list;
       list.push(ch.id);
@@ -263,15 +288,17 @@ async function runFixtures(
       if (id === undefined) throw new Error(`Fixture "${key}" created no ${type} #${index}`);
       return id;
     },
+    day: () => dayOf(own.iso()),
   };
 
   for (const f of order) {
     current = f.key;
     records[f.key] = {};
+    own = f.agoMinutes ? fixedClock(anchor.now() - f.agoMinutes * 60_000) : anchor;
     const ctx = seededContext({
       disposable: config.disposable,
       key: f.key,
-      ...(clock && { clock }),
+      clock: own,
     });
     const steps =
       f.kind === "setup" ? f.steps : [{ command: "import.batch", input: f.batch as unknown }];
@@ -292,6 +319,11 @@ async function runFixtures(
             ? { role: "dm" as const, playerId: null, campaignId }
             : { role: "player" as const, playerId: refs.id(as, "player"), campaignId };
         services.commands.run(s.command, input, { actor, ctx });
+        if (outOfOrder !== null) {
+          throw new Error(
+            `wrote a ${outOfOrder} at ${own.iso()}, older than the campaign's newest; list fixtures oldest first (agoMinutes)`,
+          );
+        }
       } catch (err) {
         const msg =
           err instanceof CommandError

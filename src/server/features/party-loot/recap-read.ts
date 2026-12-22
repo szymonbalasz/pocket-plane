@@ -3,7 +3,7 @@
 // oldest first. Moves between the party and characters are left out, and so is any row with a
 // Stores end (`stores`): a move, for the DM too, so a DM-only Stores never reaches a recap.
 // Read-only; the same rows for every viewer (FR-LOOT-10).
-import { and, asc, eq, gte, lt, max, sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, lt, max, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client";
 import { lootEntry } from "../../db/schema";
 
@@ -30,12 +30,12 @@ const PARTY_SIDE = ["party", "character"];
 /** `world ↔ party / character` only (no Stores end, no move between party and characters). */
 const recapShape = sql`((${lootEntry.fromKind} = 'world' and ${lootEntry.toKind} in ('party', 'character')) or (${lootEntry.toKind} = 'world' and ${lootEntry.fromKind} in ('party', 'character')))`;
 
-/** Rows of `campaignId` with `fromAt ≤ createdAt < toAt` (`toAt` null = up to now). */
-const inRange = (campaignId: string, fromAt: string, toAt: string | null) =>
+/** Rows of `campaignId` with `fromAt ≤ createdAt < toAt`. */
+const inRange = (campaignId: string, fromAt: string, toAt: string) =>
   and(
     eq(lootEntry.campaignId, campaignId),
     gte(lootEntry.createdAt, fromAt),
-    toAt === null ? undefined : lt(lootEntry.createdAt, toAt),
+    lt(lootEntry.createdAt, toAt),
   );
 
 /** FR-RECAP-14: the recap's ledger rows in `[fromAt, toAt)`, oldest first. */
@@ -43,7 +43,7 @@ export function lootRows(
   db: Reader,
   campaignId: string,
   fromAt: string,
-  toAt: string | null,
+  toAt: string,
 ): RecapLootEntry[] {
   const rows = db
     .select()
@@ -76,19 +76,20 @@ export function lootRows(
 }
 
 /**
- * FR-RECAP-29: the loot high-water of `[fromAt, toAt)`: the highest `seq` and the newest
- * `editedAt` among the recap's rows (one grouped read), so a new row or an edit stales a memo.
+ * FR-RECAP-29: the loot high-water of `[fromAt, toAt)`: the highest `seq`, the newest
+ * `editedAt` and (FR-TLINE-18) the number of the recap's rows (one grouped read), so a new row, an
+ * edit or a range that grew backwards stales a memo.
  */
 export function lootHighWater(
   db: Reader,
   campaignId: string,
   fromAt: string,
-  toAt: string | null,
+  toAt: string,
 ): string {
   const row = db
-    .select({ seq: max(lootEntry.seq), edited: max(lootEntry.editedAt) })
+    .select({ seq: max(lootEntry.seq), edited: max(lootEntry.editedAt), rows: count() })
     .from(lootEntry)
     .where(and(inRange(campaignId, fromAt, toAt), recapShape))
     .get();
-  return `${row?.seq ?? 0}|${row?.edited ?? ""}`;
+  return `${row?.seq ?? 0}|${row?.edited ?? ""}|${row?.rows ?? 0}`;
 }

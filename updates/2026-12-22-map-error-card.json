@@ -1,0 +1,6 @@
+{
+  "title": "A map error no longer blanks the page",
+  "text": "If the map fails, a small card offers to reload it. Your windows, sheet and dice keep working.",
+  "kind": "changed",
+  "audience": "all"
+}

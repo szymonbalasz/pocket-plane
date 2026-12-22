@@ -1,0 +1,6 @@
+{
+  "title": "Updates bring their own packages",
+  "text": "Starting the game after an update installs what it needs. Offline, it warns you and starts with what is there.",
+  "kind": "changed",
+  "audience": "dm"
+}

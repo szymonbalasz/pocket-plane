@@ -2,17 +2,19 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { dayOf } from "@shared/session-timeline/days";
 import type { CommandContext } from "../../commands/context";
 import * as contextModule from "../../commands/context";
 import { parseConfig } from "../../config";
 import { closeDb, openFileDb } from "../../db/client";
-import { campaign, gameLogEntry } from "../../db/schema";
+import { campaign, gameLogEntry, player } from "../../db/schema";
 import { silentLogger } from "../../log";
 import { acquireLock, LockHeldError, lockPath } from "../../runtime/lock";
 import { readManifest, writeManifest } from "../../runtime/manifest";
 import { StartupError, startServer } from "../../server";
 import { addPlayer, createCampaign } from "../campaign-management/commands";
 import { rollCommand } from "../dice-roll-log/commands";
+import { lootAdd } from "../party-loot/commands";
 import { defineBundle, defineFixture, type FixtureLibrary, step } from "./fixture-types";
 import { FixtureError, load, reset, resetAndLoad, resolveBundle } from "./loader";
 
@@ -83,6 +85,42 @@ const fx = {
       step(rollCommand, { expression: "1d20", manual: { diceTotal: 8 } }),
     ],
   }),
+  // `agoMinutes` (TLINE §13): a day-named player and a roll, each at its fixture's own clock.
+  ago2d: defineFixture({
+    key: "ago-2d",
+    kind: "setup",
+    requires: ["p1"],
+    ownerSpec: "t",
+    agoMinutes: 2 * 24 * 60,
+    steps: [
+      step(rollCommand, { expression: "1d20", manual: { diceTotal: 3 } }),
+      step(addPlayer, (r) => ({ name: `Day ${r.day()}` })),
+    ],
+  }),
+  ago1d: defineFixture({
+    key: "ago-1d",
+    kind: "setup",
+    requires: ["p1"],
+    ownerSpec: "t",
+    agoMinutes: 24 * 60,
+    steps: [step(rollCommand, { expression: "1d20", manual: { diceTotal: 4 } })],
+  }),
+  agoSilent: defineFixture({
+    key: "ago-silent",
+    kind: "setup",
+    requires: ["p1"],
+    ownerSpec: "t",
+    agoMinutes: 9 * 24 * 60,
+    steps: [step(addPlayer, { name: "Silent" })],
+  }),
+  agoLoot: defineFixture({
+    key: "ago-loot",
+    kind: "setup",
+    requires: ["p1"],
+    ownerSpec: "t",
+    agoMinutes: 3 * 24 * 60,
+    steps: [step(lootAdd, { text: "Coins", gp: 1 })],
+  }),
   asMissing: defineFixture({
     key: "as-missing",
     kind: "setup",
@@ -125,9 +163,44 @@ const lib: FixtureLibrary = {
     defineBundle({ name: "missing", includes: ["base"], fixtures: ["missing"] }),
     defineBundle({ name: "unknown", includes: ["base"], fixtures: ["what"] }),
     defineBundle({ name: "as-player", includes: ["base"], fixtures: ["as-p1"] }),
+    defineBundle({ name: "ago", includes: ["base"], fixtures: ["ago-2d", "ago-1d", "ago-silent"] }),
+    defineBundle({ name: "ago-wrong", includes: ["base"], fixtures: ["ago-1d", "ago-2d"] }),
+    defineBundle({ name: "ago-loot-wrong", includes: ["base"], fixtures: ["ago-1d", "ago-loot"] }),
     defineBundle({ name: "as-missing", includes: ["base"], fixtures: ["as-missing"] }),
   ],
 };
+
+describe("FR-FIX-29 agoMinutes (TLINE §13)", () => {
+  const NOW = Date.parse("2026-10-22T19:40:31.000Z");
+
+  test("FR-FIX-29 a fixture runs at the anchor − agoMinutes; refs.day() is that day; others stay at the anchor", async () => {
+    const config = tempConfig();
+    await resetAndLoad(config, lib, "ago", { now: NOW });
+    const db = openFileDb(config.dbPath);
+    const lines = db.select().from(gameLogEntry).all();
+    const players = db.select().from(player).all();
+    closeDb(db);
+    expect(lines.map((l) => l.at)).toEqual([
+      "2026-10-20T19:40:00.000Z",
+      "2026-10-21T19:40:00.000Z",
+    ]);
+    const made = Object.fromEntries(players.map((p) => [p.name, p.createdAt]));
+    expect(made).toEqual({
+      P1: "2026-10-22T19:40:00.000Z",
+      [`Day ${dayOf("2026-10-20T19:40:00.000Z")}`]: "2026-10-20T19:40:00.000Z",
+      Silent: "2026-10-13T19:40:00.000Z",
+    });
+  });
+
+  test.each(["ago-wrong", "ago-loot-wrong"])(
+    "FR-FIX-29 %s: a log line or loot entry older than the newest is refused, and nothing stays",
+    async (bundle) => {
+      const config = tempConfig();
+      await expect(resetAndLoad(config, lib, bundle)).rejects.toThrow(/older than the campaign's/);
+      expect(readManifest(config.dataDir)?.status).toBe("empty");
+    },
+  );
+});
 
 describe("resolution (FR-FIX-04, FR-FIX-15)", () => {
   test("FR-FIX-15 flattens includes, dedupes, orders by dependency then declaration", () => {

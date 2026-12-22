@@ -3,12 +3,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  addedFiles,
   changedFiles,
   type Git,
   resolveImport,
   reverseGraph,
   selectTests,
   sourceFiles,
+  UPDATES_TEST,
 } from "./affected";
 
 const dirs: string[] = [];
@@ -116,4 +118,21 @@ test("affected: changed files = diff against the base plus untracked, deduplicat
   };
   expect(changedFiles(fake, "abc123")).toEqual(["src/a.ts", "src/b.ts", "src/new.ts"]);
   expect(calls[0]).toEqual(["diff", "--name-only", "--no-renames", "abc123"]);
+});
+
+test("FR-UPD-04 affected: a changed product update picks the test that reads them all", () => {
+  const tests = ["scripts/lib/affected.test.ts", UPDATES_TEST, "src/other/x.test.ts"];
+  const update = "updates/2026-12-20-encounter-folders.json";
+  expect(selectTests([update], tests, new Map(), 80).tests).toEqual([UPDATES_TEST]);
+  expect(selectTests(["docs/updates/x.json"], tests, new Map(), 80).tests).toEqual([]);
+});
+
+test("FR-UPD-21 affected: added files = new since the base plus untracked", () => {
+  const calls: string[][] = [];
+  const fake: Git = (args) => {
+    calls.push(args);
+    return args[0] === "diff" ? "updates/b.json\n" : "updates/a.json\n";
+  };
+  expect(addedFiles(fake, "abc123")).toEqual(["updates/a.json", "updates/b.json"]);
+  expect(calls[0]).toContain("--diff-filter=A");
 });

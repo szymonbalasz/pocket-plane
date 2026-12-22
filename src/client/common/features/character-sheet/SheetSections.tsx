@@ -2,6 +2,7 @@
 // error boundary: a throwing section renders nothing and logs a console warning; the sheet keeps
 // working.
 import { Component, type ReactNode } from "react";
+import { reportClientError } from "../../lib/client-errors";
 import { useSync } from "../../sync/store";
 import {
   type SheetClient,
@@ -20,6 +21,7 @@ class SectionBoundary extends Component<{ id: string; children: ReactNode }, { f
 
   override componentDidCatch(err: unknown) {
     console.warn(`sheet section ${this.props.id} failed to render`, err);
+    reportClientError(err, `sheet section ${this.props.id}`);
   }
 
   override render() {
