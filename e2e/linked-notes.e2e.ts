@@ -793,8 +793,8 @@ test("N8 FR-NOTES-25 FR-NOTES-26 FR-NOTES-27 FR-NOTES-28 FR-NOTES-30 categories:
   // r1: picked and enabled read differently from not picked and disabled (Gilt here).
   await expect(save).toBeEnabled();
   await p2.mouse.move(0, 0);
-  expect(await look(pick("npc"))).not.toBe(offLook);
-  expect(await look(save)).not.toBe(createOff);
+  await expect.poll(() => look(pick("npc"))).not.toBe(offLook);
+  await expect.poll(() => look(save)).not.toBe(createOff);
   await save.click();
   await expect(p2Win.getByTestId("notes-title")).toHaveText("Harbour master");
   await expect(p2Win.getByTestId("notes-category")).toHaveAttribute("data-category", "npc");
