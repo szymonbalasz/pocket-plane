@@ -6,7 +6,7 @@ import { PRODUCT_UPDATES_KIND, type ShownUpdate } from "@shared/product-updates/
 import type { EventFrame, You } from "@shared/protocol/frames";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createPauseGate } from "../pause/gate";
-import { createShownViews, openShown, SHOWN_WINDOW_KIND, type Shown, shownViews } from "./open";
+import { createShownViews, openUpdates, SHOWN_WINDOW_KIND, type Shown, shownViews } from "./open";
 import { onShownFrame, shownOf } from "./runtime";
 import { ShownBody } from "./ShownWindow";
 import { shownWindow } from "./window";
@@ -25,13 +25,21 @@ const frame = (n: ReturnType<typeof row>, cause: string = NotificationCreated.ty
     changes: [{ type: "notification", id: n.id, op: "upsert", data: n }],
   }) as unknown as Pick<EventFrame, "cause" | "changes">;
 
-function screen(role: "dm" | "player") {
+function screen(role: "dm" | "player", typing = () => false) {
   const opened: string[][] = [];
+  const hidden: string[] = [];
   const gate = createPauseGate();
   const seen = new Set<string>();
   const on = (f: Pick<EventFrame, "cause" | "changes">) =>
-    onShownFrame(f, { role, gate, seen, open: (s) => opened.push(s.updates.map((u) => u.title)) });
-  return { opened, gate, on };
+    onShownFrame(f, {
+      role,
+      gate,
+      seen,
+      typing,
+      hide: (id) => hidden.push(id),
+      open: (s) => opened.push(s.updates.map((u) => u.title)),
+    });
+  return { opened, hidden, gate, on };
 }
 
 describe("FR-UPD-17 the live open", () => {
@@ -44,6 +52,24 @@ describe("FR-UPD-17 the live open", () => {
     const dm = screen("dm");
     dm.on(frame(row("n1", ["Maps"])));
     expect(dm.opened).toEqual([]);
+    // The tab says "Shown to players": no second Toast for the DM; players keep theirs.
+    expect(dm.hidden).toEqual(["n1"]);
+    expect(p.hidden).toEqual([]);
+  });
+
+  test("FR-UPD-17 never over a player who is typing, also when the pause ends; the next Show opens", () => {
+    let typing = true;
+    const p = screen("player", () => typing);
+    p.on(frame(row("n1", ["Maps"])));
+    p.gate.set(true);
+    p.on(frame(row("n2", ["Traps"])));
+    p.gate.set(false);
+    expect(p.opened).toEqual([]);
+    typing = false;
+    p.on(frame(row("n1", ["Maps"]))); // handled: only its Toast or notification opens it now
+    expect(p.opened).toEqual([]);
+    p.on(frame(row("n3", ["Notes"])));
+    expect(p.opened).toEqual([["Notes"]]);
   });
 
   test("FR-UPD-17 only a new notification of this kind opens it: no other kind, change or broken payload", () => {
@@ -69,7 +95,7 @@ describe("FR-UPD-17 the live open", () => {
     const calls: unknown[] = [];
     const you: You = { campaignId: "c1", role: "player", playerId: "p1" };
     const shown = shownOf(row("n1", ["Maps"])) as Shown;
-    openShown(shown, { you, views, open: (...a) => calls.push(a) });
+    openUpdates(shown, { you, views, open: (...a) => calls.push(a) });
     expect(calls).toEqual([[SHOWN_WINDOW_KIND, "main", { by: "feature" }]]);
     expect(views.get("c1.p1")).toEqual(shown);
     expect(views.get("c1.p2")).toBeNull();

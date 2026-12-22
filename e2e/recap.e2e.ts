@@ -32,7 +32,7 @@ test("FR-RECAP-28 FR-RECAP-24 FR-RECAP-21 DM opens Recap from the palette and sh
 
   // Ctrl+K "recap" Enter → the Recap on the newest (fixture) session.
   await dm.getByTestId("map-canvas").focus();
-  await dm.keyboard.press("Control+k");
+  await dm.keyboard.press("ControlOrMeta+k");
   await expect(dm.getByTestId("ui-palette")).toBeVisible();
   await dm.keyboard.type("recap");
   await expect(

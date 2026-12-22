@@ -116,6 +116,11 @@ export interface WindowDef {
    */
   restoreOpen?: false;
   /**
+   * A window the DM shows for a moment (What's new, a shared recap): as for the Dice tray, a map
+   * its open moved goes back when it ends (FR-MAP-125). What it put away stays away.
+   */
+  mapReturns?: true;
+  /**
    * FR-SHELL-201: a pop-out type, one window per instance (a feature opens each with its own
    * `instance` and keeps what it shows). Lives in memory only: never stored, and a close removes
    * it, so they can't fill the stored layout (`MAX_WINDOWS`). With no launcher to bring one back,

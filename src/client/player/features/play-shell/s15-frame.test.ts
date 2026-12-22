@@ -47,7 +47,21 @@ test("FR-MAP-126 a Fit in between is the player's too: the tray's closing leaves
   expect(camAt(run, `close ${DICEX_TRAY_KIND}`)).toEqual(camAt(run, "fit"));
 });
 
-test("FR-MAP-125 only the tray's refit is undone: another window's yield stays when that window closes", () => {
+test("FR-MAP-125 what the DM shows is a moment's window too: the map What's new or a shared recap pushed comes back when it closes", () => {
+  for (const kind of ["upd.shown", "recap.session"]) {
+    const run = runScript(playerWindows, "player-1", VP, "ambush", [
+      { open: kind },
+      { close: kind },
+    ]);
+    const opened = run.steps.find((s) => s.step === `open ${kind}`);
+    expect([kind, opened?.log]).toEqual([kind, expect.stringContaining(">L2b")]);
+    expect(opened?.camera).not.toEqual(camAt(run, "load"));
+    expect(camAt(run, `close ${kind}`)).toEqual(camAt(run, "load"));
+    expect(run.problems).toEqual([]);
+  }
+});
+
+test("FR-MAP-125 only their refits are undone: another window's yield stays when that window closes", () => {
   const run = runScript(playerWindows, "player-1", VP, "ambush", [
     { open: "stats.board" },
     { close: "stats.board" },

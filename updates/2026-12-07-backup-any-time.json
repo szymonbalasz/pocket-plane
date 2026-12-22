@@ -1,6 +1,6 @@
 {
   "title": "Back up whenever you like",
-  "text": "One command saves a copy of the campaign and its images, even while the game is running.",
+  "text": "Run play:backup in the terminal to save a copy of the campaign and its images, even while the game is running.",
   "kind": "new",
   "audience": "dm"
 }

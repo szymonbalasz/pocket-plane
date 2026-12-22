@@ -16,6 +16,7 @@ export const shownWindow = defineWindow({
   defaultPosition: { anchor: "top-left", dx: 56 },
   defaultOpen: false,
   restoreOpen: false,
+  mapReturns: true,
   companion: ShownRuntime,
   onClose: () => shownViews.reset(),
   component: ShownWindow,

@@ -1,6 +1,6 @@
 {
   "title": "Go back to a backup safely",
-  "text": "One command lists your backups and restores the one you pick. Your current data is saved first, so you can always go back.",
+  "text": "Run play:restore in the terminal to list your backups and go back to one. Your current data is saved first.",
   "kind": "new",
   "audience": "dm"
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { tableSessions } from "@shared/session-timeline/table-sessions";
 import { extendSessions, type SessionBounds } from "@shared/stats/rules";
-import { endOfDay, firstRunOf } from "./first-run";
+import { firstRunDayOf, firstRunOf, morningAfter } from "./first-run";
 import { lastSessionOf } from "./last-session";
 import { copiedText, rowsInRange, tickedAtFirst } from "./ranges";
 import { shownText } from "./schemas";
@@ -54,13 +54,29 @@ test("FR-UPD-09 last session: the newest table session of an hour, finished 6 h 
   ).toEqual({ day: "2026-12-14", from: 0, to: 5.5 });
 });
 
-test("FR-UPD-07 first run: the first start counts from the end of the update's own day, never the future; later ones from the start", () => {
+test("FR-UPD-07 first run: the first start counts from 06:00 the morning after the update's own day, never the future; later ones from the start", () => {
   const id = "2026-12-14-traps";
-  expect(new Date(endOfDay("2026-12-14")).toString()).toContain("23:59:59");
-  expect(firstRunOf(id, T0 + 5 * DAY, true)).toBe(iso(endOfDay("2026-12-14")));
+  expect(morningAfter("2026-12-14")).toBe(new Date(2026, 11, 15, 6).getTime());
+  // A month's end; a game that ended at 01:00 is before it, so the day's updates are still new.
+  expect(morningAfter("2026-12-31")).toBe(new Date(2027, 0, 1, 6).getTime());
+  expect(firstRunOf(id, T0 + 5 * DAY, true)).toBe(iso(morningAfter("2026-12-14")));
   expect(firstRunOf(id, T0, true)).toBe(iso(T0));
   expect(firstRunOf("2027-01-01-later", T0, true)).toBe(iso(T0));
   expect(firstRunOf(id, T0 + 5 * DAY, false)).toBe(iso(T0 + 5 * DAY));
+});
+
+test("FR-UPD-12 the day a row shows: a backdated update's own date, not the morning after; else the day it first ran", () => {
+  const id = "2026-12-20-folders";
+  const at = (...t: [number, number, number, number?]) => iso(new Date(...t).getTime());
+  expect(firstRunDayOf(id, firstRunOf(id, new Date(2026, 11, 22, 18).getTime(), true))).toBe(
+    "2026-12-20",
+  );
+  // The first start came before that morning.
+  expect(firstRunDayOf(id, at(2026, 11, 21, 2))).toBe("2026-12-20");
+  expect(firstRunDayOf(id, at(2026, 11, 20, 18))).toBe("2026-12-20");
+  expect(firstRunDayOf(id, at(2026, 11, 21, 9))).toBe("2026-12-21");
+  expect(firstRunDayOf(id, at(2026, 11, 28, 9))).toBe("2026-12-28");
+  expect(firstRunDayOf("2027-03-01-later", at(2026, 11, 22, 18))).toBe("2026-12-22");
 });
 
 test("FR-UPD-10 FR-UPD-11 ranges: after the last line players saw, 30 days, all; no session → 30 days", () => {

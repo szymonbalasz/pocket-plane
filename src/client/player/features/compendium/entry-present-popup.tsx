@@ -4,7 +4,8 @@
 // Next), then the entry's view (no actions row). Close, Esc, a click outside or "Open in
 // Compendium" hide it at once and send `cmp.closeEntryPresent`; a close that never reached the
 // server shows again after the next snapshot. A presented handout goes first: this popup waits
-// until it is closed. Under the pause card it waits too (shown at resume, as FR-PARTY-36).
+// until it is closed. Under the pause card it waits too (shown at resume, as FR-PARTY-36), and
+// while the player is typing behind a Toast with Open (`openShown`).
 import {
   ENTRY_PRESENT_INTENTS,
   ENTRY_PRESENT_TYPE,
@@ -20,11 +21,13 @@ import { EntryGalleryOff } from "@ui/features/compendium/gallery";
 import { CMP_ENTRY_KIND } from "@ui/features/compendium/logic";
 import { popoutInstance } from "@ui/features/compendium/popout";
 import { EntryView } from "@ui/features/compendium/views";
+import { useOpenedPresent } from "@ui/features/party-board/held-present";
 import { LOAD_FAILED } from "@ui/features/party-board/logic";
 import {
   hidePresent,
   PRESENT_POPUP_Z,
   presentHides,
+  presentOpens,
   shownPresent,
 } from "@ui/features/party-board/present-logic";
 import { usePaused } from "@ui/features/pause/hooks";
@@ -49,8 +52,16 @@ export function PlayerEntryPresentPopup() {
   const generation = useSync((s) => s.lazy.generation);
   const hides = useStore(presentHides, (s) => s.hides);
   const paused = usePaused();
-  const present = entryPresentToShow(rows, handouts, you, hides, generation, paused);
-  return present ? <Shown key={present.id} present={present} /> : null;
+  const opens = useStore(presentOpens, (s) => s.opens);
+  // A handout held behind its Toast shows nothing: the entry doesn't wait for it.
+  const showing = handouts.filter((h) => opens[h.id] !== "held");
+  const present = entryPresentToShow(rows, showing, you, hides, generation, paused);
+  const opened = useOpenedPresent(
+    present,
+    "The DM shows you something from the Compendium",
+    "cmp-present-toast",
+  );
+  return opened ? <Shown key={opened.id} present={opened} /> : null;
 }
 
 /**

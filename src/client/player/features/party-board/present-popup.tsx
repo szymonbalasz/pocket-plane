@@ -4,7 +4,8 @@
 // through `DiceText`. Close, Esc, a click outside or "Open in Party Manager" hide it at once and send
 // `party.closePresent`; a close that never reached the server shows again after the next snapshot.
 // Mounted by one line in the player play page (seams S4); not a window. *(Sprint 8, TT4)* Under the
-// pause card it waits: shown at resume (FR-SHELL-127, a deferred feature open).
+// pause card it waits: shown at resume (FR-SHELL-127, a deferred feature open). While the player is
+// typing it waits behind a Toast with Open (`openShown`).
 import type { NotificationRecord } from "@shared/notifications/schemas";
 import { HANDOUT_PRESENT_TYPE, type HandoutPresentRecord } from "@shared/party-board/schemas";
 import { Button } from "@ui/components/ui/button";
@@ -16,6 +17,7 @@ import { DiceText } from "@ui/features/dice-extras/DiceText";
 import { NOTIFICATION_TYPE } from "@ui/features/notifications/logic";
 import { hideToast } from "@ui/features/notifications/toasts";
 import { useOpenHandout } from "@ui/features/party-board/HandoutList";
+import { useOpenedPresent } from "@ui/features/party-board/held-present";
 import { LOAD_FAILED } from "@ui/features/party-board/logic";
 import { markSeen, useSeenRevs } from "@ui/features/party-board/player-seen";
 import {
@@ -56,7 +58,14 @@ export function PlayerPresentPopup() {
   // From the store, not the gate: a page loaded paused never paints it (the gate closes later).
   const paused = usePaused();
   const present = presentToShow(rows, you, hides, generation, paused);
-  return present ? <Shown present={present} /> : null;
+  const opened = useOpenedPresent(present, "The DM shows you a handout", "party-present-toast");
+  const notes = useRecords<NotificationRecord>(NOTIFICATION_TYPE);
+  const handoutId = present?.handoutId;
+  // FR-NOTE-26: no "New handout" toast for the handout the popup (or its own Toast) shows.
+  useEffect(() => {
+    if (handoutId) for (const id of sharedNoteIds(notes, handoutId)) hideToast(id);
+  }, [notes, handoutId]);
+  return opened ? <Shown present={opened} /> : null;
 }
 
 /** The viewer's present to show now: none for the DM, and none while paused (shown at resume). */
@@ -76,7 +85,6 @@ function Shown({ present }: { present: HandoutPresentRecord }) {
   const view = contentState({ state, loaded: loaded !== null });
   const close = useClosePresent();
   const openHandout = useOpenHandout();
-  const notes = useRecords<NotificationRecord>(NOTIFICATION_TYPE);
   const closeRef = useRef<HTMLButtonElement>(null);
   useSeenRevs(); // binds this viewer's seen map
   // A load without the id: the handout is gone for this player → close silently.
@@ -88,10 +96,6 @@ function Shown({ present }: { present: HandoutPresentRecord }) {
   useEffect(() => {
     if (rev !== undefined) markSeen(present.handoutId, rev);
   }, [present.handoutId, rev]);
-  // FR-NOTE-26: no "New handout" toast for the handout the popup shows.
-  useEffect(() => {
-    for (const id of sharedNoteIds(notes, present.handoutId)) hideToast(id);
-  }, [notes, present.handoutId]);
   if (view === "gone") return null;
   return (
     // The shared Dialog parts (FR-KIT-70): the title is the title bar, its × closes as Close / Esc.

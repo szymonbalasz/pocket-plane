@@ -19,7 +19,7 @@ test("FR-RECAP-06 BL-104 the DM's open Recap shows a live line's session ≤ 2 s
   await live(dm);
   const log = await openWindow(dm, "dice.log");
   await dm.getByTestId("map-canvas").focus();
-  await dm.keyboard.press("Control+k");
+  await dm.keyboard.press("ControlOrMeta+k");
   await dm.keyboard.type("recap");
   await expect(
     dm.locator('[data-testid="ui-palette-item"][data-record-id="recap.open"]'),

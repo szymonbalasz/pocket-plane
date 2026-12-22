@@ -5,11 +5,11 @@ import { PRODUCT_UPDATES_KIND } from "@shared/product-updates/schemas";
 import { MegaphoneIcon } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { defineNotificationView } from "../notifications/views";
-import { useOpenShown } from "./open";
+import { useOpenUpdates } from "./open";
 import { shownOf } from "./runtime";
 
 function ProductUpdates({ notification: n }: { notification: NotificationRecord }) {
-  const open = useOpenShown();
+  const open = useOpenUpdates();
   const shown = shownOf(n);
   return (
     <span className="flex flex-col items-start gap-1">

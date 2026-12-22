@@ -1,5 +1,6 @@
 // The DM's list (FR-UPD-09–12): the updates in memory with their first runs, newest first, and the
 // active campaign's last session. No player path reads it (FR-UPD-19).
+import { firstRunDayOf } from "@shared/product-updates/first-run";
 import { lastSessionOf } from "@shared/product-updates/last-session";
 import {
   type LastSession,
@@ -8,7 +9,6 @@ import {
   type UpdatesResponse,
 } from "@shared/product-updates/schemas";
 import type { ProductUpdate } from "@shared/product-updates/update-file";
-import { dayOf } from "@shared/session-timeline/days";
 import { tableSessions } from "@shared/session-timeline/table-sessions";
 import type { Tx } from "../../db/client";
 import type { Services } from "../../services";
@@ -26,7 +26,8 @@ export function updateRows(db: Pick<Tx, "select">, files: UpdateFiles): UpdateRo
   return [...files.values()]
     .flatMap((u) => {
       const firstRunAt = runs.get(u.id);
-      return firstRunAt === undefined ? [] : [{ ...u, firstRunAt, firstRunDay: dayOf(firstRunAt) }];
+      if (firstRunAt === undefined) return [];
+      return [{ ...u, firstRunAt, firstRunDay: firstRunDayOf(u.id, firstRunAt) }];
     })
     .sort((a, b) => cmp(b.firstRunAt, a.firstRunAt) || cmp(b.id, a.id));
 }

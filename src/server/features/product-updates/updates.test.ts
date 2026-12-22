@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { UPD } from "@fixtures/units/product-updates/upd";
 import { NotificationCreated } from "@shared/events/notifications";
-import { endOfDay } from "@shared/product-updates/first-run";
+import { morningAfter } from "@shared/product-updates/first-run";
 import {
   PRODUCT_UPDATES_KIND,
   type ShowUpdatesResult,
@@ -62,7 +62,7 @@ function setup(files: Record<string, string> = {}) {
 const at = (ms: number) => new Date(ms).toISOString();
 
 describe("FR-UPD-06 FR-UPD-07 first run", () => {
-  test("FR-UPD-06 FR-UPD-07 the first start counts from each update's own day; later starts keep it and give new files their own time", () => {
+  test("FR-UPD-06 FR-UPD-07 the first start counts from the morning after each update's own day; later starts keep it and give new files their own time", () => {
     const t = setup({
       "2026-12-04-maps.json": body("Maps"),
       "2026-12-22-traps.json": body("Traps"),
@@ -70,9 +70,9 @@ describe("FR-UPD-06 FR-UPD-07 first run", () => {
     });
     t.start();
     const first = {
-      "2026-12-04-maps": at(endOfDay("2026-12-04")),
-      // Its day isn't over, or hasn't come: now, never the future.
-      "2026-12-22-traps": at(Math.min(endOfDay("2026-12-22"), T0)),
+      "2026-12-04-maps": at(morningAfter("2026-12-04")),
+      // That morning hasn't come yet: now, never the future.
+      "2026-12-22-traps": at(Math.min(morningAfter("2026-12-22"), T0)),
       "2027-03-01-later": at(T0),
     };
     expect(t.runs()).toEqual(first);
@@ -119,7 +119,7 @@ describe("FR-UPD-06 FR-UPD-07 first run", () => {
     expect(t.runs()).toEqual({});
     expect(hasMark(t.s.db)).toBe(false);
     t.start();
-    expect(t.runs()).toEqual({ "2026-12-04-maps": at(endOfDay("2026-12-04")) });
+    expect(t.runs()).toEqual({ "2026-12-04-maps": at(morningAfter("2026-12-04")) });
   });
 });
 

@@ -37,7 +37,7 @@ export type ShownViews = ReturnType<typeof createShownViews>;
 export const shownViews = createShownViews();
 
 /** Shows `shown` in the window as a feature open: placed clear of characters, or brought to front. */
-export function openShown(
+export function openUpdates(
   shown: Shown,
   deps: { you: You | null; open: OpenWindowFn; views?: ShownViews },
 ) {
@@ -45,9 +45,9 @@ export function openShown(
   deps.open(SHOWN_WINDOW_KIND, "main", { by: "feature" });
 }
 
-/** `openShown` bound to this client's viewer and window manager. */
-export function useOpenShown(): (shown: Shown) => void {
+/** `openUpdates` bound to this client's viewer and window manager. */
+export function useOpenUpdates(): (shown: Shown) => void {
   const you = useSync((s) => s.store.you);
   const open = useOpenWindow();
-  return useCallback((shown: Shown) => openShown(shown, { you, open }), [you, open]);
+  return useCallback((shown: Shown) => openUpdates(shown, { you, open }), [you, open]);
 }

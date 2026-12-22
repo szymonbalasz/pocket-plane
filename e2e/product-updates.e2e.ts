@@ -83,6 +83,49 @@ test("FR-UPD-11 FR-UPD-13 FR-UPD-14 FR-UPD-15 FR-UPD-17 FR-UPD-18 the DM's tab s
   for (const p of [p1, p2]) expect(await p.content()).not.toContain(UPD.secret);
 });
 
+test("FR-UPD-17 a Show never interrupts a player who is typing a note at 1280 × 720: the whole sentence is in the note, no shortcut fires; the Toast's Open shows it", async ({
+  browser,
+}) => {
+  const p1 = await playerPage(browser, "Player 1");
+  await p1.setViewportSize({ width: 1280, height: 720 });
+  const notes = await openWindow(p1, "notes.main");
+  await notes.getByTestId("notes-new").click();
+  const dialog = p1.getByTestId("notes-new-dialog");
+  await dialog.getByTestId("notes-new-title").fill("The duke");
+  await dialog.locator('[data-testid="notes-category-pick"][data-category="other"]').click();
+  await dialog.getByTestId("notes-title-save").click();
+  await expect(notes.getByTestId("notes-title")).toHaveText("The duke");
+  await notes.locator(".cm-content").click();
+  await p1.keyboard.type("The duke said ", { delay: 15 });
+  const windows = () =>
+    p1
+      .locator('[data-testid="ui-window"]:visible')
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-record-id")).sort());
+  const before = await windows();
+
+  const dm = await rolePage(browser);
+  await loginDm(dm, e2eEnv().secret);
+  await live(dm);
+  await dm.getByTestId("ui-prefs-open").click();
+  const settings = shellWindow(dm, "shell.prefs");
+  await settings.locator('[data-testid="set-tab"][data-value="upd.news"]').click();
+  await settings.getByTestId("upd-show").click();
+  await expect(dm.getByText("Shown to players", { exact: true })).toBeVisible();
+  await expect(dm.getByTestId("note-toast")).toHaveCount(0); // one Toast per Show
+  const open = p1.getByTestId("note-toast").getByTestId("note-product-updates-open");
+  await expect(open).toBeVisible();
+  // Letters that are shortcuts outside a text field.
+  await p1.keyboard.type("he would pay, Lord Nib can check", { delay: 15 });
+  await expect(notes.locator(".cm-content")).toHaveText(
+    "The duke said he would pay, Lord Nib can check",
+  );
+  expect(await windows()).toEqual(before);
+
+  await open.click();
+  const shown = shellWindow(p1, "upd.shown");
+  await expect(shown.getByTestId("upd-shown-row")).toHaveCount(2);
+});
+
 test("UPD §13 leak: no built client file holds an update's name, the DM-only one or a real one", () => {
   const dist = path.join(process.cwd(), "dist/client");
   const files = (readdirSync(dist, { recursive: true }) as string[]).filter(
