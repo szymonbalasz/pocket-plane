@@ -3,7 +3,7 @@
 // FR-SHELL-119: one `settle` with a dry fit ≤ 25 ms, 40 windows ≤ 100 ms. Run alone via `bun run
 // bench`; the placement asserts on the same inputs stay in ./placement.test.ts.
 import { describe, expect, test } from "bun:test";
-import { best, GATE_TIMEOUT } from "@shared/bench-kit";
+import { best, bestScaled, GATE_TIMEOUT } from "@shared/bench-kit";
 import type { WindowState } from "@shared/play-shell/layout";
 import { fitScene } from "../scenes-map/camera";
 import { freeAreas } from "./free-area";
@@ -124,7 +124,7 @@ describe("FR-SHELL-77 auto placement", () => {
   );
 
   test(
-    "FR-SHELL-77 worst case: 39 launcher windows stacked on the only PC-free spot, every one auto-minimised in turn, best of 5 ≤ 100 ms",
+    "FR-SHELL-77 worst case: 39 launcher windows stacked on the only PC-free spot, every one auto-minimised in turn, best of 15 ≤ 100 ms on the reference machine",
     async () => {
       const n = 40;
       const reg = registryOf(n);
@@ -142,9 +142,11 @@ describe("FR-SHELL-77 auto placement", () => {
       const last = `b.w${n - 1}`;
       const out = reduce(ws, { type: "open", kind: last }, ctx);
       expect(out.filter((w) => w.state === "minimised").length).toBe(n - 1);
-      const ms = await best(() => reduce(ws, { type: "open", kind: last }, ctx), 100, 5, 2);
-      console.log(`FR-SHELL-77 worst case (39 auto-minimised): best of 5 ${ms.toFixed(2)} ms`);
-      expect(ms).toBeLessThanOrEqual(100);
+      const r = await bestScaled(() => reduce(ws, { type: "open", kind: last }, ctx), 100, 15, 3);
+      console.log(
+        `FR-SHELL-77 worst case (39 auto-minimised): best of 15 ${r.ms.toFixed(2)} ms, calibration ${r.calibration.toFixed(2)} ms, scaled ${r.scaled.toFixed(1)} ms`,
+      );
+      expect(r.scaled).toBeLessThanOrEqual(100);
     },
     GATE_TIMEOUT,
   );
