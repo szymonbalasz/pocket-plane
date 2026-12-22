@@ -74,3 +74,4 @@ DM decision [#489](../decisions-log.md): build the whole [next features](../road
 | Date | What |
 |---|---|
 | 2026-12-22 | Planned (DM #489) |
+| 2026-12-22 | S4 dependency updates landed (`4551740a`): 13 advisories → 1, Hono's router fix included. Run `bun install` after pulling. Specs of F1–F5 written, in review |
