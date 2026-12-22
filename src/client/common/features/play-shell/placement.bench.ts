@@ -1,13 +1,18 @@
 // FR-SHELL-46 / FR-SHELL-58 perf gates: `placeWindow` for 10 windows × 200 token boxes, best of 5
 // ≤ 5 ms (narrowing window ≤ 10 ms); FR-SHELL-77: a whole auto placement ≤ 25 ms, worst ≤ 100 ms;
+// The worst case runs against its own code at a pinned commit: in ms the same code measured 56–113,
+// depending on the machine GitHub gave the night.
 // FR-SHELL-119: one `settle` with a dry fit ≤ 25 ms, 40 windows ≤ 100 ms. Run alone via `bun run
 // bench`; the placement asserts on the same inputs stay in ./placement.test.ts.
 import { describe, expect, test } from "bun:test";
-import { best, GATE_TIMEOUT } from "@shared/bench-kit";
+import { cpus } from "node:os";
+import path from "node:path";
+import { best, bestAgainst, GATE_TIMEOUT } from "@shared/bench-kit";
 import type { WindowState } from "@shared/play-shell/layout";
 import { fitScene } from "../scenes-map/camera";
 import { freeAreas } from "./free-area";
 import { defaultLayout, type ManagerContext, plan, reduce } from "./manager";
+import { pinnedTree } from "./pinned-bench-kit";
 import { type Placeable, type PlacementToken, placeStats, placeWindow } from "./placement";
 import { createWindowRegistry, type WindowDef } from "./registry";
 
@@ -60,10 +65,17 @@ describe("FR-SHELL-46 / FR-SHELL-58 placement", () => {
   );
 });
 
+/**
+ * The worst case's yardstick. This commit took 77 ms on GitHub's Xeon 6975P (2026-12-22), so 1.2 ×
+ * keeps FR-SHELL-77's 100 ms there. Move it on purpose only: after a speed-up (to keep it), or when
+ * the world above needs code it doesn't have.
+ */
+const PINNED = "4551740a";
+
 // FR-SHELL-77 perf gates (FU1): a whole auto placement (`reduce` open: look-ahead, auto-minimise
 // loop, shrink, least-PC sweep) with 12 windows open ≤ 25 ms; the worst case, every one of the
 // 39 other launcher windows auto-minimised in turn (the loop's bound: FR-SHELL-17's 40 windows),
-// ≤ 100 ms.
+// ≤ 100 ms (1.2 × `PINNED`).
 const Body = () => null;
 const launcher = (kind: string): WindowDef => ({
   kind,
@@ -75,8 +87,10 @@ const launcher = (kind: string): WindowDef => ({
   component: Body,
 });
 const kindsOf = (n: number) => Array.from({ length: n }, (_, i) => `b.w${i}`);
-const registryOf = (n: number) =>
-  createWindowRegistry("dm", [
+/** The code a world is built and run with: today's, or the pinned commit's. */
+const today = { createWindowRegistry, defaultLayout, reduce };
+const registryOf = (n: number, code = today) =>
+  code.createWindowRegistry("dm", [
     {
       ...launcher("b.log"),
       defaultOpen: true,
@@ -87,9 +101,13 @@ const registryOf = (n: number) =>
     ...kindsOf(n).map(launcher),
   ]);
 /** `n` launcher windows open on `at(i)`, the log at its default; z in order. */
-function layout(n: number, at: (i: number) => { x: number; y: number }): WindowState[] {
-  const reg = registryOf(n);
-  const base = defaultLayout(reg, vp);
+function layout(
+  n: number,
+  at: (i: number) => { x: number; y: number },
+  code = today,
+): WindowState[] {
+  const reg = registryOf(n, code);
+  const base = code.defaultLayout(reg, vp);
   return [
     ...base,
     ...kindsOf(n - 1).map((kind, i) => ({
@@ -124,27 +142,43 @@ describe("FR-SHELL-77 auto placement", () => {
   );
 
   test(
-    "FR-SHELL-77 worst case: 39 launcher windows stacked on the only PC-free spot, every one auto-minimised in turn, best of 5 ≤ 100 ms",
+    "FR-SHELL-77 worst case: 39 launcher windows stacked on the only PC-free spot, every one auto-minimised in turn, best of 15 ≤ 1.2 × the pinned commit's",
     async () => {
       const n = 40;
-      const reg = registryOf(n);
-      const ws = layout(n, () => ({ x: 68, y: 60 }));
       // PCs on every other spot of the usable area.
       const pcs: PlacementToken[] = [];
       for (let x = 560; x < 1560; x += 90)
         for (let y = 70; y < 820; y += 90) pcs.push({ x, y, w: 40, h: 40, pc: true });
-      const ctx: ManagerContext = {
-        registry: reg,
-        viewport: vp,
-        available: new Set(reg.defs.map((d) => d.kind)),
-        avoid: () => pcs,
+      const open = (code: typeof today) => {
+        const reg = registryOf(n, code);
+        const ws = layout(n, () => ({ x: 68, y: 60 }), code);
+        const ctx: ManagerContext = {
+          registry: reg,
+          viewport: vp,
+          available: new Set(reg.defs.map((d) => d.kind)),
+          avoid: () => pcs,
+        };
+        return () => code.reduce(ws, { type: "open", kind: `b.w${n - 1}` }, ctx);
       };
-      const last = `b.w${n - 1}`;
-      const out = reduce(ws, { type: "open", kind: last }, ctx);
-      expect(out.filter((w) => w.state === "minimised").length).toBe(n - 1);
-      const ms = await best(() => reduce(ws, { type: "open", kind: last }, ctx), 100, 5, 2);
-      console.log(`FR-SHELL-77 worst case (39 auto-minimised): best of 5 ${ms.toFixed(2)} ms`);
-      expect(ms).toBeLessThanOrEqual(100);
+      const pinned = pinnedTree(PINNED);
+      try {
+        const at = (file: string) =>
+          path.join(pinned.dir, "src/client/common/features/play-shell", file);
+        const then = open({
+          ...((await import(at("registry.ts"))) as typeof import("./registry")),
+          ...((await import(at("manager.ts"))) as typeof import("./manager")),
+        });
+        const now = open(today);
+        for (const run of [now, then])
+          expect(run().filter((w) => w.state === "minimised").length).toBe(n - 1);
+        const r = await bestAgainst(now, then, 1.2);
+        console.log(
+          `FR-SHELL-77 worst case (39 auto-minimised), ${cpus()[0]?.model}: best of 15 ${r.ms.toFixed(2)} ms, pinned ${r.yardstick.toFixed(2)} ms, ratio ${r.ratio.toFixed(3)}`,
+        );
+        expect(r.ratio).toBeLessThanOrEqual(1.2);
+      } finally {
+        pinned.remove();
+      }
     },
     GATE_TIMEOUT,
   );
