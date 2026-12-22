@@ -1,127 +1,285 @@
 ---
 title: Session timeline
 prefix: TLINE
-status: claimed
+status: draft
 owner: spec-session-timeline
 phase: post-mvp
 ---
 
 # Session timeline
 
-> **Guideline:** target **five minutes** to read. Bullets over prose. Tables where they help. Use [glossary](../glossary.md) terms. UI styling → [visual-direction](../design/visual-direction.md). Unknowns → Open questions, never invented as decided. See [AGENTS.md](../../AGENTS.md).
+> Five-minute read. Asked for by the DM, 2026-12-22 ([#489](../decisions-log.md)): "a session timeline would be nice, with party facing recaps", stats beside them, "all this can be under party manager", and loot linked to "the session we're currently playing" instead of a clock time. The DM saw the tab's layout and left the open points to the orchestrator; every pick is in §15, for the DM's review.
 
 ## 1. Summary
 
-- What this is, in 2–3 bullets.
+- A **Sessions** tab in Party Manager: one row per evening, newest first, with the party's own recap text and that evening's stats.
+- A recap is a **recap note**: a Session note with a date. It's written together, like any note, and also shows in Notes.
+- Loot reads by session: the Loot tab groups its log by evening, and Inventory and Stores rows name the evening an item was awarded. Loot handed out shortly before the first roll counts for that evening, not last week's.
 
 ## 2. Scope
 
-- Capabilities included in MVP for this feature.
-- Items marked *(proposed)* were inferred, not in the kickoff brief — confirm or drop.
+- The tab, Write recap, a note's date, and the same note open in Notes and in the tab at once.
+- Session labels in the Loot tab, Inventory and Stores, on one loot rule shared with the [Session recap](session-recap.md).
 
 ## 3. Goals
 
-- Outcomes this feature must achieve.
+- Last week's recap, stats and loot in two clicks from the launcher.
+- The DM, every player and the recap agree on which evening a piece of loot belongs to.
+- No date or label tells a player about a DM-only roll, Stores or item.
 
 ## 4. Non-goals
 
-- Things this feature deliberately will not do (ever, or by ADR).
+- A stored session, or a Start / End session button ([ADR-0013](../architecture/adr/0013-session-journal-scope.md) holds).
+- Generated recap text; private recaps; MCP tools; moving a piece of loot to another evening by hand.
 
 ## 5. User stories
 
-**DM**
-- As the DM, I want … so that …
-
-**Player**
-- As a player, I want … so that …
+- **Player:** the day after, I open Sessions, press Write recap and type what I remember while Thorn's player fixes the names.
+- **Player:** I see a Moonblade in the inventory and click "The burnt ledger · 12 Dec" to read how we got it.
+- **DM:** I hand out loot while people are still sitting down, and it shows under tonight.
 
 ## 6. Functional requirements
 
-Each one testable.
+**Sessions and days**
 
-| ID | Requirement | Notes |
-|---|---|---|
-| FR-<PREFIX>-01 | | |
+| ID | Requirement |
+|---|---|
+| FR-TLINE-01 | **Table session** = a session ([FR-STATS-13](stats.md#6-functional-requirements)) as the players list it: from its first to its last line players see. The DM's screen uses the same times here, so everyone gets the same rows, days and loot. A session of DM-only lines (a prep night) is not a table session. |
+| FR-TLINE-02 | `stats.query {scope: "sessions"}` rows gain **`table {day, from, to} \| null`**: `day` = the server's local date of `from` (`YYYY-MM-DD`), null when it is not a table session (DM only; players never get such a row). The other fields don't change. |
+| FR-TLINE-03 | A page keeps **one session list** for the tab, Loot and Inventory. It asks when one of them is first in view, after each snapshot, and when a public log line or a loot entry falls outside every loot range it knows (FR-TLINE-16). While the Sessions tab is in view, any public log line asks too, at most once a minute. |
+| FR-TLINE-04 | "In view" = the window isn't minimised and the tab is the chosen one. The board tells each tab, since hidden tabs stay mounted ([FR-PARTY-50](party-board.md#69-sprint-7-bl-48-copy-and-tabs-track-fu)). The Stronghold window does the same for its Stores tab. |
+
+**The tab**
+
+| ID | Requirement |
+|---|---|
+| FR-TLINE-05 | Seventh tab **Sessions**, id `sessions`, order 70, both clients, always visible. One column, newest day first. |
+| FR-TLINE-06 | **Rows:** one per dated recap note, and one "No recap yet" per day that has a table session of at least an hour and no recap note. A shorter session gets a row only while a loot label has it open. Two recap notes on one date are two rows, by title. |
+| FR-TLINE-07 | A row shows its date ("12 Dec", with the year when it isn't this year) and title. A title that is only the default for its own date isn't repeated. |
+| FR-TLINE-08 | **One row is open at a time.** It shows the live editor at full width, as tall as its text, with who is here, the status and the banners as in Notes, plus Rename, Date and Open in Notes. The newest recap opens the first time the tab is in view. Closing Party Manager resets this. |
+| FR-TLINE-09 | An open editor stays open while its tab is hidden, as Notes does when minimised. Leaving a row sends unsent typing first; offline, that editor stays mounted, hidden, until it is sent. |
+| FR-TLINE-10 | **Stats** is a fold under the text, closed at first: "Stats · 3 fights". Open, it adds downs and net gold to that line and shows the Recap window's sections for that viewer (`RecapSections`), loot included. `recap.query` runs only while the tab is in view and the fold is open. |
+| FR-TLINE-11 | Stats attach by date. With several table sessions that day, the longest one's show (a tie: the later), with "2 sessions this day. Stats are from the longest, 18:02–23:40". No table session that day: "No session was played on this date". |
+| FR-TLINE-12 | **Write recap** shows on one row: the newest day with a table session of at least an hour and no recap note. Anyone may press it. `notes.writeRecap {playedOn}` creates the Session note "Session 12 Dec 2026", or returns the one that date already has; it then opens with the cursor in the text. |
+| FR-TLINE-13 | `notes.setPlayedOn {noteId, playedOn \| null}` sets or clears the date of a live Session note, for anyone. Another category → `invalid`; binned → `not_found`; same value → ack, no write. Both commands add nothing to the game log or event log, and reach everyone ≤ 1 s. |
+| FR-TLINE-14 | Session notes without a date sit at the bottom as **No date**, by title, each with **Set date**. |
+| FR-TLINE-15 | `writeRecap` in detail: several notes on that date → the oldest. Title taken by an undated Session note → that note gets the date. Title taken by any other live note → "Session 12 Dec 2026 (2)", then (3). 1,000 live notes → refused as [FR-NOTES-03](linked-notes.md#6-functional-requirements). |
+
+**Which session loot belongs to**
+
+| ID | Requirement |
+|---|---|
+| FR-TLINE-16 | One pure shared function gives each table session its **loot range**, without a clock. For table session N after P, it starts at the later of `P.to + 6 h` and `N.from − 6 h` and ends where the next one starts. The newest ends at `to + 6 h`; the first starts at `from − 6 h`. Start included, end not. |
+| FR-TLINE-17 | The server's recap and both tabs use this function. Nothing is stored on a loot entry. |
+
+| Loot given | Belongs to |
+|---|---|
+| During P, or less than 6 h after it ended | P |
+| 6 h or more after P, and N's first line comes within 6 h | N |
+| 6 h or more after P, and N's first line comes later than that | P |
+| 6 h or more after the newest session, nothing played since | **Since last session**; in no recap yet |
+| More than 6 h before the first session, or no session yet | **Before the first session**; in no recap |
+
+| ID | Requirement |
+|---|---|
+| FR-TLINE-18 | The recap's Loot section uses the loot range instead of `[from, next from)`. For a DM-only session it is empty. The recap memo's loot stamp also counts the rows in range, so a range that grows is never answered from an old memo. |
+
+**Loot tab, Inventory and Stores**
+
+| ID | Requirement |
+|---|---|
+| FR-TLINE-19 | **Label** of a day: "The burnt ledger · 12 Dec" with a recap note (the first by title), else "12 Dec". A click opens Party Manager on Sessions with that day's row open and in view. The two texts in the table above aren't links. |
+| FR-TLINE-20 | **Loot tab:** the log's rows sit under label headings, newest first, moves included. Two sessions on one day share a heading. Rows lose their clock time; the row's tooltip has the full date and time. If the session list can't load, the log shows without headings. |
+| FR-TLINE-21 | **Inventory and Stores rows** carry the label of the latest session the stack was awarded in. The tooltip lists every session, newest first. |
+| FR-TLINE-22 | A `party_item` row keeps **`awardedAt`**: the times its units were awarded, at most the newest 10 and never more than its quantity. Labels come from these times through FR-TLINE-16. |
+
+| What happens to the item | `awardedAt` |
+|---|---|
+| Added by the DM (typed, or from the compendium), new row or merged | Gains now |
+| Moved between the party and Stores; `hold.delete` | Travels, joined with the target row's |
+| Leaves a DM-only Stores, or stops being a DM-only item, so players see it | **Only now**; the older times are dropped |
+| A DM-only stronghold is shown to players | Unchanged (its loot entries show then too, [FR-LOOT-32](party-loot.md#6-functional-requirements)) |
+| Part taken or removed | The newest ones stay, up to the quantity left |
+| Edited | Kept, cut to the new quantity |
+| Comes back from a character's sheet | The time of the newest loot entry that brought an item of that name (folded) in from outside, among those players can see; none → no time, no label |
+| Row from before this build (null) | Read as its `createdAt` |
+
+**The same note open twice**
+
+| ID | Requirement |
+|---|---|
+| FR-TLINE-23 | The server keeps an editor per **connection and editor ID**. Opening a note a second time on a connection adds an editor; it no longer replaces the first. The limit of 8 counts editors. An editor ID open on another connection of the same person still moves here; anyone else's is still refused. |
+| FR-TLINE-24 | `notes.close` gains `clientId?` and closes that editor; without it (an older page), all of that connection's editors of the note. A push goes by the editor ID of its updates. Each server signal goes once per connection. Who-is-here shows a person once. Your other editor on the same page shows no caret; its typing appears as usual. |
+| FR-TLINE-25 | **A refused push never loops.** On "Not this connection's editor", or a refusal without a rule of its own, the client re-opens from its version and pushes once more. Refused again → it reloads the note, with Copy my text. |
 
 ## 7. UI/UX notes
 
-Reference [visual-direction](../design/visual-direction.md). No custom styling.
+Kit and [visual-direction](../design/visual-direction.md) only: Collapsible, Button, Popover, Input, Tooltip, Skeleton.
 
-- **Screens:** …
-- **States:** empty, loading, error, disconnected.
-- **DM view:** …
-- **Player view:** …
+```text
+┌─ Party Manager ──────────────────────────────────────────────────────┐
+│ Party status   Handouts   Inventory   Loot   …   Sessions            │
+├──────────────────────────────────────────────────────────────────────┤
+│   19 Dec   No recap yet                                [Write recap] │
+│ ▼ 12 Dec   The burnt ledger              (M)(DM) Saved  [✎][Date][↗] │
+│   We broke into the Duke's office and found the ledger. …            │
+│   ▼ Stats   3 fights · 1 down · +420 gp                              │
+│             Dealt   Kills   Down   Healed   20s   1s                 │
+│     Mira       84       2      1       12     2    0                 │
+│ ► 28 Nov   Into the harbour                                          │
+│ ► No date  The first job                                  [Set date] │
+└──────────────────────────────────────────────────────────────────────┘
+┌ Loot, log ───────────────────────────┐  ┌ Inventory ─────────────────┐
+│ Since last session                   │  │ Moonblade ×1        [Take] │
+│   Outside the party → Party: Rope ×1 │  │   Since last session       │
+│ The burnt ledger · 12 Dec            │  │ Potion of healing ×3       │
+│   Duke's strongbox           400 gp  │  │   The burnt ledger · 12 Dec│
+└──────────────────────────────────────┘  └────────────────────────────┘
+```
+
+- Works at the useful width (440 px): a row's actions wrap under its title. The Date popover is a date field with Save and Clear.
+- **States:** empty "No sessions yet"; loading skeleton; "Couldn't load the sessions" with Retry; offline: the last rows, typing carries on, Write recap, Rename and Date disabled.
+- **DM view:** as players', with their own Stats (hidden rolls, names) and DM-only Stores rows. **Player view:** the same rows, days and labels.
+- **Test IDs:** `tline-tab`, `tline-row` (+ `data-record-id` = note ID, `data-day`), `tline-write`, `tline-set-date`, `tline-date-input`, `tline-date-save`, `tline-date-clear`, `tline-rename`, `tline-open-notes`, `tline-stats`, `tline-stats-note`, `tline-label` (+ `data-day`), `loot-session` (+ `data-day`, or `since` / `before`), `party-item-session`.
 
 ## 8. Data model
 
-Entities, not SQL. JSON leaf fields marked per [ADR-0006](../architecture/adr/0006-persistence.md).
+New nullable columns only. No table and no record type.
 
 | Entity | Field | Type | Notes |
 |---|---|---|---|
+| Note | playedOn | `YYYY-MM-DD` \| null | A real date, 2000–2099. On the `note` record for everyone. Kept but ignored while the category isn't Session; kept through the Recycle bin |
+| Party item | awardedAt | JSON leaf, ISO[] \| null | FR-TLINE-22. On the `party-item` record when set, visible as the row is |
 
-- **Relations:** …
-- **Derived values:** …
-- **Persisted runtime state:** …
+- **Derived:** table sessions, days, loot ranges, labels, which note is a day's recap.
+- **Relations:** a recap note ↔ a day, by date only.
+- **Runtime state:** the open row and fold in page memory; editors per connection in server memory.
 
 ## 9. API & events
 
-**REST (Hono RPC)**
-
-| Method | Path | Who | Purpose |
+| Intent | Who | Validation | Result |
 |---|---|---|---|
+| `notes.writeRecap {playedOn}` | DM, player | FR-TLINE-12, -15 | `{noteId, created}` |
+| `notes.setPlayedOn {noteId, playedOn}` | DM, player | FR-TLINE-13 | — |
+| `notes.close {noteId, clientId?}` | DM, player | FR-TLINE-24 | — |
+| `stats.query {scope: "sessions"}` | DM, player | As today | Rows + `table` |
 
-**WS intents (client → server)**
-
-| Intent | Who | Validation / ownership |
+| Event | Changes | Visibility |
 |---|---|---|
+| `NoteChanged` (`created`, new `dated`; not logged) | `note` upsert | The campaign's DM and players |
+| Item events (unchanged names) | `party-item` with `awardedAt` | As the row: never for a DM-only Stores or item |
 
-**WS events (server → client)**
-
-| Event | Payload | Visibility rule |
-|---|---|---|
+`stats.query {scope: "session"}`, the recap acks and `loot-entry` don't change shape. No REST.
 
 ## 10. Permissions
 
 | Action | DM | Player | Server check |
 |---|---|---|---|
+| Write a recap, set a date, rename, edit | Yes | Yes | The note's campaign |
+| See Stats | All facts | Public facts | The recap's own rules |
+| See a DM-only session's row | In Stats and Recap, as today; not in this tab | No | `table` null; not listed |
 
 ## 11. Edge cases & failure modes
 
-- **Player disconnect / reconnect:** …
-- **DM disconnect / reconnect:** …
-- **Server crash mid-action:** …
-- **Concurrent edits:** …
-- **Invalid / malicious input:** …
+- **Player or DM disconnect / reconnect:** editors re-open from their version ([FR-NOTES-18](linked-notes.md#6-functional-requirements)); the session list and an open Stats ask again.
+- **Server crash:** each command is one transaction. Everything derived comes back the same.
+- **Two people at once:** both Write recaps land in the same note; of two dates, the last one wins.
+- **Recap note deleted:** its day reads "No recap yet" again; restored, it comes back with its date.
+- **A session past midnight** keeps the day it started on.
+- **Undo, or a line hidden or shown:** can move a table session's times, so its day, loot and labels follow on the next ask.
+- **The DM's computer changes time zone:** old days can shift by one and lose their recap; set the note's date to fix it.
+- **Invalid input:** strict zod; 30 February → `invalid`; another campaign's note → `not_found`.
 
 ## 12. Performance & bandwidth
 
-- Expected sizes, update rates, payload budgets. Remember DM upload via tunnel ([ADR-0003](../architecture/adr/0003-local-hosting.md)).
+Estimates; slice 1 measures them.
+
+- **Snapshot:** 0 B (`note` and `party-item` are lazy).
+- **Session list:** about 220 B a row: ≈ 11 KB at 50 sessions, ≈ 44 KB at the cap of 200. Memoised per role, as today.
+- **Titles for labels:** Loot and Inventory load the `note` rows once per snapshot, when first in view: ≈ 500 B a row, no bodies.
+- **Items:** + 40 B a row with one time, ≈ 300 B at ten; 60 rows ≤ 18 KB.
+- **Stats:** one `recap.query` at a time, ≤ 11 KB, within the recap's limit of 2 a second.
 
 ## 13. Test plan
 
-Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolation.md)). Agent build loop per [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md).
+**Fixture clock.** Today a whole load runs at one instant, so no bundle can hold two sessions. A fixture gains **`agoMinutes`** (its clock = the load's instant − that), and step inputs can read that instant as a day (`refs.day()`). The loader refuses a fixture that writes a log line or loot entry older than the newest one. Without `agoMinutes` nothing changes.
 
-| Level | What | Fixtures |
-|---|---|---|
-| Unit | | |
-| Integration | | |
-| E2E (thin) | | |
+**Bundle `sessions`** (on `base`; + `player-2`, `char-mira`, `char-thorn`), oldest first; each session is an opening and a closing fixture 3 h apart:
 
-**Browser walkthrough** (agent, per [ADR-0017](../architecture/adr/0017-agent-verification-fixture-library.md)): bundle → DM steps → player steps → expected result.
+| When | What |
+|---|---|
+| 14 days ago | Session, no recap. Loot: Potion of healing ×2. Item "Crown" into the DM-only Stores of a hidden stronghold |
+| 7 days ago | Session with a fight (a kill, a down), +420 gp, Potion of healing ×1. Recap note "The burnt ledger", dated |
+| 3 days ago | One hidden DM roll (a prep night) |
+| 1 day ago | Session of 3 h, no recap |
+| Now | Undated Session note "The first job" |
+
+| Level | What |
+|---|---|
+| Unit | `FR-TLINE-16`: every row of the loot table, both 6 h edges, an empty list. `FR-TLINE-02 day` across midnight, with `TZ` pinned to two zones. `FR-TLINE-06`, `-07`, `-11`, `-12` rows, titles, longest, which row gets Write recap. `FR-TLINE-19`, `-21` labels |
+| Integration | `FR-TLINE-12`, `-13`, `-15` commands, incl. two callers, clash, bin, no log row. `FR-TLINE-18` replaces `FR-RECAP-14`'s "between sessions → earlier" case; a new session after midweek loot recomputes the older recap. `FR-TLINE-22`: every row of the `awardedAt` table. `FR-TLINE-23` to `-25`: two editors on one connection, close one, limit, one signal per connection, a refused push stops. `upgrade:check` |
+| **Leak check** | Raw player frames and acks: no row, time or day from the prep night; `table` times equal the player's own `from` / `to`; no `awardedAt`, entry or label from "Crown" while hidden; after it moves to the party, only the move's time |
+| E2E | `session-timeline.e2e.ts` (bundle `sessions`): Write recap → both clients type in it → open Stats → a loot label opens its row |
+
+**Walkthrough** (DM A, players B = Mira, C = Thorn; bundle `sessions`, 1440×900, step 2 also at 440 px wide):
+
+1. A, B: Party Manager → Sessions. Same rows: the newest day "No recap yet" with Write recap, "The burnt ledger" open, the 14-day-old day without the button, "The first job" under No date. No row for the prep night.
+2. B: open Stats on "The burnt ledger" → 1 fight, 1 down, +420 gp, no hidden name. A: the same fold with the DM's extras.
+3. B and C: Write recap together → one note, both cursors. The button moves to the 14-day-old day.
+4. B: open the same note in Notes too, type in each → both texts agree, status Saved, B listed once in who is here. Close Notes → the tab still saves.
+5. C: Set date on "The first job", a month ago → it moves to its place for everyone, with "No session was played on this date". Clear → back to No date.
+6. A: add "Moonblade" before anyone rolls. A, B: Loot and Inventory read "Since last session"; the newest recap doesn't list it.
+7. B: a public roll. ≤ 2 s: Moonblade reads today's date for everyone, and today's recap lists it.
+8. B: Potion of healing ×3 reads "The burnt ledger · …", its tooltip lists both days. Click the label → Sessions opens on that row.
+9. A: move "Crown" to the party. B: it reads today, never the day 14 days ago.
+10. Hard kill and restart → the same rows, texts, labels and stats.
 
 ## 14. Dependencies
 
 | On | What we need | Status |
 |---|---|---|
+| [stats](stats.md) | **Amends FR-STATS-13, §9:** `sessions` rows gain `table`. `SessionAwards` and the recap picker's hand-built rows keep the old shape | complete |
+| [session-recap](session-recap.md) | **Amends FR-RECAP-14** (range and test), **-29** (memo stamp), **§11** "Loot between sessions". Reuses `RecapSections`, `useRecapQuery` | complete |
+| [linked-notes](linked-notes.md) | **Amends FR-NOTES-13** (8 editors, not notes), **-14** (editor per connection and ID), **-16** (once per person), **§8–9** (date, commands, `notes.close`) | complete |
+| [ADR-0078](../architecture/adr/0078-note-co-writing.md) | **Amends** "per subscriber its bound `clientId`" and `notes.open` / `push` / `close`: a connection may hold several editors of one note | accepted |
+| [party-board](party-board.md) | **Amends FR-PARTY-24, -77** (row label), **-67** (order 70, tabs told whether they're in view), **-76** (seven tabs), **§8** (`awardedAt`) | complete |
+| [party-loot](party-loot.md) | **Amends FR-LOOT-15, -21, -35** (headings, time in the tooltip), **-36 to -38** (`awardedAt` with Stores) | complete |
+| [fixtures-adapters](fixtures-adapters.md) | **Amends FR-FIX-08, -29** and [ADR-0068](../architecture/adr/0068-fixture-load-clock.md)'s "one instant for the whole load": `agoMinutes` | complete |
+| Libraries | None | — |
+
+**Build slices.** Slice 1 lands first, alone. Then 2 → 3 run side by side with 4.
+
+| # | Slice | Files | Shared files |
+|---|---|---|---|
+| 1 | **Server part and seams** (`build/session-timeline`): `table`, loot rule, recap, `playedOn` + two commands, fixture clock, bundle; client session list, labels, `openSession(day)`, tabs told when in view | New `src/shared/session-timeline/`, `src/client/common/features/session-timeline/{sessions,labels,open}.ts`; `stats/{schemas,compute}.ts`; `session-recap/{compose,commands}.ts`, `party-loot/recap-read.ts`; `linked-notes/{schemas,events}.ts`, `{commands,rows}.ts`; `party-board/Board.tsx`; `fixtures-adapters/{fixture-types,loader}.ts`; `fixtures/units/session-timeline/` | `schema.ts` (`note.played_on`), `fixtures/bundles/index.ts`, protocol §217, data model §166 |
+| 2 | **A note open twice**, and the note pane reusable at its text's height (same branch) | `linked-notes/{collab,collab-commands,signals}.ts`, `@shared/linked-notes/collab.ts`; client `session.ts`, `NoteEditor.tsx`, `NotesWindow.tsx` → new `NotePane.tsx` | Protocol §217 (`notes.close`) |
+| 3 | **Sessions tab** (same branch) | `session-timeline/SessionsTab.tsx` and parts; `session-recap/use-recap.ts` (an in-view input); `e2e/session-timeline.e2e.ts` | `party-tabs.ts` (one line); **screenshot baselines**: run the screenshots workflow on the branch |
+| 4 | **Loot by session** (`build/loot-sessions`) | `party-board/{holders,commands,item-commands,rows}.ts`, `@shared/party-board/schemas.ts`, `strongholds/commands.ts`; new `party-loot/award-read.ts`; `LootLog.tsx`, `Inventory.tsx`, `StrongholdWindow.tsx`; its own test in the e2e file, after slice 3 | `schema.ts` (`party_item.awarded_at`), protocol §218, data model §167 |
+
+Until slice 3 lands, a label click shows Party status ([FR-PARTY-60](party-board.md#611-sprint-9-party-manager-track-pm)).
 
 ## 15. Open questions
 
-**Bold** option = suggested pick (not decided).
+Every row: **Decided: orchestrator pick under [#489](../decisions-log.md), for the DM's review.** Bold = the pick. None is blocking.
 
-| ID | Question | Options (pick marked) | Blocking? | Affects |
-|---|---|---|---|---|
-| OQ-<PREFIX>-01 | | | | |
+| ID | Question | Options, and why | Affects |
+|---|---|---|---|
+| OQ-TLINE-01 | What a recap is | **A Session note with a date** · A new record. Search, `@` links and co-writing come free | FR-12 |
+| OQ-TLINE-02 | Whose view decides sessions, days and loot | **What players see, for everyone** · All log lines. The DM's prep night never takes the party's loot, and no hidden time leaks | FR-01 |
+| OQ-TLINE-03 | Loot before the first roll | **Up to 6 h before counts for that evening** · Always the session before (today). Loot given while people sit down landed in last week's recap | FR-16 |
+| OQ-TLINE-04 | Loot since the last session, before the next | **"Since last session", in no recap until someone plays** · In last week's recap meanwhile. It would jump from one recap to another | FR-16 |
+| OQ-TLINE-05 | Days without a recap | **A row each, if an hour or longer; Write recap on the newest only** · Only the newest. Old evenings keep their stats; one button keeps the list calm. An older day: write a Session note and set its date | FR-06, -12 |
+| OQ-TLINE-06 | Two sessions on one day | **The longest one's stats, and say so** · Both. A second session that day is nearly always a short test | FR-11 |
+| OQ-TLINE-07 | The closed Stats line | **Fights only; downs and gold once open** · Ask for every row's recap. The layout's full line needs the recap, up to 11 KB a row | FR-10 |
+| OQ-TLINE-08 | Date when the category changes | **Kept, ignored until it's Session again** · Cleared. A misclick loses nothing | §8 |
+| OQ-TLINE-09 | Title already taken | **Adopt an undated Session note, else add (2)** · Refuse. Write recap should always end in a page to type on | FR-15 |
+| OQ-TLINE-10 | How an item knows its session | **Times on the item row** · Work it out from the loot log. The log has no notes field, so equal names mix, and a rename breaks the link | FR-22 |
+| OQ-TLINE-11 | Item from a DM-only Stores | **Awarded when players get it** · When the DM stashed it. The older date would give the stash away | FR-22 |
+| OQ-TLINE-12 | Item back from a sheet | **The last award of that name, else no label** · Store times on sheets. Sheets are edited whole by clients; not worth a new field there | FR-22 |
+| OQ-TLINE-13 | Glossary | **Add "Recap note"** (a Session note with the date it was played; not the computed Session recap) **and "Table session"** (a session as players see it) · Neither | glossary |
 
 ## 16. Out of scope
 
-- Deferred to later or owned by another spec (link it).
+- An in-game date on a recap note: the calendar spec of this sprint.
+- Dates and rename from Notes itself, sorting Notes by date, a palette command: later, if missed.
+- MCP tools for recaps: [agent-api](agent-api.md).
