@@ -1,4 +1,5 @@
-// REST for encounters (CBT §9, protocol §21). Mounted at /api. DM only; no GET (snapshot).
+// REST for encounters (CBT §9, protocol §21). Mounted at /api. DM only; no GET but Magic
+// Resistance (FR-AREA-14): the rest is in the snapshot.
 import {
   CreateEncounterBody,
   CreateEncounterFolderBody,
@@ -20,6 +21,7 @@ import {
 import type { Services } from "../../services";
 import { ENCOUNTER_LIST_REST } from "./encounter-list";
 import { ENCOUNTER_REST } from "./encounters";
+import { magicResistantCombatants } from "./magic-resistance";
 
 export function encounterRoutes(s: Services) {
   return (
@@ -53,6 +55,19 @@ export function encounterRoutes(s: Services) {
             { actor: dmActor(c.get("campaignId")) },
           );
           return c.body(null, 204);
+        } catch (err) {
+          return errorResponse(c, err, s);
+        }
+      })
+      // FR-AREA-14: the monsters whose saves against a spell get advantage by default.
+      .get("/encounters/:id/magic-resistance", dmOnly(s), dmCampaign(s), (c) => {
+        try {
+          const combatantIds = magicResistantCombatants(
+            s.db,
+            c.get("campaignId"),
+            c.req.param("id"),
+          );
+          return c.json({ combatantIds }, 200);
         } catch (err) {
           return errorResponse(c, err, s);
         }

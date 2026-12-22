@@ -5,6 +5,7 @@ import { resourceUseLogKind } from "../character-sheet/resource-use-kind";
 import { charRestLogKind } from "../character-sheet/rest-kind";
 import { companionLogKind } from "../combat-tracker/companion-kind";
 import { attackLogKind, hpLogKind } from "../combat-tracker/log-kinds";
+import { savesLogKind } from "../combat-tracker/saves-kind";
 import { sideLogKind } from "../combat-tracker/side-kind";
 import { gemAwardKind, gemSpendKind } from "../gems/log-kinds";
 import { shareLogKind } from "../log-share/kind";
@@ -24,6 +25,7 @@ const kinds: AnyLogKind[] = [
   shareLogKind, // share.entry (log-share, FR-SHARE-05)
   resourceUseLogKind, // char.resourceUse (class-resources, FR-CRES-12)
   outcomeLogKind, // dicex.outcome (traps, FR-TRAP-09)
+  savesLogKind, // cbt.saves (combat-tracker, FR-AREA-21)
 ];
 
 const byKind = new Map<string, AnyLogKind>();

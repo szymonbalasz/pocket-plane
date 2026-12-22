@@ -64,7 +64,7 @@ import { useLayerToggles } from "../../scenes-map/tool-store";
 import { type FxEngine, fxEngine, type TemplateLookEntry } from "../../spell-fx/engine";
 import type { FxLevel } from "../../spell-fx/prefs";
 import { snapTokens } from "../aoe-snap";
-import { type AoeGesture, templateCleared, useAoe } from "../aoe-store";
+import { type AoeGesture, endHeld, templateCleared, useAoe } from "../aoe-store";
 import { diagonalRuleIn } from "../diagonal-rule";
 import { useTemplateMenuIsland } from "../TemplateMenu";
 import {
@@ -528,6 +528,12 @@ export function ScnTemplatesLayer() {
       ephemeral: true,
     });
   }
+  // FR-AREA-24: held past its tool, the own one still ends with the scene, the map or the connection.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ends when the shown scene changes.
+  useEffect(() => () => endHeld("scene"), [scene.id]);
+  useEffect(() => {
+    if (!live) endHeld("live");
+  }, [live]);
   const dmOnly = useAoe((s) => s.dmOnly);
   if (own && own.sceneId === scene.id) {
     drawn.push({

@@ -13,7 +13,7 @@ import type {
   AttackLogPayload,
   AttackLogRolls,
 } from "@shared/combat-tracker/log-kinds";
-import { hitHint, rawDamage, undoGroup } from "@shared/combat-tracker/rules";
+import { hitHint, steppedDamage, undoGroup } from "@shared/combat-tracker/rules";
 import {
   ApplyCardTargetsInput,
   ApplyHpInput,
@@ -53,6 +53,7 @@ import { ApplyHooks } from "./apply-hooks";
 import { activeCombatant, statsOf } from "./guards";
 import {
   campaignOf,
+  cardSavesChange,
   getCombatant,
   hitRulingChange,
   hpChangeChange,
@@ -60,9 +61,11 @@ import {
   readEncounter,
   readHpChange,
   rulingOfCard,
+  savesOfCard,
   startedEncounter,
   toHpChangeRecord,
 } from "./rows";
+import { saveReaders } from "./saves";
 
 /** FR-CBT-94 (sprint 5): the card gained (other) damage since the popup was built. */
 export const DAMAGE_JUST_ARRIVED = "Damage just arrived — check and Apply again";
@@ -184,6 +187,7 @@ export const applyCardWith = (hooks: ApplyHooks) =>
       // FR-CBT-91 (sprint 5): a ruled card takes its to-hit from the hit ruling and applies only
       // ruled hits; the ruling leaves the wire with its card (the row stays).
       const ruling = rulingOfCard(env.tx, card.id);
+      const saves = savesOfCard(env.tx, card.id);
       if (ruling) {
         if (input.toHitTotal !== undefined) throw invalid("Hit already applied: no to-hit total");
         const hits = new Set(ruling.targets.filter((t) => t.hit).map((t) => t.targetId));
@@ -215,6 +219,12 @@ export const applyCardWith = (hooks: ApplyHooks) =>
           throw invalid(message, [{ path: ["targets", i, "extraMultipliers"], message }]);
         }
       });
+      // FR-AREA-19: a save step only on a save card.
+      input.targets.forEach((t, i) => {
+        if (t.save === undefined || p.saveDc) return;
+        const message = "This card has no save";
+        throw invalid(message, [{ path: ["targets", i, "save"], message }]);
+      });
       // FR-CBT-34: every target active and non-removed, checked before anything is written.
       // FR-CBT-91: a ruled card applies in ruling order: the DM's ruled hits, a `raw 0` row per
       // ruled miss still in the fight, and a ruled hit the DM dropped resolves as dropped.
@@ -230,6 +240,8 @@ export const applyCardWith = (hooks: ApplyHooks) =>
         : input.targets.map((t) => ({ ...t, c: activeCombatant(env, t.targetId).c }));
       const targets = plan.filter((t) => !("dropped" in t));
       const attacker = getCombatant(env.tx, enc.campaignId, p.attackerId);
+      // FR-AREA-20: whose save step players may read: the card's saves line, as it stands now.
+      const readable = p.saveDc ? saveReaders(env, enc, card.id) : null;
       // Rolled values come from the card's roll rows, never the client (gems: FR-CBT-32).
       const toHitRoll = p.toHit ? cardRoll(env, p.toHit.rollId) : null;
       const damageRoll = p.damage ? cardRoll(env, p.damage.rollId) : null;
@@ -321,14 +333,15 @@ export const applyCardWith = (hooks: ApplyHooks) =>
         }
         const { c: target, ...targetInput } = planned;
         const last = planned === targets.at(-1);
-        const { hit, multiplier } = targetInput;
+        const { hit, multiplier, save } = targetInput;
         // FR-CBT-82: raw = floor(base × m) + Σ floor(extra_i × m_i); a miss lands nothing.
+        // FR-AREA-18: on a save card every part takes the save step first.
         const parts = extras.map((x, i) => {
           const m = targetInput.extraMultipliers?.[i] ?? multiplier;
-          return { ...x, multiplier: m, raw: rawDamage(hit, x.total, m) };
+          return { ...x, multiplier: m, raw: steppedDamage(hit, x.total, save, m) };
         });
         const weaponRaw =
-          rawDamage(hit, damageTotal, multiplier) + parts.reduce((s, x) => s + x.raw, 0);
+          steppedDamage(hit, damageTotal, save, multiplier) + parts.reduce((s, x) => s + x.raw, 0);
         // Allocated first: effects ended `down` point at this row (FR-CBTX-16, -22), and the apply
         // hooks name it (FR-MOD-38).
         const hpChangeId = env.ctx.ids.next();
@@ -362,6 +375,9 @@ export const applyCardWith = (hooks: ApplyHooks) =>
         const callout = isOverkillCallout({ ...hp, overkill });
         // FR-CBT-152 (FR-STATS-26): the kill-feed flag, beside the callout.
         const fell = fellOf(target, hp);
+        // FR-AREA-20: the step's words; a full step has none.
+        const step = hit && save !== undefined && save !== "full" ? save : null;
+        const stepPublic = step !== null && readable?.(target) === true;
         // FR-CBT-91: a ruled card's lines are damage-only (Apply hit wrote the to-hit lines).
         const lineToHit =
           !ruling && toHitRoll && p.toHit && toHitTotal !== undefined
@@ -383,6 +399,7 @@ export const applyCardWith = (hooks: ApplyHooks) =>
           hit,
           damage: raw,
           multiplier,
+          ...(step && stepPublic ? { save: step } : {}),
           crit: p.crit,
           manual,
           ...(hooked.parts.length ? { parts: hooked.parts } : {}),
@@ -419,6 +436,7 @@ export const applyCardWith = (hooks: ApplyHooks) =>
           rolls,
           ...(dmMods.toHit || dmMods.damage ? { mods: dmMods } : {}),
           ...(hp.absorbed > 0 ? { absorbed: hp.absorbed } : {}),
+          ...(step && !stepPublic ? { save: step } : {}),
           ...hooked.dm,
         };
         // FR-CBT-36: one line per target; never public if the attacker or this target is hidden,
@@ -464,6 +482,7 @@ export const applyCardWith = (hooks: ApplyHooks) =>
           damageRolled,
           damageTotal,
           multiplier,
+          ...(p.saveDc ? { saveStep: save ?? "full" } : {}),
           raw,
           applied,
           overkill,
@@ -489,11 +508,17 @@ export const applyCardWith = (hooks: ApplyHooks) =>
           hooked.triggerParts,
           damageParts,
         );
-        const rulingGone = ruling && last ? [hitRulingChange(ruling, null)] : [];
+        // FR-CBT-91, FR-AREA-13: the ruling and the rolled saves leave with the last target.
+        const cardGone = last
+          ? [
+              ...(ruling ? [hitRulingChange(ruling, null)] : []),
+              ...(saves ? [cardSavesChange(saves, null)] : []),
+            ]
+          : [];
         emitWithCards(env, AttackApplied.type, hp, row, facts, [
           entry,
           ...hooked.changes,
-          ...rulingGone,
+          ...cardGone,
         ]);
         hpChangeIds.push(row.id);
         // #138: the rolling player sees each outcome; a hidden target's name never. #315:
@@ -504,6 +529,7 @@ export const applyCardWith = (hooks: ApplyHooks) =>
           hit,
           multiplier,
           applied: raw,
+          ...(step && stepPublic ? { save: step } : {}),
         });
       }
       const resolution: DamageCardTargetsResolution = { targets: outcomes };
@@ -632,6 +658,8 @@ export const undoCommandWith = (hooks: ApplyHooks) =>
       const notRestored: string[] = [];
       // FR-CBT-91 (sprint 5): the reopened card's hit ruling comes back with it.
       const ruling = last.cardId ? rulingOfCard(env.tx, last.cardId) : null;
+      // FR-AREA-13: and its rolled saves, so nobody rolls twice.
+      const saves = last.cardId ? savesOfCard(env.tx, last.cardId) : null;
       for (const [i, row] of unit.entries()) {
         const target = readCombatant(env.tx, row.targetId);
         // I2: the inverse delta, clamped; it restores only this entry's own change. FR-CBTX-22:
@@ -656,6 +684,7 @@ export const undoCommandWith = (hooks: ApplyHooks) =>
             entry,
             ...hookChanges,
             ...(ruling && i === unit.length - 1 ? [hitRulingChange(null, ruling)] : []),
+            ...(saves && i === unit.length - 1 ? [cardSavesChange(null, saves)] : []),
           ],
         });
         // FR-CBTX-22: this row's pending concentration cards close `undone` after its event.

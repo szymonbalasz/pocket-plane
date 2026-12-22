@@ -4,7 +4,8 @@
 // FR-SCN-45), the selected kept template, the kept templates this client may edit and the token
 // footprints on the shown scene (the layer keeps those fresh), the origin cells highlighted while
 // placing (#375) and the kept-template right-click menu (FR-SCN-48). FR-VFX-40: a placement
-// request (a spell cast into a template) borrows the tool for one placement.
+// request (a spell cast into a template) borrows the tool for one placement. FR-AREA-24: the DM's
+// damage popup holds the ephemeral while it forces the Select tool (`holdOwn`, `endHeld`).
 // Client only; the server validates every intent.
 import {
   AOE_TEMPLATE_TYPE,
@@ -74,6 +75,8 @@ export interface AoeState {
   originCell: SnapToken | null;
   /** FR-VFX-40: the placement this tool is borrowed for, or null. */
   request: PlaceRequest | null;
+  /** FR-AREA-24: a tool switch keeps `own` (the DM's damage popup is open). */
+  held: boolean;
 }
 
 /**
@@ -104,6 +107,7 @@ export const useAoe = create<AoeState>(() => ({
   tokens: [],
   originCell: null,
   request: null,
+  held: false,
 }));
 
 /** One key per page load = one ephemeral per connection (FR-SCN-22). */
@@ -149,6 +153,31 @@ export function templateCleared(key: string): void {
 function stopOwn(): void {
   sender.stop();
   useAoe.setState({ own: null });
+}
+
+/**
+ * FR-AREA-24: while held, switching away from the AoE tool keeps this connection's ephemeral
+ * (drawn and sent as before). Released with `tool` active next: without the AoE tool nothing could
+ * clear it, so it ends.
+ */
+export function holdOwn(on: true): void;
+export function holdOwn(on: false, tool: MapTool): void;
+export function holdOwn(on: boolean, tool?: MapTool): void {
+  if (useAoe.getState().held === on) return;
+  useAoe.setState({ held: on });
+  if (!on && tool !== "aoe" && useAoe.getState().own) endOwn();
+}
+
+/**
+ * FR-AREA-24: what still ends a held ephemeral: a scene switch, leaving the map, going not live.
+ * The canvas sends those cancels to the active tool only (Select by then), so `TemplatesLayer`
+ * calls this.
+ */
+export function endHeld(reason: "scene" | "live"): void {
+  const st = useAoe.getState();
+  if (!st.held || !st.own) return;
+  if (reason === "live") stopOwn();
+  else endOwn();
 }
 
 /** FR-SCN-25: Keep turns the ephemeral into a kept template, then ends the ephemeral. */
@@ -259,6 +288,10 @@ export function cancelAoe(reason: ToolCancelReason): boolean {
       return true;
     }
     return false;
+  }
+  if (reason === "tool" && st.held) {
+    useAoe.setState({ gesture: null, selectedId: null, originCell: null });
+    return st.gesture !== null;
   }
   const dropped = st.gesture !== null || st.own !== null;
   useAoe.setState({ gesture: null, selectedId: null, originCell: null });

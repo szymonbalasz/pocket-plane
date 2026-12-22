@@ -3170,3 +3170,29 @@ From [session-timeline](../specs/session-timeline.md#8-data-model) FR-TLINE-22 (
 - **Visibility-relevant:** the column goes to players with the row, so no write may leave a time on it that belongs to a hidden Stores or a DM-only item.
 - **Derived (never stored):** which session a time belongs to, and its label.
 - **Snapshot size** (CON-44): 0 B (`party-item` is lazy). Load ack at the caps (60 rows, max text, ten times each): 23,522 → 39,710 B, ≈ 285 B a row (`con44.test.ts`).
+
+## 169. Area spells (build/area-spells)
+
+From [area-spells](../specs/area-spells.md#8-data-model) (#492). One **new table** and one **new nullable column**; nothing renamed or dropped, so `upgrade:check` has nothing to move. Wire shapes and rules: [protocol §221](../protocol/README.md#221-area-spells-buildarea-spells).
+
+**`card_saves`** (record type `card-saves`, DM only): a save card's rolled saves, one row per card.
+
+| Field | Type | Rule | Source |
+|---|---|---|---|
+| `id`, `campaign_id` | ID, ID → Campaign | | |
+| `encounter_id` | ID → Encounter | Deleted with it (cascade) | FR-AREA-13 |
+| `card_id` | ID → Notification | Unique (`card_saves_card`) | FR-AREA-13 |
+| `targets` | **JSON leaf** | 1–40 × `{targetId, rollId, asked: "normal" \| "advantage", mode, total, success}`, oldest first; the oldest drops over 40 | FR-AREA-13, -15 |
+| `created_at` | ISO | `ctx.clock` | |
+
+Index: `card_saves_encounter`.
+
+| Where | Field | Type | Rule | Source |
+|---|---|---|---|---|
+| `hp_change` | `save_step` | `full` \| `half` \| `none` \| null | The save step, before `multiplier`; null = not a save card (every older row) | FR-AREA-19 |
+| `creature_sheet.spells` (JSON) | `onSuccess?` | `half` \| `none` | Only with `roll: save`; absent = from the spell's text | FR-AREA-06 |
+| `notification.payload` of a damage card (JSON) | `saveDc.onSuccess?` | `half` \| `none` | Absent = half | FR-AREA-07 |
+| `notification.resolution` of a damage card (JSON) | `targets[].save?` | `half` \| `none` | Only where players may read it | FR-AREA-20 |
+
+- **Derived (never stored):** the amount (`steppedDamage`), the Save and Defense presets, who is in the area, Magic Resistance.
+- **Not stored:** the popup's unsent edits (FR-CBT-90).

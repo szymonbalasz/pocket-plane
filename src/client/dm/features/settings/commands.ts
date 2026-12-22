@@ -26,10 +26,11 @@ function firstControl(section: HTMLElement): HTMLElement | undefined {
  * scroller only: `scrollIntoView` could shift the page behind the windows.
  */
 export function revealSection(sectionId: string, timeoutMs = 1000): void {
-  if (typeof document === "undefined" || typeof requestAnimationFrame === "undefined") return;
+  if (typeof requestAnimationFrame === "undefined") return;
   const t0 = performance.now();
   let scrolled = false;
   const tick = () => {
+    if (typeof document === "undefined") return; // no page (a test's may be gone by the next frame)
     const el = document.querySelector<HTMLElement>(
       `[data-testid="set-window"] section[data-record-id="${sectionId}"]`,
     );

@@ -12,13 +12,13 @@ Scratch, overwritten as things change. Not history ([orchestrator prompt §4](or
 | S2 Docs split | `fix/docs-split` | — | last, alone |
 | S3 Test signal | — | — | **landed** 2026-12-22 (`87d6fae1`, #495) |
 | S4 Dependencies | — | — | **landed** 2026-12-22 (`4551740a`). Held back: Vite 8.4, radix-ui 1.8.2, Playwright 1.65, Biome 2.6 |
-| S5 Map canvas split | `fix/map-canvas-split` | — | next free slot |
+| S5 Map canvas split | `fix/map-canvas-split` | `map-split` | started |
 | F1 DM and campaign options | — | — | **landed** 2026-12-22 (#490) |
-| F2 Product updates | `build/product-updates` | `b-updates` | slice 1 (files, check, December's updates) **landed**; server next |
-| F3 Sessions tab | `build/session-timeline` | `b-sessions` | slice 1 (server, seams) **landed**; co-writing and the tab next |
-| F4 Loot by session | `build/loot-sessions` | `b-loot` | building |
-| F5 Area spells | `build/area-spells` | `t-area` | built, spec complete (#492); walkthrough |
-| F6 In-game calendar | `spec/calendar` | `rev-calendar` | spec in review |
+| F2 Product updates | `build/product-updates` | `b-updates` | built; fixes after the walkthrough |
+| F3 Sessions tab | `build/session-timeline` | `b-sessions` | slices 1–3 built, walkthrough passed; last touches |
+| F4 Loot by session | `build/loot-sessions` | `b-loot` | built; walkthrough next |
+| F5 Area spells | — | — | **landed** 2026-12-22 (#492) |
+| F6 In-game calendar | `build/calendar` | `b-calendar` | spec complete (#493), building |
 
 **Agents:** the new Herdr's `hc` (`hc --skill`), not the old `herdr` CLI. Workers are children of the orchestrator's terminal: `hc run --bg --name <name> --cwd <worktree> claude --permission-mode auto --strict-mcp-config "<brief>"` (test agents add `--mcp-config .mcp.json`, so the real campaign's MCP tools can't reach them). They report with `hc send`.
 

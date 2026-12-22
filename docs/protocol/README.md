@@ -5010,3 +5010,58 @@ Test IDs: `set-window` (`data-value` = tab id), `set-tab` (`data-value`), `set-s
 Test IDs: `set-log-category` (`data-value` = kind), `set-party-vision`, `set-diagonals` (`data-value` = rule), `set-diagonals-<rule>`.
 
 **Fixtures**: unit `settings-second-gems` (gems on in "Second Campaign"); bundle `settings` = `base` + `images`, `char-mira`, `town`, `audio-chime`, `campaign-second`, `settings-second-gems`; `settings-e2e` = the same for the e2e spec.
+
+## 221. Area spells (build/area-spells)
+
+From [area-spells](../specs/area-spells.md) §6, §8, §9 (#492). Shapes: `@shared/combat-tracker/schemas` (`CardSaveDc`, `ApplyCardTarget.save`, `CardSaveTarget`, `CardSavesRecord`, `RollSavesInput`), `@shared/combat-tracker/rules` (`steppedDamage`, `stepSuffix`); `SaveStep`, `OnSuccess`, `outcomeAmount` are the traps' (§214). Columns: [data model §169](../data-model/README.md#169-area-spells-buildarea-spells).
+
+**The save step at Apply** (amends `cbt.applyCard`, §21)
+
+| Surface | Change | Visibility | FR |
+|---|---|---|---|
+| `cbt.applyCard` `targets[].save?` | `full` \| `half` \| `none`; save cards only (`invalid` "This card has no save"); absent = full. Raw = ⌊⌊part × save⌋ × multiplier⌋ for the base part, each extra part and each trigger part, summed. A caller that doesn't send it gets today's amounts, lines and rows | DM | FR-AREA-18, -19 |
+| `hp-change.saveStep?` | Save cards: the step (full when absent on the intent). Other rows: the key is absent. Also on `AttackApplied`'s facts | DM | FR-AREA-19 |
+| `cbt.attack` payload `save?` | `half` \| `none`: "14 fire damage (half on a save)", "7 fire damage (half on a save, then half)". Only where players may read it (below), whoever sees the line now, so a later reveal tells nothing new | As the entry | FR-AREA-20 |
+| `cbt.attack` dmPayload `save?` | The step where players may not read it (`payload.save` is then absent) | DM | FR-AREA-20 |
+| `damage-card` resolution `targets[].save?` | As the payload's | Card's audience | FR-AREA-20 |
+| `damage-card` payload `saveDc.onSuccess?` | `half` \| `none`; absent (older cards) = half | Card's audience | FR-AREA-07 |
+| `char.putRow` spell `onSuccess?` | `half` \| `none`, only with `roll: "save"` (`invalid`); absent = from the spell's text | As the sheet | FR-AREA-06 |
+
+**Who may read a creature's save** (`combat-tracker/saves.ts`). The **saves line** decides, for itself and for the words above:
+
+- The line, when rolled: public if the DM shows saving throws and the attacker isn't hidden (`savesShown`). It lists the creatures neither hidden (`combatantVisibility`) nor kept back by the roll guard (`creatureListed`, `creatureGuard`: hidden by its token or fog, or renamed).
+- The words, at Apply (`saveReaders`): the line holding the creature's kept save is public **now**, and the creature passes `creatureListed` now. So `dice.setEntryHidden` moves the outcome lines written after it, and the card's `resolution`; those already written keep their words. The setting isn't asked again.
+- A creature without a kept save (a player's, or set by hand): every line of this card that lists somebody is public. No such line: no words.
+
+**Roll saves** (`cbt.rollSaves`, DM; `combat-tracker/saves.ts`)
+
+| Name | Shape | Visibility | FR |
+|---|---|---|---|
+| `cbt.rollSaves` | `{cardId, targets: 1–20 × {targetId, mode: "normal" \| "advantage", replaces?}}`, targets unique → `{entryId \| null, skipped: targetId[]}`. Rolls `1d20 + save bonus` per target (overrides and active effects count); success = total ≥ the card's DC. Every target without ability scores → `skipped`, `entryId` null, nothing written | DM (`forbidden` for players) | FR-AREA-10, -11 |
+| Refusals, before any die | `not_found`: card, unknown or removed target. `conflict`: "Encounter has ended", "No longer pending", "Saves were just rolled". `invalid`: "This card has no save", a PC, the attacker, a target twice | | FR-AREA-11 |
+| `replaces` | **One save per target.** The roll id of the save the popup shows for it; a stored save not named there → "Saves were just rolled". The new roll takes its place (`asked` = the switch it was rolled with, `mode` = the mode actually rolled); nothing keeps the old one but the log | | FR-AREA-11, -15 |
+| record `card-saves` | `{id, campaignId, encounterId, cardId, targets: 1–40 × {targetId, rollId, asked, mode, total, success}, createdAt}`. Snapshot: pending cards of the started encounter. Live: upsert on `SavesRolled`; delete on the last `AttackApplied` of its card or on `NotificationDismissed`; upsert on the last `CombatEntryUndone` | **DM only** (`hidden` for players) | FR-AREA-13 |
+| event `SavesRolled` | `{cardId, encounterId, entryId}`; logged, not undoable. Changes: `card-saves`, the `game-log-entry` | Per record | FR-AREA-10 |
+| log kind `cbt.saves` payload | `{attackName, ability, saves: 0–20 × {name, total, success}}`: only creatures players may know of (`creatureListed`), whatever `public` is | Players iff saving throws are shown, the attacker isn't hidden and the list isn't empty | FR-AREA-21, -22 |
+| `cbt.saves` dmPayload | `{dc, saves: 1–20 × {name, total, success, mode, expression, dice, constant, mods?}, rollIds?}`: everyone rolled; `rollIds` = the left-out creatures' d20s and every bonus die | DM | FR-AREA-22, -23 |
+| `cbt.saves` `rollIds` | The listed creatures' d20s only (≤ 20) | As the entry | FR-AREA-23 |
+| `dice.setEntryHidden` | Revealing a saves line that lists nobody → `conflict` "No creature players may see", with or without `confirmGuarded` | DM | FR-AREA-22 |
+| `GET /api/encounters/:id/magic-resistance` | `{combatantIds}`: monsters with a trait named "Magic Resistance" (case and a trailing bracket ignored): an imported one's compendium entry, a custom one's Features rows, else the creature it derives from. Another campaign's encounter → 404 | DM | FR-AREA-14 |
+
+**What a success does** (FR-AREA-06 to -08; `@shared/compendium/on-success`, `compendium/spell-texts.ts`)
+
+- `cbt.rollDamage` stamps `saveDc.onSuccess` on every new save card: the row's `onSuccess`, else read from the texts of every spell entry of that exact name (matched as FR-CMP-77) **the roller may read**, else `half`. A player's card so never tells of a DM-only homebrew spell.
+- One text: "half as much" / "half damage" → half; "succeed on a … saving throw or take ‹dice›", or "On a failed save, … takes ‹dice› … damage" → none; else unknown. All entries none → `none`; anything else → `half`.
+- The texts reach the command through a reader given at registration (`rollDamageCommandWith(spellTextsOf(db))`); the bare `rollDamageCommand` (fixtures, tests) has none.
+
+**The DM's popup on a save card** (FR-AREA-09 to -18; `dm/features/combat-tracker/{save-rows.tsx,targets.ts}`)
+
+- A card with `saveDc` draws `SaveCells` rows: every row goes out with `hit: true`, its `save` step and `multiplier` = the defense. Presets come from `card-saves` (current = asked as the adv switch stands) and `saveDc.onSuccess`; the DM's edits (`CardDraft.area`) are client memory until Apply.
+- `GET /api/encounters/:id/magic-resistance` is read when a spell's save card opens and when the fight's monsters change; Roll saves waits for it, and a failed read counts as nobody.
+- `PopupRowView.save` (popup parts) = the row's save step; absent = no save card. Trigger parts default to the first row whose step isn't `none`.
+- A card without a to-hit is placed at the height of its **full** target list (`fullListHeight`), so filling the list never grows it over a player's token.
+
+**Targets in area** (FR-AREA-01 to -04, -24; `dm/features/combat-tracker/{area-targets.ts,area-button.tsx}`): DM client only, no intent, record or signal of its own.
+
+- Reads what the DM's map draws: kept `aoe-template` records, `useAoe().others` (`scn.template` signals) and this tab's `own`; the squares are `templateCells(…, {cut: true, rule})`, as drawn. It replaces the map selection; the rows follow (FR-CBT-33).
+- The popup's targeting (`setTargeting`) holds this tab's ephemeral (`holdOwn`): `cancelAoe("tool")` keeps it and its `scn.template` frames go on as before. `TemplatesLayer` ends a held one on a scene switch, unmount or leaving live (`endHeld`); released while another tool than AoE comes back, it ends too.

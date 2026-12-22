@@ -385,7 +385,7 @@ interface SheetSection {
 | locked | bool | Default false |
 | background, alignment | text 0–40 each | |
 | proficiencyNotes | **JSON leaf** `{armor, weapons, tools, languages}` text ≤ 200 each | Display only |
-| spells | **JSON leaf**, 0–40 × `{id, name 1–60, level 0–9, prepared, concentration, ritual, roll: none\|attack\|save, saveAbility?, damage?, effect: damage\|healing, damageType?, notes ≤ 200}` | `damage` = entities' grammar; `saveAbility` iff `roll: save`; `roll: attack` ⇒ `effect: damage` |
+| spells | **JSON leaf**, 0–40 × `{id, name 1–60, level 0–9, prepared, concentration, ritual, roll: none\|attack\|save, saveAbility?, damage?, effect: damage\|healing, damageType?, notes ≤ 200}` *(Amended 2026-12-22 ([#492](../decisions-log.md)): rows gain optional `onSuccess: half \| none`, only with `roll: save`; the form shows **On a success**, [area-spells](area-spells.md#6-functional-requirements) FR-AREA-06.)* | `damage` = entities' grammar; `saveAbility` iff `roll: save`; `roll: attack` ⇒ `effect: damage` |
 | features | **JSON leaf**, 0–30 × `{id, name 1–60, source ≤ 40, text ≤ 600, usesMax? 1–20, used, reset?: short\|long}` | `reset`: the rest that sets `used` back to 0 (`char.rest`, FR-CHARX-121). *Sprint 4:* `used` int 0 … `usesMax + 9` (was ≤ `usesMax`; FR-CHARX-58) |
 | items | **JSON leaf**, 0–80 × `{id, name 1–60, qty 0–9999, equipped, notes ≤ 120}` | No weight |
 | notes | text ≤ 4000 | Rendered as text |
