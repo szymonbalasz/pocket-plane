@@ -18,18 +18,15 @@ import {
   tokenDrawOrder,
 } from "@shared/scenes-map/geometry";
 import {
-  DragData,
-  LaserData,
   MAP_INTENTS,
   MAP_SIGNALS,
-  PingData,
   type SceneView,
   type TokenView,
 } from "@shared/scenes-map/schemas";
 import type Konva from "konva";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Layer, Stage } from "react-konva";
-import { SyncContext, useEventFrame, useSendSignal, useSignal, useSync } from "../../sync/store";
+import { SyncContext, useEventFrame, useSendSignal, useSync } from "../../sync/store";
 import { FogBlindChip } from "../fog-of-war/BlindChip";
 import { blindStore, isBlind } from "../fog-of-war/blind";
 import { pauseGate } from "../pause/gate";
@@ -41,7 +38,6 @@ import {
   type CameraEvent,
   type CameraMode,
   cameraOn,
-  centreOn,
   createResizeRefit,
   createRevealRefit,
   createSettledRefit,
@@ -67,14 +63,13 @@ import {
 } from "./camera";
 import { CanvasContext, type CanvasContextValue, type EffectiveGrid } from "./canvas-context";
 import { canvasLayers } from "./canvas-layers";
-import type { CanvasNow, Presses, ShownTokens } from "./canvas-now";
+import type { CanvasNow, FitCamera, Presses, ShownTokens } from "./canvas-now";
 import { canvasTools } from "./canvas-tools";
 import { subscribeOverlays } from "./decorations";
 import {
   clearPreviews,
   createPreviewStore,
   prunePreviews,
-  receiveDrag,
   TokenDrag,
   tokenIdsOf,
 } from "./drag-preview";
@@ -100,10 +95,9 @@ import {
   type MoveOverlay,
   settleMove,
   shownCell,
-  signalForShownScene,
   startMove,
 } from "./overlay";
-import { addPing, addTrailPoints, createPointerStore, senderKey } from "./pointers";
+import { createPointerStore } from "./pointers";
 import { stageHandlers } from "./stage-handlers";
 import { useCanvasColors } from "./theme";
 import { tokenOverlays } from "./token-overlays";
@@ -117,6 +111,7 @@ import {
   tokenTakesLeftPress,
 } from "./tools";
 import { useGestures } from "./use-gestures";
+import { useMapSignals } from "./use-map-signals";
 import { useSpacePan, useToolDispatch } from "./use-tool-dispatch";
 
 export interface MapCanvasProps {
@@ -538,6 +533,26 @@ export function MapCanvas(props: MapCanvasProps) {
     });
     return () => setFitPort(null);
   }, [onCamera]);
+  const camera: FitCamera = {
+    cam,
+    setCam,
+    camRef,
+    cameraMode,
+    cameraModeRef,
+    fitFloor,
+    fitRect,
+    fitVisible,
+    fitReason,
+    free,
+    freeRef,
+    obstaclesRef,
+    drawn,
+    sizeCams,
+    fitState,
+    layoutNow,
+    resizeSince,
+    onCamera,
+  };
   // ---- FR-MAP-12 (sprint 4): the middle mouse pans with any tool, before Konva and the tools ----
   const [panning, setPanning] = useState(false);
   const [pan] = useState(() =>
@@ -978,50 +993,13 @@ export function MapCanvas(props: MapCanvasProps) {
     ],
   );
 
-  // ---- incoming signals (FR-MAP-25): only for the scene this client shows ----
-  const signalsFor = (data: unknown, schema: typeof PingData) => {
-    const d = schema.safeParse(data);
-    return d.success && signalForShownScene(d.data, scene.id) ? d.data : null;
-  };
-  useSignal(MAP_SIGNALS.ping, (s) => {
-    const d = signalsFor(s.data, PingData);
-    if (d && !blindRef.current) addPing(pointers, d.x, d.y, s.from, performance.now());
-  });
-  useSignal(MAP_SIGNALS.pull, (s) => {
-    const d = signalsFor(s.data, PingData);
-    if (!d) return;
-    if (!blindRef.current) addPing(pointers, d.x, d.y, s.from, performance.now());
-    // Forced recentre, zoom unchanged; players may pan away (OQ-MAP-08).
-    if (client !== "player") return;
-    setCam((c) => centreOn(c, d, size));
-    onCamera("pull");
-  });
-  useSignal(MAP_SIGNALS.laser, (s) => {
-    const d = LaserData.safeParse(s.data);
-    if (!d.success || !signalForShownScene(d.data, scene.id) || blindRef.current) return;
-    addTrailPoints(
-      pointers,
-      senderKey(s.from),
-      s.from,
-      d.data.points,
-      d.data.end ?? false,
-      performance.now(),
-    );
-  });
-  useSignal(MAP_SIGNALS.drag, (s) => {
-    const d = DragData.safeParse(s.data);
-    if (!d.success) return;
-    receiveDrag(
-      previews,
-      d.data,
-      {
-        sceneId: scene.id,
-        hasToken: (id) => tokensRef.current.some((t) => t.id === id),
-        draggingId: dragRef.current?.tokenId ?? null,
-      },
-      performance.now(),
-    );
-  });
+  useMapSignals(
+    { client, sceneId: scene.id, size },
+    { pointers, previews },
+    camera,
+    drawnTokens,
+    now,
+  );
 
   const signalsLive = signalsOn && live;
   const { onEmptyClick, onBoxSelect } = props;
