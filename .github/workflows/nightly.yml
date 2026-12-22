@@ -28,20 +28,13 @@ jobs:
     if: ${{ contains(fromJSON('["", "all", "bench"]'), inputs.only || '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        code: [same, slowed]
-        n: [1, 2, 3]
     steps:
       # The full history: one gate times today's code against a pinned commit's.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - if: matrix.code == 'slowed'
-        run: git apply slow.patch
-      - run: bun test ./src/client/common/features/play-shell/placement.bench.ts -t 'worst case'
+      - run: bun run bench
 
   windows:
     if: ${{ contains(fromJSON('["", "all", "windows"]'), inputs.only || '') }}
