@@ -47,7 +47,7 @@ export const notRunning = (profile: string) =>
       : `Pocket Plane isn't running (profile ${profile}). Start the server (\`bun run start\` or \`bun run dev\`).`,
   );
 
-export const busy = (why: "fixture load running" | "server starting") =>
+export const busy = (why: "fixture load running" | "restore running" | "server starting") =>
   new AgentError(
     "server_busy",
     `Pocket Plane is busy: ${why}. Try again ${why === "server starting" ? "in a moment" : "when it finishes"}.`,

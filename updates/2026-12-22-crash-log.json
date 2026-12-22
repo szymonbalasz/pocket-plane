@@ -1,0 +1,6 @@
+{
+  "title": "Crashes leave a trace",
+  "text": "Server crashes and errors in anyone's browser are written to a log file in the play folder, kept for 14 days.",
+  "kind": "new",
+  "audience": "dm"
+}

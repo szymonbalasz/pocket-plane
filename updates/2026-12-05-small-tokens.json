@@ -1,0 +1,6 @@
+{
+  "title": "Tiny and Small creatures look smaller",
+  "text": "Their tokens are drawn at half and three quarters of a square. They still take up the whole square.",
+  "kind": "changed",
+  "audience": "all"
+}

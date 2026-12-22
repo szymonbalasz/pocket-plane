@@ -4888,6 +4888,23 @@ From [entities](../specs/entities.md) FR-ENT-14 (DM, 2026-12-19; OQ-ENT-07 and A
 | MCP | `DELETE /api/entities/:id` on `ALLOWED_ROUTES` (the one delete, FR-AGENT-14 amended); tool `creature_delete {id, name}` (name must match) |
 | Client | Creatures window row action `ent.delete` (`creatureActions`, append): **Delete…** on custom non-pet monster rows → confirm Dialog. Test IDs `ent-delete` (+ `data-record-id`), `ent-delete-dialog`, `ent-delete-confirm`, `ent-delete-cancel`, `ent-delete-error` |
 
+## 216. Browser errors (fix/play-safety)
+
+A crash in anyone's browser leaves one line in the server's output and in `play`'s log file (DM #489). No intent, event, record type or column; nothing is stored and nothing goes to other clients.
+
+`POST /api/client-errors` `{client: "dm" | "player", where (≤ 80), message (≤ 500), stack? (≤ 4,000)}` → `204`. Strict: any other field, or a body over 32 KB → `400 invalid`.
+
+| Rule | |
+|---|---|
+| Auth | `Bearer <DM secret>` or `Player <link token>`, as the compendium reads ([ADR-0046](../architecture/adr/0046-compendium-scope.md)); the campaign needn't be active. Neither or a wrong one → `401`; a locked DM login → `429` |
+| Limit | 10 a minute per person (the DM, each player), in memory → `429 throttled` |
+| Log line | One `error` line: role and player name (from the credential, not the body), client, `where`, message, stack. Line breaks become ` \| `; control and invisible characters go. The caller's credential, the DM secret, player links, link tokens and asset ids are replaced by `[hidden]` (`redact`, `@shared/client-errors/redact`, which `play`'s log file runs on every line too) |
+| Client | `installErrorReports(client)` in both `main.tsx`: uncaught errors (`script`), unhandled rejections (`promise`) and every React error boundary through `reportClientError(error, where)` (`map`, `map layer <id>`, `window <kind>`, `sheet section <id>`, `chunk <name>`, `page`). Skips `ResizeObserver loop` and `Script error.`; the same message once a minute, 10 a minute in all; none after a `401`, a minute's pause after a `429` |
+
+**Boundaries** (`@ui/features/play-shell/crash.tsx`): `MapBoundary` around the base layer in `PlayFrame` shows "The map stopped" (`ui-map-stopped`, `-reload`, `-reload-page`) while windows and launcher go on; `PageBoundary` in both `main.tsx` is the last resort (`ui-page-stopped`, `-reload`). react-konva draws a Stage's children in its own React root, whose errors no outer boundary sees: anything new inside a Stage goes in a `LayerGuard` (`canvas-layers.ts` wraps every registered layer), which reports the error and stops the map through `MapCrashContext`.
+
+**Fixture:** bundle `map-crash-e2e` (= `overview-scenes`, e2e only).
+
 ## 217. Session timeline (build/session-timeline)
 
 From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, -13, -15 – -19 (#491). **Built by `build/session-timeline` slice 1: server part and client seams; no UI.** Two intents, one changed answer, one new `NoteChanged` value; no record type, event, signal or snapshot byte. Column: [data model §166](../data-model/README.md#166-session-timeline-buildsession-timeline).

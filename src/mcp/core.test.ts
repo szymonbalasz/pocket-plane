@@ -56,6 +56,10 @@ describe("FR-AGENT-04 find the server from server.lock", () => {
       "server_busy",
       expect.stringContaining("fixture load running"),
     ]);
+    expect(find(lock({ owner: "restore", port: null }))).toEqual([
+      "server_busy",
+      expect.stringContaining("restore running"),
+    ]);
     expect(find(lock({ port: null }))).toEqual([
       "server_busy",
       expect.stringContaining("server starting"),
