@@ -206,6 +206,8 @@ test("FR-TLINE-09 a note deleted while its writer was away: the toast names it, 
   await p1.keyboard.type("LOST-WORDS ", { delay: 10 });
   await shellWindow(p1, "party.board").getByTestId("ui-window-close").click();
 
+  // Notes gets the room to itself: beside Party Manager it opens narrow, with a dropdown for a list.
+  await shellWindow(dm, "party.board").getByTestId("ui-window-close").click();
   const notes = await openWindow(dm, "notes.main");
   await expandGroups(notes);
   await notes.getByTestId("notes-list-item").filter({ hasText: "The first job" }).click();
