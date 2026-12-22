@@ -205,7 +205,7 @@ function SaveResult({ id, row }: { id: string; row: SaveRow }) {
  * preview. Remove sits with the name, so hovering a row moves no column.
  */
 export const SAVE_LIST =
-  "grid grid-cols-[minmax(0,1fr)_repeat(5,auto)] content-start gap-x-1.5 gap-y-1";
+  "grid grid-cols-[minmax(0,1fr)_repeat(5,auto)] content-start gap-x-1 gap-y-1";
 export const SAVE_ROW = "col-span-full grid grid-cols-subgrid gap-y-1 [&>*]:col-span-full";
 export const SAVE_LINE = "grid grid-cols-subgrid items-center text-sm";
 
@@ -236,7 +236,7 @@ export function SaveCells({
         <Tooltip content={c.name}>
           <span
             data-slot="card-target-chip"
-            className="inline-flex min-w-0 items-center gap-1.5 rounded-full border py-0.5 pr-2 pl-0.5"
+            className="inline-flex min-w-0 items-center gap-1 rounded-full border py-0.5 pr-1.5 pl-0.5"
           >
             <Medallion name={c.name} imageAssetId={c.imageAssetId} colour={colour} size="sm" />
             <span data-target-name className="min-w-0 truncate font-medium">

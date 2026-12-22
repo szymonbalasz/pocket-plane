@@ -353,12 +353,15 @@ for (const theme of ["gilt", "default"] as const) {
     await live(dm);
     await expect(dm.getByTestId("map-canvas")).toHaveAttribute("data-loading", "false");
     // Mira low on the left: clear of the popup as it opens there (even with one more row), under it
-    // once its list is full, unless it was placed for that height.
-    await dmIntent(dm, secret, "map.teleportToken", {
-      tokenId: recordId("area-hall", "token", 0),
-      col: 3,
-      row: 13,
-    });
+    // once its list is full, unless it was placed for that height. Moved after the map is fitted,
+    // and home again at the end, so both themes measure the same view.
+    const moveMira = (col: number, row: number) =>
+      dmIntent(dm, secret, "map.teleportToken", {
+        tokenId: recordId("area-hall", "token", 0),
+        col,
+        row,
+      });
+    await moveMira(3, 13);
     if (theme === "gilt") {
       await dmIntent(dm, secret, "cbtx.addCombatants", {
         encounterId,
@@ -404,6 +407,8 @@ for (const theme of ["gilt", "default"] as const) {
 
     // Placed at its full height when it opened: it grew in place, and covers neither player's token.
     const full = await box(popup);
+    await dm.screenshot({ path: test.info().outputPath(`full-${theme}.png`) });
+    console.log(`20 rows, ${theme}: popup ${JSON.stringify(full)}`);
     expect([full.x, full.y]).toEqual([at.x, at.y]);
     expect(full.y + full.h).toBeLessThanOrEqual(720);
     const pcs = await footprintsOf(dm, ["Mira", "Thorn"]);
@@ -463,7 +468,7 @@ for (const theme of ["gilt", "default"] as const) {
     const hidden = await below();
     expect(hidden).toBeGreaterThan(10);
     await expect(more).toHaveText(`${hidden} more`);
-    await dm.screenshot({ path: test.info().outputPath(`full-${theme}.png`) });
+
     await more.click();
     await expect.poll(below).toBeLessThan(hidden);
     await expect(more).toHaveText(`${await below()} more`);
@@ -479,6 +484,7 @@ for (const theme of ["gilt", "default"] as const) {
     await expect(popup.getByTestId("cbt-popup-apply")).toBeDisabled();
     await popup.getByTestId("cbt-popup-dismiss").click();
     await expect(popup).toHaveCount(0);
+    await moveMira(3, 7);
     await player.context().close();
     await dm.context().close();
   });
