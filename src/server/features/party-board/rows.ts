@@ -68,6 +68,8 @@ export function toPartyItemRecord(r: ItemRow): PartyItemRecord {
     ...(r.strongholdId === null ? {} : { strongholdId: r.strongholdId }),
     ...(r.storesHidden ? { storesHidden: true as const } : {}),
     ...(r.dmOnly ? { dmOnly: true as const } : {}),
+    // FR-TLINE-22: absent on a row from before the column (`awardTimes` reads it).
+    ...(r.awardedAt === null ? {} : { awardedAt: r.awardedAt }),
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
   };

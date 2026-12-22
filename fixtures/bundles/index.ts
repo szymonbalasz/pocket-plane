@@ -141,6 +141,7 @@ import sessionSim13 from "./session-sim-13";
 import sessionSim17 from "./session-sim-17";
 import sessionSim18 from "./session-sim-18";
 import sessions from "./sessions";
+import sessionsLootE2e from "./sessions-loot-e2e";
 import settings from "./settings";
 import settingsE2e from "./settings-e2e";
 import sheetLinks from "./sheet-links";
@@ -480,6 +481,8 @@ export const bundles: readonly Bundle[] = [
   // Product updates (build/product-updates)
   productUpdates,
   productUpdatesE2e,
+  // Loot by session (build/loot-sessions)
+  sessionsLootE2e,
   // Area spells (build/area-spells)
   areaSpells,
 ];
