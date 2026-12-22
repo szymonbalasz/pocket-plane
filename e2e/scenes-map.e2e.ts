@@ -208,6 +208,17 @@ test("FR-MAP-15 / -19 / -06 drag, reveal, activate, reload (DM + player-1)", asy
   await dm.mouse.click(empty.x, empty.y);
   await expect.poll(() => selectedIds(dm)).toEqual([]);
 
+  // ⌘+drag boxes as well (a Mac's Ctrl+click is a right-click).
+  await dm.keyboard.down("Meta");
+  await dm.mouse.move(a.x, a.y);
+  await dm.mouse.down();
+  await dm.mouse.move(b.x, b.y, { steps: 5 });
+  await dm.mouse.up();
+  await dm.keyboard.up("Meta");
+  await expect.poll(() => selectedIds(dm)).toEqual([goblin, ogre].sort());
+  await dm.mouse.click(empty.x, empty.y);
+  await expect.poll(() => selectedIds(dm)).toEqual([]);
+
   // Show to players from the Scenes window (FR-MAP-51): the player switches; Wolf visible,
   // Elite and the scene name never sent.
   await showToPlayers(dm, "Goblin Ambush");
