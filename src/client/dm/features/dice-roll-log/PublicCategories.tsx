@@ -57,9 +57,9 @@ export function PublicCategories({
 export const publicRollsSection = defineCampaignSection({
   id: "dice.public",
   title: "Rolls players see",
-  order: 30,
+  order: 50,
   line: "Ticked kinds show in the players' Game log. New rolls only.",
-  keywords: [...ROLL_CATEGORIES.map((c) => CATEGORY_LABEL[c]), "public rolls"],
+  keywords: [...ROLL_CATEGORIES.map((c) => CATEGORY_LABEL[c]), "public rolls", "hide rolls"],
   Component: () => (
     <PublicCategories
       testId="set-log-category"

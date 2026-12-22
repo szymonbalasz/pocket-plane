@@ -5,6 +5,7 @@
 // late answer never moves what is already shown. Pure.
 import {
   type FoldedName,
+  fold,
   foldName,
   queryWords,
   type SearchTier,
@@ -54,6 +55,8 @@ export interface LocalEntry {
   label: string;
   name: FoldedName;
   text: readonly string[];
+  /** Commands: whole keywords, folded; a query that is one of them matches (short words too). */
+  phrases?: ReadonlySet<string>;
   /** Index in `GROUPS`. */
   order: number;
 }
@@ -106,8 +109,8 @@ function commandEntries(commands: readonly PaletteCommand[], ctx: CommandCtx): L
     if (c.paletteHidden || c.window) continue;
     const w = whenOf(c, ctx);
     if (w === false) continue;
-    out.push(
-      entry(
+    out.push({
+      ...entry(
         {
           key: `c:${c.id}`,
           id: c.id,
@@ -120,7 +123,8 @@ function commandEntries(commands: readonly PaletteCommand[], ctx: CommandCtx): L
         },
         c.keywords,
       ),
-    );
+      phrases: new Set(c.keywords?.map(fold)),
+    });
   }
   return out;
 }
@@ -241,6 +245,7 @@ export function rankLocal(
 ): Section[] {
   const { mode, q } = parseQuery(input);
   const words = queryWords(q);
+  const phrase = fold(q);
   const pool = entries.filter((e) => inMode(e, mode));
   if (words.length === 0) {
     const out: Section[] = [];
@@ -266,7 +271,8 @@ export function rankLocal(
   }
   const hits = new Map<PaletteGroup, Hit[]>();
   for (const e of pool) {
-    const tier = searchTier(e.name, e.text, words);
+    // The matcher skips keyword words under 3 letters: an option's exact name ("5 ft") still finds it.
+    const tier = searchTier(e.name, e.text, words) ?? (e.phrases?.has(phrase) ? 5 : null);
     if (tier === null) continue;
     const list = hits.get(e.row.group) ?? [];
     list.push({ tier, label: e.label, row: e.row });

@@ -430,6 +430,8 @@ export const units: readonly Fixture[] = [
   trapsRequestClosed,
   // Encounters list organisation (fix/encounters-organise)
   encList,
+  // Settings (build/settings)
+  settingsSecondGems,
   // Session timeline (build/session-timeline)
   tlineFirstOpen,
   tlineFirstClose,
@@ -445,6 +447,4 @@ export const units: readonly Fixture[] = [
   updSessionOpen,
   updSessionClose,
   updPrep,
-  // Settings (build/settings)
-  settingsSecondGems,
 ];

@@ -189,7 +189,7 @@ export const referenceFolderSection = defineCampaignSection({
   id: "camp.reference",
   title: "Reference folder",
   order: 70,
-  line: "A folder with this campaign's notes. Your assistant reads it; players never see it.",
-  keywords: ["path", "agents"],
+  line: "A folder on the game's computer with this campaign's notes. Your assistant reads it; players never see it.",
+  keywords: ["path", "agents", "assistant", "notes folder"],
   Component: ReferenceFolderSection,
 });

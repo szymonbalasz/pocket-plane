@@ -469,6 +469,9 @@ export const bundles: readonly Bundle[] = [
   trapsApply,
   // Encounters list organisation (fix/encounters-organise)
   encounterList,
+  // Settings (build/settings)
+  settings,
+  settingsE2e,
   // Map error card (fix/play-safety, #489)
   mapCrashE2e,
   // Session timeline (build/session-timeline)
@@ -476,7 +479,4 @@ export const bundles: readonly Bundle[] = [
   // Product updates (build/product-updates)
   productUpdates,
   productUpdatesE2e,
-  // Settings (build/settings)
-  settings,
-  settingsE2e,
 ];

@@ -49,6 +49,6 @@ export const campaignNameSection = defineCampaignSection({
   title: "Campaign",
   order: 10,
   line: "The name everyone sees at the top.",
-  keywords: ["name", "rename"],
+  keywords: ["name", "rename", "campaign options"],
   Component: CampaignNameRow,
 });

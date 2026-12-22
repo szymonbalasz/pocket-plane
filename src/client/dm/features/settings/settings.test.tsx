@@ -11,6 +11,7 @@ import { layoutKey } from "@shared/play-shell/layout";
 import type { You } from "@shared/protocol/frames";
 import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore, type RecordStore } from "@shared/protocol/store";
+import { MAP_SETTINGS_TYPE } from "@shared/scene-tools/schemas";
 import { TooltipProvider } from "@ui/components/ui/overlays";
 import { PartyVisionSwitch } from "@ui/features/fog-of-war/PartyVisionSwitch";
 import { COMMANDS } from "@ui/features/play-shell/commands";
@@ -29,7 +30,7 @@ import { campaignSections } from "../../campaign-sections";
 import { dmPrefSections } from "../../pref-sections";
 import { settingsTabs } from "../../settings-tabs";
 import { PublicCategories } from "../dice-roll-log/PublicCategories";
-import { DiagonalRulePanel } from "../scene-tools/diagonal-rule-panel";
+import { DiagonalRulePanel, diagonalsSection } from "../scene-tools/diagonal-rule-panel";
 import { CampaignTab } from "./CampaignTab";
 import { settingsCommands } from "./commands";
 import { SettingsWindow, sortedTabs } from "./SettingsWindow";
@@ -41,7 +42,7 @@ import {
   YOU_TAB,
 } from "./tab-store";
 import { YOU_KEYWORDS } from "./tabs";
-import { defineCampaignSection, sectionHeadingId } from "./types";
+import { type CampaignSection, defineCampaignSection, sectionHeadingId } from "./types";
 
 // The players panel pulls in the DM session, which needs a DOM at import.
 mock.module("../campaign-management/PlayersPanel", () => ({ PlayersPanel: () => null }));
@@ -140,6 +141,17 @@ describe("window (FR-SET-01)", () => {
   });
 });
 
+/** A section's line; where it depends on the value, for both diagonal rules (5/10/5 first). */
+function lines({ line }: CampaignSection): string[] {
+  if (typeof line !== "function") return [line ?? ""];
+  return ["5-10-5", "5"].map((diagonalRule) =>
+    line({
+      ...emptyStore(),
+      records: { [MAP_SETTINGS_TYPE]: { c1: { id: "c1", diagonalRule } } },
+    }),
+  );
+}
+
 describe("registries (FR-SET-02, -06)", () => {
   test("FR-SET-02 / -06 registries: unique ids with a known spec prefix; this spec's tabs and sections in order", () => {
     const prefixes = specPrefixes();
@@ -153,9 +165,9 @@ describe("registries (FR-SET-02, -06)", () => {
     const mine = [
       "camp.name",
       "camp.features",
-      "dice.public",
       "fog.party-vision",
       "scn.diagonals",
+      "dice.public",
       "camp.sounds",
       "camp.reference",
     ];
@@ -167,17 +179,23 @@ describe("registries (FR-SET-02, -06)", () => {
   test("FR-SET-07 one line each: every section one plain line, every feature its own, at most 120 characters", () => {
     for (const s of campaignSections) {
       if (s.id === "camp.features") continue;
-      expect(`${s.id}: ${(s.line ?? "").length > 0 && (s.line ?? "").length <= 120}`).toBe(
-        `${s.id}: true`,
-      );
+      for (const line of lines(s)) {
+        expect(`${s.id}: ${line.length > 0 && line.length <= 120}`).toBe(`${s.id}: true`);
+      }
     }
     for (const f of FEATURES) {
       expect(f.description.length > 0 && f.description.length <= 120).toBe(true);
     }
     const html = render(<CampaignTab sections={campaignSections} />);
     for (const s of campaignSections) {
-      if (s.line) expect(html).toContain(s.line.replaceAll("'", "&#x27;"));
+      const line = lines(s)[0];
+      if (line) expect(html).toContain(line.replaceAll("'", "&#x27;"));
     }
+    // Diagonals: the line says what the chosen option means.
+    expect(lines(diagonalsSection)).toEqual([
+      "Every second diagonal counts 10 ft. Used by the ruler, templates and sight.",
+      "Every diagonal counts 5 ft. Used by the ruler, templates and sight.",
+    ]);
   });
 
   test("FR-SET-08 the campaign's name and Rename…; Rename works while disconnected, live controls are off", () => {
@@ -332,6 +350,17 @@ describe("search (FR-SET-14, -15)", () => {
     expect(find("party")).toContain("Settings: Party vision");
     expect(find("rename")).toContain("Settings: Campaign");
     expect(find("log out")).toContain("Settings: Account");
+    for (const [query, title] of [
+      ["campaign options", "Campaign"],
+      ["ruler", "Diagonals"],
+      ["5 ft", "Diagonals"],
+      ["5/10/5", "Diagonals"],
+      ["notes folder", "Reference folder"],
+      ["assistant", "Reference folder"],
+      ["hide rolls", "Rolls players see"],
+    ] as const) {
+      expect(`${query}: ${find(query).join(", ")}`).toContain(`Settings: ${title}`);
+    }
     expect(commands.every((c) => c.group === "Commands" && c.clients.join() === "dm")).toBe(true);
   });
 

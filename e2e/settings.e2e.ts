@@ -10,6 +10,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { pickSheet } from "./support/sheet";
 import { openCampaignSettings, openWindow, shellWindow } from "./support/shell";
+import { storedTheme } from "./support/theme";
 
 const live = (page: Page) =>
   expect(page.getByTestId("sync-connection-status")).toHaveAttribute("data-state", "live");
@@ -59,6 +60,8 @@ test("FR-SET-01 FR-SET-03 FR-SET-05 FR-SET-14 the gear opens Settings on Campaig
     ["attack", "dice.public"],
     ["your turn", "camp.sounds"],
     ["gems", "camp.features"],
+    ["5 ft", "scn.diagonals"],
+    ["assistant", "camp.reference"],
   ] as const) {
     await searchSettings(dm, query, section);
     await expect(body).toHaveAttribute("data-value", "set.campaign");
@@ -106,7 +109,10 @@ test("FR-SET-09 FR-SET-10 FR-SET-13 gems on in Settings reach the player's sheet
   await expect(party).toHaveAttribute("data-state", "unchecked");
 
   await dm.getByTestId("map-tool-ruler").click();
+  const line = win.locator('[data-record-id="scn.diagonals"]').getByTestId("set-section-line");
+  await expect(line).toHaveText(/^Every second diagonal counts 10 ft\. /);
   await win.getByTestId("set-diagonals-5").click();
+  await expect(line).toHaveText(/^Every diagonal counts 5 ft\. /);
   await expect(dm.getByTestId("scn-diagonal-rule")).toHaveAttribute("data-value", "5");
   await dm.getByTestId("scn-diagonal-rule-5-10-5").click();
   await expect(win.getByTestId("set-diagonals")).toHaveAttribute("data-value", "5-10-5");
@@ -124,6 +130,33 @@ test("FR-SET-09 FR-SET-10 FR-SET-13 gems on in Settings reach the player's sheet
     dm.locator('[data-testid="dice-settings-category"][data-value="attack"]'),
   ).toHaveAttribute("data-state", after);
   await p.context().close(); // the last test switches campaign: nobody online to warn about
+});
+
+test("SET §7 the Campaign tab's headings look like the You tab's in both themes; gold in Gilt & Stone, unlike the lines", async ({
+  browser,
+}) => {
+  const look = (page: Page, selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll((els) => [
+        ...new Set(
+          els.map((el) => `${getComputedStyle(el).color} ${getComputedStyle(el).fontFamily}`),
+        ),
+      ]);
+  for (const theme of ["gilt", "default"] as const) {
+    const dm = await rolePage(browser);
+    await storedTheme(dm, theme);
+    await loginDm(dm, e2eEnv().secret);
+    const win = await openCampaignSettings(dm);
+    const campaign = await look(dm, '[data-testid="set-section"] h3');
+    const lines = await look(dm, '[data-testid="set-section-line"]');
+    await win.locator('[data-testid="set-tab"][data-value="set.you"]').click();
+    await win.getByTestId("ui-prefs-section").first().waitFor();
+    expect(campaign).toHaveLength(1);
+    expect(campaign).toEqual(await look(dm, '[data-testid="ui-prefs-section"] > h3'));
+    if (theme === "gilt") expect(lines).not.toContain(campaign[0]);
+    await dm.context().close();
+  }
 });
 
 /** The JS a client's page can load: its HTML's scripts and every chunk they name, transitively. */
@@ -151,7 +184,7 @@ test("SET §13 leak: the built player bundle holds no Settings test ID, no refer
     "set-section",
     "camp-reference",
     "Ticked kinds show in the players' Game log",
-    "A folder with this campaign's notes",
+    "A folder on the game's computer",
   ]) {
     expect(`dm ${text}: ${dm.includes(text)}`).toBe(`dm ${text}: true`);
     expect(`player ${text}: ${player.includes(text)}`).toBe(`player ${text}: false`);
