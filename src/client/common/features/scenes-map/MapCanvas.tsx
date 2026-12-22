@@ -58,7 +58,7 @@ import {
   stageLayers,
 } from "./layers";
 import { selfOf } from "./mark-colors";
-import { createMiddlePan, type MiddlePan } from "./middle-pan";
+import type { MiddlePan } from "./middle-pan";
 import { createPointerStore } from "./pointers";
 import { stageHandlers } from "./stage-handlers";
 import { useCanvasColors } from "./theme";
@@ -68,6 +68,7 @@ import { useFitTriggers } from "./use-fit-triggers";
 import { useGestures } from "./use-gestures";
 import { useLongPress } from "./use-long-press";
 import { useMapSignals } from "./use-map-signals";
+import { useMiddlePan } from "./use-middle-pan";
 import { useRevealRefit } from "./use-reveal-refit";
 import { useShownTokens } from "./use-shown-tokens";
 import { useTokenHandlers } from "./use-token-handlers";
@@ -510,59 +511,8 @@ export function MapCanvas(props: MapCanvasProps) {
     resizeSince,
     onCamera,
   };
-  // ---- FR-MAP-12 (sprint 4): the middle mouse pans with any tool, before Konva and the tools ----
-  const [panning, setPanning] = useState(false);
-  const [pan] = useState(() =>
-    createMiddlePan({
-      position: () => {
-        const s = stageRef.current;
-        return s ? { x: s.x(), y: s.y() } : camRef.current;
-      },
-      // Konva moves the stage directly (as its own drag pan does); the camera commits on release.
-      move: (x, y) => stageRef.current?.position({ x, y }),
-      end: (at) => {
-        if (!at) return;
-        setCam((c) => ({ ...c, ...at }));
-        onCamera("pan");
-      },
-      panning: (on) => {
-        setPanning(on);
-        const c = stageRef.current?.container();
-        if (c) c.style.cursor = on ? "grabbing" : "";
-      },
-    }),
-  );
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    // Capture phase on the canvas box: before Konva's stage listeners (and so every tool).
-    const down = (e: MouseEvent) => {
-      const intent = pan.press(e, {
-        tool: toolDefRef.current,
-        space: spaceRef.current,
-        live: liveRef.current,
-      });
-      if (e.type === "pointerdown") revealPress.current(e, intent);
-    };
-    const move = (e: MouseEvent) => pan.move(e);
-    const aux = (e: MouseEvent) => pan.auxclick(e);
-    const blur = () => pan.cancel();
-    el.addEventListener("pointerdown", down, true);
-    el.addEventListener("mousedown", down, true);
-    el.addEventListener("auxclick", aux);
-    window.addEventListener("mousemove", move, true);
-    window.addEventListener("blur", blur);
-    middlePans.add(pan);
-    return () => {
-      el.removeEventListener("pointerdown", down, true);
-      el.removeEventListener("mousedown", down, true);
-      el.removeEventListener("auxclick", aux);
-      window.removeEventListener("mousemove", move, true);
-      window.removeEventListener("blur", blur);
-      middlePans.delete(pan);
-      pan.cancel();
-    };
-  }, [pan]);
+  // FR-MAP-12 (sprint 4): the middle mouse pans with any tool, before Konva and the tools.
+  const { pan, panning } = useMiddlePan(camera, now, revealPress, middlePans);
   const resizeRefit = useFitTriggers(scene.id, size, loading, camera, now);
   const reveal = useRevealRefit({ client, scene, tokens, tool }, camera, now, revealPress);
 
