@@ -9,20 +9,8 @@
 // (FR-MAP-71: node menus → token → tool menu → layer `contextMenu` → laser). No feature logic:
 // the server decides.
 import { DEFINITION_DRAG_MIME, DefinitionDragData } from "@shared/entities/schemas";
-import {
-  cellToPx,
-  dropCell,
-  footprint,
-  overlapsMap,
-  pxToCell,
-  tokenDrawOrder,
-} from "@shared/scenes-map/geometry";
-import {
-  MAP_INTENTS,
-  MAP_SIGNALS,
-  type SceneView,
-  type TokenView,
-} from "@shared/scenes-map/schemas";
+import { cellToPx, overlapsMap, pxToCell, tokenDrawOrder } from "@shared/scenes-map/geometry";
+import { MAP_INTENTS, type SceneView, type TokenView } from "@shared/scenes-map/schemas";
 import type Konva from "konva";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Layer, Stage } from "react-konva";
@@ -70,10 +58,10 @@ import {
   clearPreviews,
   createPreviewStore,
   prunePreviews,
-  TokenDrag,
+  type TokenDrag,
   tokenIdsOf,
 } from "./drag-preview";
-import { DragProbe, probesDrag } from "./drag-probe";
+import { DragProbe } from "./drag-probe";
 import { toastReject, useLive, useMapIntent } from "./intents";
 import { grownBy, ownKeyTarget, panToShow, useArrowSteps } from "./key-move";
 import { tokenIdAt } from "./label-hit";
@@ -102,16 +90,10 @@ import { stageHandlers } from "./stage-handlers";
 import { useCanvasColors } from "./theme";
 import { tokenOverlays } from "./token-overlays";
 import { useLayerToggles, useMapFit, useMapTool } from "./tool-store";
-import {
-  activeTool,
-  isDrawing,
-  type PointerIntent,
-  stagePans,
-  type ToolPointer,
-  tokenTakesLeftPress,
-} from "./tools";
+import { activeTool, isDrawing, type PointerIntent, stagePans, type ToolPointer } from "./tools";
 import { useGestures } from "./use-gestures";
 import { useMapSignals } from "./use-map-signals";
+import { useTokenHandlers } from "./use-token-handlers";
 import { useSpacePan, useToolDispatch } from "./use-tool-dispatch";
 
 export interface MapCanvasProps {
@@ -912,85 +894,11 @@ export function MapCanvas(props: MapCanvasProps) {
   }, [live, endPress]);
 
   const { onTokenClick, onTokenDoubleClick } = props;
-  const tokenHandlers = useMemo<CanvasContextValue["token"]>(
-    () => ({
-      dragStart(t, node) {
-        // A drag is no long-press (FR-NOTES-29).
-        longPress.cancel();
-        lastOwn.current = t.id;
-        const n = footprint(t.size);
-        pointers.setState({
-          drag: {
-            tokenId: t.id,
-            size: n,
-            from: { col: t.col, row: t.row },
-            to: { col: t.col, row: t.row },
-          },
-        });
-        // FR-MAP-39: preview frames for others; others' previews of T are ignored meanwhile.
-        dragRef.current = new TokenDrag(sceneIdRef.current, t.id, { col: t.col, row: t.row }, (d) =>
-          sendSignal(MAP_SIGNALS.drag, d),
-        );
-        probe.start(t.id, { col: t.col, row: t.row }, probesDrag(client, t));
-        previews.setState({ local: { tokenId: t.id, x: node.x(), y: node.y() } });
-        if (!selectedRef.current.has(t.id)) onTokenClick?.(t, false);
-        const c = node.getStage()?.container();
-        if (c) c.style.cursor = "grabbing";
-      },
-      dragMove(t, node) {
-        dragRef.current?.move(node.x(), node.y());
-        previews.setState({ local: { tokenId: t.id, x: node.x(), y: node.y() } });
-        const to = dropCell(gridRef.current, node.x(), node.y());
-        const d = pointers.getState().drag;
-        if (d && (d.to.col !== to.col || d.to.row !== to.row))
-          pointers.setState({ drag: { ...d, to } });
-        probe.move(to);
-      },
-      dragEnd(t, node) {
-        pointers.setState({ drag: null });
-        previews.setState({ local: null });
-        clearPreviews(previews, [t.id]);
-        const c = node.getStage()?.container();
-        if (c) c.style.cursor = "";
-        const drag = dragRef.current;
-        dragRef.current = null;
-        const drop = dropCell(gridRef.current, node.x(), node.y());
-        // Drop → `map.moveToken`, then `end`; Esc, not live or unmoved → snap back (FR-MAP-15/28/39).
-        let settled: Promise<unknown> | undefined;
-        const at = drag
-          ? drag.finish(drop, liveRef.current, (to) => {
-              settled = move(t, to.col, to.row);
-            })
-          : { col: t.col, row: t.row };
-        // FR-FOG-54: the dragger's sight preview lasts until the drop's ack / reject.
-        probe.finish(settled);
-        node.position(cellToPx(gridRef.current, at.col, at.row));
-        resizeRefit.current?.drop();
-      },
-      click(t, toggle) {
-        if (!tokenTakesLeftPress(toolDefRef.current)) return;
-        // The release of a long-press that opened the menu is no click.
-        if (longPress.fired) return;
-        if (t.ownerPlayerId === myPlayerId) lastOwn.current = t.id;
-        onTokenClick?.(t, toggle);
-      },
-      dblClick(t) {
-        if (!tokenTakesLeftPress(toolDefRef.current)) return;
-        onTokenDoubleClick?.(t);
-      },
-    }),
-    [
-      pointers,
-      previews,
-      probe,
-      client,
-      myPlayerId,
-      onTokenClick,
-      onTokenDoubleClick,
-      move,
-      sendSignal,
-      longPress,
-    ],
+  const tokenHandlers = useTokenHandlers(
+    { client, myPlayerId, onTokenClick, onTokenDoubleClick },
+    { pointers, previews, probe },
+    now,
+    { move, sendSignal, longPress, lastOwn, resizeRefit },
   );
 
   useMapSignals(
