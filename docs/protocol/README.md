@@ -4922,3 +4922,9 @@ From [area-spells](../specs/area-spells.md) §6, §8, §9 (#492). Shapes: `@shar
 | `GET /api/encounters/:id/magic-resistance` | `{combatantIds}`: monsters with a trait named "Magic Resistance" (case and a trailing bracket ignored): an imported one's compendium entry, a custom one's Features rows, else the creature it derives from. Another campaign's encounter → 404 | DM | FR-AREA-14 |
 
 The rule for who may read a save has two layers in `saves.ts`: `creatureListed` (per creature: not hidden, not guarded) fills the line's `payload`; `savesShown` (per line: saving throws shown, attacker not hidden) decides `public`. The words at Apply need both (`saveReaders`).
+
+**What a success does** (FR-AREA-06 to -08; `@shared/compendium/on-success`, `compendium/spell-texts.ts`)
+
+- `cbt.rollDamage` stamps `saveDc.onSuccess` on every new save card: the row's `onSuccess`, else read from the texts of every spell entry of that exact name (matched as FR-CMP-77) **the roller may read**, else `half`. A player's card so never tells of a DM-only homebrew spell.
+- One text: "half as much" / "half damage" → half; "succeed on a … saving throw or take ‹dice›", or "On a failed save, … takes ‹dice› … damage" → none; else unknown. All entries none → `none`; anything else → `half`.
+- The texts reach the command through a reader given at registration (`rollDamageCommandWith(spellTextsOf(db))`); the bare `rollDamageCommand` (fixtures, tests) has none.

@@ -6,12 +6,13 @@
 // ADR-0043) that apply / undo run.
 import type { CommandDef } from "../../commands/commands";
 import type { Feature } from "../../services";
+import { spellTextsOf } from "../compendium/spell-texts";
 import { rollAbility } from "./abilities";
 import { ApplyHooks, applyHooks, bindApplyHooks } from "./apply-hooks";
 import { attackCommand } from "./attack";
 import { clearDamageCommand } from "./clear-damage";
 import { setCompanionCommand } from "./companions";
-import { rollDamageCommand } from "./damage";
+import { rollDamageCommandWith } from "./damage";
 import { dismissCommand } from "./dismiss";
 import {
   createEncounterFolder,
@@ -62,7 +63,8 @@ export const combatTracker: Feature = {
       turnCommand("prev", hooks),
       setRemoved,
       attackCommand,
-      rollDamageCommand,
+      // FR-AREA-07: a save card reads the spell's texts, as its roller may.
+      rollDamageCommandWith(spellTextsOf(r.services.db)),
       applyCardWith(apply),
       applyHp,
       undoCommandWith(apply),

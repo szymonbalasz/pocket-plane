@@ -102,6 +102,12 @@ function DamageField({
   );
 }
 
+const ON_SUCCESS_OPTIONS = [
+  { value: "" as const, label: "On a success: from its text" },
+  { value: "half" as const, label: "On a success: half" },
+  { value: "none" as const, label: "On a success: nothing" },
+];
+
 const typeOptions = [
   { value: "" as const, label: "—" },
   ...DAMAGE_TYPES.map((t) => ({ value: t, label: t })),
@@ -940,7 +946,10 @@ const marks = (s: SpellRow) =>
 
 function SpellEditor({ s, index, count }: { s: SpellRow; index: number; count: number }) {
   const put = useRowPut("spells", s, (next) => {
-    if (next.roll !== "save") delete next.saveAbility;
+    if (next.roll !== "save") {
+      delete next.saveAbility;
+      delete next.onSuccess;
+    }
     if (next.roll === "attack") next.effect = "damage";
   });
   const flag = (k: "prepared" | "concentration" | "ritual", label: string) => (
@@ -1002,6 +1011,16 @@ function SpellEditor({ s, index, count }: { s: SpellRow; index: number; count: n
             value={s.saveAbility ?? "dex"}
             options={ABILITIES.map((a) => ({ value: a, label: a.toUpperCase() }))}
             commit={(saveAbility) => put({ saveAbility: saveAbility ?? "dex" })}
+          />
+        )}
+        {/* FR-AREA-06: what a success does; "From its text" = the row says nothing. */}
+        {s.roll === "save" && (
+          <SelectField
+            path={`spells.${s.id}.onSuccess`}
+            label="On a success"
+            value={s.onSuccess ?? null}
+            options={ON_SUCCESS_OPTIONS}
+            commit={(v) => put({ onSuccess: v ?? undefined })}
           />
         )}
         <DamageField
