@@ -24,9 +24,29 @@ const SPECIFIER =
 export const GLOBAL_FILES =
   /^(package\.json|bun\.lock|tsconfig\.json|bunfig\.toml|biome\.json|src\/server\/db\/test-preload\.ts)$/;
 
-/** Product updates are data no test imports: their one test reads the folder (FR-UPD-04). */
-const UPDATE_FILE = /^updates\//;
 export const UPDATES_TEST = "scripts/lib/updates.test.ts";
+/**
+ * Tests that read a folder instead of importing it, so no import leads from a change to them: the
+ * product updates (FR-UPD-04) and the house rules (import boundaries, no native titles, lazy
+ * chunks, …). A few seconds here instead of a red CI run.
+ */
+export const FOLDER_TESTS: readonly [RegExp, readonly string[]][] = [
+  [/^updates\//, [UPDATES_TEST]],
+  [/^src\/.*\.tsx?$/, ["src/boundaries.test.ts"]],
+  [
+    /^src\/client\/.*\.tsx?$/,
+    [
+      "src/client/common/components/ui/dialog.test.tsx",
+      "src/client/common/components/ui/tooltip-titles.test.ts",
+      "src/client/common/features/compendium/definitions-boundary.test.ts",
+      "src/client/common/features/dice-extras/stage-hint.test.tsx",
+      "src/client/common/lib/client-errors.test.ts",
+      "src/client/common/lib/lazy-chunk.test.ts",
+      "src/client/common/session.test.ts",
+      "src/client/dm/features/scenes-map/view-order.test.ts",
+    ],
+  ],
+];
 
 export type Git = (args: string[]) => string;
 
@@ -139,9 +159,9 @@ export interface Selection {
 }
 
 /**
- * Test files affected by `changed`: changed tests, the tests in a changed file's folder and, for a
- * product update, the updates test (distance 0), then the tests importing a changed file at
- * distance 1, 2, …, whole layers while the total stays within `max` (distance ≤ 1 always
+ * Test files affected by `changed`: changed tests, the tests in a changed file's folder and the
+ * tests that read its folder (`FOLDER_TESTS`; distance 0), then the tests importing a changed file
+ * at distance 1, 2, …, whole layers while the total stays within `max` (distance ≤ 1 always
  * included).
  */
 export function selectTests(
@@ -153,11 +173,12 @@ export function selectTests(
   const isTest = new Set(tests);
   const global = changed.filter((f) => GLOBAL_FILES.test(f));
   const dirs = new Set(changed.map((f) => path.posix.dirname(f)));
-  const updates = changed.some((f) => UPDATE_FILE.test(f));
+  const readers = new Set(
+    FOLDER_TESTS.flatMap(([files, t]) => (changed.some((f) => files.test(f)) ? t : [])),
+  );
   const layer0 = tests.filter(
     (t) =>
-      isTest.has(t) &&
-      (changed.includes(t) || dirs.has(path.posix.dirname(t)) || (updates && t === UPDATES_TEST)),
+      isTest.has(t) && (changed.includes(t) || dirs.has(path.posix.dirname(t)) || readers.has(t)),
   );
   const picked = new Set(layer0);
   const seen = new Set(changed);

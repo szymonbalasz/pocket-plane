@@ -114,10 +114,16 @@
     "parked": "cmp.rules"
   },
   {
-    "at": "open @1600×900 cal.calendar",
-    "rect": "1188,452,400×436",
+    "at": "open @1600×900 upd.shown",
+    "rect": "1188,452,400×420",
     "placed": "auto",
     "parked": "recap.session"
+  },
+  {
+    "at": "open @1600×900 cal.calendar",
+    "rect": "581,484,400×404",
+    "placed": "auto",
+    "parked": "ent.statblock,dice.details,notes.main"
   },
   {
     "at": "reopen @1600×900 camp.players",
@@ -234,10 +240,16 @@
     "parked": "cmp.rules"
   },
   {
-    "at": "reopen @1600×900 cal.calendar",
-    "rect": "1188,452,400×436",
+    "at": "reopen @1600×900 upd.shown",
+    "rect": "1188,452,400×420",
     "placed": "reopened",
     "parked": "recap.session"
+  },
+  {
+    "at": "reopen @1600×900 cal.calendar",
+    "rect": "581,484,400×404",
+    "placed": "reopened",
+    "parked": "ent.statblock,dice.details,notes.main"
   },
   {
     "at": "reopen 1440×900 @1440×900 camp.players",
@@ -354,10 +366,16 @@
     "parked": "recap.session"
   },
   {
-    "at": "reopen 1440×900 @1440×900 cal.calendar",
-    "rect": "1028,452,400×436",
+    "at": "reopen 1440×900 @1440×900 upd.shown",
+    "rect": "1028,452,400×420",
     "placed": "reopened",
     "parked": "ent.statblock"
+  },
+  {
+    "at": "reopen 1440×900 @1440×900 cal.calendar",
+    "rect": "540,304,400×560",
+    "placed": "reopened",
+    "parked": "dice.details,notes.main"
   },
   {
     "at": "reopen 1280×800 @1280×800 camp.players",
@@ -474,10 +492,16 @@
     "parked": "ent.statblock"
   },
   {
+    "at": "reopen 1280×800 @1280×800 upd.shown",
+    "rect": "868,452,400×336",
+    "placed": "reopened",
+    "parked": "dice.details"
+  },
+  {
     "at": "reopen 1280×800 @1280×800 cal.calendar",
     "rect": "373,60,400×516",
     "placed": "reopened",
-    "parked": "dice.details,notes.main"
+    "parked": "notes.main"
   },
   {
     "at": "reopen 1280×720 @1280×720 camp.players",
@@ -594,10 +618,16 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen 1280×720 @1280×720 upd.shown",
+    "rect": "404,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
+  },
+  {
     "at": "reopen 1280×720 @1280×720 cal.calendar",
     "rect": "404,60,400×436",
     "placed": "reopened",
-    "parked": "notes.main"
+    "parked": "upd.shown"
   },
   {
     "at": "protected @1280×720 camp.players",
@@ -726,10 +756,16 @@
     "parked": "recap.session"
   },
   {
-    "at": "open @1440×900 cal.calendar",
-    "rect": "1028,452,400×436",
+    "at": "open @1440×900 upd.shown",
+    "rect": "1028,452,400×420",
     "placed": "auto",
     "parked": "ent.statblock"
+  },
+  {
+    "at": "open @1440×900 cal.calendar",
+    "rect": "540,304,400×560",
+    "placed": "auto",
+    "parked": "dice.details,notes.main"
   },
   {
     "at": "reopen @1440×900 camp.players",
@@ -846,10 +882,16 @@
     "parked": "recap.session"
   },
   {
-    "at": "reopen @1440×900 cal.calendar",
-    "rect": "1028,452,400×436",
+    "at": "reopen @1440×900 upd.shown",
+    "rect": "1028,452,400×420",
     "placed": "reopened",
     "parked": "ent.statblock"
+  },
+  {
+    "at": "reopen @1440×900 cal.calendar",
+    "rect": "540,304,400×560",
+    "placed": "reopened",
+    "parked": "dice.details,notes.main"
   },
   {
     "at": "reopen 1280×800 @1280×800 camp.players",
@@ -966,10 +1008,16 @@
     "parked": "ent.statblock"
   },
   {
+    "at": "reopen 1280×800 @1280×800 upd.shown",
+    "rect": "868,452,400×336",
+    "placed": "reopened",
+    "parked": "dice.details"
+  },
+  {
     "at": "reopen 1280×800 @1280×800 cal.calendar",
     "rect": "373,60,400×516",
     "placed": "reopened",
-    "parked": "dice.details,notes.main"
+    "parked": "notes.main"
   },
   {
     "at": "reopen 1280×720 @1280×720 camp.players",
@@ -1086,10 +1134,16 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen 1280×720 @1280×720 upd.shown",
+    "rect": "404,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
+  },
+  {
     "at": "reopen 1280×720 @1280×720 cal.calendar",
     "rect": "404,60,400×436",
     "placed": "reopened",
-    "parked": "notes.main"
+    "parked": "upd.shown"
   },
   {
     "at": "protected @1280×720 camp.players",
@@ -1218,10 +1272,16 @@
     "parked": "ent.statblock"
   },
   {
+    "at": "open @1280×800 upd.shown",
+    "rect": "868,452,400×336",
+    "placed": "auto",
+    "parked": "dice.details"
+  },
+  {
     "at": "open @1280×800 cal.calendar",
     "rect": "373,60,400×516",
     "placed": "auto",
-    "parked": "dice.details,notes.main"
+    "parked": "notes.main"
   },
   {
     "at": "reopen @1280×800 camp.players",
@@ -1338,10 +1398,16 @@
     "parked": "ent.statblock"
   },
   {
+    "at": "reopen @1280×800 upd.shown",
+    "rect": "868,452,400×336",
+    "placed": "reopened",
+    "parked": "dice.details"
+  },
+  {
     "at": "reopen @1280×800 cal.calendar",
     "rect": "373,60,400×516",
     "placed": "reopened",
-    "parked": "dice.details,notes.main"
+    "parked": "notes.main"
   },
   {
     "at": "reopen 1280×720 @1280×720 camp.players",
@@ -1458,10 +1524,16 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen 1280×720 @1280×720 upd.shown",
+    "rect": "404,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
+  },
+  {
     "at": "reopen 1280×720 @1280×720 cal.calendar",
     "rect": "404,60,400×436",
     "placed": "reopened",
-    "parked": "notes.main"
+    "parked": "upd.shown"
   },
   {
     "at": "protected @1280×720 camp.players",
@@ -1590,10 +1662,16 @@
     "parked": "dice.details"
   },
   {
+    "at": "open @1280×720 upd.shown",
+    "rect": "404,60,400×420",
+    "placed": "auto",
+    "parked": "notes.main"
+  },
+  {
     "at": "open @1280×720 cal.calendar",
     "rect": "404,60,400×436",
     "placed": "auto",
-    "parked": "notes.main"
+    "parked": "upd.shown"
   },
   {
     "at": "reopen @1280×720 camp.players",
@@ -1710,10 +1788,16 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen @1280×720 upd.shown",
+    "rect": "404,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
+  },
+  {
     "at": "reopen @1280×720 cal.calendar",
     "rect": "404,60,400×436",
     "placed": "reopened",
-    "parked": "notes.main"
+    "parked": "upd.shown"
   },
   {
     "at": "protected @1280×720 camp.players",

@@ -3158,6 +3158,35 @@ From [session-timeline](../specs/session-timeline.md#8-data-model) (#491). One *
 - **Not stored:** the page's session list and the day a label opened (page memory).
 - **Snapshot size** (CON-44): 0 B (`note` is lazy); ≈ 25 B a loaded row.
 
+## 167. Loot by session (build/loot-sessions)
+
+From [session-timeline](../specs/session-timeline.md#8-data-model) FR-TLINE-22 (#491). Two **new nullable columns**; nothing renamed or dropped. Wire shape and the rule per command: [protocol §218](../protocol/README.md#218-loot-by-session-buildloot-sessions).
+
+| Table | Column | Type | Rule | Source |
+|---|---|---|---|---|
+| `party_item` | `awarded_at` | JSON text, ISO[] \| null | When the row's units were awarded: newest first, each time once, at most 10 and never more than `qty`. Null in a DM-only Stores or on a DM-only item = not awarded yet. Null on a row players see = from before the column: a party row reads as its `created_at`, a Stores row as none; the first write stores that reading. `[]` = seen, day unknown (also back from a sheet) | FR-TLINE-22 |
+| `loot_entry` | `seen_before_hide` | boolean \| null | Set when a stronghold is made DM only, on its entries players could read until then. When it is shown again, an entry players can't read and without the mark gets `item_hidden`: the DM's for good. Null on every older row, so what was stocked in a hidden Stores before this build stays the DM's too | FR-LOOT-32, FR-TLINE-22 |
+
+- **`created_at`** of a Stores row moves to now, and **`seq`** to the next one, when the item stops being DM only or its stronghold is shown (then `updated_at` too): players receive them, and they told when the DM stashed the item.
+- **Visibility-relevant:** `awarded_at` goes to players with the row, so no write may leave a time on it that belongs to a hidden Stores or a DM-only item.
+- **Derived (never stored):** which session a time belongs to, and its label.
+- **Snapshot size** (CON-44): 0 B (`party-item` is lazy). Load ack at the caps (60 rows, max text, ten times each): 23,522 → 39,710 B, ≈ 285 B a row (`con44.test.ts`).
+
+## 168. Product updates (build/product-updates)
+
+From [product-updates](../specs/product-updates.md#8-data-model) (#490). One **new table**, server-wide (no campaign); nothing renamed or dropped, so `upgrade:check` has nothing to move (a DB without it starts, and its first start counts each update from 06:00 the morning after its own date). Wire shapes and rules: [protocol §220](../protocol/README.md#220-product-updates-buildproduct-updates).
+
+| Table | Column | Type | Rule | Source |
+|---|---|---|---|---|
+| `product_update_run` | `update_id` | text, primary key | The file's name in `updates/` without `.json`. No file any more → the row stays and is ignored | FR-UPD-06 |
+| `product_update_run` | `first_run_at` | ISO | When this server first ran it; never changed | FR-UPD-06, -07 |
+| `db_meta` | key `product-updates` | ISO | Set by the first start with this feature: from then on a new id counts from the start that finds it | FR-UPD-07 |
+
+- **Visibility-relevant:** none; not a record. Players get only what a `product-updates` notification holds.
+- **Derived (never stored):** the last session, the ranges, the ticks. **Not stored:** titles and texts (the files are the source), which updates were already shown (OQ-UPD-06).
+- **State digest:** `product_update_run` is left out, as `db_meta`: the first start writes it at the wall clock.
+- **Snapshot size** (CON-44): 0 B; a Show is one `notification` row of at most ≈ 6 KB.
+
 ## 169. Area spells (build/area-spells)
 
 From [area-spells](../specs/area-spells.md#8-data-model) (#492). One **new table** and one **new nullable column**; nothing renamed or dropped, so `upgrade:check` has nothing to move. Wire shapes and rules: [protocol §221](../protocol/README.md#221-area-spells-buildarea-spells).

@@ -106,6 +106,20 @@ describe("FR-TLINE-03 one session list per page", () => {
     expect(t.asked()).toBe(3);
   });
 
+  test("FR-CAL-10 a moved in-game date never asks, outside every range or with the tab in view", async () => {
+    const t = harness();
+    t.list.watch("tab", { inView: true, tab: true });
+    await t.pass(0);
+    const asked = t.asked();
+    const move = change("game-log-entry", { public: true, at: LATER, kind: "cal.move" });
+    t.list.frame(move);
+    await t.pass(2 * TAB_REFRESH_MS);
+    expect(t.asked()).toBe(asked);
+    t.list.frame(line(LATER));
+    await t.pass(2 * TAB_REFRESH_MS);
+    expect(t.asked()).toBeGreaterThan(asked);
+  });
+
   test("FR-TLINE-03 out of view nothing is asked; the next look asks for what was missed", async () => {
     const t = harness();
     t.list.watch("loot", SHOWN);
@@ -186,6 +200,13 @@ describe("session labels", () => {
     });
     expect(labelOfDay("2026-12-05", src).text).toBe("5 Dec");
     expect(labelOfDay("2025-12-05", src).text).toBe("5 Dec 2025");
+    // A title that is only the default for its date isn't repeated; one for another date is a title.
+    const plain = source([
+      note("a", "Session 12 Dec 2026", "2026-12-12"),
+      note("b", "Session 12 Dec 2026", "2026-12-05"),
+    ]);
+    expect(labelOfDay("2026-12-12", plain).text).toBe("12 Dec");
+    expect(labelOfDay("2026-12-05", plain).text).toBe("Session 12 Dec 2026 · 5 Dec");
   });
 
   test("FR-TLINE-19 the three texts aren't links", () => {

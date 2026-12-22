@@ -45,7 +45,7 @@ import {
   storesCoinsBefore,
   storesIds,
 } from "../party-loot/stores";
-import { type HolderEnd, putToHolder } from "./holders";
+import { type HolderEnd, putToHolder, timesOnArrival } from "./holders";
 import { closeLostPresents, presentTo } from "./presents";
 import {
   campaignPlayerIds,
@@ -287,7 +287,8 @@ export const addItem = defineCommand({
     const end: HolderEnd = holder ?? PARTY;
     if (end.kind === "stores") requireStores(env, cid, end.strongholdId);
     const stores = storesCoinsBefore(env, cid, storesIds(end));
-    const { change, after } = putToHolder(env, cid, end, item, dmOnly === true);
+    const times = timesOnArrival(env, end, dmOnly === true);
+    const { change, after } = putToHolder(env, cid, end, item, times, dmOnly === true);
     const entry = insertItemEntry(env, cid, WORLD, end, after.name, item.qty, dmOnly === true);
     env.emit({
       type: PartyItemAdded.type,

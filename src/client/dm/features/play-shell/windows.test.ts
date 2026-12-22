@@ -667,9 +667,15 @@ test('FR-SHELL-08 FR-SHELL-56 FR-SHELL-146 user opens keep a clear stored rect (
   }
 });
 
-test("FR-SHELL-42 DM handout viewer, Preferences (FR-SHELL-71), the stat block (FR-KIT-100) and Roll details (FR-DICE-106) register restoreOpen: false; nothing else does", () => {
+test("FR-SHELL-42 DM handout viewer, Preferences (FR-SHELL-71), the stat block (FR-KIT-100), Roll details (FR-DICE-106) and What's new (UPD §7) register restoreOpen: false; nothing else does", () => {
   const off = dmWindows.defs.filter((d) => d.restoreOpen === false).map((d) => d.kind);
-  expect(off).toEqual(["party.handout", "shell.prefs", "dice.details", "ent.statblock"]);
+  expect(off).toEqual([
+    "party.handout",
+    "shell.prefs",
+    "dice.details",
+    "ent.statblock",
+    "upd.shown",
+  ]);
 });
 
 test("FR-SHELL-43 dm launcher, test-mode kinds included, at 1280 / 1440 / 1600 wide: every button inside the viewport with 8 px gutters or in the overflow menu; icon-only before any overflow; open windows stay in the bar", () => {
@@ -920,6 +926,7 @@ const GOLDEN_KINDS = [
   "ent.statblock", // kit-parity K7 (§7.3, FR-KIT-100): appended, goldens regenerated
   "dice.details", // FR-DICE-106: appended, goldens regenerated
   "notes.main", // linked-notes N3 (NOTES §7, 760 × 560 per spec): appended, goldens regenerated
+  "upd.shown", // product-updates (UPD §7): appended, goldens regenerated
   "cal.calendar", // calendar (FR-CAL-02): appended, goldens regenerated
 ];
 

@@ -25,6 +25,7 @@ import { notifications } from "./notifications";
 import { overviewScenes } from "./overview-scenes";
 import { partyBoard } from "./party-board";
 import { partyLootFeature } from "./party-loot";
+import { productUpdates } from "./product-updates";
 import { reminders } from "./reminders";
 import { sceneTools } from "./scene-tools";
 import { scenesMap } from "./scenes-map";
@@ -81,6 +82,8 @@ export const features: readonly Feature[] = [
   playerSwitches,
   // Map notes core (fix/mapn-core)
   mapNotes,
+  // Product updates (build/product-updates): after stats, whose sessions it reads
+  productUpdates,
   // In-game calendar (build/calendar)
   calendar,
 ];

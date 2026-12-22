@@ -1,6 +1,6 @@
 // linked-notes co-writing intents (ADR-0078, slice N2): `notes.open` / `push` / `close` for the DM
-// and every player, over a live connection only (the editor binding is per connection,
-// FR-NOTES-14). Each first prunes gone connections. A push is stored as one `note_change` row in
+// and every player, over a live connection only (an editor ID is bound to one connection, which
+// may hold several, FR-NOTES-14, FR-TLINE-23). Each first prunes gone connections. A push is stored as one `note_change` row in
 // its own transaction (FR-NOTES-19); the cached text moves after the commit (CON-23).
 import {
   CloseNoteIntent,
@@ -30,7 +30,7 @@ import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { conflict, invalid, notFound } from "../../commands/errors";
 import { note, noteChange } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
-import { changesFor, type NotesRuntime, pruneChanges, updatesSince } from "./collab";
+import { changesFor, editorsOf, type NotesRuntime, pruneChanges, updatesSince } from "./collab";
 import { backlinksKey, backlinksOf, syncLinks } from "./links";
 import { getNoteRow, type NoteRow, toNoteRecord } from "./rows";
 
@@ -79,10 +79,10 @@ function emitHere(env: CommandEnv, cid: string, here: Set<string>): void {
 }
 
 /**
- * FR-NOTES-13, -16, -18: subscribes this connection to a live note and binds `clientId`.
- * Re-opening on the same connection rebinds. An editor ID bound to another connection: the same
- * person's (a stale tab after a reconnect) moves here; anyone else's → `invalid`. ≤ 8 notes per
- * connection (`conflict`). Result: the updates since `version` when still kept, else the text.
+ * FR-NOTES-13, -16, -18, FR-TLINE-23: adds editor `clientId` on this connection to a live note;
+ * the connection's other editors of it stay. An editor ID on another connection: the same
+ * person's (a stale tab after a reconnect) moves here; anyone else's → `invalid`. ≤ 8 editors per
+ * connection (`conflict`), a re-opened one counted once. Result: the updates since `version` when still kept, else the text.
  */
 export function openNote(rt: NotesRuntime) {
   return defineCommand({
@@ -97,19 +97,15 @@ export function openNote(rt: NotesRuntime) {
       const row = liveNote(env, cid, noteId);
       const session = rt.session(env.tx, row);
       const me = { role: role(env), playerId: playerOf(env) };
-      const stale: string[] = [];
-      for (const sub of session.subs.values()) {
-        if (sub.clientId !== clientId || sub.connId === connId) continue;
-        if (sub.role !== me.role || sub.playerId !== me.playerId) throw invalid(NOTE_EDITOR_IN_USE);
-        stale.push(sub.connId);
-      }
-      if (!session.subs.has(connId) && rt.openCount(connId) >= NOTES_OPEN_MAX)
+      const had = session.subs.get(clientId);
+      if (had && had.connId !== connId && (had.role !== me.role || had.playerId !== me.playerId))
+        throw invalid(NOTE_EDITOR_IN_USE);
+      if (had?.connId !== connId && rt.openCount(connId) >= NOTES_OPEN_MAX)
         throw conflict(NOTE_OPEN_LIMIT);
       const since =
         version === undefined ? null : updatesSince(env.tx, noteId, version, session.version);
-      for (const c of stale) session.subs.delete(c);
       const backlinks = backlinksOf(env.tx, cid, noteId);
-      session.subs.set(connId, { connId, ...me, clientId, backlinks: backlinksKey(backlinks) });
+      session.subs.set(clientId, { connId, ...me, clientId, backlinks: backlinksKey(backlinks) });
       here.add(noteId);
       emitHere(env, cid, here);
       const who = rt.here(noteId);
@@ -127,7 +123,8 @@ export function openNote(rt: NotesRuntime) {
 }
 
 /**
- * FR-NOTES-14, -19, -21: updates from this connection's editor, at the note's current version.
+ * FR-NOTES-14, -19, -21, FR-TLINE-24: updates from one of this connection's editors (the one
+ * their `clientId` names), at the note's current version.
  * Stale → the updates since (`accepted: false`), or `reload` when gone or ahead. Over 32 KiB →
  * `invalid` "Note is full", nothing stored. Accepted → one `note_change` row and `note.version`
  * in this transaction; `updatedAt` at most once a minute; every 100 changes the body folds and
@@ -145,9 +142,11 @@ export function pushNote(rt: NotesRuntime) {
       prune(rt, cid, here);
       emitHere(env, cid, here);
       const row = liveNote(env, cid, noteId);
-      const sub = rt.sessions.get(noteId)?.subs.get(connId);
-      if (!sub) throw invalid(NOTE_NOT_OPEN);
-      if (updates.some((u) => u.clientId !== sub.clientId)) throw invalid(NOTE_EDITOR_MISMATCH);
+      const opened = rt.sessions.get(noteId);
+      const mine = opened ? editorsOf(opened, connId) : [];
+      if (mine.length === 0) throw invalid(NOTE_NOT_OPEN);
+      const sub = mine.find((e) => updates.every((u) => u.clientId === e.clientId));
+      if (!sub) throw invalid(NOTE_EDITOR_MISMATCH);
       const session = rt.session(env.tx, row);
       if (version !== session.version) {
         const since = updatesSince(env.tx, noteId, version, session.version);
@@ -216,22 +215,29 @@ export function pushNote(rt: NotesRuntime) {
   });
 }
 
-/** FR-NOTES-16: unsubscribes this connection; not open → ack, nothing changes. */
+/**
+ * FR-NOTES-16, FR-TLINE-24: closes this connection's editor `clientId`, or all it has on the note
+ * when absent; not open here → ack, nothing changes.
+ */
 export function closeNote(rt: NotesRuntime) {
   return defineCommand({
     name: NOTES_COLLAB_INTENTS.close,
     input: CloseNoteIntent,
     roles: TABLE,
-    execute({ noteId }, env): void {
+    execute({ noteId, clientId }, env): void {
       const cid = campaignOf(env);
       const connId = connOf(env);
       const here = new Set<string>();
       prune(rt, cid, here);
       if (!getNoteRow(env.tx, cid, noteId)) throw notFound(NOTE_NOT_FOUND);
       const session = rt.sessions.get(noteId);
-      if (session?.subs.delete(connId)) {
+      if (session) {
+        const closing = editorsOf(session, connId).filter(
+          (e) => clientId === undefined || e.clientId === clientId,
+        );
+        for (const e of closing) session.subs.delete(e.clientId);
         if (session.subs.size === 0) rt.sessions.delete(noteId);
-        else here.add(noteId);
+        else if (closing.length > 0) here.add(noteId);
       }
       emitHere(env, cid, here);
     },

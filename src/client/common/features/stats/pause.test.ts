@@ -68,3 +68,22 @@ describe("stats under the pause card (FR-SHELL-127)", () => {
     expect(log).toEqual(["feed", "wait:enc-3"]);
   });
 });
+
+describe("stats while this person is typing", () => {
+  const run = (kind: string, payload: unknown, typing: boolean) => {
+    const { log, deps } = setup();
+    onStatsFrame(created("n6", kind, payload), { ...deps, typing: () => typing });
+    return log.filter((l) => l !== "feed");
+  };
+
+  test("FR-STATS-53 awards never open over typing; otherwise at once", () => {
+    expect(run("stats-awards", AWARDS, true)).toEqual([]);
+    expect(run("stats-awards", AWARDS, false)).toEqual(["awards:1"]);
+  });
+
+  test("FR-STATS-34 the fight summary never opens over typing; otherwise at once", () => {
+    const fight = { encounterId: "enc-1" };
+    expect(run("stats-fight-summary", fight, true)).toEqual([]);
+    expect(run("stats-fight-summary", fight, false)).toEqual(["fight:enc-1"]);
+  });
+});

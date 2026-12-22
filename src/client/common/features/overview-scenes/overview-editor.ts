@@ -31,6 +31,11 @@ export type ItemGesture =
       dy: number;
       moved: boolean;
       sending: boolean;
+      /**
+       * Dropped: each item's new place. The moved records may land before the ack, and `dx, dy` on
+       * top of those would draw the items twice as far.
+       */
+      to?: ReadonlyMap<string, Point>;
     }
   | { kind: "resize"; itemId: string; handle: ItemHandle; from: Box; box: Box; sending: boolean };
 
@@ -134,6 +139,7 @@ export function previewOf(
   g: ReturnType<typeof drawnGesture>,
   item: OverviewItemView,
 ): ItemPreview | undefined {
+  if (g?.kind === "move" && g.to) return g.to.get(item.id);
   if (g?.kind === "move") return g.ids.includes(item.id) ? movedBy(item, g.dx, g.dy) : undefined;
   if (g?.kind === "resize" && g.itemId === item.id) return g.box;
   return undefined;

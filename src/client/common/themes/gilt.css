@@ -139,6 +139,10 @@
   background-image: var(--panel-grain);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.7);
 }
+/* A header pinned over a window's scrolling content is the window's own surface. */
+:root[data-theme="gilt"] [data-slot="pinned-header"] {
+  background-image: var(--panel-grain);
+}
 @layer base {
   :root[data-theme="gilt"] [data-testid="mapn-card"],
   :root[data-theme="gilt"] [data-testid="mapn-form"],
@@ -1271,14 +1275,14 @@
 :root[data-theme="gilt"] [data-slot="sheet-tabs"] [data-slot="tabs-list"] {
   box-shadow: none;
 }
-:root[data-theme="gilt"] :is([data-testid="charx-tabs-prev"], [data-testid="charx-tabs-next"]) {
+:root[data-theme="gilt"] [data-slot="tabs-arrow"] {
   color: var(--gold);
   background-image: var(--panel-grain), linear-gradient(var(--gs-tool-stone), var(--gs-stone-lo));
   --accent: var(--gs-tool-stone);
   --foreground: var(--gs-label-hover);
 }
 @layer base {
-  :root[data-theme="gilt"] :is([data-testid="charx-tabs-prev"], [data-testid="charx-tabs-next"]) {
+  :root[data-theme="gilt"] [data-slot="tabs-arrow"] {
     border-color: var(--frame-rule);
   }
 }

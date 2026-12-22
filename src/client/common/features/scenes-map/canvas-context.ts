@@ -23,6 +23,16 @@ export interface EffectiveGrid {
   gridOpacity: number;
 }
 
+/** A scene's own grid. */
+export const gridOf = (s: SceneView): EffectiveGrid => ({
+  gridCellSize: s.gridCellSize,
+  gridOffsetX: s.gridOffsetX,
+  gridOffsetY: s.gridOffsetY,
+  gridVisible: s.gridVisible,
+  gridColor: s.gridColor,
+  gridOpacity: s.gridOpacity,
+});
+
 export interface TokenHandlers {
   dragStart(t: TokenView, node: Konva.Node): void;
   dragMove(t: TokenView, node: Konva.Node): void;

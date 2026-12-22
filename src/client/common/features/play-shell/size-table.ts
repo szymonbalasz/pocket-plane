@@ -116,6 +116,13 @@ const shared: Record<string, SizeRow> = {
     min: s(320, 280),
     criterion: "the list's New button and 5 rows, the note's header, status and first lines",
   },
+  // Product updates (UPD §7): What's new, no launcher.
+  "upd.shown": {
+    default: all(400, 420),
+    useful: all(360, 300),
+    min: s(320, 240),
+    criterion: "the day and the first 3 updates",
+  },
   // FR-CAL-02: the month grid is as tall as its weeks; long months and lists scroll.
   "cal.calendar": {
     default: all(400, 560),

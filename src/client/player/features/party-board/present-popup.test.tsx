@@ -10,7 +10,13 @@ import type {
 } from "@shared/party-board/schemas";
 import { emptyStore } from "@shared/protocol/store";
 import { Dialog, DialogContent, DialogTitle, TooltipProvider } from "@ui/components/ui/overlays";
-import { PRESENT_POPUP_Z, shownPresent } from "@ui/features/party-board/present-logic";
+import { decidePresent } from "@ui/features/party-board/held-present";
+import {
+  hidePresent,
+  PRESENT_POPUP_Z,
+  presentOpens,
+  shownPresent,
+} from "@ui/features/party-board/present-logic";
 import type { LoadedHandout } from "@ui/features/party-board/Viewer";
 import { SyncContext, type SyncState } from "@ui/sync/store";
 import type { ReactNode } from "react";
@@ -184,4 +190,13 @@ describe("present popup while paused (FR-SHELL-127, TT4)", () => {
     expect(presentToShow([row], you, {}, 1, false)).toEqual(row);
     expect(presentToShow([row], { role: "dm", playerId: null }, {}, 1, false)).toBeNull();
   });
+});
+
+test("FR-PARTY-36 a present met while the player is typing is held behind its Toast; met otherwise it opens; closing it forgets the decision", () => {
+  decidePresent("pr1", () => true);
+  decidePresent("pr2", () => false);
+  expect(presentOpens.getState().opens).toEqual({ pr1: "held", pr2: "open" });
+  hidePresent("pr1", 1);
+  hidePresent("pr2", 1);
+  expect(presentOpens.getState().opens).toEqual({});
 });

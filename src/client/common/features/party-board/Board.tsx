@@ -3,11 +3,12 @@
 // only, choice remembered per browser (`seen.ts`; `openPartyTab` switches it, FR-PARTY-30); Party
 // status the first time and whenever the stored tab isn't shown. Each client passes its parts
 // (Handouts; the DM's companion parts). FR-PARTY-46: the strip scrolls sideways where the labels
-// don't fit, never cutting one. FR-PARTY-50 / -66: a tab, once shown, stays mounted while the
+// don't fit, never cutting one, with the character sheet's arrows. FR-PARTY-50 / -66: a tab, once shown, stays mounted while the
 // window is open (the others `hidden`, as minimised windows, FR-SHELL-36), so its drafts survive a
 // tab switch; closing the window unmounts them all. FR-TLINE-04: each tab is told whether it is the
 // chosen one (`in-view.ts`).
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { TabStrip } from "../../components/ui/tab-strip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { useSync } from "../../sync/store";
 import { TabChosen } from "./in-view";
@@ -63,22 +64,21 @@ export function PartyBoard({ parts }: { parts: PartyTabParts }) {
     // The window body's own padding frames it (FR-PARTY-63: every row fits the useful height).
     <div data-testid="party-board" className="flex h-full flex-col">
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-1.5">
-        <TabsList
-          data-testid="party-tabs"
-          className="w-full max-w-full justify-start overflow-x-auto overflow-y-hidden"
-        >
-          {tabs.map((t) => (
-            <TabsTrigger
-              key={t.id}
-              value={t.id}
-              data-testid="party-tab"
-              data-value={t.id}
-              className="shrink-0"
-            >
-              {t.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <TabStrip name="party-tabs" testId="party-tabs">
+          <TabsList className="w-max min-w-full justify-start">
+            {tabs.map((t) => (
+              <TabsTrigger
+                key={t.id}
+                value={t.id}
+                data-testid="party-tab"
+                data-value={t.id}
+                className="shrink-0"
+              >
+                {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </TabStrip>
         {/* Hidden panels take no pointer or key events and aren't focusable (`hidden`). */}
         {tabs.map((t) => (
           <TabsContent

@@ -322,29 +322,6 @@ function breakdownName(key: OverrideKey): string {
   return `Passive ${SKILL_NAMES[name as PassiveSkill]}`;
 }
 
-/** FR-CHARX-115: which tab-strip arrows show (an end with hidden tabs); 1 px of rounding slack. */
-export function tabArrows(
-  scrollLeft: number,
-  scrollWidth: number,
-  clientWidth: number,
-): { prev: boolean; next: boolean } {
-  const max = scrollWidth - clientWidth;
-  if (max <= 1) return { prev: false, next: false };
-  return { prev: scrollLeft > 1, next: scrollLeft < max - 1 };
-}
-
-/**
- * FR-CHARX-115: how far a wheel turn scrolls the tab strip sideways; null = leave it to the
- * browser (a sideways gesture already, or nothing to scroll).
- */
-export function wheelScroll(deltaX: number, deltaY: number, overflows: boolean): number | null {
-  if (!overflows || Math.abs(deltaY) <= Math.abs(deltaX)) return null;
-  return deltaY;
-}
-
-/** FR-CHARX-115: one arrow press scrolls the strip this far. */
-export const TAB_ARROW_STEP_PX = 120;
-
 /** Spells by level, cantrips first; row order kept inside a level (CHARX §7 Actions). */
 export function spellGroups(spells: readonly SpellRow[]): { level: number; spells: SpellRow[] }[] {
   const out: { level: number; spells: SpellRow[] }[] = [];

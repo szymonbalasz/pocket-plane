@@ -28,6 +28,7 @@ import {
   refreshes,
   shareOpenOf,
 } from "./logic";
+import { sessionRecapView } from "./note-view";
 import { createRecapViews, openRecap } from "./open";
 import { createRecapQuery, type QueryState } from "./query";
 import { RecapBody } from "./RecapWindow";
@@ -325,6 +326,31 @@ describe("FR-RECAP-21 share open", () => {
     expect(opened).toEqual([]);
     gate.set(false);
     expect(opened).toEqual([8]);
+  });
+});
+
+describe("FR-RECAP-21 a share while the player is typing", () => {
+  test("FR-RECAP-21 doesn't open the Recap over a player who is typing; its Toast has Open", () => {
+    const payload = { fromN: 7, toN: 9, from: "a", to: "b", label: "Fri 23 Oct", omit: [] };
+    const data = { id: "n9", kind: SESSION_RECAP_KIND, payload, text: "Session recap: Fri 23 Oct" };
+    const share = frame(
+      [{ type: "notification", id: "n9", op: "upsert", data }],
+      NotificationCreated.type,
+    );
+    const run = (typing: boolean) => {
+      const opened: number[] = [];
+      onRecapFrame(share, {
+        role: "player",
+        open: (n) => opened.push(n),
+        seen: new Set(),
+        gate: createPauseGate(),
+        typing: () => typing,
+      });
+      return opened;
+    };
+    expect(run(true)).toEqual([]);
+    expect(run(false)).toEqual([7]);
+    expect(sessionRecapView.render).toBeDefined();
   });
 });
 

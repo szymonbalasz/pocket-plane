@@ -116,6 +116,8 @@ import pmMemory from "./pm-memory";
 import pmMemoryE2e from "./pm-memory-e2e";
 import prefsS6 from "./prefs-s6";
 import prefsS6E2e from "./prefs-s6-e2e";
+import productUpdates from "./product-updates";
+import productUpdatesE2e from "./product-updates-e2e";
 import propTools from "./prop-tools";
 import remUiE2e from "./rem-ui-e2e";
 import remindersStrongholds from "./reminders-strongholds";
@@ -142,6 +144,7 @@ import sessionSim13 from "./session-sim-13";
 import sessionSim17 from "./session-sim-17";
 import sessionSim18 from "./session-sim-18";
 import sessions from "./sessions";
+import sessionsLootE2e from "./sessions-loot-e2e";
 import settings from "./settings";
 import settingsE2e from "./settings-e2e";
 import sheetLinks from "./sheet-links";
@@ -478,6 +481,11 @@ export const bundles: readonly Bundle[] = [
   mapCrashE2e,
   // Session timeline (build/session-timeline)
   sessions,
+  // Product updates (build/product-updates)
+  productUpdates,
+  productUpdatesE2e,
+  // Loot by session (build/loot-sessions)
+  sessionsLootE2e,
   // Area spells (build/area-spells)
   areaSpells,
   // In-game calendar (build/calendar)

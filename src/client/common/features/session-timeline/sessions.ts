@@ -3,6 +3,7 @@
 // snapshot, and when a public log line or a loot entry falls outside every loot range it knows;
 // while the Sessions tab is in view any public log line asks too, at most once a minute. Rate,
 // retry and one-request-at-a-time are `createStatsQuery`'s (FR-STATS-69).
+import { getLogKind } from "@shared/dice-roll-log/kinds";
 import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
 import { LOOT_ENTRY_TYPE } from "@shared/party-loot/schemas";
 import type { EventFrame } from "@shared/protocol/frames";
@@ -50,14 +51,18 @@ export function timelineOf(result: SessionsResult): Omit<SessionListState, "stat
   return { sessions, olderTo, ranges: lootRanges(sessions, olderTo) };
 }
 
-/** A public log line's or a loot entry's time in a live frame; other changes: nothing. */
+/**
+ * A public log line's or a loot entry's time in a live frame; other changes: nothing, nor a line that
+ * isn't play (FR-CAL-10: an in-game date moved between sessions makes no session).
+ */
 function timesIn(frame: Pick<EventFrame, "changes">): { log: string[]; loot: string[] } {
   const log: string[] = [];
   const loot: string[] = [];
   for (const c of frame.changes) {
     if (c.op !== "upsert" || !c.data) continue;
-    const d = c.data as { public?: boolean; at?: string; createdAt?: string };
-    if (c.type === GAME_LOG_ENTRY_TYPE && d.public && d.at) log.push(d.at);
+    const d = c.data as { public?: boolean; at?: string; kind?: string; createdAt?: string };
+    const play = !getLogKind(d.kind ?? "")?.offSession;
+    if (c.type === GAME_LOG_ENTRY_TYPE && d.public && d.at && play) log.push(d.at);
     if (c.type === LOOT_ENTRY_TYPE && d.createdAt) loot.push(d.createdAt);
   }
   return { log, loot };

@@ -3,8 +3,11 @@
 import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 
-/** Not state: the DB's own id (differs per DB file). */
-const SKIP_TABLES = new Set(["db_meta"]);
+/**
+ * Not state: facts about this DB file (its own id, …) and when this server first ran each product
+ * update (FR-UPD-06), which its first start writes at the wall clock.
+ */
+const SKIP_TABLES = new Set(["db_meta", "product_update_run"]);
 /** Columns left out of the hash: wall-clock times of real commands. */
 const SKIP_COLUMNS: Record<string, readonly string[]> = { event_log: ["at"] };
 

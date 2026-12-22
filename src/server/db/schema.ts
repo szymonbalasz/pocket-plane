@@ -168,6 +168,16 @@ export const dbMeta = sqliteTable("db_meta", {
   value: text("value").notNull(),
 });
 
+/**
+ * When this server first ran each product update (FR-UPD-06): one table for the whole server, not
+ * per campaign. `update_id` = the file's name without `.json`; the files are the source, so an id
+ * with no file stays and is ignored.
+ */
+export const productUpdateRun = sqliteTable("product_update_run", {
+  updateId: text("update_id").primaryKey(),
+  firstRunAt: text("first_run_at").notNull(),
+});
+
 /** Test mode only (FR-SYNC-27). */
 export const syncProbe = sqliteTable(
   "sync_probe",
@@ -1039,7 +1049,8 @@ export const cardSaves = sqliteTable(
  * orderBy `seq` (CON-20). Pot and wallets are derived sums, never stored (FR-LOOT-09).
  * *(S9)* Ends may be a stronghold's Stores (`stores` + `*_stronghold_id`, no FK: a deleted
  * stronghold's rows stay, FR-LOOT-30); copies `stores_hidden` (FR-LOOT-32) and `item_hidden`
- * (FR-LOOT-36); `created_at` strictly increasing per campaign for new rows.
+ * (FR-LOOT-36, and a row made while its Stores was DM only, once that is shown, data model §167);
+ * `created_at` strictly increasing per campaign for new rows.
  */
 export const lootEntry = sqliteTable(
   "loot_entry",
@@ -1071,6 +1082,11 @@ export const lootEntry = sqliteTable(
     storesHidden: integer("stores_hidden", { mode: "boolean" }).notNull().default(false),
     /** *(S9)* Copy: adds / removes a DM-only Stores item (`world ↔ stores`, FR-LOOT-36). */
     itemHidden: integer("item_hidden", { mode: "boolean" }).notNull().default(false),
+    /**
+     * Players could read the row when its stronghold was made DM only, so it comes back with it
+     * (data model §167). Null = they couldn't, or it was never hidden.
+     */
+    seenBeforeHide: integer("seen_before_hide", { mode: "boolean" }),
     createdAt: text("created_at").notNull(),
     editedAt: text("edited_at"),
   },
@@ -1138,6 +1154,12 @@ export const partyItem = sqliteTable(
     strongholdId: text("stronghold_id"),
     storesHidden: integer("stores_hidden", { mode: "boolean" }).notNull().default(false),
     dmOnly: integer("dm_only", { mode: "boolean" }).notNull().default(false),
+    /**
+     * When its units were awarded, newest first (data model §167, FR-TLINE-22): at most 10 and never
+     * more than `qty`. Null = not awarded yet (a DM-only Stores or item); on a row players see: from
+     * before the column.
+     */
+    awardedAt: text("awarded_at", { mode: "json" }).$type<string[]>(),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
@@ -2290,6 +2312,7 @@ export const schema = {
   noteChange,
   noteLink,
   mapNote,
+  productUpdateRun,
   calendar,
   calendarEvent,
 };

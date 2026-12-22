@@ -45,13 +45,15 @@ test("FR-PARTY-29 FR-LOOT-21 Loot tab right of Inventory, no Coin button, no loo
     const tabs = board.getByTestId("party-tab");
     // Sprint 9: Party status first, Companions gone (FR-PARTY-60); RS's Reminders (FR-PARTY-71);
     // RS2: the DM's Strongholds (FR-PARTY-72; this bundle has no stronghold, so player-2 has none).
+    // Sessions for everyone (FR-TLINE-05).
     const rs = page === dm ? ["strongholds"] : [];
-    await expect(tabs).toHaveCount(5 + rs.length);
+    await expect(tabs).toHaveCount(6 + rs.length);
     expect(await tabs.evaluateAll((els) => els.map((e) => e.getAttribute("data-value")))).toEqual([
       "status",
       "handouts",
       "inventory",
       "loot",
+      "sessions",
       "reminders",
       ...rs,
     ]);

@@ -2,6 +2,7 @@
 // as pure form state per keystroke and as static renders of the Loot tab and an edited row.
 import { describe, expect, test } from "bun:test";
 import { LOOT_ENTRY_TYPE, type LootEntryRecord } from "@shared/party-loot/schemas";
+import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore } from "@shared/protocol/store";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createStore } from "zustand";
@@ -39,6 +40,7 @@ function render(node: React.ReactNode, records: Record<string, Record<string, un
           you: { campaignId: "c1", role: "dm", playerId: null },
           records: { [LOOT_ENTRY_TYPE]: {}, ...records },
         },
+        lazy: lazyAfterSnapshot(1),
         connection: { onEvent: () => () => {}, sendIntent: () => Promise.resolve({}) },
       }) as unknown as SyncState,
   );

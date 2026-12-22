@@ -520,9 +520,9 @@ test("FR-SHELL-40 toast keep-out: player Initiative stays off the bottom-right b
   }
 });
 
-test("FR-SHELL-42 player handout viewer, Preferences (FR-SHELL-71) and Roll details (FR-DICE-106) register restoreOpen: false; nothing else does", () => {
+test("FR-SHELL-42 player handout viewer, Preferences (FR-SHELL-71), Roll details (FR-DICE-106) and What's new (UPD §7) register restoreOpen: false; nothing else does", () => {
   const off = playerWindows.defs.filter((d) => d.restoreOpen === false).map((d) => d.kind);
-  expect(off).toEqual(["party.handout", "shell.prefs", "dice.details"]);
+  expect(off).toEqual(["party.handout", "shell.prefs", "dice.details", "upd.shown"]);
 });
 
 test("FR-SHELL-44 freeAreas: the player 1280×800 default layout yields both the strip above the Game log and the one right of it", () => {
@@ -731,6 +731,7 @@ const GOLDEN_KINDS = [
   "recap.session", // SP3 (S4, FR-RECAP-10): appended, goldens regenerated
   "dice.details", // FR-DICE-106: appended, goldens regenerated
   "notes.main", // linked-notes N3 (NOTES §7, 760 × 560 per spec): appended, goldens regenerated
+  "upd.shown", // product-updates (UPD §7): appended, goldens regenerated
   "cal.calendar", // calendar (FR-CAL-02): appended, goldens regenerated
 ];
 

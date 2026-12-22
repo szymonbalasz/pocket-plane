@@ -22,6 +22,8 @@ export const SHARE_PLAYERS_MAX = 20;
 /** FR-PARTY-17: party rows per campaign. *(S9)* Also each Stores' rows (FR-LOOT-36, OQ-HOLD-05). */
 export const PARTY_ITEM_MAX = 60;
 export const STORES_ITEM_MAX = 60;
+/** FR-TLINE-22: award times one row keeps. */
+export const AWARD_TIMES_MAX = 10;
 /** FR-PARTY-22: sheet `items` rows ([FR-CHARX-16](character-sheet-full.md)). */
 export const SHEET_ITEM_MAX = 80;
 export const ITEM_NAME_MAX = 60;
@@ -329,7 +331,9 @@ export type ItemEntryResult = z.infer<typeof ItemEntryResult>;
 /**
  * Record `party-item` (FR-PARTY-17, §8); DM and player full. *(S9)* A Stores row carries
  * `strongholdId` (FR-LOOT-36); DM-only keys `storesHidden` (FR-LOOT-32) and `dmOnly` (OQ-HOLD-12
- * A), on the wire only when true: a row with either is hidden from players.
+ * A), on the wire only when true: a row with either is hidden from players. `awardedAt`
+ * (FR-TLINE-22): when its units were awarded, newest first; absent = not awarded yet (either DM-only
+ * key) or a row from before it. Read it with `awardTimes`.
  */
 export const PartyItemRecord = z.strictObject({
   id: z.string(),
@@ -341,6 +345,7 @@ export const PartyItemRecord = z.strictObject({
   strongholdId: z.string().optional(),
   storesHidden: z.literal(true).optional(),
   dmOnly: z.literal(true).optional(),
+  awardedAt: z.array(z.string()).max(AWARD_TIMES_MAX).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

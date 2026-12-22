@@ -45,6 +45,21 @@ export function newestFirst<T extends Pick<LootEntryRecord, "id" | "createdAt"> 
   });
 }
 
+/** FR-TLINE-20: the log under its sessions, in the entries' order; each session heads once. */
+export function bySession<E, L extends { key: string }>(
+  entries: readonly E[],
+  labelOf: (entry: E) => L,
+): { label: L; entries: E[] }[] {
+  const out = new Map<string, { label: L; entries: E[] }>();
+  for (const e of entries) {
+    const label = labelOf(e);
+    const group = out.get(label.key);
+    if (group) group.entries.push(e);
+    else out.set(label.key, { label, entries: [e] });
+  }
+  return [...out.values()];
+}
+
 /** Characters by name; the viewer's own first (FR-LOOT-15). */
 export function sortCharacters(
   chars: readonly CharacterRef[],

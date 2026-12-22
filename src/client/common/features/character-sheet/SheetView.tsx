@@ -29,6 +29,7 @@ import { medallionInk, medallionOf } from "../../components/kit/medallion";
 import { Button } from "../../components/ui/button";
 import { Tooltip } from "../../components/ui/overlays";
 import { Badge, Card } from "../../components/ui/primitives";
+import { TabStrip } from "../../components/ui/tab-strip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Tip } from "../../components/ui/tip";
 import { cn } from "../../lib/utils";
@@ -61,9 +62,6 @@ import {
   pinnedPart,
   type SeenFull,
   sheetData,
-  TAB_ARROW_STEP_PX,
-  tabArrows,
-  wheelScroll,
 } from "./view-model";
 
 const NOTHING_LOADED: LoadedSet = { types: [], ids: {} };
@@ -525,102 +523,8 @@ function useChipsHost(): HTMLDivElement | null {
   return host;
 }
 
-/** K13: which ends of the tab strip fade (an end with hidden tabs); none without overflow. */
-export function fadeOf(a: { prev: boolean; next: boolean }): "start" | "end" | "both" | undefined {
-  if (a.prev && a.next) return "both";
-  if (a.next) return "end";
-  return a.prev ? "start" : undefined;
-}
-
-/** K13: the fade, a 28-px mask at each end with hidden tabs. */
-const TAB_FADE = cn(
-  "data-[fade=end]:[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]",
-  "data-[fade=start]:[mask-image:linear-gradient(to_left,#000_calc(100%-28px),transparent)]",
-  "data-[fade=both]:[mask-image:linear-gradient(to_right,transparent,#000_28px,#000_calc(100%-28px),transparent)]",
-);
-
 /** K11: the kit's tab (`.tab`): label type 15 px, roomy, the active marker inside it. */
 const TAB = "h-auto px-2.5 pt-[5px] pb-2 text-[15px] leading-[1.2]";
-
-/**
- * FR-CHARX-115: the tab strip scrolls sideways only (the active marker sits inside the tab): the
- * wheel turns into sideways scroll, arrows (the kit's ‹ ›) show at an end with hidden tabs, a
- * thin scrollbar stays. The arrows sit beside the strip, never over a tab. K11: while the strip
- * overflows both arrows are drawn, as the kit's, the one at an end with nothing hidden disabled;
- * scrolling never shifts the tabs under the pointer.
- */
-function TabStrip({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [arrows, setArrows] = useState({ prev: false, next: false, overflow: false });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const sync = () => {
-      const next = {
-        ...tabArrows(el.scrollLeft, el.scrollWidth, el.clientWidth),
-        overflow: el.scrollWidth - el.clientWidth > 1,
-      };
-      setArrows((a) =>
-        a.prev === next.prev && a.next === next.next && a.overflow === next.overflow ? a : next,
-      );
-    };
-    // React's wheel listener is passive; turning the wheel sideways needs `preventDefault`.
-    const wheel = (e: WheelEvent) => {
-      const dx = wheelScroll(e.deltaX, e.deltaY, el.scrollWidth > el.clientWidth);
-      if (dx === null) return;
-      e.preventDefault();
-      el.scrollLeft += dx;
-    };
-    sync();
-    el.addEventListener("scroll", sync, { passive: true });
-    el.addEventListener("wheel", wheel, { passive: false });
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(sync);
-    ro?.observe(el);
-    if (el.firstElementChild) ro?.observe(el.firstElementChild);
-    return () => {
-      el.removeEventListener("scroll", sync);
-      el.removeEventListener("wheel", wheel);
-      ro?.disconnect();
-    };
-  }, []);
-  const step = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * TAB_ARROW_STEP_PX });
-  const arrow = (dir: 1 | -1, shown: boolean) => (
-    <Tip content={dir < 0 ? "Earlier tabs" : "More tabs"} off={!shown}>
-      <button
-        type="button"
-        data-testid={dir < 0 ? "charx-tabs-prev" : "charx-tabs-next"}
-        aria-label={dir < 0 ? "Earlier tabs" : "More tabs"}
-        disabled={!shown}
-        className="mb-1.5 flex w-[22px] shrink-0 items-center justify-center rounded-[3px] border text-muted-foreground enabled:hover:bg-accent enabled:hover:text-foreground disabled:opacity-40"
-        onClick={() => step(dir)}
-      >
-        {dir < 0 ? (
-          <ChevronLeftIcon className="size-3.5" />
-        ) : (
-          <ChevronRightIcon className="size-3.5" />
-        )}
-      </button>
-    </Tip>
-  );
-  return (
-    <div data-slot="sheet-tabs" className="flex shrink-0 items-stretch gap-1">
-      {arrows.overflow && arrow(-1, arrows.prev)}
-      {/* K13 (round-2 gap 9): an end with hidden tabs fades out (a mask, paint only) instead of
-          cutting a word ("Inv") at the strip's edge. */}
-      <div
-        ref={ref}
-        data-fade={fadeOf(arrows)}
-        className={cn(
-          "min-w-0 flex-1 overflow-x-auto overflow-y-hidden pb-1 [scrollbar-width:thin]",
-          TAB_FADE,
-        )}
-      >
-        {children}
-      </div>
-      {arrows.overflow && arrow(1, arrows.next)}
-    </div>
-  );
-}
 
 /** Gap between the pinned part and the scrolling header rest (`gap-2`). */
 const HEADER_GAP_PX = 8;
@@ -837,7 +741,7 @@ export function SheetView({
                   />
                   {!compact && hintEl}
                 </div>
-                <TabStrip>
+                <TabStrip name="charx-tabs" slot="sheet-tabs">
                   <TabsList className="h-auto w-max p-0">
                     {tabs.map(([v, label]) => {
                       const n = counts.get(v) ?? null;

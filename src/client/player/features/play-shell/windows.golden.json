@@ -72,10 +72,16 @@
     "parked": "cmp.rules,recap.session"
   },
   {
-    "at": "open @1600×900 cal.calendar",
-    "rect": "726,60,400×400",
+    "at": "open @1600×900 upd.shown",
+    "rect": "718,60,400×300",
     "placed": "auto",
     "parked": ""
+  },
+  {
+    "at": "open @1600×900 cal.calendar",
+    "rect": "718,484,400×404",
+    "placed": "auto",
+    "parked": "dice.details,notes.main"
   },
   {
     "at": "reopen @1600×900 note.history",
@@ -150,10 +156,16 @@
     "parked": "cmp.rules,recap.session"
   },
   {
-    "at": "reopen @1600×900 cal.calendar",
-    "rect": "726,60,400×400",
+    "at": "reopen @1600×900 upd.shown",
+    "rect": "718,60,400×300",
     "placed": "stored",
     "parked": ""
+  },
+  {
+    "at": "reopen @1600×900 cal.calendar",
+    "rect": "718,484,400×404",
+    "placed": "reopened",
+    "parked": "dice.details,notes.main"
   },
   {
     "at": "reopen 1440×900 @1440×900 note.history",
@@ -228,10 +240,16 @@
     "parked": "recap.session"
   },
   {
+    "at": "reopen 1440×900 @1440×900 upd.shown",
+    "rect": "540,60,400×300",
+    "placed": "reopened",
+    "parked": "dice.details"
+  },
+  {
     "at": "reopen 1440×900 @1440×900 cal.calendar",
     "rect": "564,456,400×432",
     "placed": "reopened",
-    "parked": "dice.details,notes.main"
+    "parked": "notes.main"
   },
   {
     "at": "reopen 1280×800 @1280×800 note.history",
@@ -306,8 +324,14 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen 1280×800 @1280×800 upd.shown",
+    "rect": "532,488,360×300",
+    "placed": "reopened",
+    "parked": ""
+  },
+  {
     "at": "reopen 1280×800 @1280×800 cal.calendar",
-    "rect": "462,60,400×470",
+    "rect": "462,60,400×400",
     "placed": "reopened",
     "parked": "notes.main"
   },
@@ -384,10 +408,16 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen 1280×720 @1280×720 upd.shown",
+    "rect": "466,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
+  },
+  {
     "at": "reopen 1280×720 @1280×720 cal.calendar",
     "rect": "470,96,400×400",
     "placed": "reopened",
-    "parked": "notes.main"
+    "parked": "upd.shown"
   },
   {
     "at": "protected @1280×720 note.history",
@@ -474,10 +504,16 @@
     "parked": "recap.session"
   },
   {
+    "at": "open @1440×900 upd.shown",
+    "rect": "540,60,400×300",
+    "placed": "auto",
+    "parked": "dice.details"
+  },
+  {
     "at": "open @1440×900 cal.calendar",
     "rect": "564,456,400×432",
     "placed": "auto",
-    "parked": "dice.details,notes.main"
+    "parked": "notes.main"
   },
   {
     "at": "reopen @1440×900 note.history",
@@ -552,10 +588,16 @@
     "parked": "recap.session"
   },
   {
+    "at": "reopen @1440×900 upd.shown",
+    "rect": "540,60,400×300",
+    "placed": "reopened",
+    "parked": "dice.details"
+  },
+  {
     "at": "reopen @1440×900 cal.calendar",
     "rect": "564,456,400×432",
     "placed": "reopened",
-    "parked": "dice.details,notes.main"
+    "parked": "notes.main"
   },
   {
     "at": "reopen 1280×800 @1280×800 note.history",
@@ -630,8 +672,14 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen 1280×800 @1280×800 upd.shown",
+    "rect": "532,488,360×300",
+    "placed": "reopened",
+    "parked": ""
+  },
+  {
     "at": "reopen 1280×800 @1280×800 cal.calendar",
-    "rect": "462,60,400×470",
+    "rect": "462,60,400×400",
     "placed": "reopened",
     "parked": "notes.main"
   },
@@ -708,10 +756,16 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen 1280×720 @1280×720 upd.shown",
+    "rect": "466,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
+  },
+  {
     "at": "reopen 1280×720 @1280×720 cal.calendar",
     "rect": "470,96,400×400",
     "placed": "reopened",
-    "parked": "notes.main"
+    "parked": "upd.shown"
   },
   {
     "at": "protected @1280×720 note.history",
@@ -798,8 +852,14 @@
     "parked": "dice.details"
   },
   {
+    "at": "open @1280×800 upd.shown",
+    "rect": "532,488,360×300",
+    "placed": "auto",
+    "parked": ""
+  },
+  {
     "at": "open @1280×800 cal.calendar",
-    "rect": "462,60,400×470",
+    "rect": "462,60,400×400",
     "placed": "auto",
     "parked": "notes.main"
   },
@@ -876,8 +936,14 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen @1280×800 upd.shown",
+    "rect": "532,488,360×300",
+    "placed": "reopened",
+    "parked": ""
+  },
+  {
     "at": "reopen @1280×800 cal.calendar",
-    "rect": "462,60,400×470",
+    "rect": "462,60,400×400",
     "placed": "reopened",
     "parked": "notes.main"
   },
@@ -954,10 +1020,16 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen 1280×720 @1280×720 upd.shown",
+    "rect": "466,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
+  },
+  {
     "at": "reopen 1280×720 @1280×720 cal.calendar",
     "rect": "470,96,400×400",
     "placed": "reopened",
-    "parked": "notes.main"
+    "parked": "upd.shown"
   },
   {
     "at": "protected @1280×720 note.history",
@@ -1044,10 +1116,16 @@
     "parked": "dice.details"
   },
   {
+    "at": "open @1280×720 upd.shown",
+    "rect": "466,60,400×420",
+    "placed": "auto",
+    "parked": "notes.main"
+  },
+  {
     "at": "open @1280×720 cal.calendar",
     "rect": "470,96,400×400",
     "placed": "auto",
-    "parked": "notes.main"
+    "parked": "upd.shown"
   },
   {
     "at": "reopen @1280×720 note.history",
@@ -1122,10 +1200,16 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen @1280×720 upd.shown",
+    "rect": "466,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
+  },
+  {
     "at": "reopen @1280×720 cal.calendar",
     "rect": "470,96,400×400",
     "placed": "reopened",
-    "parked": "notes.main"
+    "parked": "upd.shown"
   },
   {
     "at": "protected @1280×720 note.history",
