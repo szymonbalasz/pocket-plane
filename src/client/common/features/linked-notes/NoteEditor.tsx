@@ -1,27 +1,17 @@
 // The note editor (FR-NOTES-13 – -21, ADR-0078 client): a CodeMirror view driven by a
 // `NoteSession` over the sync connection. Opens straight into editing; others' carets and
 // selections with name tags; undo of this tab's own changes only (history + its keymap); the
-// browser's spell check; re-opens after every snapshot; typing carries on offline.
+// browser's spell check; re-opens after every snapshot; typing carries on offline, and is still
+// sent when this view goes first (FR-TLINE-09, `./page-notes.ts`).
 import { defaultKeymap, historyKeymap, redo } from "@codemirror/commands";
 import { Compartment, Transaction } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
-import {
-  NOTES_BACKLINKS_SIGNAL,
-  NOTES_CLOSED_SIGNAL,
-  NOTES_CURSOR_SIGNAL,
-  NOTES_HERE_SIGNAL,
-  NOTES_UPDATES_SIGNAL,
-  type NoteBacklinksSignal,
-  type NoteClosedSignal,
-  type NoteCursorSignal,
-  type NoteHereSignal,
-  type NoteUpdatesSignal,
-} from "@shared/linked-notes/collab";
-import { forwardRef, useEffect, useImperativeHandle, useReducer, useRef, useState } from "react";
-import { useSync } from "../../sync/store";
+import { forwardRef, useContext, useEffect, useImperativeHandle, useReducer, useRef } from "react";
+import { SyncContext } from "../../sync/store";
 import { type DrawnCursor, remoteCursors, setCursors } from "./cursors";
 import { type LinkHost, noteLinks, refreshLinks } from "./link-view";
-import { type NoteHost, NoteSession, type NoteTransport } from "./session";
+import { showNote } from "./page-notes";
+import type { NoteHost, NoteSession } from "./session";
 
 /** How often the name tags' 2 s window is re-checked. */
 const TAG_CHECK_MS = 250;
@@ -53,6 +43,10 @@ export interface NoteEditorProps {
   titlesKey: string;
   /** Person → caret colour and label (`You` for our own other tab). */
   person(c: { role: "dm" | "player"; playerId: string | null }): { color: string; label: string };
+  /** `window`: fills its box and scrolls inside. `text`: as tall as its text (FR-TLINE-08). */
+  fit?: "window" | "text";
+  /** Puts the cursor at the end of the text once the note opens (FR-TLINE-12). */
+  autoFocus?: boolean;
   onSession(): void;
 }
 
@@ -70,13 +64,30 @@ const theme = EditorView.theme({
   ".cm-cursor": { borderLeftColor: "var(--foreground)" },
 });
 
+/** As tall as the text, three lines at least; the surrounding view scrolls (FR-TLINE-08). */
+const textHeight = EditorView.theme({
+  "&": { height: "auto" },
+  ".cm-scroller": { overflow: "visible" },
+  ".cm-content": { minHeight: "5.75rem" },
+});
+
 export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function NoteEditor(
-  { noteId, title, visible, presenceKey, links, titlesKey, person, onSession },
+  {
+    noteId,
+    title,
+    visible,
+    presenceKey,
+    links,
+    titlesKey,
+    person,
+    fit = "window",
+    autoFocus = false,
+    onSession,
+  },
   ref,
 ) {
-  const connection = useSync((s) => s.connection);
-  const live = useSync((s) => s.state === "live");
-  const generation = useSync((s) => s.lazy.generation);
+  const store = useContext(SyncContext);
+  if (!store) throw new Error("NoteEditor outside SyncContext");
   const box = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const sessionRef = useRef<NoteSession | null>(null);
@@ -86,13 +97,14 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
   visibleRef.current = visible;
   const titleRef = useRef(title);
   titleRef.current = title;
+  /** Still to do: once per mount. */
+  const focusRef = useRef(autoFocus);
   const redraw = useRef<(() => void) | null>(null);
   const linksRef = useRef(links);
   linksRef.current = links;
   const onSessionRef = useRef(onSession);
   onSessionRef.current = onSession;
   const [, bump] = useReducer((n: number) => n + 1, 0);
-  const [clientId] = useState(() => crypto.randomUUID());
 
   useImperativeHandle(ref, () => ({
     get session() {
@@ -151,6 +163,11 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
           named.reconfigure(nameAttr(titleRef.current)),
         ],
       });
+      if (focusRef.current && canEdit) {
+        focusRef.current = false;
+        view.dispatch({ selection: { anchor: view.state.doc.length } });
+        view.focus();
+      }
       bump();
       onSessionRef.current();
     };
@@ -160,14 +177,6 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
       queueMicrotask(flush);
     };
     redraw.current = later;
-    const transport: NoteTransport = {
-      live: () => connection.snapshot.state === "live",
-      send: (name, payload) => connection.sendIntent(name, payload),
-      signal: (name, data) => connection.sendSignal(name, data),
-      now: () => Date.now(),
-      setTimeout: (fn, ms) => window.setTimeout(fn, ms),
-      clearTimeout: (h) => window.clearTimeout(h as number),
-    };
     const extensions = [
       editable.of(EditorView.editable.of(false)),
       named.of(nameAttr(titleRef.current)),
@@ -186,7 +195,8 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
         createAndOpen: (t, c) => linksRef.current.createAndOpen(t, c),
         roll: (x, e) => linksRef.current.roll(x, e),
       }),
-      theme,
+      // The later theme gives way to the earlier one.
+      fit === "text" ? [textHeight, theme] : theme,
       EditorView.updateListener.of((u) => {
         const s = sessionRef.current;
         if (!s) return;
@@ -210,31 +220,14 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
         later();
       },
     };
-    const session = new NoteSession({
-      noteId,
-      clientId,
-      transport,
+    const { session, state, leave } = showNote(store, noteId, {
       host,
       extensions,
       onChange: later,
     });
-    view = new EditorView({ state: session.freshState("", 0), parent });
+    view = new EditorView({ state, parent });
     viewRef.current = view;
     sessionRef.current = session;
-    const offSignal = connection.onSignal((f) => {
-      switch (f.name) {
-        case NOTES_UPDATES_SIGNAL:
-          return session.onUpdates(f.data as NoteUpdatesSignal);
-        case NOTES_HERE_SIGNAL:
-          return session.onHere(f.data as NoteHereSignal);
-        case NOTES_CLOSED_SIGNAL:
-          return session.onClosed(f.data as NoteClosedSignal);
-        case NOTES_BACKLINKS_SIGNAL:
-          return session.onBacklinks(f.data as NoteBacklinksSignal);
-        case NOTES_CURSOR_SIGNAL:
-          return session.onCursor(f.data as NoteCursorSignal, f.from);
-      }
-    });
     // r1: a name tag shows for 2 s after its person moves or types; redraw when one turns.
     const tagCheck = window.setInterval(() => {
       let now = "";
@@ -243,30 +236,19 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
           now += `${c.clientId}:${session.showTag(c)};`;
       if (now !== tags) later();
     }, TAG_CHECK_MS);
-    void session.open();
+    // One picked up where it was left may be open already (FR-TLINE-09).
+    if (session.isOpen) session.connectionChanged();
+    else void session.open();
     return () => {
-      offSignal();
       window.clearInterval(tagCheck);
-      session.close();
+      leave();
       view?.destroy();
+      view = null;
       viewRef.current = null;
       sessionRef.current = null;
       redraw.current = null;
     };
-  }, [connection, noteId, clientId]);
-
-  // FR-NOTES-18: every snapshot (reconnect, resync, server restart) re-opens from our version.
-  const seen = useRef(generation);
-  useEffect(() => {
-    if (!live) {
-      sessionRef.current?.connectionChanged();
-      return;
-    }
-    if (seen.current !== generation) {
-      seen.current = generation;
-      sessionRef.current?.resynced();
-    } else sessionRef.current?.connectionChanged();
-  }, [live, generation]);
+  }, [store, noteId, fit]);
 
   // A title change or a person going offline: redraw (name, carets).
   useEffect(() => {
@@ -285,7 +267,7 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
   return (
     <div
       ref={box}
-      className="h-full min-h-0 overflow-hidden rounded-md border border-input bg-transparent shadow-xs focus-within:ring-2 focus-within:ring-ring [&_.cm-editor]:h-full"
+      className={`rounded-md border border-input bg-transparent shadow-xs focus-within:ring-2 focus-within:ring-ring ${fit === "text" ? "" : "h-full min-h-0 overflow-hidden [&_.cm-editor]:h-full"}`}
       data-testid="notes-editor"
     />
   );

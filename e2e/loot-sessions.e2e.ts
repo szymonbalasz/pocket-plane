@@ -143,7 +143,10 @@ test("FR-TLINE-20 FR-TLINE-21 FR-TLINE-19 FR-TLINE-04 Loot and Inventory name th
   await hold.getByTestId("party-item-submit").click();
   await expect(itemSession(p1Board, "Crown")).toHaveAttribute("data-day", today);
 
-  // A click on a label leaves for the session's day.
+  // A click on a label opens that day in Sessions.
   await itemSession(p1Board, "Potion of healing").getByTestId("tline-label").click();
-  await expect(partyTab(p1Board, "inventory")).toHaveAttribute("aria-selected", "false");
+  await expect(partyTab(p1Board, "sessions")).toHaveAttribute("aria-selected", "true");
+  const opened = p1Board.locator('[data-testid="tline-row"][data-state="open"]');
+  await expect(opened).toHaveCount(1);
+  await expect(opened).toHaveAttribute("data-day", ledgerDay as string);
 });

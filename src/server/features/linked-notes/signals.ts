@@ -1,5 +1,5 @@
 // linked-notes signals (ADR-0078, slice N2). Server signals go only to a note's open editors, by
-// connection (`hub.sendServerSignal`, ADR-0071): `notes.updates` after an accepted push,
+// connection, each once (`hub.sendServerSignal`, ADR-0071, FR-TLINE-24): `notes.updates` after an accepted push,
 // `notes.here` after open / close / pruning, `notes.closed` when a note is binned while open.
 // The client signal `notes.cursor` reaches the players with the note open and the DM's
 // connections (ADR-0033 audience); another campaign's note, or a binned one, is `not_found`.
@@ -26,7 +26,7 @@ import type { Listener } from "../../events/bus";
 import type { Actor } from "../../events/types";
 import type { Services } from "../../services";
 import { defineServerSignal, defineSignal } from "../../ws/signals";
-import type { NotesRuntime } from "./collab";
+import { connsOf, type NotesRuntime } from "./collab";
 import { backlinksKey, backlinksOf } from "./links";
 import { getNoteRow } from "./rows";
 
@@ -107,7 +107,7 @@ export function notesListener(s: Services, rt: NotesRuntime): Listener {
       const p = NoteEdited.payload.parse(event.payload);
       const session = rt.sessions.get(p.noteId);
       if (!session) return;
-      toEditors(s, cid, new Set(session.subs.keys()), NOTES_UPDATES_SIGNAL, fromOf(meta.actor), {
+      toEditors(s, cid, connsOf(session), NOTES_UPDATES_SIGNAL, fromOf(meta.actor), {
         noteId: p.noteId,
         from: p.from,
         updates: p.updates,
@@ -117,7 +117,7 @@ export function notesListener(s: Services, rt: NotesRuntime): Listener {
       for (const noteId of NotesHereChanged.payload.parse(event.payload).noteIds) {
         const session = rt.sessions.get(noteId);
         if (!session) continue;
-        toEditors(s, cid, new Set(session.subs.keys()), NOTES_HERE_SIGNAL, fromOf(meta.actor), {
+        toEditors(s, cid, connsOf(session), NOTES_HERE_SIGNAL, fromOf(meta.actor), {
           noteId,
           here: rt.here(noteId),
         });
@@ -128,7 +128,7 @@ export function notesListener(s: Services, rt: NotesRuntime): Listener {
         const session = rt.sessions.get(p.noteId);
         rt.sessions.delete(p.noteId);
         if (session)
-          toEditors(s, cid, new Set(session.subs.keys()), NOTES_CLOSED_SIGNAL, fromOf(meta.actor), {
+          toEditors(s, cid, connsOf(session), NOTES_CLOSED_SIGNAL, fromOf(meta.actor), {
             noteId: p.noteId,
             reason: "deleted",
           });

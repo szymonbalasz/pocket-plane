@@ -4,6 +4,7 @@
 // layout entry and lands on Party status (FR-SHELL-155, FR-PARTY-64).
 import { ScrollIcon } from "lucide-react";
 import type { WindowDef } from "../play-shell/registry";
+import { resetTimeline } from "../session-timeline/view";
 import { handoutActivity, PARTY_BOARD_KIND, PARTY_HANDOUT_KIND, STATUS_TAB } from "./logic";
 import { tabKeyOf } from "./open-tab";
 import { partyMemory } from "./seen";
@@ -34,8 +35,11 @@ export const partyBoardWindowBase = {
   // Party Manager in that state, on the Party status tab.
   absorbs: [PARTY_SUMMARY_KIND],
   onAbsorb: (_from, you) => partyMemory().tabs.choose(tabKeyOf(you), STATUS_TAB),
-  // FR-SHELL-200: back on the default tab.
-  onClose: (you) => partyMemory().tabs.choose(tabKeyOf(you), STATUS_TAB),
+  // FR-SHELL-200: back on the default tab; the Sessions tab starts over (FR-TLINE-08).
+  onClose: (you) => {
+    partyMemory().tabs.choose(tabKeyOf(you), STATUS_TAB);
+    resetTimeline();
+  },
 } satisfies Base;
 
 export const partyHandoutWindowBase = {

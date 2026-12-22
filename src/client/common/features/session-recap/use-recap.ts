@@ -1,6 +1,6 @@
 // `useRecapQuery`: one `recap.query` bound to the Recap window (FR-RECAP-06, -07): asks on mount
 // and on input change, pokes on the live frames `wants` picks (asks at once on `urgent`'s), asks
-// after each snapshot, pauses while the window is minimised. The ack is parsed with the viewer's role schema (FR-RECAP-08).
+// after each snapshot, pauses while the window is minimised (or the host says it isn't in view). The ack is parsed with the viewer's role schema (FR-RECAP-08).
 import type { EventFrame } from "@shared/protocol/frames";
 import { RECAP_QUERY_INTENT, type RecapQueryInput } from "@shared/session-recap/schemas";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -22,10 +22,17 @@ export function useRecapQuery<R>(
   wants: (frame: EventFrame) => boolean,
   /** Frames that ask at once (a new share of this session: its note and omit, FR-RECAP-22). */
   urgent: (frame: EventFrame) => boolean = () => false,
+  opts: {
+    /** The host's own "in view" (a tab, FR-TLINE-04, -10); default: the window isn't minimised. */
+    inView?: boolean;
+    /** Asks again when it changes (the session's loot range moved, FR-TLINE-10). */
+    again?: string;
+  } = {},
 ): { state: QueryState<RecapQueryInput, R>; retry(): void } {
   const connection = useSync((s) => s.connection);
   const generation = useSync((s) => s.lazy?.generation);
-  const shown = useWindowShown();
+  const windowShown = useWindowShown();
+  const shown = opts.inView ?? windowShown;
   const [state, setState] = useState<QueryState<RecapQueryInput, R>>(INITIAL);
   const q = useRef<RecapQuery<RecapQueryInput, R> | null>(null);
   const parseRef = useRef(parse);
@@ -56,6 +63,14 @@ export function useRecapQuery<R>(
   }, [inputKey]);
 
   useEffect(() => q.current?.setShown(shown), [shown]);
+
+  const { again } = opts;
+  const askedFor = useRef(again);
+  useEffect(() => {
+    if (askedFor.current === again) return;
+    askedFor.current = again;
+    q.current?.poke();
+  }, [again]);
 
   const seen = useRef(generation);
   useEffect(() => {

@@ -2,7 +2,7 @@
 // up to `bodyVersion`, then the `note_change` rows up to `note.version` (one row per accepted push,
 // `version` = the version its first update applies at). `NotesRuntime` holds, per services
 // instance, a cache per open note (its current `Text` and version) and its subscribers (one per
-// connection, each bound to an editor `clientId`); never stored. Imports only `@codemirror/state`.
+// editor `clientId`, each on one connection; a connection may hold several, FR-TLINE-23); never stored. Imports only `@codemirror/state`.
 import { ChangeSet, Text } from "@codemirror/state";
 import {
   NOTE_BAD_CHANGE,
@@ -35,7 +35,7 @@ export interface Session {
   campaignId: string;
   text: Text;
   version: number;
-  /** connId → subscriber. */
+  /** Editor ID → subscriber: an ID is on one connection, a connection may have several. */
   subs: Map<string, Subscriber>;
 }
 
@@ -137,6 +137,14 @@ export function pruneChanges(tx: Tx, noteId: string, bodyVersion: number): void 
     .run();
 }
 
+/** A connection's editors of one note (FR-TLINE-23). */
+export const editorsOf = (s: Session, connId: string): Subscriber[] =>
+  [...s.subs.values()].filter((x) => x.connId === connId);
+
+/** The connections with a note open, each once: a signal goes once per connection (FR-TLINE-24). */
+export const connsOf = (s: Session): Set<string> =>
+  new Set([...s.subs.values()].map((x) => x.connId));
+
 export class NotesRuntime {
   readonly sessions = new Map<string, Session>();
   /** Text computed by an accepted push, taken by the after-commit hook (CON-23). */
@@ -172,9 +180,9 @@ export class NotesRuntime {
     for (const [id, s] of this.sessions) {
       if (s.campaignId !== campaignId) continue;
       let lost = false;
-      for (const connId of s.subs.keys()) {
-        if (live.has(connId)) continue;
-        s.subs.delete(connId);
+      for (const [clientId, sub] of s.subs) {
+        if (live.has(sub.connId)) continue;
+        s.subs.delete(clientId);
         lost = true;
       }
       if (lost && s.subs.size > 0) changed.push(id);
@@ -183,10 +191,10 @@ export class NotesRuntime {
     return changed;
   }
 
-  /** Notes a connection has open. */
+  /** Editors a connection has open, over every note (FR-TLINE-23). */
   openCount(connId: string): number {
     let n = 0;
-    for (const s of this.sessions.values()) if (s.subs.has(connId)) n++;
+    for (const s of this.sessions.values()) n += editorsOf(s, connId).length;
     return n;
   }
 

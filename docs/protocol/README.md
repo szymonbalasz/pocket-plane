@@ -4946,6 +4946,19 @@ From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, 
 | `useSessionLabels({inView})` | `{ready, at(time), of(times)}` → `{key, text, day}`: `key` = the day or `since` / `before` / `earlier`, `day` null = not a link; `of` = each session once, newest first. Loads the `note` rows (no bodies) once in view. Not `ready` → show no labels |
 | `useOpenSession()` → `(day)` | Stores the target day (`sessionTarget`), then opens Party Manager on tab `sessions`. Until slice 3 lands it shows Party status |
 
+**A note open twice (slice 2, amends [§197](#197-linked-notes-co-writing-buildnotes-collab)).** No new intent, signal or record.
+
+| Intent | Change | FR |
+|---|---|---|
+| `notes.open` | Adds an **editor** (`clientId`) to the connection; its other editors of the note stay. ≤ 8 **editors** per connection over all notes, a re-opened one counted once. An editor ID on another connection of the same person moves here, alone; anyone else's → `invalid` as before | FR-TLINE-23 |
+| `notes.push` | Goes by the editor ID of its updates: one of this connection's editors, all updates from that one. No editor of the note here → "Open the note first"; another ID, or two at once → "Not this connection's editor" | FR-TLINE-24 |
+| `notes.close` | `{noteId, clientId?}`: that editor; without `clientId` (a page from before this) all of the connection's editors of the note. Someone else's or an unknown ID → ack, nothing changes | FR-TLINE-24 |
+
+- **Signals** `notes.updates` / `here` / `backlinks` / `closed` go once per **connection**, whatever its number of editors; the page hands them to each. `here` keeps one entry per editor. `notes.cursor` never comes back to the page that sent it, so your other editor shows no caret.
+- **Client rules** (`linked-notes/session.ts`): a refused push re-opens from its version and pushes once more; refused again, the note reloads with Copy my text (FR-TLINE-25). A refused open shows its reason with Retry (`notes-open-retry`). A closed editor always sends `notes.close`, even before its open was answered: the server takes both in order (FR-TLINE-26).
+- **Leaving with unsent typing** (`leaving.ts`, `page-notes.ts`; FR-TLINE-09): the session stays in page memory, pushes at once or after the next snapshot, then closes. The same note opened again on the page picks it up, undo included. Gone, full or refused by then → a toast with Copy my text.
+- **`NotePane`** (default export, holds CodeMirror; outside the Notes window load it with `lazyChunk`): `{noteId, note, gone, live, fit: "window" | "text", heading, actions, backlinks?, openNote}`.
+
 ## 218. Loot by session (build/loot-sessions)
 
 From [session-timeline](../specs/session-timeline.md) FR-TLINE-04, -19 – -22 (#491). **Built by `build/loot-sessions` (slice 4)**: award times on items, session labels in Loot, Inventory and Stores. No intent, event, record type, signal or snapshot byte. Column: [data model §167](../data-model/README.md#167-loot-by-session-buildloot-sessions).
