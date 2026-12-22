@@ -1,7 +1,7 @@
 ---
 title: Session timeline
 prefix: TLINE
-status: draft
+status: in-review
 owner: spec-session-timeline
 phase: post-mvp
 ---
