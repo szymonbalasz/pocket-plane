@@ -14,10 +14,10 @@ async function setup(doc = START) {
   const e = new FakeEditor(auth, clock, "tab");
   await e.session.open();
   await clock.advance(0);
-  const lost: { noteId: string; text: string }[] = [];
+  const lost: { noteId: string; text: string; title: string }[] = [];
   const offs: string[] = [];
-  const page = new LeavingNotes((noteId, text) => lost.push({ noteId, text }));
-  const leave = () => page.leave(e.session, () => offs.push("off"));
+  const page = new LeavingNotes((noteId, text, title) => lost.push({ noteId, text, title }));
+  const leave = () => page.leave(e.session, () => offs.push("off"), "The burnt ledger");
   return { clock, auth, e, page, leave, lost, offs };
 }
 
@@ -83,7 +83,7 @@ describe("FR-TLINE-09 leaving an editor", () => {
     expect(t.e.doc).toBe(START);
   });
 
-  test("FR-TLINE-09 the note gone meanwhile: the text is offered once, and nothing stays behind", async () => {
+  test("FR-TLINE-09 the note gone meanwhile: the text is offered once with the title it was left under, and nothing stays behind", async () => {
     const t = await setup();
     t.e.disconnect();
     t.e.type("end", " offline");
@@ -91,7 +91,7 @@ describe("FR-TLINE-09 leaving an editor", () => {
     t.auth.gone = true;
     t.e.reconnect();
     await t.clock.advance(60_000);
-    expect(t.lost).toEqual([{ noteId: "n1", text: `${START} offline` }]);
+    expect(t.lost).toEqual([{ noteId: "n1", text: `${START} offline`, title: "The burnt ledger" }]);
     expect([t.page.size, t.offs]).toEqual([0, ["off"]]);
   });
 
@@ -116,7 +116,7 @@ describe("FR-TLINE-09 leaving an editor", () => {
     const e = new FakeEditor(auth, clock, "tab");
     const page = new LeavingNotes(() => {});
     void e.session.open();
-    page.leave(e.session, () => {});
+    page.leave(e.session, () => {}, "");
     await clock.advance(0);
     expect([page.size, auth.here()]).toEqual([0, []]);
   });

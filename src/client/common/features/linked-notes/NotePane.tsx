@@ -108,6 +108,10 @@ export interface NotePaneProps {
   actions?: ReactNode;
   /** The chips and the status go into this element of the host's own header instead. */
   headSlot?: HTMLElement | null;
+  /** The banner goes into this element instead of above the text. */
+  bannerSlot?: HTMLElement | null;
+  /** Pixels of the scrolling view the host's pinned header covers. */
+  coveredTop?: () => number;
   /** Puts the cursor in the text once the note opens (after Write recap, FR-TLINE-12). */
   autoFocus?: boolean;
   /** The Linked from box (FR-NOTES-12). */
@@ -126,6 +130,8 @@ export default function NotePane({
   heading,
   actions,
   headSlot,
+  bannerSlot,
+  coveredTop,
   autoFocus = false,
   backlinks = false,
   openNote,
@@ -200,6 +206,54 @@ export default function NotePane({
       </span>
     </>
   );
+  const alertBox = banner && (
+    <div
+      role="alert"
+      data-testid="notes-banner"
+      data-kind={deleted ? "deleted" : banner.kind}
+      className="mx-3 mb-1 flex flex-wrap items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm"
+    >
+      <span className="flex-1">{bannerText(deleted ? { kind: "deleted", text } : banner)}</span>
+      {text !== "" && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7"
+          data-testid="notes-copy-text"
+          onClick={() => copyMyText(text)}
+        >
+          Copy my text
+        </Button>
+      )}
+      {/* FR-TLINE-26: a refused open says why and is asked again by hand. */}
+      {banner.kind === "refused" && (
+        <Button
+          size="sm"
+          className="h-7"
+          data-testid="notes-open-retry"
+          disabled={!live}
+          onClick={() => void session?.open()}
+        >
+          Retry
+        </Button>
+      )}
+      {deleted && note && (
+        <Button
+          size="sm"
+          className="h-7"
+          data-testid="notes-restore"
+          data-record-id={note.id}
+          disabled={!live || restore.busy}
+          onClick={async () => {
+            if (await restore.send("notes.restore", { noteId: note.id }))
+              editor.current?.session?.resynced();
+          }}
+        >
+          Restore
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div
       className={`flex min-w-0 flex-col ${fit === "window" ? "min-h-0 flex-1" : ""}`}
@@ -217,54 +271,7 @@ export default function NotePane({
       ) : (
         headSlot && createPortal(head, headSlot)
       )}
-      {banner && (
-        <div
-          role="alert"
-          data-testid="notes-banner"
-          data-kind={deleted ? "deleted" : banner.kind}
-          className="mx-3 mb-1 flex flex-wrap items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm"
-        >
-          <span className="flex-1">{bannerText(deleted ? { kind: "deleted", text } : banner)}</span>
-          {text !== "" && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7"
-              data-testid="notes-copy-text"
-              onClick={() => copyMyText(text)}
-            >
-              Copy my text
-            </Button>
-          )}
-          {/* FR-TLINE-26: a refused open says why and is asked again by hand. */}
-          {banner.kind === "refused" && (
-            <Button
-              size="sm"
-              className="h-7"
-              data-testid="notes-open-retry"
-              disabled={!live}
-              onClick={() => void session?.open()}
-            >
-              Retry
-            </Button>
-          )}
-          {deleted && note && (
-            <Button
-              size="sm"
-              className="h-7"
-              data-testid="notes-restore"
-              data-record-id={note.id}
-              disabled={!live || restore.busy}
-              onClick={async () => {
-                if (await restore.send("notes.restore", { noteId: note.id }))
-                  editor.current?.session?.resynced();
-              }}
-            >
-              Restore
-            </Button>
-          )}
-        </div>
-      )}
+      {bannerSlot === undefined ? alertBox : bannerSlot && createPortal(alertBox, bannerSlot)}
       {/* r1: the editor keeps about three lines; the Linked from box gives way first. */}
       <div
         className={fit === "window" ? "min-h-[4.75rem] flex-1" : ""}
@@ -282,6 +289,7 @@ export default function NotePane({
           person={person}
           fit={fit}
           autoFocus={autoFocus}
+          coveredTop={coveredTop}
           onSession={() => setTick((n) => n + 1)}
         />
       </div>

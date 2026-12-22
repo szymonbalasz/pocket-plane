@@ -28,7 +28,7 @@ export interface Timeline {
   dated: TimelineRow[];
   /** Session notes without a date, by title. */
   undated: TimelineRow[];
-  /** The one day Write recap shows on: the newest of an hour or more without a recap. */
+  /** The newest day of an hour or more without a recap: Write recap shows there, open or not. */
   writeDay: string | null;
   /** The days reading "No recap yet", newest first, at most 8. */
   freeDays: string[];
@@ -107,11 +107,22 @@ export const newestRecap = (t: Pick<Timeline, "dated">): OpenRow | null => {
   return note ? { note: note.id } : null;
 };
 
-/** FR-TLINE-07: the title, or null when it is only the default for its own date. */
-export function rowTitle(r: Pick<TimelineRow, "day" | "note">): string | null {
-  if (r.note === null) return "No recap yet";
-  return r.day !== null && r.note.title === recapTitle(r.day) ? null : r.note.title;
+/** FR-TLINE-07: the title; grey "Recap" when it is only the default for its own date. */
+export function rowTitle(r: Pick<TimelineRow, "day" | "note">): { text: string; grey: boolean } {
+  if (r.note === null) return { text: "No recap yet", grey: true };
+  const plain = r.day !== null && r.note.title === recapTitle(r.day);
+  return plain ? { text: "Recap", grey: true } : { text: r.note.title, grey: false };
 }
+
+/**
+ * FR-TLINE-12: Write recap is on the newest day without one, and on any open row without one: a
+ * stray roll or two the day after never takes it from game night.
+ */
+export const canWrite = (
+  r: Pick<TimelineRow, "day" | "note">,
+  open: boolean,
+  t: Pick<Timeline, "writeDay">,
+): boolean => r.note === null && (open || r.day === t.writeDay);
 
 /** FR-TLINE-11: the session a day's Stats show: the longest, the later of two as long. */
 export function statsSession(sessions: readonly TimelineSession[]): TimelineSession | null {

@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import type { NoteRecord } from "@shared/linked-notes/schemas";
 import {
+  canWrite,
   newestRecap,
   noSessionText,
   type OpenRow,
@@ -99,6 +100,20 @@ describe("Sessions tab rows", () => {
     expect(rows([LEDGER], null, []).writeDay).toBeNull();
   });
 
+  test("FR-TLINE-12 an open row without a recap has Write recap too: idle rolls the day after don't take it from game night", () => {
+    const idle = session("2026-12-20", "10:00", "11:30", 0);
+    const at = (open: OpenRow | null) => {
+      const t = rows([LEDGER], open, [...ALL, idle]);
+      const key = openKey(t, open);
+      return t.dated.filter((r) => canWrite(r, r.key === key, t)).map((r) => r.day);
+    };
+    expect(at(null)).toEqual(["2026-12-20"]);
+    expect(at({ day: "2026-12-19" })).toEqual(["2026-12-20", "2026-12-19"]);
+    // A short session a label opened, and never a row that has a recap.
+    expect(at({ day: "2026-12-05" })).toEqual(["2026-12-20", "2026-12-05"]);
+    expect(at({ note: "ledger" })).toEqual(["2026-12-20"]);
+  });
+
   test("FR-TLINE-08 Date offers the newest 8 days reading No recap yet", () => {
     const many = Array.from({ length: 12 }, (_x, i) =>
       session(`2026-10-${String(i + 1).padStart(2, "0")}`, "10:00", "12:00"),
@@ -111,13 +126,15 @@ describe("Sessions tab rows", () => {
     ]);
   });
 
-  test("FR-TLINE-07 a title that is only the default for its own date isn't repeated", () => {
+  test("FR-TLINE-07 a title that is only the default for its own date reads Recap, in grey", () => {
     const title = (t: string, day: string | null) => rowTitle({ day, note: note("x", t, day) });
-    expect(title("Session 12 Dec 2026", "2026-12-12")).toBeNull();
-    expect(title("Session 12 Dec 2026", "2026-12-13")).toBe("Session 12 Dec 2026");
-    expect(title("Session 12 Dec 2026", null)).toBe("Session 12 Dec 2026");
-    expect(title("The burnt ledger", "2026-12-12")).toBe("The burnt ledger");
-    expect(rowTitle({ day: "2026-12-12", note: null })).toBe("No recap yet");
+    expect(title("Session 12 Dec 2026", "2026-12-12")).toEqual({ text: "Recap", grey: true });
+    const own = { text: "Session 12 Dec 2026", grey: false };
+    expect(title("Session 12 Dec 2026", "2026-12-13")).toEqual(own);
+    expect(title("Session 12 Dec 2026", null)).toEqual(own);
+    expect(title("The burnt ledger", "2026-12-12").text).toBe("The burnt ledger");
+    const none = rowTitle({ day: "2026-12-12", note: null });
+    expect(none).toEqual({ text: "No recap yet", grey: true });
   });
 
   test("FR-TLINE-11 Stats: the longest session of the day, a tie the later, and the text that says so", () => {

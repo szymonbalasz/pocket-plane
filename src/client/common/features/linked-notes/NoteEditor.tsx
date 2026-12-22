@@ -47,6 +47,8 @@ export interface NoteEditorProps {
   fit?: "window" | "text";
   /** Puts the cursor at the end of the text once the note opens (FR-TLINE-12). */
   autoFocus?: boolean;
+  /** Pixels at the top of the scrolling view under a pinned header: the caret stays below them. */
+  coveredTop?: () => number;
   onSession(): void;
 }
 
@@ -82,6 +84,7 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
     person,
     fit = "window",
     autoFocus = false,
+    coveredTop,
     onSession,
   },
   ref,
@@ -97,8 +100,13 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
   visibleRef.current = visible;
   const titleRef = useRef(title);
   titleRef.current = title;
+  /** The last title seen: the records may be loading again when the editor goes. */
+  const lastTitle = useRef(title);
+  if (title) lastTitle.current = title;
+  const coveredRef = useRef(coveredTop);
+  coveredRef.current = coveredTop;
   /** Still to do: once per mount. */
-  const focusRef = useRef(autoFocus);
+  const focusRef = useRef(false);
   const redraw = useRef<(() => void) | null>(null);
   const linksRef = useRef(links);
   linksRef.current = links;
@@ -197,6 +205,7 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
       }),
       // The later theme gives way to the earlier one.
       fit === "text" ? [textHeight, theme] : theme,
+      EditorView.scrollMargins.of(() => ({ top: coveredRef.current?.() ?? 0 })),
       EditorView.updateListener.of((u) => {
         const s = sessionRef.current;
         if (!s) return;
@@ -241,7 +250,7 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
     else void session.open();
     return () => {
       window.clearInterval(tagCheck);
-      leave();
+      leave(lastTitle.current);
       view?.destroy();
       view = null;
       viewRef.current = null;
@@ -249,6 +258,13 @@ export const NoteEditor = forwardRef<EditorHandle, NoteEditorProps>(function Not
       redraw.current = null;
     };
   }, [store, noteId, fit]);
+
+  // Asked for after the editor was there (the note can arrive before Write recap's answer).
+  useEffect(() => {
+    if (!autoFocus) return;
+    focusRef.current = true;
+    redraw.current?.();
+  }, [autoFocus]);
 
   // A title change or a person going offline: redraw (name, carets).
   useEffect(() => {

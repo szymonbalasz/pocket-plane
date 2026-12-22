@@ -4,7 +4,7 @@
 // moves a note, typing left offline arrives. Rows, texts and visibility: bun test.
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
-import { docText } from "./support/notes";
+import { docText, expandGroups } from "./support/notes";
 import { openWindow, shellWindow } from "./support/shell";
 
 const live = (page: Page) =>
@@ -156,4 +156,62 @@ test("FR-TLINE-09 typing offline, then closing Party Manager: it reaches the oth
   await live(p1);
   await expect(editor(openRow(dmTab))).toContainText("LEFT-OFFLINE");
   await expect(openRow(dmTab).getByTestId("notes-here")).toHaveCount(1);
+});
+
+test("FR-TLINE-12 FR-TLINE-08 an open day without a recap offers Write recap too; a long recap scrolls under its header, and the caret never hides behind it", async ({
+  browser,
+}) => {
+  const { page: p1, tab } = await sessions(browser, "Player 1");
+  const bare = tab.locator('[data-testid="tline-row"]:not([data-record-id])').last();
+  const day = (await bare.getAttribute("data-day")) as string;
+  await bare.getByTestId("tline-row-toggle").click();
+  await expect(bare.getByTestId("tline-write")).toHaveAttribute("data-day", day);
+  await bare.getByTestId("tline-write").click();
+  const row = openRow(tab);
+  await expect(row).toHaveAttribute("data-record-id", /./);
+  await expect(row.getByTestId("tline-row-toggle")).toContainText("Recap");
+  await expect(editor(row)).toBeFocused();
+  await p1.keyboard.type(Array.from({ length: 40 }, (_x, i) => `line ${i + 1}`).join("\n"));
+  await expect(row.getByTestId("notes-status")).toHaveText("Saved");
+  // At the last line: the header with the title and the status is at the list's top.
+  const top = (l: Locator) => l.evaluate((el) => el.getBoundingClientRect().top);
+  const header = row.getByTestId("tline-row-toggle");
+  expect(await top(row)).toBeLessThan((await top(tab)) - 100);
+  await expect(header).toBeInViewport();
+  await expect(row.getByTestId("notes-status")).toBeInViewport();
+  expect((await top(header)) - (await top(tab))).toBeLessThan(12);
+  // Up again line by line: the caret's line stays below the header.
+  for (let i = 0; i < 25; i++) await p1.keyboard.press("ArrowUp");
+  const caret = row.locator(".cm-line", { hasText: /^line 15$/ });
+  const under = await row
+    .getByTestId("tline-set-date")
+    .evaluate((el) => el.getBoundingClientRect().bottom);
+  // (The editor scrolls in the frame after the key.)
+  await expect.poll(() => top(caret)).toBeGreaterThanOrEqual(under - 1);
+});
+
+test("FR-TLINE-09 a note deleted while its writer was away: the toast names it, though no window has loaded the notes again", async ({
+  browser,
+}) => {
+  const { page: dm } = await sessions(browser, "dm");
+  const { page: p1, tab: p1Tab } = await sessions(browser, "Player 1");
+  if ((await row(p1Tab, "The first job").getAttribute("data-state")) !== "open")
+    await row(p1Tab, "The first job").getByTestId("tline-row-toggle").click();
+  await expect(openRow(p1Tab).getByTestId("notes-status")).toHaveText("Saved");
+  await p1.context().setOffline(true);
+  await expect(openRow(p1Tab).getByTestId("notes-status")).toHaveText("Offline", {
+    timeout: 15_000,
+  });
+  await editor(openRow(p1Tab)).click();
+  await p1.keyboard.type("LOST-WORDS ", { delay: 10 });
+  await shellWindow(p1, "party.board").getByTestId("ui-window-close").click();
+
+  const notes = await openWindow(dm, "notes.main");
+  await expandGroups(notes);
+  await notes.getByTestId("notes-list-item").filter({ hasText: "The first job" }).click();
+  await notes.getByTestId("notes-delete").click();
+  await dm.getByTestId("notes-delete-confirm").click();
+  await p1.context().setOffline(false);
+  await live(p1);
+  await expect(p1.getByText('Your changes to "The first job" couldn\'t be saved')).toBeVisible();
 });

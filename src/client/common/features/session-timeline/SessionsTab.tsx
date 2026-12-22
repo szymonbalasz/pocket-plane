@@ -26,6 +26,7 @@ import { DayStats } from "./DayStats";
 import { useNoteRows } from "./labels";
 import { sessionTarget } from "./open";
 import {
+  canWrite,
   newestRecap,
   openKey,
   rowTitle,
@@ -129,7 +130,10 @@ export function TimelineList({
   );
   const { dated, undated } = timeline;
   return (
-    <ScrollArea className="h-full" data-testid="tline-tab">
+    <ScrollArea
+      className="h-full [&_[data-slot=scroll-area-viewport]>div]:!block"
+      data-testid="tline-tab"
+    >
       {(listFailed || (failed && notes === null)) && live ? (
         <div role="alert" className="flex items-center gap-2 px-3 py-2 text-sm">
           <span className="flex-1 text-destructive">Couldn't load the sessions</span>
@@ -157,7 +161,9 @@ export function TimelineList({
         </p>
       ) : null}
       {/* One keyed list: a note that gets its date moves up with its editor open. */}
-      <div className="flex flex-col">
+      {/* Room at the right for the scrollbar (`w-2.5`), which lies over the list, and at the left for
+          the editor's focus ring, which the list would cut. */}
+      <div className="flex flex-col pr-3 pl-1">
         {[
           ...dated.map(rowOf),
           ...(undated.length > 0
@@ -203,10 +209,13 @@ function Row({
   const openWindow = useOpenWindow();
   const box = useRef<HTMLElement | null>(null);
   const [head, setHead] = useState<HTMLDivElement | null>(null);
+  const [banner, setBanner] = useState<HTMLDivElement | null>(null);
+  const pinned = useRef<HTMLDivElement | null>(null);
+  const coveredTop = useCallback(() => pinned.current?.offsetHeight ?? 0, []);
   const [renaming, setRenaming] = useState(false);
   const write = useIntent();
   const title = rowTitle(row);
-  const writable = note === null && day === timeline.writeDay;
+  const writable = canWrite(row, open, timeline);
 
   const reveal = open && view.reveal !== view.revealed;
   useEffect(() => {
@@ -237,91 +246,100 @@ function Row({
       data-state={open ? "open" : "closed"}
       className="flex flex-col border-b last:border-b-0"
     >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 pr-3">
-        <button
-          type="button"
-          aria-expanded={open}
-          data-testid="tline-row-toggle"
-          className="flex h-8 min-w-48 flex-1 items-center gap-2 rounded-md px-1 text-left text-sm hover:bg-accent"
-          onClick={toggle}
-        >
-          <ChevronRightIcon className={`size-4 shrink-0 ${open ? "rotate-90" : ""}`} />
-          {day !== null && (
-            <span className="shrink-0 text-muted-foreground tabular-nums">
-              {dayText(day, thisYear)}
+      {/* The open row's header stays in view while its text and stats scroll. */}
+      <div
+        ref={pinned}
+        data-slot={open ? "pinned-header" : undefined}
+        className={open ? "sticky top-0 z-10 -mx-1 bg-card px-1" : ""}
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1">
+          <button
+            type="button"
+            aria-expanded={open}
+            data-testid="tline-row-toggle"
+            className="flex h-8 min-w-48 flex-1 items-center gap-2 rounded-md px-1 text-left text-sm hover:bg-accent"
+            onClick={toggle}
+          >
+            <ChevronRightIcon className={`size-4 shrink-0 ${open ? "rotate-90" : ""}`} />
+            {day !== null && (
+              <span className="shrink-0 text-muted-foreground tabular-nums">
+                {dayText(day, thisYear)}
+              </span>
+            )}
+            <span className={`truncate ${title.grey ? "text-muted-foreground" : "font-medium"}`}>
+              {title.text}
             </span>
-          )}
-          {title !== null && (
-            <span className={`truncate ${note ? "font-medium" : "text-muted-foreground"}`}>
-              {title}
-            </span>
-          )}
-        </button>
-        {/* Together, so at 440 px they wrap under the title as one line (§7). */}
-        <div className="ml-auto flex flex-wrap items-center gap-2 empty:hidden">
-          {open && note && <div ref={setHead} className="flex flex-wrap items-center gap-2" />}
-          {open && note && (
-            <Tip content="Rename" off={!live}>
+          </button>
+          {/* Together, so at 440 px they wrap under the title as one line (§7). */}
+          <div className="ml-auto flex flex-wrap items-center gap-2 empty:hidden">
+            {open && note && <div ref={setHead} className="flex flex-wrap items-center gap-2" />}
+            {open && note && (
+              <Tip content="Rename" off={!live}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2"
+                  aria-label="Rename"
+                  data-testid="tline-rename"
+                  disabled={!live || note.deletedAt !== null}
+                  onClick={() => setRenaming(true)}
+                >
+                  <PencilIcon className="size-3.5" />
+                </Button>
+              </Tip>
+            )}
+            {note && (open || day === null) && (
+              <DatePopover
+                note={note}
+                label={day === null ? "Set date" : "Date"}
+                freeDays={timeline.freeDays}
+                thisYear={thisYear}
+                live={live}
+              />
+            )}
+            {open && note && (
+              <Tip content="Open in Notes">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2"
+                  aria-label="Open in Notes"
+                  data-testid="tline-open-notes"
+                  onClick={() => openInNotes(note.id)}
+                >
+                  <ExternalLinkIcon className="size-3.5" />
+                </Button>
+              </Tip>
+            )}
+            {writable && (
               <Button
                 size="sm"
-                variant="outline"
-                className="h-7 px-2"
-                aria-label="Rename"
-                data-testid="tline-rename"
-                disabled={!live || note.deletedAt !== null}
-                onClick={() => setRenaming(true)}
+                className="h-7"
+                data-testid="tline-write"
+                data-day={day}
+                disabled={!live || write.busy}
+                onClick={async () => {
+                  const r = await write.send<WriteRecapResult>("notes.writeRecap", {
+                    playedOn: day,
+                  });
+                  if (r)
+                    timelineView.open({ note: r.result.noteId }, { reveal: true, focus: true });
+                }}
               >
-                <PencilIcon className="size-3.5" />
+                Write recap
               </Button>
-            </Tip>
-          )}
-          {note && (open || day === null) && (
-            <DatePopover
-              note={note}
-              label={day === null ? "Set date" : "Date"}
-              freeDays={timeline.freeDays}
-              thisYear={thisYear}
-              live={live}
-            />
-          )}
-          {open && note && (
-            <Tip content="Open in Notes">
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 px-2"
-                aria-label="Open in Notes"
-                data-testid="tline-open-notes"
-                onClick={() => openInNotes(note.id)}
-              >
-                <ExternalLinkIcon className="size-3.5" />
-              </Button>
-            </Tip>
-          )}
-          {writable && (
-            <Button
-              size="sm"
-              className="h-7"
-              data-testid="tline-write"
-              data-day={day}
-              disabled={!live || write.busy}
-              onClick={async () => {
-                const r = await write.send<WriteRecapResult>("notes.writeRecap", { playedOn: day });
-                if (r) timelineView.open({ note: r.result.noteId }, { reveal: true, focus: true });
-              }}
-            >
-              Write recap
-            </Button>
-          )}
+            )}
+          </div>
         </div>
+        {write.error && (
+          <p role="alert" className="px-3 pb-1 text-xs text-destructive">
+            {write.error}
+          </p>
+        )}
+        {open && note && <div ref={setBanner} />}
       </div>
-      {write.error && (
-        <p role="alert" className="px-3 pb-1 text-xs text-destructive">
-          {write.error}
-        </p>
-      )}
       {open && note && (
-        <div className="pb-2">
+        <div className="pt-0.5 pb-2">
           <Suspense fallback={<Skeleton className="mx-3 h-24" />}>
             <NotePane
               noteId={note.id}
@@ -330,6 +348,8 @@ function Row({
               live={live_}
               fit="text"
               headSlot={head}
+              bannerSlot={banner}
+              coveredTop={coveredTop}
               autoFocus={view.focus === note.id}
               openNote={openInNotes}
             />

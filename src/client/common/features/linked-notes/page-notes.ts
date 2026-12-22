@@ -28,11 +28,11 @@ const pages = new WeakMap<SyncStore, LeavingNotes>();
 function pageOf(store: SyncStore): LeavingNotes {
   let page = pages.get(store);
   if (!page) {
-    page = new LeavingNotes((noteId, text) => {
+    page = new LeavingNotes((noteId, text, left) => {
       const notes = store.getState().store.records[NOTE_TYPE] as
         | Record<string, NoteRecord>
         | undefined;
-      const title = notes?.[noteId]?.title;
+      const title = notes?.[noteId]?.title ?? left;
       toast.error(
         title ? `Your changes to "${title}" couldn't be saved` : "Your note couldn't be saved",
         // Stays until answered: this toast is the only place the text is left.
@@ -98,8 +98,8 @@ export interface ShownNote {
   session: NoteSession;
   /** What the view mounts with. */
   state: ReturnType<NoteSession["freshState"]>;
-  /** The view goes: closes the editor, once its typing is sent. */
-  leave(): void;
+  /** The view goes: closes the editor, once its typing is sent. `title` names it in the toast. */
+  leave(title: string): void;
 }
 
 /** A view on a note: the session left here with unsent typing, else a new editor. */
@@ -108,7 +108,11 @@ export function showNote(store: SyncStore, noteId: string, view: NoteView): Show
   const left = page.take(noteId);
   if (left) {
     const { session, off } = left;
-    return { session, state: session.attach(view), leave: () => page.leave(session, off) };
+    return {
+      session,
+      state: session.attach(view),
+      leave: (title) => page.leave(session, off, title),
+    };
   }
   const session = new NoteSession({
     noteId,
@@ -120,6 +124,6 @@ export function showNote(store: SyncStore, noteId: string, view: NoteView): Show
   return {
     session,
     state: session.freshState("", 0),
-    leave: () => page.leave(session, off),
+    leave: (title) => page.leave(session, off, title),
   };
 }

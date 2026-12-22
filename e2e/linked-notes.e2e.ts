@@ -9,7 +9,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import sharp from "sharp";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
-import { docText } from "./support/notes";
+import { docText, expandGroups } from "./support/notes";
 import { openWindow } from "./support/shell";
 import { storedTheme } from "./support/theme";
 
@@ -28,20 +28,6 @@ async function setup(browser: Parameters<typeof rolePage>[0]) {
   await p2.goto(link("Player 2"));
   await live(p2);
   return { dm, p1, p2 };
-}
-
-/** N8: opens every closed category fold-out of the list (their state is per browser). */
-async function expandGroups(win: Locator) {
-  // The list has loaded: a fold-out, a Recent row or "No notes yet".
-  await expect(
-    win
-      .locator(
-        '[data-testid="notes-group"], [data-testid="notes-list"] [data-testid="notes-list-item"], [data-testid="notes-empty"]',
-      )
-      .first(),
-  ).toBeVisible();
-  const closed = win.locator('[data-testid="notes-group"][data-state="closed"]');
-  while ((await closed.count()) > 0) await closed.first().click();
 }
 
 /** N8: + New with a title and a category; the new note opens. */

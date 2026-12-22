@@ -124,13 +124,25 @@ describe.each(["dm", "player"] as const)("Sessions tab (%s)", (role) => {
     expect(ids(s, "tline-set-date")).toBe(1);
   });
 
-  test("FR-TLINE-12 one Write recap, on the newest day without one; disabled offline", () => {
+  test("FR-TLINE-12 nothing open without a recap: one Write recap, on the newest day without one; disabled offline", () => {
     const button = (s: string) => s.match(/<button[^>]*data-testid="tline-write"[^>]*>/g) ?? [];
     const on = button(tab({ role }));
     expect(on).toHaveLength(1);
     expect(on[0]).toContain('data-day="2026-12-19"');
     expect(on[0]).not.toContain('disabled=""');
     expect(button(tab({ role, state: "reconnecting" }))[0]).toContain('disabled=""');
+  });
+
+  test("FR-TLINE-12 FR-TLINE-07 an open day without a recap has Write recap as well; a default title reads Recap", () => {
+    const s = tab({
+      role,
+      open: { day: "2026-11-28" },
+      notes: [note("plain", "Session 12 Dec 2026", "2026-12-12")],
+    });
+    const on = s.match(/<button[^>]*data-testid="tline-write"[^>]*>/g) ?? [];
+    expect(on.map((b) => b.match(/data-day="([^"]+)"/)?.[1])).toEqual(["2026-12-19", "2026-11-28"]);
+    expect(text(s)).toContain("12 Dec Recap");
+    expect(text(s)).not.toContain("Session 12 Dec 2026");
   });
 
   test("FR-TLINE-08 only the open row has Rename, Date, Open in Notes and its Stats line", () => {
