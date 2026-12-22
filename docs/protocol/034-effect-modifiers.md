@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 34. Sprint 2 phase 1: effect modifiers (tier 1)
 
-From [effect-modifiers](../specs/effect-modifiers.md) (MOD, `complete`; DM gate 1, #190: tier 1 only; [ADR-0038](../architecture/adr/0038-effect-modifiers.md)). **Shapes, schema, events and the roll seam built by `fix/mod-core`**; commands, built-in presets, the MOD hook and the `effect-preset` registration **built** (build/effect-modifiers slice 2); callers (slice 3) and UI (slice 4) follow. Until slice 3 no caller passes a `subject`, so rolls are unchanged. Data side: [data model §23](../data-model/README.md#23-sprint-2-effect-modifiers-tier-1).
+From [effect-modifiers](../specs/effect-modifiers.md) (MOD, `complete`; DM gate 1, #190: tier 1 only; [ADR-0038](../architecture/adr/0038-effect-modifiers.md)). **Shapes, schema, events and the roll seam built by `fix/mod-core`**; commands, built-in presets, the MOD hook and the `effect-preset` registration **built** (build/effect-modifiers slice 2); callers (slice 3) and UI (slice 4) follow. Until slice 3 no caller passes a `subject`, so rolls are unchanged. Data side: [data model §23](../data-model/023-effect-modifiers.md#23-sprint-2-effect-modifiers-tier-1).
 
 **Shapes** (`@shared/effect-modifiers/schemas`, a leaf module) **built**: `Modifier` (built tiers only; `BUILT_TIER` = 1: `dice` `{on: RollSel, dice "NdM" N 1–4 M 4–12, sign ±1}`, `flat` `{on: RollSel, value −10…10 ≠ 0}`; `mode`, `defense` and `flat` on `{roll: "ac"}` → `invalid` "This modifier kind is not available yet"), `AnyModifier` (every tier, for tier-tagged built-ins), `modifierTier`, `Modifiers` (0–6), `PresetModifiers` (1–6), `RollSel` (`abilities` on save / check only, `via` on attack / damage only), `RollSubject` `{creature: {combatantId} | {characterId}, roll, ability?, via?, crit?}`, `BUILTIN_PRESET_KEYS` (9 keys, MOD §8.3; the preset data ships with build/effect-modifiers), `isBuiltinPresetKey`, `playerPresetKey`, `EffectPresetRecord`, limits (`CAMPAIGN_PRESETS_MAX` 40, `CHARACTER_PRESETS_MAX` 6, name 40, key 40, note 200).
 
@@ -12,7 +12,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) (MOD, `complete`; DM gate 
 
 | Type | Status | Visibility | Source |
 |---|---|---|---|
-| `effect` | **built**: + `modifiers` (Modifier[] 0–6), `presetKey` (≤ 40 \| null); both on `custom` effects only (zod) | DM full. Player: as [§32](#32-sprint-1-combat-extras); **iff `targetCharacterId` set**, + `modifiers` and `presetKey` redacted to built-in keys (an id → null). Monster effects carry neither key (`redactEffect`, `PlayerEffectRecord`) | [FR-MOD-03](../specs/effect-modifiers.md#6-functional-requirements), [FR-MOD-21](../specs/effect-modifiers.md#6-functional-requirements) |
+| `effect` | **built**: + `modifiers` (Modifier[] 0–6), `presetKey` (≤ 40 \| null); both on `custom` effects only (zod) | DM full. Player: as [§32](032-combat-extras.md#32-sprint-1-combat-extras); **iff `targetCharacterId` set**, + `modifiers` and `presetKey` redacted to built-in keys (an id → null). Monster effects carry neither key (`redactEffect`, `PlayerEffectRecord`) | [FR-MOD-03](../specs/effect-modifiers.md#6-functional-requirements), [FR-MOD-21](../specs/effect-modifiers.md#6-functional-requirements) |
 | `effect-preset` | table + zod record **built**; registered **built** (MOD's `records.ts`; the one preset transport seam, #190 D5 A) | DM full; player: rows with `ownerPlayerId` = the connection's player, every other row hidden. Snapshot: all rows of the campaign | [FR-MOD-22](../specs/effect-modifiers.md#6-functional-requirements) |
 
 **WS intents** (**built**, `@shared/effect-modifiers/intents`; strict zod) per [MOD §9](../specs/effect-modifiers.md#9-api--events). No REST.
@@ -25,7 +25,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) (MOD, `complete`; DM gate 
 | `mod.toggle` | DM; owner | `{characterId, presetId, on, force?}` | `{effectId \| null}` | player `force`, another's character → `forbidden`; campaign preset → `invalid` |
 | `mod.setModifiers` | DM | `{effectId, modifiers 0–6}` | — | condition / concentration → `invalid`; ended → `conflict` |
 
-**Domain events**: [§8](#8-domain-events) MOD rows (schemas built, registered).
+**Domain events**: [§8](005-records-intents-events.md#8-domain-events) MOD rows (schemas built, registered).
 
 **Log payloads** (`roll` kind, **built**): a payload item gains optional `mods [{label | null, value, expression?, auto?: true, rollId?}]` (1–20) and `modes [label | null]`; `total` includes the parts. `label` is null when the effect is not player-visible. New `dmPayload` `{items: [{mods: [{effectId, label}], modes?}]}` (same index as the payload; present only when a part exists) names every part for the DM. Line: "Mira — Shortsword attack: 14 + 4 + 3 Bless = 21"; "− 2 Bane"; "(DM)" for unnamed parts; "(rolled for you)" on `auto`; "(adv: Rage)" from `modes`; a death save's note stays after the total. Rows from before parse unchanged.
 
@@ -61,7 +61,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) (MOD, `complete`; DM gate 
 
 ## 41. Sprint 3: effect modifiers tier 2 (R1)
 
-From [effect-modifiers](../specs/effect-modifiers.md) tier 2 (MOD, `complete`; FR-MOD-01, -05, -17, -18, -19, -24, -25). **Built by `build/mod-tier2`** (R1, holds `evaluate.ts`). No new intent, event or record type; existing wires carry the tier-2 kinds and facts below. Data side: [data model §28](../data-model/README.md#28-sprint-3-effect-modifiers-tier-2-r1).
+From [effect-modifiers](../specs/effect-modifiers.md) tier 2 (MOD, `complete`; FR-MOD-01, -05, -17, -18, -19, -24, -25). **Built by `build/mod-tier2`** (R1, holds `evaluate.ts`). No new intent, event or record type; existing wires carry the tier-2 kinds and facts below. Data side: [data model §28](../data-model/023-effect-modifiers.md#28-sprint-3-effect-modifiers-tier-2-r1).
 
 | Piece | Contract |
 |---|---|
@@ -75,7 +75,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) tier 2 (MOD, `complete`; F
 
 ## 46. Sprint 3: effect modifiers tier 3 (R3)
 
-From [effect-modifiers](../specs/effect-modifiers.md) tier 3 (MOD, `complete`; FR-MOD-12, -26, -36, -41 seam). **Built by `build/mod-tier3`** (R3, sheet lock 2nd after V5). No new intent, event or record type. Data side: [data model §33](../data-model/README.md#33-sprint-3-effect-modifiers-tier-3-r3).
+From [effect-modifiers](../specs/effect-modifiers.md) tier 3 (MOD, `complete`; FR-MOD-12, -26, -36, -41 seam). **Built by `build/mod-tier3`** (R3, sheet lock 2nd after V5). No new intent, event or record type. Data side: [data model §33](../data-model/023-effect-modifiers.md#33-sprint-3-effect-modifiers-tier-3-r3).
 
 | Piece | Contract |
 |---|---|
@@ -87,7 +87,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) tier 3 (MOD, `complete`; F
 
 ## 53. Sprint 3: effect modifiers tier 2 client (R2)
 
-From [effect-modifiers](../specs/effect-modifiers.md) tier 2 + T (MOD, `complete`; FR-MOD-17, -18, -24, -25, -27) on dice-extras' tray (FR-DICEX-08, seams S4). **Built by `fix/mod-roll-preview`** (R2). No new intent, event or record type: the seven roll intents gain `manualParts`, the rest is client. Data side: [data model §44](../data-model/README.md#39-sprint-3-effect-modifiers-tier-2-client-r2).
+From [effect-modifiers](../specs/effect-modifiers.md) tier 2 + T (MOD, `complete`; FR-MOD-17, -18, -24, -25, -27) on dice-extras' tray (FR-DICEX-08, seams S4). **Built by `fix/mod-roll-preview`** (R2). No new intent, event or record type: the seven roll intents gain `manualParts`, the rest is client. Data side: [data model §39](../data-model/023-effect-modifiers.md#39-sprint-3-effect-modifiers-tier-2-client-r2).
 
 | Piece | Contract |
 |---|---|

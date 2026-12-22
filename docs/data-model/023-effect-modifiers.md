@@ -4,12 +4,12 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 23. Sprint 2: effect modifiers (tier 1)
 
-From [effect-modifiers](../specs/effect-modifiers.md#8-data-model) (MOD, `complete`; DM gate 1, #190: tier 1; [ADR-0038](../architecture/adr/0038-effect-modifiers.md), refines ADR-0009's modifier row). **Built by `fix/mod-core`**: the columns and table below (drizzle push), the zod shapes (`@shared/effect-modifiers/schemas`), the `effect` record + redaction amendments (`@shared/combat-extras/schemas`), the `roll` payload `mods` / `modes`. Commands that write them: **built** by build/effect-modifiers slice 2 (`mod.*`, fixtures `mod-presets`, `mod-bless`, `mod-bane`, `mod-rage`, bundle `effect-modifiers`). Protocol side: [protocol §34](../protocol/README.md#34-sprint-2-phase-1-effect-modifiers-tier-1).
+From [effect-modifiers](../specs/effect-modifiers.md#8-data-model) (MOD, `complete`; DM gate 1, #190: tier 1; [ADR-0038](../architecture/adr/0038-effect-modifiers.md), refines ADR-0009's modifier row). **Built by `fix/mod-core`**: the columns and table below (drizzle push), the zod shapes (`@shared/effect-modifiers/schemas`), the `effect` record + redaction amendments (`@shared/combat-extras/schemas`), the `roll` payload `mods` / `modes`. Commands that write them: **built** by build/effect-modifiers slice 2 (`mod.*`, fixtures `mod-presets`, `mod-bless`, `mod-bane`, `mod-rage`, bundle `effect-modifiers`). Protocol side: [protocol §34](../protocol/034-effect-modifiers.md#34-sprint-2-phase-1-effect-modifiers-tier-1).
 
 | Table / leaf | Change | Default (push-safe) | Visibility | Source |
 |---|---|---|---|---|
 | `effect` | + `modifiers` (**JSON leaf** Modifier[] 0–6), `preset_key` (text ≤ 40 \| null: built-in key or preset id, soft) | `[]`, null | DM full; players iff PC effect (`targetCharacterId` set), `presetKey` built-in keys only | [FR-MOD-03](../specs/effect-modifiers.md#6-functional-requirements), [FR-MOD-21](../specs/effect-modifiers.md#6-functional-requirements) |
-| `effect` *(spell-fx, built, fix/vfx-core, [§142](#142-spell-fx-core-effectfx-spellsfx-vfx-core))* | + `fx` (**JSON leaf** `{preset, params, spellId?}` ≤ 200 B \| null; *#456:* `templateId?` = the kept `aoe-template` a template preset was cast into, FR-VFX-40) | null | Rides the effect's rule; the player redaction gains `fx` | [FR-VFX-03](../specs/spell-fx.md#61-presets-and-the-map-effect) |
+| `effect` *(spell-fx, built, fix/vfx-core, [§142](142-spell-fx.md#142-spell-fx-core-effectfx-spellsfx-vfx-core))* | + `fx` (**JSON leaf** `{preset, params, spellId?}` ≤ 200 B \| null; *#456:* `templateId?` = the kept `aoe-template` a template preset was cast into, FR-VFX-40) | null | Rides the effect's rule; the player redaction gains `fx` | [FR-VFX-03](../specs/spell-fx.md#61-presets-and-the-map-effect) |
 | `effect_preset` (new, record type `effect-preset`) | see below | — | DM full; player own rows (`ownerPlayerId`) | [FR-MOD-22](../specs/effect-modifiers.md#6-functional-requirements) |
 | `game_log_entry.payload` (`roll` items) | + optional `mods [{label \| null, value, expression?, auto?, rollId?}]`, `modes [label \| null]`; `total` includes the parts | absent; old rows parse | as the payload (labels null for effects players don't receive) | [FR-MOD-19](../specs/effect-modifiers.md#6-functional-requirements) |
 | `game_log_entry.dmPayload` (`roll`) | new: `{items: [{mods: [{effectId, label}], modes?}]}` | null (no parts) | DM only | FR-MOD-19, [FR-DICE-28](../specs/dice-roll-log.md#6-functional-requirements) |
@@ -40,7 +40,7 @@ From [effect-modifiers](../specs/effect-modifiers.md#8-data-model) (MOD, `comple
 
 ## 28. Sprint 3: effect modifiers tier 2 (R1)
 
-From [effect-modifiers](../specs/effect-modifiers.md#81-modifier-json-leaf-zod-only) tier 2 (MOD, `complete`). **Built by `build/mod-tier2`** (R1): no table, column or record type change; existing JSON leaves accept and carry more. Protocol side: [protocol §41](../protocol/README.md#41-sprint-3-effect-modifiers-tier-2-r1).
+From [effect-modifiers](../specs/effect-modifiers.md#81-modifier-json-leaf-zod-only) tier 2 (MOD, `complete`). **Built by `build/mod-tier2`** (R1): no table, column or record type change; existing JSON leaves accept and carry more. Protocol side: [protocol §41](../protocol/034-effect-modifiers.md#41-sprint-3-effect-modifiers-tier-2-r1).
 
 | Table / leaf | Change | Visibility | Source |
 |---|---|---|---|
@@ -58,7 +58,7 @@ From [effect-modifiers](../specs/effect-modifiers.md#81-modifier-json-leaf-zod-o
 
 ## 33. Sprint 3: effect modifiers tier 3 (R3)
 
-From [effect-modifiers](../specs/effect-modifiers.md#82-records) tier 3 (MOD, `complete`). **Built by `build/mod-tier3`** (R3): no table, column or record type change; the R0 column is now written. Protocol side: [protocol §46](../protocol/README.md#46-sprint-3-effect-modifiers-tier-3-r3).
+From [effect-modifiers](../specs/effect-modifiers.md#82-records) tier 3 (MOD, `complete`). **Built by `build/mod-tier3`** (R3): no table, column or record type change; the R0 column is now written. Protocol side: [protocol §46](../protocol/034-effect-modifiers.md#46-sprint-3-effect-modifiers-tier-3-r3).
 
 | Table / leaf | Change | Visibility | Source |
 |---|---|---|---|
@@ -71,7 +71,7 @@ From [effect-modifiers](../specs/effect-modifiers.md#82-records) tier 3 (MOD, `c
 
 ## 39. Sprint 3: effect modifiers tier 2 client (R2)
 
-From [effect-modifiers](../specs/effect-modifiers.md#6-functional-requirements) tier 2 + T (MOD, `complete`). **Built by `fix/mod-roll-preview`** (R2): no table, column or record type change. Protocol side: [protocol §58](../protocol/README.md#53-sprint-3-effect-modifiers-tier-2-client-r2).
+From [effect-modifiers](../specs/effect-modifiers.md#6-functional-requirements) tier 2 + T (MOD, `complete`). **Built by `fix/mod-roll-preview`** (R2): no table, column or record type change. Protocol side: [protocol §53](../protocol/034-effect-modifiers.md#53-sprint-3-effect-modifiers-tier-2-client-r2).
 
 | Table / leaf | Change | Visibility | Source |
 |---|---|---|---|

@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 66. Sprint 4: rules core (S4-0)
 
-From [effect-modifiers](../specs/effect-modifiers.md) sprint 4 (MOD §6.5, §14.3 S4-0), [combat-tracker](../specs/combat-tracker.md) (FR-CBT-81–84 schemas), [combat-extras](../specs/combat-extras.md) (FR-CBTX-51), [character-sheet-full](../specs/character-sheet-full.md) (FR-CHARX-54, -58 zod); [ADR-0049](../architecture/adr/0049-trigger-state.md) (supersedes ADR-0043's visibility consequence, refines ADR-0035). **Built by `fix/rules4-core`** (schema lock 2nd this sprint, after V6): the `trigger-state` record type, the `effectHooks` registry and the sprint-4 zod. **No behaviour change**: no command writes `trigger-state` yet (S4-3), nothing reads the new fields yet (S4-1a / S4-1b / S4-2 / S4-5). Data side: [data model §51](../data-model/README.md#51-sprint-4-rules-core-s4-0).
+From [effect-modifiers](../specs/effect-modifiers.md) sprint 4 (MOD §6.5, §14.3 S4-0), [combat-tracker](../specs/combat-tracker.md) (FR-CBT-81–84 schemas), [combat-extras](../specs/combat-extras.md) (FR-CBTX-51), [character-sheet-full](../specs/character-sheet-full.md) (FR-CHARX-54, -58 zod); [ADR-0049](../architecture/adr/0049-trigger-state.md) (supersedes ADR-0043's visibility consequence, refines ADR-0035). **Built by `fix/rules4-core`** (schema lock 2nd this sprint, after V6): the `trigger-state` record type, the `effectHooks` registry and the sprint-4 zod. **No behaviour change**: no command writes `trigger-state` yet (S4-3), nothing reads the new fields yet (S4-1a / S4-1b / S4-2 / S4-5). Data side: [data model §51](../data-model/021-combat-extras-and-damage.md#51-sprint-4-rules-core-s4-0).
 
 **Record types**
 
@@ -62,12 +62,12 @@ From [combat-tracker](../specs/combat-tracker.md) FR-CBT-81–85 and [effect-mod
 | `hp-change.damageParts` | written per target when the card has extra parts (miss: `raw` 0) | FR-CBT-84 |
 | Players' `cbt.attack` wording | "— DM: hit." / "— DM: miss" / "— DM: critical hit!" for every players' line (ruled or not); natural rulings "— DM ruled hit / miss" unchanged; DM line unchanged. Client-side from `payload`; no schema or event change | FR-CBT-85 (BL-10) |
 
-- `ApplyHookDm` (apply hooks, [§26](#26-combat-registries-and-seams)) gains `extraDefense`.
+- `ApplyHookDm` (apply hooks, [§26](026-combat-registries.md#26-combat-registries-and-seams)) gains `extraDefense`.
 - OQ-MOD-44: the tray / throw layer throws each payload item of a new `roll` entry, so extra parts throw as labelled dice of the same entry; no dice-extras change.
 
 ## 83. Sprint 5: combat core (R0)
 
-From [combat-tracker](../specs/combat-tracker.md#9-api--events) (FR-CBT-88, -91, -94, -97–100; [ADR-0053](../architecture/adr/0053-apply-hit.md); #252) and [scenes-map](../specs/scenes-map.md#9-api--events) (FR-MAP-65, -66). **Built by `fix/s5-combat-core`**. Data side: [data model §66](../data-model/README.md#66-sprint-5-combat-core-r0).
+From [combat-tracker](../specs/combat-tracker.md#9-api--events) (FR-CBT-88, -91, -94, -97–100; [ADR-0053](../architecture/adr/0053-apply-hit.md); #252) and [scenes-map](../specs/scenes-map.md#9-api--events) (FR-MAP-65, -66). **Built by `fix/s5-combat-core`**. Data side: [data model §66](../data-model/021-combat-extras-and-damage.md#66-sprint-5-combat-core-r0).
 
 **Intents** (strict zod, `@shared/combat-tracker/schemas`)
 
@@ -106,7 +106,7 @@ From [combat-tracker](../specs/combat-tracker.md#9-api--events) (FR-CBT-88, -91,
 
 ## 88. Sprint 5: late damage (R1)
 
-From [combat-tracker](../specs/combat-tracker.md#62-sprint-5-late-damage) (FR-CBT-87–94; [ADR-0053](../architecture/adr/0053-apply-hit.md)) and [effect-modifiers](../specs/effect-modifiers.md#6-functional-requirements) (FR-MOD-63). **Built by `build/late-damage`** on R0's core ([§83](#83-sprint-5-combat-core-r0)). No new intent, event, record type or table. Data side: [data model §68](../data-model/README.md#69-sprint-5-late-damage-r1).
+From [combat-tracker](../specs/combat-tracker.md#62-sprint-5-late-damage) (FR-CBT-87–94; [ADR-0053](../architecture/adr/0053-apply-hit.md)) and [effect-modifiers](../specs/effect-modifiers.md#6-functional-requirements) (FR-MOD-63). **Built by `build/late-damage`** on R0's core ([§83](#83-sprint-5-combat-core-r0)). No new intent, event, record type or table. Data side: [data model §69](../data-model/021-combat-extras-and-damage.md#69-sprint-5-late-damage-r1).
 
 **Intents** (strict zod, `@shared/combat-tracker/schemas`)
 
@@ -130,7 +130,7 @@ From [combat-tracker](../specs/combat-tracker.md#62-sprint-5-late-damage) (FR-CB
 
 ## 96. Sprint 5: combat log wording (R2)
 
-From [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-95, -96 and [effect-modifiers](../specs/effect-modifiers.md#6-functional-requirements) FR-MOD-62 (BL-24, BL-27, BL-23). **Built by `fix/combat-lines`**: line text only. No intent, event, record type, payload field or schema change; built from `payload` / `dmPayload` alone, so old rows render the new way. Data side: [data model §75](../data-model/README.md#75-sprint-5-combat-log-wording-r2).
+From [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-95, -96 and [effect-modifiers](../specs/effect-modifiers.md#6-functional-requirements) FR-MOD-62 (BL-24, BL-27, BL-23). **Built by `fix/combat-lines`**: line text only. No intent, event, record type, payload field or schema change; built from `payload` / `dmPayload` alone, so old rows render the new way. Data side: [data model §75](../data-model/021-combat-extras-and-damage.md#75-sprint-5-combat-log-wording-r2).
 
 | Piece | Contract |
 |---|---|

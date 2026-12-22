@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 96. Sprint 7: gems core and campaign feature switches (GM0)
 
-From [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP-38 and [gems](../specs/gems.md#8-data-model) FR-GEM-04, -06 (#140, #312, #315; [ADR-0058](../architecture/adr/0058-feature-switches.md)). **Built by `fix/gems-core`**. Protocol side: [protocol §125](../protocol/README.md#125-sprint-7-gems-core-and-campaign-feature-switches-gm0).
+From [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP-38 and [gems](../specs/gems.md#8-data-model) FR-GEM-04, -06 (#140, #312, #315; [ADR-0058](../architecture/adr/0058-feature-switches.md)). **Built by `fix/gems-core`**. Protocol side: [protocol §125](../protocol/125-gems.md#125-sprint-7-gems-core-and-campaign-feature-switches-gm0).
 
 | Field / table | Change | Rule | Source |
 |---|---|---|---|
@@ -20,7 +20,7 @@ From [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP
 
 ## 99. Sprint 7: gems sheet block, counts and Campaign options (GM3)
 
-From [gems](../specs/gems.md#8-data-model) FR-GEM-17, [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-71–76 and [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP-42, -43. **Built by `build/gems-sheet`**: client only. Protocol side: [protocol §127](../protocol/README.md#127-sprint-7-gems-sheet-block-counts-and-campaign-options-gm3).
+From [gems](../specs/gems.md#8-data-model) FR-GEM-17, [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-71–76 and [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP-42, -43. **Built by `build/gems-sheet`**: client only. Protocol side: [protocol §128](../protocol/125-gems.md#128-sprint-7-gems-sheet-block-counts-and-campaign-options-gm3).
 
 | Item | Where | Rule | Source |
 |---|---|---|---|
@@ -33,7 +33,7 @@ From [gems](../specs/gems.md#8-data-model) FR-GEM-17, [character-sheet-full](../
 
 ## 101. Sprint 7: Inspiration reroll (GM1)
 
-From [gems](../specs/gems.md#8-data-model) FR-GEM-13, -19, [dice-roll-log](../specs/dice-roll-log.md#8-data-model) FR-DICE-62–64, -67 and [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-126, -127 (#140, #315). **Built by `build/gems-reroll`**. Protocol side: [protocol §127](../protocol/README.md#127-sprint-7-inspiration-reroll-gm1). **No table or column change.**
+From [gems](../specs/gems.md#8-data-model) FR-GEM-13, -19, [dice-roll-log](../specs/dice-roll-log.md#8-data-model) FR-DICE-62–64, -67 and [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-126, -127 (#140, #315). **Built by `build/gems-reroll`**. Protocol side: [protocol §130](../protocol/125-gems.md#130-sprint-7-inspiration-reroll-gm1). **No table or column change.**
 
 | Field | Change | Rule | Source |
 |---|---|---|---|
@@ -50,7 +50,7 @@ From [gems](../specs/gems.md#8-data-model) FR-GEM-13, -19, [dice-roll-log](../sp
 
 ## 105. Sprint 7: Combat gem (GM2)
 
-From [gems](../specs/gems.md#8-data-model) FR-GEM-25–31 and [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-128, -131, -133, -135 (#140, #315). **Built by `build/gems-combat`**. Protocol side: [protocol §134](../protocol/README.md#134-sprint-7-combat-gem-gm2). **No table or column change.**
+From [gems](../specs/gems.md#8-data-model) FR-GEM-25–31 and [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-128, -131, -133, -135 (#140, #315). **Built by `build/gems-combat`**. Protocol side: [protocol §134](../protocol/125-gems.md#134-sprint-7-combat-gem-gm2). **No table or column change.**
 
 | Field | Change | Rule | Source |
 |---|---|---|---|
@@ -67,7 +67,7 @@ From [gems](../specs/gems.md#8-data-model) FR-GEM-25–31 and [combat-tracker](.
 
 ## 120. Sprint 9: dice + gems lines (FX2)
 
-From [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-91–93, [gems](../specs/gems.md#6-functional-requirements) FR-GEM-41–44, [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-74 and [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-94–95 (#338, #339). **Built by `fix/fx-dice-lines`**: no table, column or record type. Protocol side: [protocol §150](../protocol/README.md#150-sprint-9-dice--gems-lines-fx2).
+From [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-91–93, [gems](../specs/gems.md#6-functional-requirements) FR-GEM-41–44, [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-74 and [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-94–95 (#338, #339). **Built by `fix/fx-dice-lines`**: no table, column or record type. Protocol side: [protocol §150](../protocol/125-gems.md#150-sprint-9-dice--gems-lines-fx2).
 
 | Field / store | Rule | Source |
 |---|---|---|

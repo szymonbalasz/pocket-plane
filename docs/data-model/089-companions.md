@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 89. Sprint 6: companions core (CP0)
 
-From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-105–124 and [entities](../specs/entities.md#8-data-model) FR-ENT-31–38 (#252, #288; [ADR-0056](../architecture/adr/0056-companion-visibility.md)). **Built by `fix/cp-core`** (schema lane after IM-1, seams S1; drizzle push, push-safe: plain `ADD COLUMN`s only, nullable or defaulted, no FK on an added column (drizzle-kit would rebuild the table at the next push), no backfill). Protocol side: [protocol §112](../protocol/README.md#112-sprint-6-companions-core-cp0).
+From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-105–124 and [entities](../specs/entities.md#8-data-model) FR-ENT-31–38 (#252, #288; [ADR-0056](../architecture/adr/0056-companion-visibility.md)). **Built by `fix/cp-core`** (schema lane after IM-1, seams S1; drizzle push, push-safe: plain `ADD COLUMN`s only, nullable or defaulted, no FK on an added column (drizzle-kit would rebuild the table at the next push), no backfill). Protocol side: [protocol §112](../protocol/112-companions.md#112-sprint-6-companions-core-cp0).
 
 ### Changed
 
@@ -33,7 +33,7 @@ From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-105–124 
 
 ## 90. Sprint 6: companion turns client (CP2)
 
-From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-107–109, -115, -118, -119. **Built by `build/cp-turns`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing stored or sent beyond CP0's fields. Protocol side: [protocol §118](../protocol/README.md#117-sprint-6-companion-turns-client-cp2).
+From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-107–109, -115, -118, -119. **Built by `build/cp-turns`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing stored or sent beyond CP0's fields. Protocol side: [protocol §117](../protocol/112-companions.md#117-sprint-6-companion-turns-client-cp2).
 
 | Derived (not stored) | Where | Rule | Audience | Source |
 |---|---|---|---|---|
@@ -45,7 +45,7 @@ From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-107–109,
 
 ## 93. Sprint 6: pets (CP1)
 
-From [entities](../specs/entities.md#8-data-model) FR-ENT-36, -39 and [party-board](../specs/party-board.md#67-sprint-6-companions-tab) FR-PARTY-41–46 (#252). **Built by `build/cp-pets`**. **No schema change**: CP0's columns ([§89](#89-sprint-6-companions-core-cp0)). Protocol side: [protocol §121](../protocol/README.md#121-sprint-6-pets--new-pet-pet-hp-companions-tab-cp1).
+From [entities](../specs/entities.md#8-data-model) FR-ENT-36, -39 and [party-board](../specs/party-board.md#67-sprint-6-companions-tab) FR-PARTY-41–46 (#252). **Built by `build/cp-pets`**. **No schema change**: CP0's columns ([§89](#89-sprint-6-companions-core-cp0)). Protocol side: [protocol §121](../protocol/112-companions.md#121-sprint-6-pets--new-pet-pet-hp-companions-tab-cp1).
 
 | Table / field | Change | Rule | Source |
 |---|---|---|---|
@@ -57,7 +57,7 @@ From [entities](../specs/entities.md#8-data-model) FR-ENT-36, -39 and [party-boa
 
 ## 95. Sprint 6: summons (CP3)
 
-From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-110, -112, -113, -120 (#252, #288, #295). **Built by `build/cp-summon`**. Protocol side: [protocol §124](../protocol/README.md#124-sprint-6-summons-cp3).
+From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-110, -112, -113, -120 (#252, #288, #295). **Built by `build/cp-summon`**. Protocol side: [protocol §124](../protocol/112-companions.md#124-sprint-6-summons-cp3).
 
 | Field / record | Change | Rule | Source |
 |---|---|---|---|

@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 62. Sprint 4: label collisions, icon chips, best-rectangle Fit (M5)
 
-From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-56–58. **Built by `fix/map-labels-fit`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing stored or sent. Protocol side: [protocol §79](../protocol/README.md#79-sprint-4-label-collisions-icon-chips-best-rectangle-fit-m5).
+From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-56–58. **Built by `fix/map-labels-fit`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing stored or sent. Protocol side: [protocol §79](../protocol/070-map-fit-and-labels.md#79-sprint-4-label-collisions-icon-chips-best-rectangle-fit-m5).
 
 | Piece | Kind | Contents | Visibility | Source |
 |---|---|---|---|---|
@@ -17,7 +17,7 @@ From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-56–58. **Built b
 
 ## 76. Sprint 5: Fit keeps every token visible (W2)
 
-From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-59, -61. **Built by `fix/map-fit-visible`**: no table, column, record type or payload change. Protocol side: [protocol §97](../protocol/README.md#97-sprint-5-fit-keeps-every-token-visible-w2).
+From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-59, -61. **Built by `fix/map-fit-visible`**: no table, column, record type or payload change. Protocol side: [protocol §97](../protocol/070-map-fit-and-labels.md#97-sprint-5-fit-keeps-every-token-visible-w2).
 
 | State | Where | Rule | Source |
 |---|---|---|---|
@@ -30,7 +30,7 @@ From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-59, -61. **Built b
 
 ## 91. Sprint 6: Fit without the empty box, pcs keeps the top row, players' reveal refit (WF3)
 
-From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-80–82, [play-shell](../specs/play-shell.md#8-data-model) FR-SHELL-59, -60 and [dice-extras](../specs/dice-extras.md#8-data-model) FR-DICEX-55. **Built by `fix/fit-s6`**: no table, column, record type or payload change. Protocol side: [protocol §118](../protocol/README.md#118-sprint-6-fit-without-the-empty-box-pcs-keeps-the-top-row-players-reveal-refit-wf3).
+From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-80–82, [play-shell](../specs/play-shell.md#8-data-model) FR-SHELL-59, -60 and [dice-extras](../specs/dice-extras.md#8-data-model) FR-DICEX-55. **Built by `fix/fit-s6`**: no table, column, record type or payload change. Protocol side: [protocol §118](../protocol/070-map-fit-and-labels.md#118-sprint-6-fit-without-the-empty-box-pcs-keeps-the-top-row-players-reveal-refit-wf3).
 
 | State | Where | Rule | Source |
 |---|---|---|---|
@@ -44,14 +44,14 @@ From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-80–82, [play-she
 
 ## 94. Sprint 6: layout test cells at the new Fit (WF follow-up)
 
-From [play-shell](../specs/play-shell.md#8-data-model) FR-SHELL-62. **Built by `fix/placement-s6`**: tests only; no table, column, record type, payload or browser state. Protocol side: [protocol §122](../protocol/README.md#122-sprint-6-layout-test-cells-at-the-new-fit-the-oracle-ranks-the-pc-cut-wf-follow-up).
+From [play-shell](../specs/play-shell.md#8-data-model) FR-SHELL-62. **Built by `fix/placement-s6`**: tests only; no table, column, record type, payload or browser state. Protocol side: [protocol §122](../protocol/070-map-fit-and-labels.md#122-sprint-6-layout-test-cells-at-the-new-fit-the-oracle-ranks-the-pc-cut-wf-follow-up).
 
 - **Fixtures:** no new unit (pure tests on `session-sim-9`'s Goblin Ambush cells); `session-sim-10` gets a comment line only.
 - **CON-44:** 0 B.
 
 ## 102. Sprint 7: map follow-ups (FU3)
 
-From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-88 (client part), -89–92 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-150 (#315: OQ-MAP-61 A). **Built by `fix/fu-map`**: no table, column, record type or payload change. Protocol side: [protocol §131](../protocol/README.md#131-sprint-7-map-follow-ups-fu3).
+From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-88 (client part), -89–92 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-150 (#315: OQ-MAP-61 A). **Built by `fix/fu-map`**: no table, column, record type or payload change. Protocol side: [protocol §131](../protocol/070-map-fit-and-labels.md#131-sprint-7-map-follow-ups-fu3).
 
 | Data | Where | Rule | Source |
 |---|---|---|---|
@@ -66,7 +66,7 @@ From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-88 (c
 
 ## 113. Sprint 8: map refits after the placer (WF3)
 
-From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-93–98. **Built by `fix/wf-refits`**: no table, column, record type or payload change. Protocol side: [protocol §143](../protocol/README.md#143-sprint-8-map-refits-after-the-placer-wf3).
+From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-93–98. **Built by `fix/wf-refits`**: no table, column, record type or payload change. Protocol side: [protocol §143](../protocol/070-map-fit-and-labels.md#143-sprint-8-map-refits-after-the-placer-wf3).
 
 | Data | Where | Rule | Source |
 |---|---|---|---|

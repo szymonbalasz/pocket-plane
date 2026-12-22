@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 119. Sprint 9: reminders + strongholds core (RS0)
 
-From [reminders](../specs/reminders.md#8-data-model) §8, [strongholds](../specs/strongholds.md#8-data-model) §8 and [party-loot](../specs/party-loot.md#8-data-model) §8 sprint 9 (#338, #339; [ADR-0065](../architecture/adr/0065-reminder-stronghold-records.md), [ADR-0066](../architecture/adr/0066-stores-holder.md)). **Built by `fix/rs-core`** (schema / core lane first and alone, seams S10). Protocol side: [protocol §149](../protocol/README.md#149-sprint-9-reminders--strongholds-core--records-intents-stores-holder-rs0).
+From [reminders](../specs/reminders.md#8-data-model) §8, [strongholds](../specs/strongholds.md#8-data-model) §8 and [party-loot](../specs/party-loot.md#8-data-model) §8 sprint 9 (#338, #339; [ADR-0065](../architecture/adr/0065-reminder-stronghold-records.md), [ADR-0066](../architecture/adr/0066-stores-holder.md)). **Built by `fix/rs-core`** (schema / core lane first and alone, seams S10). Protocol side: [protocol §149](../protocol/149-reminders-and-strongholds.md#149-sprint-9-reminders--strongholds-core--records-intents-stores-holder-rs0).
 
 | Field / table | Change | Rule | Source |
 |---|---|---|---|
@@ -16,11 +16,11 @@ From [reminders](../specs/reminders.md#8-data-model) §8, [strongholds](../specs
 - **Relations:** campaign 1–n reminder / stronghold; stronghold 1–n reminders (by id); stronghold 1–1 Stores (ledger rows by `*_stronghold_id`, items by `stronghold_id`). **Derived:** `stronghold-index` (from `stronghold`), `stores-coin` (Σ over `loot_entry` per existing stronghold with ≥ 1 entry; `hidden` = its `dm_only`).
 - **Persisted runtime state:** the two tables and seven columns. No migration (push-time defaults).
 - **Fixtures:** units `rem-party`, `rem-mira-charm`, `rem-thorn-own`, `rem-thorn-secret`, `hold-greystone`, `hold-greystone-reminders`, `hold-greystone-stores`, `hold-tower-secret`, `hold-tower-move`; bundles `reminders-strongholds`, `rs-e2e`, `session-sim-13` (= `session-sim-12` + the RS units but `hold-tower-move`).
-- **CON-44:** see [protocol §149](../protocol/README.md#149-sprint-9-reminders--strongholds-core--records-intents-stores-holder-rs0).
+- **CON-44:** see [protocol §149](../protocol/149-reminders-and-strongholds.md#149-sprint-9-reminders--strongholds-core--records-intents-stores-holder-rs0).
 
 ## 123. Sprint 9: Reminders tab and sheet tab (RS1)
 
-From [reminders](../specs/reminders.md#8-data-model) §8 (derived), [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-100–104 (DM #338, #339). **Built by `build/rem-ui`**. Protocol side: [protocol §155](../protocol/README.md#155-sprint-9-reminders-tab-and-sheet-tab-rs1). **No table, column, record type or wire field.**
+From [reminders](../specs/reminders.md#8-data-model) §8 (derived), [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-100–104 (DM #338, #339). **Built by `build/rem-ui`**. Protocol side: [protocol §155](../protocol/149-reminders-and-strongholds.md#155-sprint-9-reminders-tab-and-sheet-tab-rs1). **No table, column, record type or wire field.**
 
 - **Derived (client, not stored):** groups (Party, then characters by name per viewer), row order (`createdAt`, then id), roll-as actor per surface, the per-character effects line (from `effect` rows already in the snapshot), the sheet tab's count (this character's loaded rows).
 - **Browser state:** Party Manager tab memory may hold `reminders` (§121's key, unchanged).
@@ -29,12 +29,12 @@ From [reminders](../specs/reminders.md#8-data-model) §8 (derived), [character-s
 
 ## 124. Sprint 9: Strongholds tab and Stronghold window (RS2)
 
-From [strongholds](../specs/strongholds.md#8-data-model) (sprint 9, DM #339). **Built by `build/hold-ui`**. Protocol side: [protocol §156](../protocol/README.md#156-sprint-9-strongholds-tab-and-stronghold-window-rs2). **No table, column, record type or wire field.**
+From [strongholds](../specs/strongholds.md#8-data-model) (sprint 9, DM #339). **Built by `build/hold-ui`**. Protocol side: [protocol §156](../protocol/149-reminders-and-strongholds.md#156-sprint-9-strongholds-tab-and-stronghold-window-rs2). **No table, column, record type or wire field.**
 
 | Browser state | Value | Rule | Source |
 |---|---|---|---|
 | Stronghold window selection `pp.hold.v1.<campaignId>.<dm \| playerId>` | `{strongholdId: id \| null, tab: facilities \| staff \| reminders \| notes}` | junk → default (nothing selected, Facilities) + warning; storage failing → memory only for the page; a selected id that is gone or hidden shows "This stronghold isn't available" | FR-HOLD-23, -24 |
-| Party Manager tab choice `pp.party.tab.v1.…` | `strongholds` (new id) | not visible now → Party status, the stored value kept ([§122](#122-sprint-9-party-manager-pm2)) | FR-PARTY-71, -72 |
+| Party Manager tab choice `pp.party.tab.v1.…` | `strongholds` (new id) | not visible now → Party status, the stored value kept ([§122](031-party-board.md#122-sprint-9-party-manager-pm2)) | FR-PARTY-71, -72 |
 
 - **Derived (client, not stored):** state summary, figures line, "Replaced by", staff per facility, totals ("incl. DM only" for the DM), order suggestions, reminder groups, confirm texts.
 - **Fixtures:** none new; bundle `hold-ui-e2e` (alias of `reminders-strongholds`, for `e2e/hold-ui.e2e.ts`).
@@ -42,7 +42,7 @@ From [strongholds](../specs/strongholds.md#8-data-model) (sprint 9, DM #339). **
 
 ## 125. Sprint 9: Stronghold Stores tab (RS3)
 
-From [strongholds](../specs/strongholds.md#8-data-model) and [party-loot](../specs/party-loot.md#8-data-model) (sprint 9, DM #339). **Built by `build/hold-stores`**. Protocol side: [protocol §157](../protocol/README.md#157-sprint-9-stronghold-stores-tab-move-form-stores-options-inventory-filter-rs3). **No table, column, record type or wire field.**
+From [strongholds](../specs/strongholds.md#8-data-model) and [party-loot](../specs/party-loot.md#8-data-model) (sprint 9, DM #339). **Built by `build/hold-stores`**. Protocol side: [protocol §157](../protocol/149-reminders-and-strongholds.md#157-sprint-9-stronghold-stores-tab-move-form-stores-options-inventory-filter-rs3). **No table, column, record type or wire field.**
 
 | Browser state | Value | Rule | Source |
 |---|---|---|---|

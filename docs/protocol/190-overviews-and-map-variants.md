@@ -60,7 +60,7 @@ Every item ID must be on `overviewId`, else `not_found`, nothing written. **Buil
 
 ## 209. Map variants (build/map-variants)
 
-From [map-variants](../specs/map-variants.md) FR-MVAR-01–10, -40–42, -44 ([ADR-0082](../architecture/adr/0082-player-switches.md)). Two intents; no new event, route or record type (both reuse `SceneUpdated`). Data side: [data model §162](../data-model/README.md#162-map-variants-and-player-switches-buildmap-variants). Player switches (`map.setPlayerSwitches`, FR-MVAR-20–29, -43): [§210](#210-player-switches-buildplayer-switches).
+From [map-variants](../specs/map-variants.md) FR-MVAR-01–10, -40–42, -44 ([ADR-0082](../architecture/adr/0082-player-switches.md)). Two intents; no new event, route or record type (both reuse `SceneUpdated`). Data side: [data model §162](../data-model/150-overviews-and-map-variants.md#162-map-variants-and-player-switches-buildmap-variants). Player switches (`map.setPlayerSwitches`, FR-MVAR-20–29, -43): [§210](#210-player-switches-buildplayer-switches).
 
 | Surface | Change |
 |---|---|
@@ -77,7 +77,7 @@ From [map-variants](../specs/map-variants.md) FR-MVAR-01–10, -40–42, -44 ([A
 
 ## 210. Player switches (build/player-switches)
 
-From [map-variants](../specs/map-variants.md) FR-MVAR-20–29, -43, -44 ([ADR-0082](../architecture/adr/0082-player-switches.md): server-written copies). One intent, one event; no new route or record type. Columns: [data model §162](../data-model/README.md#162-map-variants-and-player-switches-buildmap-variants).
+From [map-variants](../specs/map-variants.md) FR-MVAR-20–29, -43, -44 ([ADR-0082](../architecture/adr/0082-player-switches.md): server-written copies). One intent, one event; no new route or record type. Columns: [data model §162](../data-model/150-overviews-and-map-variants.md#162-map-variants-and-player-switches-buildmap-variants).
 
 | Surface | Change |
 |---|---|

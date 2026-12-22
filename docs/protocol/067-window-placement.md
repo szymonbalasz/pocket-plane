@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 67. Sprint 4: window placement (M4)
 
-From [play-shell](../specs/play-shell.md) (SHELL, `complete`; #245, seams S7, review A11 / A19). **Built by `fix/window-placement`**. Browser-only: no table, record type, intent, event or stored field (0 bytes; the layout entry is unchanged). Amends [§18](#18-scenes-client-registries) "Open placement".
+From [play-shell](../specs/play-shell.md) (SHELL, `complete`; #245, seams S7, review A11 / A19). **Built by `fix/window-placement`**. Browser-only: no table, record type, intent, event or stored field (0 bytes; the layout entry is unchanged). Amends [§18](018-scenes-client.md#18-scenes-client-registries) "Open placement".
 
 **Client** (`@ui/features/play-shell/*`)
 

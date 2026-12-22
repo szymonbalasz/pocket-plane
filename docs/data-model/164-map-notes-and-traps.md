@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 164. Map notes core (fix/mapn-core)
 
-From [map-notes](../specs/map-notes.md#8-data-model) (#476). One new table; no existing table changes, so `upgrade:check` has nothing to move (a DB without it boots and starts empty, FR-MAPN-26). Wire shapes and rules: [protocol §213](../protocol/README.md#213-map-notes-core-fixmapn-core).
+From [map-notes](../specs/map-notes.md#8-data-model) (#476). One new table; no existing table changes, so `upgrade:check` has nothing to move (a DB without it boots and starts empty, FR-MAPN-26). Wire shapes and rules: [protocol §213](../protocol/213-map-notes-and-traps.md#213-map-notes-core-fixmapn-core).
 
 ### Map note (`map_note`, record type `map-note`) — owner [map-notes](../specs/map-notes.md#8-data-model)
 
@@ -34,7 +34,7 @@ Indexes: `map_note_scene`, `map_note_campaign`.
 
 ## 165. Traps core (build/traps)
 
-From [traps](../specs/traps.md#8-data-model) (#483). Three **new nullable columns** on existing tables; nothing renamed or dropped, so `upgrade:check` has nothing to move (old rows read as "no outcome", "not applied", "no trap"). Wire shapes and rules: [protocol §214](../protocol/README.md#214-traps-core-buildtraps).
+From [traps](../specs/traps.md#8-data-model) (#483). Three **new nullable columns** on existing tables; nothing renamed or dropped, so `upgrade:check` has nothing to move (old rows read as "no outcome", "not applied", "no trap"). Wire shapes and rules: [protocol §214](../protocol/213-map-notes-and-traps.md#214-traps-core-buildtraps).
 
 | Table | Column | Type | Rule | Source |
 |---|---|---|---|---|

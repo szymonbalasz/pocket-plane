@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 127. Sprint 9: session recap (SP3)
 
-From [session-recap](../specs/session-recap.md#8-data-model) §8 (#338, #339). **Built by `build/sp-recap`**. Protocol side: [protocol §159](../protocol/README.md#159-sprint-9-session-recap--recapquery-recapshare-session-recap-kind-sp3). **No table, column or record type** (ADR-0013: sessions stay derived).
+From [session-recap](../specs/session-recap.md#8-data-model) §8 (#338, #339). **Built by `build/sp-recap`**. Protocol side: [protocol §159](../protocol/159-sessions-and-recap.md#159-sprint-9-session-recap--recapquery-recapshare-session-recap-kind-sp3). **No table, column or record type** (ADR-0013: sessions stay derived).
 
 | Field / table | Change | Rule | Source |
 |---|---|---|---|
@@ -17,7 +17,7 @@ From [session-recap](../specs/session-recap.md#8-data-model) §8 (#338, #339). *
 
 ## 166. Session timeline (build/session-timeline)
 
-From [session-timeline](../specs/session-timeline.md#8-data-model) (#491). One **new nullable column**; nothing renamed or dropped, so `upgrade:check` has nothing to move (old notes read as undated). Wire shapes and rules: [protocol §217](../protocol/README.md#217-session-timeline-buildsession-timeline).
+From [session-timeline](../specs/session-timeline.md#8-data-model) (#491). One **new nullable column**; nothing renamed or dropped, so `upgrade:check` has nothing to move (old notes read as undated). Wire shapes and rules: [protocol §217](../protocol/159-sessions-and-recap.md#217-session-timeline-buildsession-timeline).
 
 | Table | Column | Type | Rule | Source |
 |---|---|---|---|---|

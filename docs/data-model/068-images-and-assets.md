@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 68. Sprint 5: compendium entry images (C5 core)
 
-From [compendium](../specs/compendium.md#8-data-model) FR-CMP-45–49, -53 and [assets-pipeline](../specs/assets-pipeline.md#8-data-model) FR-ASSET-35–38 ([ADR-0054](../architecture/adr/0054-compendium-rest-asset-ids.md); DM gate #256; seams S1, S5, S14). **Built by `fix/cmpimg-core`** (schema lane 1, after P0): one column (drizzle push, push-safe, no backfill). Server only; the form slots and gallery are C5 UI. Protocol side: [protocol §86](../protocol/README.md#86-sprint-5-compendium-entry-images-c5-core).
+From [compendium](../specs/compendium.md#8-data-model) FR-CMP-45–49, -53 and [assets-pipeline](../specs/assets-pipeline.md#8-data-model) FR-ASSET-35–38 ([ADR-0054](../architecture/adr/0054-compendium-rest-asset-ids.md); DM gate #256; seams S1, S5, S14). **Built by `fix/cmpimg-core`** (schema lane 1, after P0): one column (drizzle push, push-safe, no backfill). Server only; the form slots and gallery are C5 UI. Protocol side: [protocol §86](../protocol/085-images-and-assets.md#86-sprint-5-compendium-entry-images-c5-core).
 
 | Table / column | Change | Default (push-safe) | Visibility | Source |
 |---|---|---|---|---|
@@ -19,7 +19,7 @@ From [compendium](../specs/compendium.md#8-data-model) FR-CMP-45–49, -53 and [
 
 ## 73. Sprint 5: compendium entry images client (C5 UI)
 
-From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-49–52 (DM gate #256). **Built by `build/cmpimg-ui`**: client only; no table, column or record type (writes and reads §68's `compendium_entry.image_asset_ids` through the existing REST routes). Protocol side: [protocol §94](../protocol/README.md#94-sprint-5-compendium-entry-images-client-c5-ui).
+From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-49–52 (DM gate #256). **Built by `build/cmpimg-ui`**: client only; no table, column or record type (writes and reads §68's `compendium_entry.image_asset_ids` through the existing REST routes). Protocol side: [protocol §94](../protocol/085-images-and-assets.md#94-sprint-5-compendium-entry-images-client-c5-ui).
 
 - **Client draft:** the homebrew form holds `images: string[]` (slot order, first = main) and sends it as `imageAssetIds` in the whole replace; uploads and pastes become attachments (`asset.listed = false`) at once, whether or not the entry is saved (P's "Never saved" case).
 - **Derived:** the view's main image = `imageAssetIds[0]`; the lightbox index is local UI state.
@@ -27,7 +27,7 @@ From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-49–
 
 ## 86. Sprint 6: image tags core (IM-1)
 
-From [assets-pipeline](../specs/assets-pipeline.md#63-sprint-6-image-search-and-tags-track-im) FR-ASSET-39–43, -49, -50 (OQ-ASSET-21–26, DM gate #288; seams S1, S12; rulings IM #10, #23, #25, #28). **Built by `fix/im-core`** (schema lane, first): one nullable column (drizzle push, push-safe), no table. Protocol side: [protocol §108](../protocol/README.md#108-sprint-6-image-tags-core-im-1).
+From [assets-pipeline](../specs/assets-pipeline.md#63-sprint-6-image-search-and-tags-track-im) FR-ASSET-39–43, -49, -50 (OQ-ASSET-21–26, DM gate #288; seams S1, S12; rulings IM #10, #23, #25, #28). **Built by `fix/im-core`** (schema lane, first): one nullable column (drizzle push, push-safe), no table. Protocol side: [protocol §108](../protocol/085-images-and-assets.md#108-sprint-6-image-tags-core-im-1).
 
 | Table / column | Change | Default (push-safe) | Visibility | Source |
 |---|---|---|---|---|
@@ -45,7 +45,7 @@ From [assets-pipeline](../specs/assets-pipeline.md#63-sprint-6-image-search-and-
 
 ## 146. Rename and delete an image (fix/image-manage)
 
-From [assets-pipeline](../specs/assets-pipeline.md#65-rename-and-delete-an-image-386) FR-ASSET-62–66 (DM decision #386). **No new table, column or record type.** `assets.rename` / `assets.delete` ([protocol §184](../protocol/README.md#184-rename-and-delete-an-image-fiximage-manage)):
+From [assets-pipeline](../specs/assets-pipeline.md#65-rename-and-delete-an-image-386) FR-ASSET-62–66 (DM decision #386). **No new table, column or record type.** `assets.rename` / `assets.delete` ([protocol §184](../protocol/085-images-and-assets.md#184-rename-and-delete-an-image-fiximage-manage)):
 
 | Write | Rule |
 |---|---|
@@ -57,6 +57,6 @@ From [assets-pipeline](../specs/assets-pipeline.md#65-rename-and-delete-an-image
 
 ## 148. Assets window; rename and delete sounds (fix/assets-window)
 
-From [assets-pipeline](../specs/assets-pipeline.md#65-rename-and-delete-an-image-386) FR-ASSET-67–70 (DM decision #394). **No new table, column or record type.** `assets.rename` / `assets.delete` ([protocol §189](../protocol/README.md#189-assets-window-rename-and-delete-sounds-fixassets-window)) now also write `asset` rows of kind `audio` (name; row delete).
+From [assets-pipeline](../specs/assets-pipeline.md#65-rename-and-delete-an-image-386) FR-ASSET-67–70 (DM decision #394). **No new table, column or record type.** `assets.rename` / `assets.delete` ([protocol §189](../protocol/085-images-and-assets.md#189-assets-window-rename-and-delete-sounds-fixassets-window)) now also write `asset` rows of kind `audio` (name; row delete).
 
 - **Holder of a sound** (derived, never stored): `campaign.alert_sounds` values (JSON leaf, `AlertKey` → asset ID). A picked sound can't be deleted; deleting an unpicked one frees a slot under the 50-sound cap (FR-ASSET-58).

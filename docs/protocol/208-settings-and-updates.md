@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 208. Campaign reference folder (build/campaign-reference)
 
-From [campaign-management](../specs/campaign-management.md) FR-CAMP-52–56. No new intent or record type. Data side: [data model §161](../data-model/README.md#161-campaign-reference-folder-buildcampaign-reference).
+From [campaign-management](../specs/campaign-management.md) FR-CAMP-52–56. No new intent or record type. Data side: [data model §161](../data-model/161-settings-and-updates.md#161-campaign-reference-folder-buildcampaign-reference).
 
 | Surface | Change |
 |---|---|
@@ -39,11 +39,11 @@ Test IDs: `set-log-category` (`data-value` = kind), `set-party-vision`, `set-dia
 
 ## 220. Product updates (build/product-updates)
 
-From [product-updates](../specs/product-updates.md) §6, §9 (#490). One DM route, one intent, one notification kind; no record type, event, signal or snapshot field. Table: [data model §168](../data-model/README.md#168-product-updates-buildproduct-updates).
+From [product-updates](../specs/product-updates.md) §6, §9 (#490). One DM route, one intent, one notification kind; no record type, event, signal or snapshot field. Table: [data model §168](../data-model/161-settings-and-updates.md#168-product-updates-buildproduct-updates).
 
 | Surface | Who | Shape | Rule |
 |---|---|---|---|
-| `GET /api/updates` | DM secret; anything else, a player link included → 401 | `{updates: [{id, title, text, kind: "new" \| "changed", audience: "all" \| "dm", firstRunAt, firstRunDay}], lastSession: {day, from, to} \| null}` (`UpdatesResponse`, `@shared/product-updates/schemas`), `no-store` | Newest first run first, at most 500. `firstRunDay` and `day` = the server's local dates; up to 06:00 the morning after the update's own date `firstRunDay` is that date, so a backdated one doesn't read a day late. `lastSession` = the active campaign's newest table session ([§217](#217-session-timeline-buildsession-timeline)) of at least an hour whose last line players see is 6 h old; no active campaign → null (FR-UPD-09) |
+| `GET /api/updates` | DM secret; anything else, a player link included → 401 | `{updates: [{id, title, text, kind: "new" \| "changed", audience: "all" \| "dm", firstRunAt, firstRunDay}], lastSession: {day, from, to} \| null}` (`UpdatesResponse`, `@shared/product-updates/schemas`), `no-store` | Newest first run first, at most 500. `firstRunDay` and `day` = the server's local dates; up to 06:00 the morning after the update's own date `firstRunDay` is that date, so a backdated one doesn't read a day late. `lastSession` = the active campaign's newest table session ([§217](159-sessions-and-recap.md#217-session-timeline-buildsession-timeline)) of at least an hour whose last line players see is 6 h old; no active campaign → null (FR-UPD-09) |
 | `upd.show {ids}` → `{notificationId}` | DM; player → `forbidden` | 1–20 different ids | The server looks each up in what it read at start: unknown → `not_found`; DM only → `invalid`, nothing sent. Texts never come from the client (FR-UPD-16) |
 | Notification kind `product-updates` | Audience `all`, state `info`, no action | Payload `{updates: [{title, text, kind}]}`, newest first, ≤ 6 KB; text "What's new: 5 updates", or "What's new: ‹title›" for one | Made only by `upd.show`, logged through `NotificationCreated`. The texts stay as shown (OQ-UPD-05) |
 

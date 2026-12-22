@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 52. Sprint 3: dice looks (D2)
 
-From [dice-extras](../specs/dice-extras.md) (DICEX, `complete`; gate 1 #207 G17: server-stored looks, everyone sees the roller's look). **Built by `fix/dicex-look-core`** (D2; schema lock 5th, after C1) with the look editor D3 deferred. Data side: [data model §40](../data-model/README.md#38-sprint-3-dice-looks-d2).
+From [dice-extras](../specs/dice-extras.md) (DICEX, `complete`; gate 1 #207 G17: server-stored looks, everyone sees the roller's look). **Built by `fix/dicex-look-core`** (D2; schema lock 5th, after C1) with the look editor D3 deferred. Data side: [data model §38](../data-model/038-dice.md#38-sprint-3-dice-looks-d2).
 
 | Piece | Contract |
 |---|---|
@@ -18,7 +18,7 @@ From [dice-extras](../specs/dice-extras.md) (DICEX, `complete`; gate 1 #207 G17:
 
 ## 62. Sprint 4: die shapes and log dice (D5)
 
-From [dice-extras](../specs/dice-extras.md) (FR-DICEX-42) and [dice-roll-log](../specs/dice-roll-log.md) (FR-DICE-35–37); seams S8 as amended by ruling B5. **Built by `build/dice-shapes`**: no record type, intent, event, signal or wire field. Data side: [data model §47](../data-model/README.md#47-sprint-4-die-shapes-and-log-dice-d5).
+From [dice-extras](../specs/dice-extras.md) (FR-DICEX-42) and [dice-roll-log](../specs/dice-roll-log.md) (FR-DICE-35–37); seams S8 as amended by ruling B5. **Built by `build/dice-shapes`**: no record type, intent, event, signal or wire field. Data side: [data model §47](../data-model/038-dice.md#47-sprint-4-die-shapes-and-log-dice-d5).
 
 | Piece | Contract |
 |---|---|
@@ -34,7 +34,7 @@ From [dice-extras](../specs/dice-extras.md) (FR-DICEX-42) and [dice-roll-log](..
 
 ## 65. Sprint 4: full-screen dice layer (D6)
 
-From [dice-extras](../specs/dice-extras.md) (FR-DICEX-15, -17, -18, -32–38, -43–45; [ADR-0048](../architecture/adr/0048-dice-display.md); seams S7). **Built by `build/dice-screen`**: no record type, intent, event, signal or wire field; throws stay derived from the received `roll` entries ([ADR-0044](../architecture/adr/0044-3d-dice.md) A). Data side: [data model §50](../data-model/README.md#50-sprint-4-full-screen-dice-layer-d6).
+From [dice-extras](../specs/dice-extras.md) (FR-DICEX-15, -17, -18, -32–38, -43–45; [ADR-0048](../architecture/adr/0048-dice-display.md); seams S7). **Built by `build/dice-screen`**: no record type, intent, event, signal or wire field; throws stay derived from the received `roll` entries ([ADR-0044](../architecture/adr/0044-3d-dice.md) A). Data side: [data model §50](../data-model/038-dice.md#50-sprint-4-full-screen-dice-layer-d6).
 
 | Piece | Contract |
 |---|---|
@@ -52,7 +52,7 @@ From [dice-extras](../specs/dice-extras.md) (FR-DICEX-15, -17, -18, -32–38, -4
 
 ## 75. Sprint 4: roll popup (D7)
 
-From [dice-extras](../specs/dice-extras.md) (FR-DICEX-09, -38–41; [ADR-0048](../architecture/adr/0048-dice-display.md); seams S7; review A11, B25, B26). **Built by `build/roll-popup`**: no record type, intent, event, signal or wire field; popups are derived from the received `roll` entries of each live frame (FR-DICEX-11 source and high-water), like the throws ([§65](#65-sprint-4-full-screen-dice-layer-d6)). Data side: [data model §58](../data-model/README.md#58-sprint-4-roll-popup-d7). `ROLL_POPUPS` (`dice-extras/display.ts`) is now `true`.
+From [dice-extras](../specs/dice-extras.md) (FR-DICEX-09, -38–41; [ADR-0048](../architecture/adr/0048-dice-display.md); seams S7; review A11, B25, B26). **Built by `build/roll-popup`**: no record type, intent, event, signal or wire field; popups are derived from the received `roll` entries of each live frame (FR-DICEX-11 source and high-water), like the throws ([§65](#65-sprint-4-full-screen-dice-layer-d6)). Data side: [data model §58](../data-model/038-dice.md#58-sprint-4-roll-popup-d7). `ROLL_POPUPS` (`dice-extras/display.ts`) is now `true`.
 
 | Piece | Contract |
 |---|---|
@@ -70,7 +70,7 @@ From [dice-extras](../specs/dice-extras.md) (FR-DICEX-09, -38–41; [ADR-0048](.
 
 ## 90. Sprint 5: dice landing (D8)
 
-From [dice-extras](../specs/dice-extras.md) FR-DICEX-49, -50 and [dice-roll-log](../specs/dice-roll-log.md) FR-DICE-40 ([ADR-0051](../architecture/adr/0051-dice-landing-line.md); DM gate #256: OQ-DICEX-38 A, OQ-DICE-30 A). **Built by `build/dice-landing`**: no record type, intent, event, signal or wire field; the server never waits ([ADR-0001](../architecture/adr/0001-tech-stack.md), ADR-0044). Data side: [data model §70](../data-model/README.md#70-sprint-5-dice-landing-d8).
+From [dice-extras](../specs/dice-extras.md) FR-DICEX-49, -50 and [dice-roll-log](../specs/dice-roll-log.md) FR-DICE-40 ([ADR-0051](../architecture/adr/0051-dice-landing-line.md); DM gate #256: OQ-DICEX-38 A, OQ-DICE-30 A). **Built by `build/dice-landing`**: no record type, intent, event, signal or wire field; the server never waits ([ADR-0001](../architecture/adr/0001-tech-stack.md), ADR-0044). Data side: [data model §70](../data-model/038-dice.md#70-sprint-5-dice-landing-d8).
 
 | Piece | Contract |
 |---|---|
@@ -87,7 +87,7 @@ From [dice-extras](../specs/dice-extras.md) FR-DICEX-49, -50 and [dice-roll-log]
 
 ## 100. Sprint 5: popup line (D11)
 
-From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-46, -47 (§6.1 tables A, B; OQ-DICEX-33 A, -34 A, DM gate #256; seams S2, S15). **Built by `build/popup-line`**: popup internals only, both clients. No record type, intent, event, signal or wire field; W1's `toast-region.ts` constants (`ROLL_POPUP_W` 320, `ROLL_POPUP_H` 190, `ROLL_POPUPS_MAX` 3) and `dmStackAt` unchanged. Amends §75's card and PiP rows. Data side: [data model §78](../data-model/README.md#78-sprint-5-popup-line-d11).
+From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-46, -47 (§6.1 tables A, B; OQ-DICEX-33 A, -34 A, DM gate #256; seams S2, S15). **Built by `build/popup-line`**: popup internals only, both clients. No record type, intent, event, signal or wire field; W1's `toast-region.ts` constants (`ROLL_POPUP_W` 320, `ROLL_POPUP_H` 190, `ROLL_POPUPS_MAX` 3) and `dmStackAt` unchanged. Amends §75's card and PiP rows. Data side: [data model §78](../data-model/038-dice.md#78-sprint-5-popup-line-d11).
 
 | Piece | Contract |
 |---|---|
@@ -104,7 +104,7 @@ From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-4
 
 ## 102. Sprint 5: tray preview (D10)
 
-From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-48 (§6.1 table C; [ADR-0051](../architecture/adr/0051-dice-landing-line.md) Previews; DM gate #256: OQ-DICEX-35 A, -36 A, -37 A). **Built by `build/dice-tray-3d`**: client only. No intent, event, record type, signal or wire field. Data side: [data model §80](../data-model/README.md#80-sprint-5-tray-preview-d10).
+From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-48 (§6.1 table C; [ADR-0051](../architecture/adr/0051-dice-landing-line.md) Previews; DM gate #256: OQ-DICEX-35 A, -36 A, -37 A). **Built by `build/dice-tray-3d`**: client only. No intent, event, record type, signal or wire field. Data side: [data model §80](../data-model/038-dice.md#80-sprint-5-tray-preview-d10).
 
 | Piece | Contract |
 |---|---|
@@ -120,7 +120,7 @@ From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-4
 
 ## 105. Sprint 5: roll-button hints and slot labels (D9)
 
-From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-51 (§6.1 table G; OQ-DICEX-45 A, #256) and [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-41 (seams S8). **Built by `fix/dice-roll-buttons`**: client only. No intent, event, record type, signal or wire field (`slotLabels` is never sent). Data side: [data model §83](../data-model/README.md#83-sprint-5-roll-button-hints-and-slot-labels-d9).
+From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-51 (§6.1 table G; OQ-DICEX-45 A, #256) and [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-41 (seams S8). **Built by `fix/dice-roll-buttons`**: client only. No intent, event, record type, signal or wire field (`slotLabels` is never sent). Data side: [data model §83](../data-model/038-dice.md#83-sprint-5-roll-button-hints-and-slot-labels-d9).
 
 | Piece | Contract |
 |---|---|

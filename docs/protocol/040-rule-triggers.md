@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 40. Sprint 3: rule triggers core (R0)
 
-From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`; gate 1 #207–#209; [ADR-0043](../architecture/adr/0043-rule-triggers.md)). **Built by `fix/rt-core`** (R0): types, registries and schema fields; **no new intent, no ws change, nothing new on any wire** (no command writes trigger data before R4). Data side: [data model §27](../data-model/README.md#27-sprint-3-rule-triggers-core-r0).
+From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`; gate 1 #207–#209; [ADR-0043](../architecture/adr/0043-rule-triggers.md)). **Built by `fix/rt-core`** (R0): types, registries and schema fields; **no new intent, no ws change, nothing new on any wire** (no command writes trigger data before R4). Data side: [data model §27](../data-model/027-rule-triggers.md#27-sprint-3-rule-triggers-core-r0).
 
 | Piece | Contract |
 |---|---|
@@ -12,7 +12,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`;
 | Events (`src/shared/events/effect-modifiers.ts`) | `RuleTriggerSaved {triggerId}`, `RuleTriggerDeleted {triggerId}`: logged, not undoable; WS = generic `rule-trigger` changes (owner: upsert / delete, loaded or not) |
 | `RollSubject` (`@shared/effect-modifiers/schemas`) | + `card?: boolean` (a card's damage roll; `hit` triggers are offered on it), **`toHitMode?`** (`normal` \| `advantage` \| `disadvantage`: that card's to-hit mode for `mode` filters, FR-MOD-37; absent = normal), `row?` (the attack / spell row's name, **≤ 60**: spell rows are ≤ 60, a `row` filter's names ≤ 40). Callers fill them in R4 / R7 (`cbt.attack`, `cbt.rollDamage`, `char.roll`) |
 | Roll hooks (`roll-hooks.ts`, types) | `RollPart` + `triggerId?` (a `roll` trigger's part; `effectId` then holds the trigger id until `evaluate.ts` names it by `triggerId`), `dice?`, `type?`; `RollModeHint` + `triggerId?`; `RollHook.modes?(env, subject)` (pre-roll, tier 2); `RollHookBase.manualParts?`; `RollHookResult` + `offered?: OfferedPart[]` (`{triggerId, label, public, value, expression, rollId, type, auto?, dice?, ask?, marked?, hurt?, untick?}`) + `notes?: string[]`. `dice.evaluate` ignores `offered` / `notes` / `modes()` / `manualParts` until R1 (`evaluate.ts`) and R4 (MOD's hook) wire them; an offered part's row never counts in the total |
-| Roll payload (`@shared/dice-roll-log/schemas`) | `RollModPart` + `dice?` (1–20 ints), `type?`; `RollPayloadItem.offered?` ≤ 4 `RollOfferedPart`; `DmModPart` = `{effectId \| triggerId, label}` (exactly one id); `RollItemDmMods.offered? [{triggerId, label}]`; `RollEntryDmPayload.notes?` ≤ 4 × 80; `ManualPart {key: "e:<id>" \| "t:<id>", entry}`, `ManualParts` (unique keys). **D1's lenient reader** (`@shared/dice-extras/throw`) reads this shape (test: offered thrown labelled, `null` label → "DM"). One diff: for a part whose expression has **several dice terms** ("2d6+1d8"), D takes the first term's faces for every die; MOD's `dice` follow the terms in order, so the 1d8 would show as a d6 (dice-extras' fix; **fixed by R2**, [§53](#53-sprint-3-effect-modifiers-tier-2-client-r2)) |
+| Roll payload (`@shared/dice-roll-log/schemas`) | `RollModPart` + `dice?` (1–20 ints), `type?`; `RollPayloadItem.offered?` ≤ 4 `RollOfferedPart`; `DmModPart` = `{effectId \| triggerId, label}` (exactly one id); `RollItemDmMods.offered? [{triggerId, label}]`; `RollEntryDmPayload.notes?` ≤ 4 × 80; `ManualPart {key: "e:<id>" \| "t:<id>", entry}`, `ManualParts` (unique keys). **D1's lenient reader** (`@shared/dice-extras/throw`) reads this shape (test: offered thrown labelled, `null` label → "DM"). One diff: for a part whose expression has **several dice terms** ("2d6+1d8"), D takes the first term's faces for every die; MOD's `dice` follow the terms in order, so the 1d8 would show as a d6 (dice-extras' fix; **fixed by R2**, [§53](034-effect-modifiers.md#53-sprint-3-effect-modifiers-tier-2-client-r2)) |
 | Combat schemas (`@shared/combat-tracker/schemas`, `log-kinds`) | `CardDamage` = `CardRoll` + `triggers?` ≤ 4 `CardTriggerPart`; `ApplyCardTarget.triggers?` ≤ 4 `{triggerId, value? 0–999, multiplier?, force?}` (unique per target; the input refuses a part on a Miss row or on two targets: `invalid`); `HpTriggerPart`, `HpChangeRecord.triggerParts`; `AttackLogPayload.parts?` (`AttackLinePart {label \| null, value, type \| null}`, inside `damage`); `AttackLogDmPayload.parts?` (`{triggerId, label, rolled, forced?}`), `acMods?`, `defense?`. Rendering of parts (card text, outcome lines, popup chips) is R7 |
 | `effect-preset` | + `originKey` (built-in key \| null); `mod.putPreset` `preset.originKey?` (only a built-in key; absent on a replace = kept; never with `key`) |
 
@@ -25,7 +25,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`;
 
 ## 43. Sprint 3: rule-trigger engine (R4)
 
-From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`; [ADR-0043](../architecture/adr/0043-rule-triggers.md)). **Built by `build/rule-triggers`** (R4) on [§40](#40-sprint-3-rule-triggers-core-r0)'s types. Card text, popup chips and outcome-line rendering are R7; the Triggers block and editor R6; the `rule-triggers` bundle R5. Data side: [data model §30](../data-model/README.md#30-sprint-3-rule-trigger-engine-r4).
+From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`; [ADR-0043](../architecture/adr/0043-rule-triggers.md)). **Built by `build/rule-triggers`** (R4) on [§40](#40-sprint-3-rule-triggers-core-r0)'s types. Card text, popup chips and outcome-line rendering are R7; the Triggers block and editor R6; the `rule-triggers` bundle R5. Data side: [data model §30](../data-model/027-rule-triggers.md#30-sprint-3-rule-trigger-engine-r4).
 
 **Intents** (strict zod, `@shared/effect-modifiers/trigger-intents`; none optimistic; one transaction each)
 
@@ -56,7 +56,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`;
 
 ## 48. Sprint 3: trigger presets + fixtures (R5)
 
-From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`; §8.6, #209, #213, #223, #224). **Built by `build/trigger-presets`** (R5) on [§43](#43-sprint-3-rule-trigger-engine-r4). No new intent, event or record type. Data side: [data model §35](../data-model/README.md#35-sprint-3-trigger-presets--fixtures-r5).
+From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`; §8.6, #209, #213, #223, #224). **Built by `build/trigger-presets`** (R5) on [§43](#43-sprint-3-rule-trigger-engine-r4). No new intent, event or record type. Data side: [data model §35](../data-model/027-rule-triggers.md#35-sprint-3-trigger-presets--fixtures-r5).
 
 | Piece | Contract |
 |---|---|
@@ -84,7 +84,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`;
 
 ## 57. Sprint 3: rule-trigger combat parts (R7)
 
-From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`; FR-MOD-13, -38–40, -44, -47, -48). **Built by `build/mod-combat-parts`** (R7, combat lock after R0) on [§43](#43-sprint-3-rule-trigger-engine-r4)'s engine. No new intent, event or record type. Data side: [data model §43](../data-model/README.md#43-sprint-3-rule-trigger-combat-parts-r7).
+From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`; FR-MOD-13, -38–40, -44, -47, -48). **Built by `build/mod-combat-parts`** (R7, combat lock after R0) on [§43](#43-sprint-3-rule-trigger-engine-r4)'s engine. No new intent, event or record type. Data side: [data model §43](../data-model/027-rule-triggers.md#43-sprint-3-rule-trigger-combat-parts-r7).
 
 | Piece | Contract |
 |---|---|
@@ -103,7 +103,7 @@ From [effect-modifiers](../specs/effect-modifiers.md) sprint 3 (MOD, `complete`;
 
 ## 72. Sprint 4: trigger state (S4-3)
 
-Built by `build/trigger-state` ([FR-MOD-53–56, -60](../specs/effect-modifiers.md#6-functional-requirements); [ADR-0049](../architecture/adr/0049-trigger-state.md); #245). MOD writes the `trigger-state` rows of [§66](#66-sprint-4-rules-core-s4-0); no new record type, intent, signal or event name. Data side: [data model §55](../data-model/README.md#55-sprint-4-trigger-state-s4-3).
+Built by `build/trigger-state` ([FR-MOD-53–56, -60](../specs/effect-modifiers.md#6-functional-requirements); [ADR-0049](../architecture/adr/0049-trigger-state.md); #245). MOD writes the `trigger-state` rows of [§66](066-combat-damage.md#66-sprint-4-rules-core-s4-0); no new record type, intent, signal or event name. Data side: [data model §55](../data-model/027-rule-triggers.md#55-sprint-4-trigger-state-s4-3).
 
 **Writes** — one function, `triggerStates(env, encounter, combatantIds?)` (`src/server/features/effect-modifiers/trigger-state-writes.ts`): derives the rows from committed rows (FR-MOD-53) and inserts / updates / deletes only what differs, in the causing command's transaction; the rows join that command's event `changes` (no event of their own, no post-commit write). An encounter that isn't started has no rows.
 

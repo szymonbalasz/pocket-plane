@@ -4,13 +4,13 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 37. Sprint 3: vision core (V0)
 
-From [fog-of-war](../specs/fog-of-war.md) v2 (FOG, `complete`; gate 1 #207, #208, #210; [ADR-0042](../architecture/adr/0042-dynamic-vision.md)), [scene-tools](../specs/scene-tools.md) (SCN sprint 3), [live-sync](../specs/live-sync.md) (FR-SYNC-19 / -28 as amended by ADR-0042). **Built by `fix/vision-core`** (V0, schema + ws + MAP locks): every contract below; fog's lines are static (no vision source exists before V2), so **players see nothing new**. Supersedes in part [§35](#35-sprint-2-phase-2-fog-of-war) (`fog` never windowed, `hides(type, record)`, `dragToDm`, `fogHidden(type, record)`). Data side: [data model §26](../data-model/README.md#26-sprint-3-vision-core-v0).
+From [fog-of-war](../specs/fog-of-war.md) v2 (FOG, `complete`; gate 1 #207, #208, #210; [ADR-0042](../architecture/adr/0042-dynamic-vision.md)), [scene-tools](../specs/scene-tools.md) (SCN sprint 3), [live-sync](../specs/live-sync.md) (FR-SYNC-19 / -28 as amended by ADR-0042). **Built by `fix/vision-core`** (V0, schema + ws + MAP locks): every contract below; fog's lines are static (no vision source exists before V2), so **players see nothing new**. Supersedes in part [§35](035-fog-and-walls.md#35-sprint-2-phase-2-fog-of-war) (`fog` never windowed, `hides(type, record)`, `dragToDm`, `fogHidden(type, record)`). Data side: [data model §26](../data-model/026-vision.md#26-sprint-3-vision-core-v0).
 
 **ws / registry** (`src/server/ws/`, `src/shared/protocol/`)
 
 | Piece | Contract |
 |---|---|
-| Identical-upsert drop (FR-SYNC-19 amended, OQ-FOG-37) | `RecordRegistry.classifyChange(change, viewer)` → wire change \| `"same"` \| null: `visible → visible` whose wire data (after `redact` / `dmRedact`) is deep-equal for that connection = `"same"` (dropped). Stateless before / after compare, **per change**. The hub sends nothing when no change passes the matrix (FR-SYNC-17); an event whose surviving changes were all dropped still goes out **empty** (keeps `seq`), unless the event carries `quietWhenUnchanged: true` ([§96](#96-sprint-5-ally-side-client-r4)): then that connection gets no frame; the frame schema allows `changes: []` and the client advances `seq` with no store change and no `resync`. `filterChange` = the wire change or null; `filterChanges(changes, v) → {changes, touched}` |
+| Identical-upsert drop (FR-SYNC-19 amended, OQ-FOG-37) | `RecordRegistry.classifyChange(change, viewer)` → wire change \| `"same"` \| null: `visible → visible` whose wire data (after `redact` / `dmRedact`) is deep-equal for that connection = `"same"` (dropped). Stateless before / after compare, **per change**. The hub sends nothing when no change passes the matrix (FR-SYNC-17); an event whose surviving changes were all dropped still goes out **empty** (keeps `seq`), unless the event carries `quietWhenUnchanged: true` ([§101](095-initiative.md#101-sprint-5-ally-side-client-r4)): then that connection gets no frame; the frame schema allows `changes: []` and the client advances `seq` with no store change and no `resync`. `filterChange` = the wire change or null; `filterChanges(changes, v) → {changes, touched}` |
 | `dmRedact?(record)` on registration | The DM's `full` wire: strips server-only copies. `token` (`seenBy`), `scene-prop` / `aoe-template` (`seenBy`), `scene-structure` (`doorSeen`), `fog` (darkness `seenBy`), `fog-explored` / `vision` (`campaignId`) |
 | `derived?: true` | No table; `snapshot` computes rows (`vision`); commands list before / after |
 | `snapshot(src, v, scope?: {sceneId})` | A scene load passes the scene; providers may return only its rows |
@@ -47,12 +47,12 @@ From [fog-of-war](../specs/fog-of-war.md) v2 (FOG, `complete`; gate 1 #207, #208
 - **Fog lines** (`fog-of-war/hooks.ts`: visibility; `lifecycle.ts`: scene + player hooks; `derive.ts`, `rederive.ts`, `backfill.ts`): static per-player copies (data model §26); fog commands re-derive with `rederiveScene` (undo entries keep `prevShapes` / `prevDarkness`, `rev` + 1); `created` writes the v2 defaults; `duplicated` copies shapes / darkness / setting (not memory, `rev` 0, not stale); `deleting` lists the `fog` delete and every `fog-explored` row. Start hook `fog-of-war.seen-by-backfill` (FR-FOG-40) before listen.
 - **Shared geometry** (pure): `@shared/fog-of-war/shapes` (zod `Dec2`, `FogShapeGeom`, `FogShapeOp`, `FogLayerShape`, `DarknessShape`, `DarknessRow`; caps 100 shapes / 20 darkness / 16 KiB row / 3–64 vertices / circle 0.5–60; `shapeProblem`, `shapeContains` (exact on 1/100-cell integers, boundary-inclusive, even-odd), `shapeBox`, `shapeEdges` (circle as a circumscribed polygon), `legacyShape` (sprint-2 forms → the same cells), `staticState`, `inDarkness`); `@shared/fog-of-war/vision` (`sightPolygon(origin, r, occluders)`: two-pass angular sweep with radius culling, 64-gon bound, rounded to 0.01; `sightPolygons`, `playerVision` (blind, `see`, `dark`, `inv`), `pointVisible`, `invisibleSeen`, `prepareStaticLayer` / `samplePoint`, `pointInPolygon`, `polygonCells`). `@shared/scene-tools`: segment coordinates ≤ 2 decimals, `SEGMENT_MIN_LENGTH` 0.05, `blockingSegments` on coordinates scaled by 200 (exact), `sightOccluders`, `doorSamplePoints`, `wallHint`.
 - **Benchmark** (`vision.bench.ts`, `bun run bench`, V0 exit gate, FOG §12; median ms): one polygon typical 0.14 / caps 0.55 (≤ 2 / ≤ 10); a move 0.88 / 6.80 (≤ 10 / ≤ 30); full-scene re-derive 2.91 / 21.07 (≤ 20 / ≤ 60); `vision` record at 4 sources ≤ 22,430 B (≤ 48 KiB). Caps = 2,000 segments within r 24, 100 fog + 20 darkness shapes, 200 tokens × 16 cells, 6 players × 4 sources.
-- **Events** (declared, logged, not undoable; darkness / explored commands built in V1, [§42](#42-sprint-3-freeform-fog--darkness-v1); `TokenInvisibleSet` in V2): `DarknessPlaced` / `DarknessMoved` / `DarknessRemoved` / `DarknessCleared` `{sceneId, editId, darknessId?}`, `FogExploredSet {sceneId, on}`, `ExploredForgotten {sceneId}`, `TokenInvisibleSet {sceneId, tokenId, invisible}`; `FogEditKind` gains the v2 kinds.
-- **CON-44** ([§11](#11-conflicts-log), #208), measured: data model §26.
+- **Events** (declared, logged, not undoable; darkness / explored commands built in V1, [§42](035-fog-and-walls.md#42-sprint-3-freeform-fog--darkness-v1); `TokenInvisibleSet` in V2): `DarknessPlaced` / `DarknessMoved` / `DarknessRemoved` / `DarknessCleared` `{sceneId, editId, darknessId?}`, `FogExploredSet {sceneId, on}`, `ExploredForgotten {sceneId}`, `TokenInvisibleSet {sceneId, tokenId, invisible}`; `FogEditKind` gains the v2 kinds.
+- **CON-44** ([§11](011-conflicts-log.md#11-conflicts-log), #208), measured: data model §26.
 
 ## 49. Sprint 3: dynamic vision server + Invisible (V2)
 
-From [fog-of-war](../specs/fog-of-war.md) v2 (FOG §14 slice V2; #207, #210, #216). **Built by `build/vision-server`**: the server side of dynamic vision on [§37](#37-sprint-3-vision-core-v0)'s contracts: each player's sight from their own tokens (FR-FOG-32 / -33, cached, FR-FOG-38), per-player copies by sight (FR-FOG-34 / -36 / -46), the derived `vision` record (FR-FOG-39), explored memory (FR-FOG-37), darkness filtered by sight (FR-FOG-44), the re-derive triggers (FR-FOG-35), per-player `map.drag` / `scn.template` audiences (FR-FOG-15) and `fog.setInvisible` (FR-FOG-45). V3 draws it. Data side: [data model §36](../data-model/README.md#36-sprint-3-dynamic-vision-server--invisible-v2).
+From [fog-of-war](../specs/fog-of-war.md) v2 (FOG §14 slice V2; #207, #210, #216). **Built by `build/vision-server`**: the server side of dynamic vision on [§37](#37-sprint-3-vision-core-v0)'s contracts: each player's sight from their own tokens (FR-FOG-32 / -33, cached, FR-FOG-38), per-player copies by sight (FR-FOG-34 / -36 / -46), the derived `vision` record (FR-FOG-39), explored memory (FR-FOG-37), darkness filtered by sight (FR-FOG-44), the re-derive triggers (FR-FOG-35), per-player `map.drag` / `scn.template` audiences (FR-FOG-15) and `fog.setInvisible` (FR-FOG-45). V3 draws it. Data side: [data model §36](../data-model/026-vision.md#36-sprint-3-dynamic-vision-server--invisible-v2).
 
 **Intent** (DM only, ADR-0021 D; a player → `forbidden`)
 
@@ -87,7 +87,7 @@ One transaction: the token's `invisible` + its `derive`d `fogged` / `seenBy` (`u
 
 ## 54. Sprint 3: vision client (V3)
 
-From [fog-of-war](../specs/fog-of-war.md) v2 (FOG §14 slice V3; #207, #210). **Built by `build/vision-client`** (canvas lock 3rd): the clients draw [§49](#49-sprint-3-dynamic-vision-server--invisible-v2)'s records. No new intent, event, record type, signal or wire field. Data side: [data model §40](../data-model/README.md#40-sprint-3-vision-client-v3).
+From [fog-of-war](../specs/fog-of-war.md) v2 (FOG §14 slice V3; #207, #210). **Built by `build/vision-client`** (canvas lock 3rd): the clients draw [§49](#49-sprint-3-dynamic-vision-server--invisible-v2)'s records. No new intent, event, record type, signal or wire field. Data side: [data model §40](../data-model/026-vision.md#40-sprint-3-vision-client-v3).
 
 | Client part | Where | Rule | Source |
 |---|---|---|---|
@@ -103,7 +103,7 @@ From [fog-of-war](../specs/fog-of-war.md) v2 (FOG §14 slice V3; #207, #210). **
 
 ## 63. Sprint 4: vision core (V6)
 
-From [fog-of-war](../specs/fog-of-war.md) (FOG sprint 4, `complete`; gate 1 #245; [ADR-0047](../architecture/adr/0047-party-vision.md), refines [ADR-0042](../architecture/adr/0042-dynamic-vision.md)), [character-sheet-full](../specs/character-sheet-full.md) (FR-CHARX-49 / -50 amended), [live-sync](../specs/live-sync.md) (OQ-FOG-58). **Built by `fix/vision-s4-core`** (V6; schema + ws + sheet locks): the 999 ft default, map edges and inward simplification, party vision on the server, the redo stack, the brush shape schemas, server-originated signals and View as → Party. No party-vision or brush UI yet (V9 / V10); `fog.sight` is sent by V8's `map.checkMove` hint. Data side: [data model §48](../data-model/README.md#48-sprint-4-vision-core-v6).
+From [fog-of-war](../specs/fog-of-war.md) (FOG sprint 4, `complete`; gate 1 #245; [ADR-0047](../architecture/adr/0047-party-vision.md), refines [ADR-0042](../architecture/adr/0042-dynamic-vision.md)), [character-sheet-full](../specs/character-sheet-full.md) (FR-CHARX-49 / -50 amended), [live-sync](../specs/live-sync.md) (OQ-FOG-58). **Built by `fix/vision-s4-core`** (V6; schema + ws + sheet locks): the 999 ft default, map edges and inward simplification, party vision on the server, the redo stack, the brush shape schemas, server-originated signals and View as → Party. No party-vision or brush UI yet (V9 / V10); `fog.sight` is sent by V8's `map.checkMove` hint. Data side: [data model §48](../data-model/026-vision.md#48-sprint-4-vision-core-v6).
 
 **Intents** (DM only, ADR-0021 D; a player → `forbidden`)
 
@@ -156,7 +156,7 @@ From [fog-of-war](../specs/fog-of-war.md) (FOG sprint 4, `complete`; gate 1 #245
 
 ## 74. Sprint 4: sight while dragging (V8)
 
-From [fog-of-war](../specs/fog-of-war.md) FR-FOG-53 / -54, [scenes-map](../specs/scenes-map.md) FR-MAP-39, [scene-tools](../specs/scene-tools.md) FR-SCN-38 (seams S1, S12; review A1–A3, A6, A7; [ADR-0047](../architecture/adr/0047-party-vision.md) option 3A, refines [ADR-0040](../architecture/adr/0040-token-move-guards.md)). **Built by `build/vision-drag`** (canvas lock 2nd; `move-guards.ts` non-append edit). No new intent, signal, record type, event or `map.drag` field; `fog.sight` is [§63](#63-sprint-4-vision-core-v6)'s, now sent. Data side: [data model §57](../data-model/README.md#57-sprint-4-sight-while-dragging-v8).
+From [fog-of-war](../specs/fog-of-war.md) FR-FOG-53 / -54, [scenes-map](../specs/scenes-map.md) FR-MAP-39, [scene-tools](../specs/scene-tools.md) FR-SCN-38 (seams S1, S12; review A1–A3, A6, A7; [ADR-0047](../architecture/adr/0047-party-vision.md) option 3A, refines [ADR-0040](../architecture/adr/0040-token-move-guards.md)). **Built by `build/vision-drag`** (canvas lock 2nd; `move-guards.ts` non-append edit). No new intent, signal, record type, event or `map.drag` field; `fog.sight` is [§63](#63-sprint-4-vision-core-v6)'s, now sent. Data side: [data model §57](../data-model/026-vision.md#57-sprint-4-sight-while-dragging-v8).
 
 | Piece | Contract |
 |---|---|
@@ -173,7 +173,7 @@ From [fog-of-war](../specs/fog-of-war.md) FR-FOG-53 / -54, [scenes-map](../specs
 
 ## 80. Sprint 4: party vision client, View as Party, Blinded (V10)
 
-From [fog-of-war](../specs/fog-of-war.md) (FR-FOG-48, -21, -20, -43, -49–51; OQ-FOG-50, -55, -61; [ADR-0047](../architecture/adr/0047-party-vision.md), [ADR-0049](../architecture/adr/0049-trigger-state.md) D2; seams S6). **Built by `build/party-vision`**. No new record type, intent, event or signal; one optional wire field on `vision`. Data side: [data model §63](../data-model/README.md#63-sprint-4-party-vision-client-view-as-party-blinded-v10).
+From [fog-of-war](../specs/fog-of-war.md) (FR-FOG-48, -21, -20, -43, -49–51; OQ-FOG-50, -55, -61; [ADR-0047](../architecture/adr/0047-party-vision.md), [ADR-0049](../architecture/adr/0049-trigger-state.md) D2; seams S6). **Built by `build/party-vision`**. No new record type, intent, event or signal; one optional wire field on `vision`. Data side: [data model §63](../data-model/026-vision.md#63-sprint-4-party-vision-client-view-as-party-blinded-v10).
 
 | Piece | Contract |
 |---|---|

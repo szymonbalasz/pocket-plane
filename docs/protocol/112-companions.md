@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 112. Sprint 6: companions core (CP0)
 
-From [combat-tracker](../specs/combat-tracker.md#9-api--events) FR-CBT-105–124, [entities](../specs/entities.md#9-api--events) FR-ENT-31–38, [scenes-map](../specs/scenes-map.md#9-api--events) FR-MAP-74, -78, -79 and [dice-roll-log](../specs/dice-roll-log.md) (`audiencePlayerId`) (#252, #288; [ADR-0056](../architecture/adr/0056-companion-visibility.md)). **Built by `fix/cp-core`** (server + shared; no UI). Data side: [data model §89](../data-model/README.md#89-sprint-6-companions-core-cp0).
+From [combat-tracker](../specs/combat-tracker.md#9-api--events) FR-CBT-105–124, [entities](../specs/entities.md#9-api--events) FR-ENT-31–38, [scenes-map](../specs/scenes-map.md#9-api--events) FR-MAP-74, -78, -79 and [dice-roll-log](../specs/dice-roll-log.md) (`audiencePlayerId`) (#252, #288; [ADR-0056](../architecture/adr/0056-companion-visibility.md)). **Built by `fix/cp-core`** (server + shared; no UI). Data side: [data model §89](../data-model/089-companions.md#89-sprint-6-companions-core-cp0).
 
 **REST and intents**
 
@@ -50,7 +50,7 @@ From [combat-tracker](../specs/combat-tracker.md#9-api--events) FR-CBT-105–124
 
 ## 117. Sprint 6: companion turns client (CP2)
 
-From [combat-tracker](../specs/combat-tracker.md#64-sprint-6-companions) FR-CBT-107–109, -111, -115, -118, -119 (#252, #288; OQ-CBT-79 A, -82 A, -83a A; seams S4). **Built by `build/cp-turns`** on CP0's server core ([§112](#112-sprint-6-companions-core-cp0): `cbt.setCompanion`, `cbt.start` `petIds?`, the redaction, ranks). **No wire change**: no new intent, event, record type, signal or field (CON-44: 0 B beyond §112's measured rows). Data model: [§90](../data-model/README.md#90-sprint-6-companion-turns-client-cp2).
+From [combat-tracker](../specs/combat-tracker.md#64-sprint-6-companions) FR-CBT-107–109, -111, -115, -118, -119 (#252, #288; OQ-CBT-79 A, -82 A, -83a A; seams S4). **Built by `build/cp-turns`** on CP0's server core ([§112](#112-sprint-6-companions-core-cp0): `cbt.setCompanion`, `cbt.start` `petIds?`, the redaction, ranks). **No wire change**: no new intent, event, record type, signal or field (CON-44: 0 B beyond §112's measured rows). Data model: [§90](../data-model/089-companions.md#90-sprint-6-companion-turns-client-cp2).
 
 | Piece | Contract | Source |
 |---|---|---|
@@ -69,12 +69,12 @@ From [combat-tracker](../specs/combat-tracker.md#64-sprint-6-companions) FR-CBT-
 
 ## 120. Sprint 6: companion card (CP4)
 
-From [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-59–69 (#252, #288; [ADR-0056](../architecture/adr/0056-companion-visibility.md)). **Built by `build/cp-card`.** No new record type, event or intent; one owner-view field (`entityId` on a pet combatant, below; [data model §89](../data-model/README.md#89-sprint-6-companions-core-cp0)).
+From [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-59–69 (#252, #288; [ADR-0056](../architecture/adr/0056-companion-visibility.md)). **Built by `build/cp-card`.** No new record type, event or intent; one owner-view field (`entityId` on a pet combatant, below; [data model §89](../data-model/089-companions.md#89-sprint-6-companions-core-cp0)).
 
 | Piece | Contract | Source |
 |---|---|---|
 | `char.roll` on a pet | player: allowed iff the target is a pet with `ownerPlayerId = actor` (`roll.ts` `rollActor`), kinds `toHit` / `damage` / `attack` (`PET_ROLL_KINDS`, `@shared/character-sheet/rolls`; others → `invalid`); another's pet or any other monster → `not_found`. Entry `public: false`, `audiencePlayerId` = the owner (DM + owner only). DM unchanged (definition roll, DM-only). `CharacterRolled` unchanged (`characterId` = the pet) | FR-CHARX-69 |
-| Window | `charx.companion`, both registries ([§24](#24-combat-windows)); body `CompanionCard {dm?}` (`@ui/features/character-sheet/companion`); the DM passes `CompanionDmParts {hpButton(c), effects(c, round)}` (combat's Damage / heal dialog, the Initiative row's chip menu) | FR-CHARX-59 |
+| Window | `charx.companion`, both registries ([§24](023-combat-notifications-windows.md#24-combat-windows)); body `CompanionCard {dm?}` (`@ui/features/character-sheet/companion`); the DM passes `CompanionDmParts {hpButton(c), effects(c, round)}` (combat's Damage / heal dialog, the Initiative row's chip menu) | FR-CHARX-59 |
 | Data (`picker.ts`, pure) | `companionEntries(viewer, entities, combatants)`: player → own pets (full rows) + own active companion combatants of the started encounter; DM → all; a pet in a fight once (by the combatant's `entityId`: the DM's row and the owner's view of a pet); sorted by owner PC, then name. Card = the combatant's `card` in a fight, else `companionCard(pet.statBlock)`; HP from the combatant, else the pet | FR-CHARX-60, -61, -67 |
 | Selection | `localStorage` `pp.companion.v1.<campaignId>.<dm \| playerId>` (as FR-CHARX-47); requests from `useCompanionCardRequest` (`@ui/features/combat-tracker/companion-card-request`, combat's helper) select by pet or combatant id; the shown one leaving → "‹name›: No longer your companion" 3 s, then the first remaining | FR-CHARX-61, -68 |
 | `combatant` owner view + `entityId` | a **pet** companion's owner view (`PlayerOwnedCompanion`) carries `entityId` = its pet row (the owner already has that row in full, FR-ENT-37), so the card lists the pet once; summons none; other players never (leak test `FR-CHARX-61 owner view names its pet`). CON-44: ≤ 50 B per owned pet combatant, owner frames only | FR-CHARX-61, FR-CBT-116 |
@@ -87,7 +87,7 @@ From [character-sheet-full](../specs/character-sheet-full.md#6-functional-requir
 
 ## 121. Sprint 6: pets — New pet, pet HP, Companions tab (CP1)
 
-From [entities](../specs/entities.md#6-functional-requirements) FR-ENT-32 (UI), -33 (form), -36, -39 and [party-board](../specs/party-board.md#67-sprint-6-companions-tab) FR-PARTY-41–46 (#252, #288; [ADR-0056](../architecture/adr/0056-companion-visibility.md)). **Built by `build/cp-pets`**: one new intent; everything else uses CP0's routes, events and visibility ([§112](#112-sprint-6-companions-core-cp0)). Data side: [data model §93](../data-model/README.md#93-sprint-6-pets-cp1).
+From [entities](../specs/entities.md#6-functional-requirements) FR-ENT-32 (UI), -33 (form), -36, -39 and [party-board](../specs/party-board.md#67-sprint-6-companions-tab) FR-PARTY-41–46 (#252, #288; [ADR-0056](../architecture/adr/0056-companion-visibility.md)). **Built by `build/cp-pets`**: one new intent; everything else uses CP0's routes, events and visibility ([§112](#112-sprint-6-companions-core-cp0)). Data side: [data model §93](../data-model/089-companions.md#93-sprint-6-pets-cp1).
 
 | Piece | Contract |
 |---|---|
@@ -120,7 +120,7 @@ From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-76, -
 
 ## 124. Sprint 6: summons (CP3)
 
-From [combat-tracker](../specs/combat-tracker.md#64-sprint-6-companions) FR-CBT-110, -112, -113, -120, -121, [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-75 and [combat-extras](../specs/combat-extras.md#6-functional-requirements) FR-CBTX-44 (OQ-CBT-81 B, -82 A, -83b A, -83c A, -84 a / c / d; #252, #288). **Built by `build/cp-summon`** on CP0 ([§112](#112-sprint-6-companions-core-cp0)) and CP2 ([§117](#117-sprint-6-companion-turns-client-cp2)). Data model: [§95](../data-model/README.md#95-sprint-6-summons-cp3).
+From [combat-tracker](../specs/combat-tracker.md#64-sprint-6-companions) FR-CBT-110, -112, -113, -120, -121, [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-75 and [combat-extras](../specs/combat-extras.md#6-functional-requirements) FR-CBTX-44 (OQ-CBT-81 B, -82 A, -83b A, -83c A, -84 a / c / d; #252, #288). **Built by `build/cp-summon`** on CP0 ([§112](#112-sprint-6-companions-core-cp0)) and CP2 ([§117](#117-sprint-6-companion-turns-client-cp2)). Data model: [§95](../data-model/089-companions.md#95-sprint-6-summons-cp3).
 
 | Intent | Who | Errors (one code per case) | Result | Source |
 |---|---|---|---|---|

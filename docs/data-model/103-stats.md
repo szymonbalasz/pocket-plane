@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 103. Sprint 7: stats core (ST-core)
 
-From [stats](../specs/stats.md#8-data-model) and [combat-tracker](../specs/combat-tracker.md#65-sprint-7-stats-facts) FR-CBT-136–138 (#311, #315; [ADR-0059](../architecture/adr/0059-stats-read-models.md)). **Built by `fix/st-core`**. Protocol side: [protocol §132](../protocol/README.md#132-sprint-7-stats-core--statsquery-show-awards-from-on-heals-overkill-line-callout-st-core). **No table, column or record type.**
+From [stats](../specs/stats.md#8-data-model) and [combat-tracker](../specs/combat-tracker.md#65-sprint-7-stats-facts) FR-CBT-136–138 (#311, #315; [ADR-0059](../architecture/adr/0059-stats-read-models.md)). **Built by `fix/st-core`**. Protocol side: [protocol §132](../protocol/132-stats.md#132-sprint-7-stats-core--statsquery-show-awards-from-on-heals-overkill-line-callout-st-core). **No table, column or record type.**
 
 | Field / table | Change | Rule | Source |
 |---|---|---|---|
@@ -20,7 +20,7 @@ From [stats](../specs/stats.md#8-data-model) and [combat-tracker](../specs/comba
 
 ## 104. Sprint 7: Stats window (ST2)
 
-From [stats](../specs/stats.md#8-data-model) FR-STATS-17–20, -22, -24 and [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-93, -94. **Built by `build/st-window`**. Protocol side: [protocol §133](../protocol/README.md#133-sprint-7-stats-window--fight-leaderboard-session-awards-live-refresh-overkill-toast-show-awards-st2). **No table, column, record type or wire field.**
+From [stats](../specs/stats.md#8-data-model) FR-STATS-17–20, -22, -24 and [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-93, -94. **Built by `build/st-window`**. Protocol side: [protocol §133](../protocol/132-stats.md#133-sprint-7-stats-window--fight-leaderboard-session-awards-live-refresh-overkill-toast-show-awards-st2). **No table, column, record type or wire field.**
 
 - **Derived (client, not stored):** nothing aggregated; the window shows the `stats.query` ack as is. Picker labels ("Tue 20 Oct · 19:02–23:41 · 3 fights", "Today") from the ack's `from` / `to` / `fights` in browser local time.
 - **Client view state (page memory, never sent or stored):** per viewer (`<campaignId>.<dm | playerId>`) `{tab: "fight" | "session", fightKey: string | null, sessionFromN: number | null}` (null = the server's default fight / the newest session); the overkill toast's toasted line ids (≤ 200).
@@ -28,7 +28,7 @@ From [stats](../specs/stats.md#8-data-model) FR-STATS-17–20, -22, -24 and [pla
 
 ## 110. Sprint 8: stats tier B core (SB0)
 
-From [stats](../specs/stats.md#8-data-model) (sprint 8), [combat-tracker](../specs/combat-tracker.md#67-sprint-8-kill-flag-and-the-end-summary) FR-CBT-152, -153 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-68 (#334, #335; [ADR-0062](../architecture/adr/0062-stats-session-partials.md)). **Built by `build/sb-core`**. Protocol side: [protocol §140](../protocol/README.md#140-sprint-8-stats-tier-b-core--fell-lines-fight-summary-highlights-luck-trophies-session-partials-sb0). **No table, column or record type.**
+From [stats](../specs/stats.md#8-data-model) (sprint 8), [combat-tracker](../specs/combat-tracker.md#67-sprint-8-kill-flag-and-the-end-summary) FR-CBT-152, -153 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-68 (#334, #335; [ADR-0062](../architecture/adr/0062-stats-session-partials.md)). **Built by `build/sb-core`**. Protocol side: [protocol §140](../protocol/132-stats.md#140-sprint-8-stats-tier-b-core--fell-lines-fight-summary-highlights-luck-trophies-session-partials-sb0). **No table, column or record type.**
 
 | Field / table | Change | Rule | Source |
 |---|---|---|---|
@@ -43,7 +43,7 @@ From [stats](../specs/stats.md#8-data-model) (sprint 8), [combat-tracker](../spe
 
 ## 116. Sprint 8: stats tier-B UI (SB1 + SB2)
 
-From [stats](../specs/stats.md#8-data-model) (sprint 8: "Client: two preferences") and [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-97 (#334, #335). **Built by `build/sb-stats-ui`**. Protocol side: [protocol §146](../protocol/README.md#146-sprint-8-stats-tier-b-ui--kill-feed-highlights-end-summary-open-luck-tab-trophies-tab-sb1--sb2). **No table, column, record type or wire field.**
+From [stats](../specs/stats.md#8-data-model) (sprint 8: "Client: two preferences") and [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-97 (#334, #335). **Built by `build/sb-stats-ui`**. Protocol side: [protocol §146](../protocol/132-stats.md#146-sprint-8-stats-tier-b-ui--kill-feed-highlights-end-summary-open-luck-tab-trophies-tab-sb1--sb2). **No table, column, record type or wire field.**
 
 - **Browser storage (per browser, never sent):** `pp.stats.v1` = `{feed: boolean, openSummary: boolean}` (zod; missing / invalid → both on; storage blocked → page memory).
 - **Client memory (per page, never sent or stored):** the Stats view per viewer gains `highlightsOpen` (null = by fight status) and `luckScope` (null = newest session, a session key, or `campaign`); the feed's toasted line ids (≤ 200) and its 150-ms batch; the notification ids already opened (awards, fight summary).
@@ -52,7 +52,7 @@ From [stats](../specs/stats.md#8-data-model) (sprint 8: "Client: two preferences
 
 ## 129. Sprint 10: Stats Campaign tab (T3)
 
-From [stats](../specs/stats.md#63-sprint-10-t3-campaign-tab) FR-STATS-81–88 (DM #344). **Built by `fix/stats-campaign`**. Protocol side: [protocol §162](../protocol/README.md#162-sprint-10-stats-campaign-tab--statsquery-scope-campaign-t3). **No table, column, record type or wire field in the snapshot.**
+From [stats](../specs/stats.md#63-sprint-10-t3-campaign-tab) FR-STATS-81–88 (DM #344). **Built by `fix/stats-campaign`**. Protocol side: [protocol §162](../protocol/132-stats.md#162-sprint-10-stats-campaign-tab--statsquery-scope-campaign-t3). **No table, column, record type or wire field in the snapshot.**
 
 - **Derived (not stored):** the campaign header (sessions listed, fights with a counted fact, monsters slain), the party's lifetime rows, the five campaign records (incl. **most healing in one fight**, new: a character's healing per encounter) and the session awards won per character, all per viewer from the session partials.
 - **Persisted runtime state:** none. **Server memory** (ADR-0062): each session partial also keeps its award winners (counts per character and key), its encounters and its kill count; same build, invalidation and rebuild.

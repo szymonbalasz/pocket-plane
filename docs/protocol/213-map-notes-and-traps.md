@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 213. Map notes core (fix/mapn-core)
 
-From [map-notes](../specs/map-notes.md) §9, §10 (FR-MAPN-02, -03, -05–14, -23–26; #476). **Built by `fix/mapn-core`: server and shared only.** Shapes: `@shared/map-notes/schemas`; events: `@shared/events/map-notes`; server: `src/server/features/map-notes/`. Columns: [data model §164](../data-model/README.md#164-map-notes-core-fixmapn-core).
+From [map-notes](../specs/map-notes.md) §9, §10 (FR-MAPN-02, -03, -05–14, -23–26; #476). **Built by `fix/mapn-core`: server and shared only.** Shapes: `@shared/map-notes/schemas`; events: `@shared/events/map-notes`; server: `src/server/features/map-notes/`. Columns: [data model §164](../data-model/164-map-notes-and-traps.md#164-map-notes-core-fixmapn-core).
 
 **Record type**
 
@@ -42,7 +42,7 @@ From [map-notes](../specs/map-notes.md) §9, §10 (FR-MAPN-02, -03, -05–14, -2
 
 ## 214. Traps core (build/traps)
 
-From [traps](../specs/traps.md) §6, §8, §9 (FR-TRAP-01, -03, -04, -07–12, -14, -16; #483). **Built by `build/traps` slice S1: server, shared, fixtures; no UI.** Shapes: `@shared/traps/outcome` (outcome, `dicex.applyOutcome`, the stamp, `outcomeAmount`, `outcomePreset`, `outcomeResult`, `outcomeText`), `@shared/traps/outcome-kind` (log kind), `@shared/traps/trap` (`Trap`, the map-note intents with `trap`); event `@shared/events/dice-extras`; server `dice-extras/apply-outcome.ts`, `map-notes/`. Columns: [data model §165](../data-model/README.md#165-traps-core-buildtraps). The shared files sit in `src/shared/traps/`, not `dice-extras/`: the log kind is in the clients' initial chunk, and DICEX's initial budget (15 KB gz, FR-DICEX-22) has no room left.
+From [traps](../specs/traps.md) §6, §8, §9 (FR-TRAP-01, -03, -04, -07–12, -14, -16; #483). **Built by `build/traps` slice S1: server, shared, fixtures; no UI.** Shapes: `@shared/traps/outcome` (outcome, `dicex.applyOutcome`, the stamp, `outcomeAmount`, `outcomePreset`, `outcomeResult`, `outcomeText`), `@shared/traps/outcome-kind` (log kind), `@shared/traps/trap` (`Trap`, the map-note intents with `trap`); event `@shared/events/dice-extras`; server `dice-extras/apply-outcome.ts`, `map-notes/`. Columns: [data model §165](../data-model/164-map-notes-and-traps.md#165-traps-core-buildtraps). The shared files sit in `src/shared/traps/`, not `dice-extras/`: the log kind is in the clients' initial chunk, and DICEX's initial budget (15 KB gz, FR-DICEX-22) has no room left.
 
 **Outcome on a roll request** (amends §`dicex.request`, FR-DICEX-74)
 

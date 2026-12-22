@@ -4,14 +4,14 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 19. Reward: loot entry, party pot, wallet
 
-Built by `build/party-loot` from [party-loot](../specs/party-loot.md) (LOOT, `complete`, #146, #150, #152). Protocol side: [protocol §29](../protocol/README.md#29-reward-party-loot).
+Built by `build/party-loot` from [party-loot](../specs/party-loot.md) (LOOT, `complete`, #146, #150, #152). Protocol side: [protocol §29](../protocol/029-loot-gold-inventory.md#29-reward-party-loot).
 
 ### Loot entry (`loot_entry`, record type `loot-entry`) — owner [party-loot](../specs/party-loot.md#8-data-model)
 
 | Field | Type | Rule | Source |
 |---|---|---|---|
 | id, campaignId | ID, ID → Campaign | `env.ctx.ids`; `env.actor.campaignId` | LOOT §8 |
-| seq | int | DB insertion order ([CON-20](#8-conflicts-log), `lootEntrySeqNext`); order and window key | [FR-LOOT-01](../specs/party-loot.md#6-functional-requirements) |
+| seq | int | DB insertion order ([CON-20](001-foundation.md#8-conflicts-log), `lootEntrySeqNext`); order and window key | [FR-LOOT-01](../specs/party-loot.md#6-functional-requirements) |
 | kind | `loot` \| `move` | `loot` = DM loot or spend, stored `world → party`; `move` = a coin move | FR-LOOT-01 |
 | fromKind, fromCharacterId, toKind, toCharacterId | `party` \| `world` \| `character`, ID \| null (plain id, no FK) | `characterId` set iff kind `character`. On the wire: endpoints `from`, `to` `{kind, characterId?}` | [FR-LOOT-06](../specs/party-loot.md#6-functional-requirements) |
 | text | text 0–200 (move 0–100) | Trimmed, control chars removed; rendered as text | [FR-LOOT-02](../specs/party-loot.md#6-functional-requirements) |
@@ -47,7 +47,7 @@ Built by `build/party-loot` from [party-loot](../specs/party-loot.md) (LOOT, `co
 
 ## 41. Sprint 3: party board gold (P3)
 
-From [party-board](../specs/party-board.md#64-gold-ledger-party-loot-evolved) (PARTY slice 3, on [party-loot](../specs/party-loot.md)). **Built by `build/party-gold`**: no new table, column or record type. Protocol side: [protocol §55](../protocol/README.md#55-sprint-3-party-board-gold-p3).
+From [party-board](../specs/party-board.md#64-gold-ledger-party-loot-evolved) (PARTY slice 3, on [party-loot](../specs/party-loot.md)). **Built by `build/party-gold`**: no new table, column or record type. Protocol side: [protocol §55](../protocol/029-loot-gold-inventory.md#55-sprint-3-party-board-gold-p3).
 
 - **Split rows:** `loot.split` writes one `loot_entry` per chosen character: `kind = move`, `party → character`, `text` "Split" (`SPLIT_TEXT`), coins = the share (⌊coin / n⌋ per denomination), `qty` null, `editedAt` null. The remainder is simply not moved, so it stays in the derived `party-pot` (FR-LOOT-09 sums, conservation unchanged). Split rows are ordinary moves: not editable, corrected by a reverse move.
 - **Item rows** (`kind = item`, from P core): read-only in `loot.log` *(S5: the Party window's Loot tab, FR-LOOT-21; no data change)*; `loot.edit` refuses them (`conflict`).
@@ -56,7 +56,7 @@ From [party-board](../specs/party-board.md#64-gold-ledger-party-loot-evolved) (P
 
 ## 42. Sprint 3: party inventory (P4)
 
-From [party-board](../specs/party-board.md#63-party-inventory) (PARTY slice 4). **Built by `build/party-inventory`**: no new table, column or record type. Protocol side: [protocol §56](../protocol/README.md#56-sprint-3-party-inventory-p4).
+From [party-board](../specs/party-board.md#63-party-inventory) (PARTY slice 4). **Built by `build/party-inventory`**: no new table, column or record type. Protocol side: [protocol §56](../protocol/029-loot-gold-inventory.md#56-sprint-3-party-inventory-p4).
 
 - **Writes:** `party_item` rows are edited (full replacement), reduced and deleted at 0 by `party.removeItem` / `party.moveItem`, inserted or merged by a move into the party (merge key as `addItem`). A move's sheet side writes only `creature_sheet.items` (CHARX `sheet-items.ts`): the source row's `qty` reduced (row removed at 0, also when equipped), the target row merged (`qty`) or appended `{id, name, qty, equipped: false, notes}`; a missing sheet row is created with CHARX defaults. One transaction with the `loot_entry`.
 - **Item rows in the gold ledger:** remove → `loot_entry {kind: item, party → world}`; move → `{kind: item, from, to}` with character ends in `fromCharacterId` / `toCharacterId`. `text` = item name, `qty`, coins 0: pot and wallets unaffected.
@@ -66,7 +66,7 @@ From [party-board](../specs/party-board.md#63-party-inventory) (PARTY slice 4). 
 
 ## 167. Loot by session (build/loot-sessions)
 
-From [session-timeline](../specs/session-timeline.md#8-data-model) FR-TLINE-22 (#491). Two **new nullable columns**; nothing renamed or dropped. Wire shape and the rule per command: [protocol §218](../protocol/README.md#218-loot-by-session-buildloot-sessions).
+From [session-timeline](../specs/session-timeline.md#8-data-model) FR-TLINE-22 (#491). Two **new nullable columns**; nothing renamed or dropped. Wire shape and the rule per command: [protocol §218](../protocol/029-loot-gold-inventory.md#218-loot-by-session-buildloot-sessions).
 
 | Table | Column | Type | Rule | Source |
 |---|---|---|---|---|

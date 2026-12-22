@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 71. Sprint 5: player colours core (K0)
 
-From [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP-23–26, -28, -29 and [notifications](../specs/notifications.md#8-data-model) FR-NOTE-38 ([ADR-0055](../architecture/adr/0055-player-colour.md): stored once, derived everywhere; DM gate #256; seams S1, S14, S15). **Built by `fix/colours-core`** (schema lane 2, after R0): drizzle push, push-safe (nullable or defaulted columns, one boot, no table rebuild). Protocol side: [protocol §91](../protocol/README.md#91-sprint-5-player-colours-core-k0).
+From [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP-23–26, -28, -29 and [notifications](../specs/notifications.md#8-data-model) FR-NOTE-38 ([ADR-0055](../architecture/adr/0055-player-colour.md): stored once, derived everywhere; DM gate #256; seams S1, S14, S15). **Built by `fix/colours-core`** (schema lane 2, after R0): drizzle push, push-safe (nullable or defaulted columns, one boot, no table rebuild). Protocol side: [protocol §91](../protocol/091-player-colours.md#91-sprint-5-player-colours-core-k0).
 
 | Table / column | Change | Default (push-safe) | Visibility | Source |
 |---|---|---|---|---|
@@ -22,7 +22,7 @@ From [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP
 
 ## 84. Sprint 5: player colours on the map (K3)
 
-From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-68–73, [scene-tools](../specs/scene-tools.md#8-data-model) FR-SCN-47 and [notifications](../specs/notifications.md#8-data-model) FR-NOTE-40 ([ADR-0055](../architecture/adr/0055-player-colour.md)). **Built by `build/map-colours`**: no table, column, record type or payload change. Protocol side: [protocol §106](../protocol/README.md#106-sprint-5-player-colours-on-the-map-k3).
+From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-68–73, [scene-tools](../specs/scene-tools.md#8-data-model) FR-SCN-47 and [notifications](../specs/notifications.md#8-data-model) FR-NOTE-40 ([ADR-0055](../architecture/adr/0055-player-colour.md)). **Built by `build/map-colours`**: no table, column, record type or payload change. Protocol side: [protocol §106](../protocol/091-player-colours.md#106-sprint-5-player-colours-on-the-map-k3).
 
 | State | Where | Rule | Source |
 |---|---|---|---|
@@ -35,7 +35,7 @@ From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-68–73, [scene-to
 
 ## 85. Sprint 5: player colours in the Game log, roll popup and notifications (K4)
 
-From [dice-roll-log](../specs/dice-roll-log.md#8-data-model) FR-DICE-60, -61 and [notifications](../specs/notifications.md#8-data-model) FR-NOTE-39–41. **Built by `build/log-note-colours`**: no table, column, record type or payload change. Protocol side: [protocol §107](../protocol/README.md#107-sprint-5-player-colours-in-the-game-log-roll-popup-and-notifications-k4).
+From [dice-roll-log](../specs/dice-roll-log.md#8-data-model) FR-DICE-60, -61 and [notifications](../specs/notifications.md#8-data-model) FR-NOTE-39–41. **Built by `build/log-note-colours`**: no table, column, record type or payload change. Protocol side: [protocol §107](../protocol/091-player-colours.md#107-sprint-5-player-colours-in-the-game-log-roll-popup-and-notifications-k4).
 
 | Derived (not stored) | From | Rule | Source |
 |---|---|---|---|
@@ -48,7 +48,7 @@ From [dice-roll-log](../specs/dice-roll-log.md#8-data-model) FR-DICE-60, -61 and
 
 ## 87. Sprint 6: free player colour core (PF0)
 
-From [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP-30–34, -36, -37 ([ADR-0057](../architecture/adr/0057-free-player-colour.md) amends [ADR-0055](../architecture/adr/0055-player-colour.md) bullet 1; DM gate #288, OQ-CAMP-29 B + danger (a), OQ-CAMP-30 A). **Built by `fix/colour-free-core`**: **no DDL** (both columns were already `text`); `schema.ts` only drops the `enum: PLAYER_COLOR_KEYS` typing on `player.color` and `campaign.dm_color` (rulings-b 7). Protocol side: [protocol §110](../protocol/README.md#110-sprint-6-free-player-colour-core-pf0).
+From [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP-30–34, -36, -37 ([ADR-0057](../architecture/adr/0057-free-player-colour.md) amends [ADR-0055](../architecture/adr/0055-player-colour.md) bullet 1; DM gate #288, OQ-CAMP-29 B + danger (a), OQ-CAMP-30 A). **Built by `fix/colour-free-core`**: **no DDL** (both columns were already `text`); `schema.ts` only drops the `enum: PLAYER_COLOR_KEYS` typing on `player.color` and `campaign.dm_color` (rulings-b 7). Protocol side: [protocol §110](../protocol/091-player-colours.md#110-sprint-6-free-player-colour-core-pf0).
 
 | Column | Value | Default / backfill | Visibility | Source |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ From [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP
 
 ## 92. Sprint 6: colour picker and Dice section (PF2)
 
-From [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP-35 and [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-57, -58. **Built by `build/colour-picker-2`**: client only. Protocol side: [protocol §119](../protocol/README.md#119-sprint-6-colour-picker-and-dice-section-pf2).
+From [campaign-management](../specs/campaign-management.md#8-data-model) FR-CAMP-35 and [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-57, -58. **Built by `build/colour-picker-2`**: client only. Protocol side: [protocol §119](../protocol/091-player-colours.md#119-sprint-6-colour-picker-and-dice-section-pf2).
 
 | Item | Where | Rule | Source |
 |---|---|---|---|

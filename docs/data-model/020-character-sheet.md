@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 20. Sprint 1: creature sheet
 
-From [character-sheet-full](../specs/character-sheet-full.md) (CHARX, `complete`, #178; [ADR-0036](../architecture/adr/0036-full-sheet-derivation.md) C + 1). **Built (fix/charx-core):** the table (`creatureSheet` in `src/server/db/schema.ts`, drizzle push, no migration). **Built (build/character-sheet-full):** the zod record (`CreatureSheetRecord` in `@shared/character-sheet/sheet`), the `creature-sheet` record type (registered in `src/server/features/character-sheet/index.ts`), every writer (`writeSheet` in `src/server/features/character-sheet/sheet-rows.ts`) and the definition-changed hook line. Protocol side: [protocol §31](../protocol/README.md#31-sprint-1-character-sheet-full).
+From [character-sheet-full](../specs/character-sheet-full.md) (CHARX, `complete`, #178; [ADR-0036](../architecture/adr/0036-full-sheet-derivation.md) C + 1). **Built (fix/charx-core):** the table (`creatureSheet` in `src/server/db/schema.ts`, drizzle push, no migration). **Built (build/character-sheet-full):** the zod record (`CreatureSheetRecord` in `@shared/character-sheet/sheet`), the `creature-sheet` record type (registered in `src/server/features/character-sheet/index.ts`), every writer (`writeSheet` in `src/server/features/character-sheet/sheet-rows.ts`) and the definition-changed hook line. Protocol side: [protocol §31](../protocol/031-character-sheet.md#31-sprint-1-character-sheet-full).
 
 ### Creature sheet (`creature_sheet`, record type `creature-sheet`) — owner [character-sheet-full](../specs/character-sheet-full.md#82-creature-sheet-new-table-creature_sheet-charx)
 
@@ -22,7 +22,7 @@ From [character-sheet-full](../specs/character-sheet-full.md) (CHARX, `complete`
 | items | **JSON leaf** 0–80 rows `{id, name, qty 0–9999, equipped, notes ≤ 120}` | No weight | CHARX §8.2 |
 | notes | text ≤ 4000, default "" | Rendered as text | CHARX §8.2 |
 | slotsUsed, hitDiceUsed | **JSON leaf** `{1…9: int}`, `{d6…d12: int}` | ≤ slot max / levels with that die; lowering a max clamps `used` in the same tx | [FR-CHARX-17](../specs/character-sheet-full.md#6-functional-requirements) |
-| pactUsed | int 0–4, default 0 | ≤ `spellcasting.pact.slots`; back on a short or long rest ([§155](#155-class-resources-pact-slots-pact-weapons-sorcery-points-buildcres-pact)) | [FR-CRES-02](../specs/class-resources.md#6-functional-requirements) |
+| pactUsed | int 0–4, default 0 | ≤ `spellcasting.pact.slots`; back on a short or long rest ([§155](#155-class-resources-pact-slots-pact-weapons-sorcery-points-uses-with-a-cost-buildcres-pact)) | [FR-CRES-02](../specs/class-resources.md#6-functional-requirements) |
 | slotsCreated | **JSON leaf** `{"1"…"5": int 0–9}`, default `{}` | Created slots (Flexible Casting), gone on a long rest | [FR-CRES-08](../specs/class-resources.md#6-functional-requirements) |
 | createdAt, updatedAt | timestamp | `ctx.clock` | CHARX §8.2 |
 
@@ -31,11 +31,11 @@ From [character-sheet-full](../specs/character-sheet-full.md) (CHARX, `complete`
 - **Migration:** none. New table via push; MVP characters (`char-mira` etc.) have no row and load unchanged; legacy attacks get ids on their first CHARX write ([CHARX §8](../specs/character-sheet-full.md#8-data-model)).
 - **Snapshot size** (CON-44): the heavy scenario carries 16 typical sheets (6 PCs + 10 NPC sheets, ≈ 12.6 KB each) + session-sim's 2 (`char-mira-full`, `npc-elite-sheet`), through the registered record type: DM 748,879 B ≈ 731 KiB with CBTX's effects (ceiling 768 KiB), each player ≈ 263–266 KiB (512 KiB).
 - **Wire record** *(built)*: the row + `id` (= `entityId`; wire records are keyed by `id`, like `wallet`). Rows that fail the zod record are omitted from snapshots and logged.
-- **Derived** (`@shared/entities`, never stored): [§13](#13-scenes-constraints-not-in-db-derived-visibility-fields) "Full-sheet values with overrides". *(built)* Roll specs `characterRolls(stats, sheet, kind, ref)` (`@shared/character-sheet/logic`), counters (`@shared/character-sheet/counters`: `clampCounters`, `counterOf`); Draft / Locked display and the summary card: CHARX client.
+- **Derived** (`@shared/entities`, never stored): [§13](009-scenes.md#13-scenes-constraints-not-in-db-derived-visibility-fields) "Full-sheet values with overrides". *(built)* Roll specs `characterRolls(stats, sheet, kind, ref)` (`@shared/character-sheet/logic`), counters (`@shared/character-sheet/counters`: `clampCounters`, `counterOf`); Draft / Locked display and the summary card: CHARX client.
 
 ## 54. Sprint 4: magic weapon rows (S4-1a)
 
-From [character-sheet-full](../specs/character-sheet-full.md) FR-CHARX-54–57, [combat-tracker](../specs/combat-tracker.md) FR-CBT-86. **Built by `build/weapon-rows`**. No table or column; the `Attack` fields are S4-0's ([§51](#51-sprint-4-rules-core-s4-0)). Protocol side: [protocol §71](../protocol/README.md#71-sprint-4-magic-weapon-rows-on-the-sheet-s4-1a).
+From [character-sheet-full](../specs/character-sheet-full.md) FR-CHARX-54–57, [combat-tracker](../specs/combat-tracker.md) FR-CBT-86. **Built by `build/weapon-rows`**. No table or column; the `Attack` fields are S4-0's ([§51](021-combat-extras-and-damage.md#51-sprint-4-rules-core-s4-0)). Protocol side: [protocol §71](../protocol/031-character-sheet.md#71-sprint-4-magic-weapon-rows-on-the-sheet-s4-1a).
 
 | Table / leaf | Change | Default | Visibility | Source |
 |---|---|---|---|---|
@@ -47,7 +47,7 @@ From [character-sheet-full](../specs/character-sheet-full.md) FR-CHARX-54–57, 
 
 ## 145. Rest buttons (fix/rest-buttons)
 
-From [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-121–124 (DM request 2026-10-29). **No new table, column or record type.** `char.rest` ([protocol §183](../protocol/README.md#183-rest-buttons-fixrest-buttons)) writes existing fields in one transaction:
+From [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-121–124 (DM request 2026-10-29). **No new table, column or record type.** `char.rest` ([protocol §183](../protocol/031-character-sheet.md#183-rest-buttons-fixrest-buttons)) writes existing fields in one transaction:
 
 | Field | Short rest | Long rest |
 |---|---|---|

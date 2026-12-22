@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 28. Feedback pass (to build)
 
-Consolidated 2026-10-13 from the feedback revisions of [entities](../specs/entities.md), [character-sheet](../specs/character-sheet.md), [scenes-map](../specs/scenes-map.md), [combat-tracker](../specs/combat-tracker.md), [play-shell](../specs/play-shell.md) (F1, F3, F4, F6, F7, F7.1, F8, #149; DM gate #154; [ADR-0031](../architecture/adr/0031-token-move-hooks.md), [ADR-0032](../architecture/adr/0032-ability-derivation.md)). Rows marked *(feedback pass, to build)* in §12–§26 and [data model §11–§18](../data-model/README.md#11-scenes-entity) are not in the code yet. Party-loot rows are added by its own branch.
+Consolidated 2026-10-13 from the feedback revisions of [entities](../specs/entities.md), [character-sheet](../specs/character-sheet.md), [scenes-map](../specs/scenes-map.md), [combat-tracker](../specs/combat-tracker.md), [play-shell](../specs/play-shell.md) (F1, F3, F4, F6, F7, F7.1, F8, #149; DM gate #154; [ADR-0031](../architecture/adr/0031-token-move-hooks.md), [ADR-0032](../architecture/adr/0032-ability-derivation.md)). Rows marked *(feedback pass, to build)* in §12–§26 and [data model §11–§18](../data-model/009-scenes.md#11-scenes-entity) are not in the code yet. Party-loot rows are added by its own branch.
 
 **Step 1 built** (`fix/feedback-core`): the 4 columns (push-safe on old dev DBs); `CombatantRolled`, `CharacterRolled` kinds; stat block `speed` / `abilities` / `saveProficiencies`, `TokenShape`, ability helpers; `characterRolls` check / save; per-kind `resolutionMaxBytes`; empty `tokenOverlays`; zod for the new intents. Today's servers still parse the old shapes, so new zod sits **beside** them until the feature build switches:
 
@@ -20,15 +20,15 @@ Consolidated 2026-10-13 from the feedback revisions of [entities](../specs/entit
 
 | Area | Change | Source |
 |---|---|---|
-| Columns | `token.shape` text not null default `round`; `token.speed` int null; `entity.token_shape` text null; `combatant.moved_ft` int not null default 0. Additive; push at boot, no backfill | [data model §11, §12, §17](../data-model/README.md#11-scenes-entity) |
+| Columns | `token.shape` text not null default `round`; `token.speed` int null; `entity.token_shape` text null; `combatant.moved_ft` int not null default 0. Additive; push at boot, no backfill | [data model §11, §12, §17](../data-model/009-scenes.md#11-scenes-entity) |
 | JSON leaf | `statBlock` optional `speed`, `abilities`, `saveProficiencies` (zod only, both kinds) | [FR-ENT-21/23](../specs/entities.md#6-functional-requirements) |
-| Visibility | `token.speed` owner-only; `combatant` removed → redacted `removed: true`; both combatant redactions + `removed`, `movedFt`; redacted character + derived `down` | [§12](#12-scenes-record-types), [§20](#20-combat-record-types) |
-| Intents | `map.placeToken` / `map.updateToken` `shape?`; `char.roll` `check \| save` + `ability`; `cbt.applyCard` `targets[]` → `{hpChangeIds}`; `cbt.undo` → `{hpChangeIds}`; new `cbt.rollAbility` → `{rollIds, entryId}` | [§13](#13-scenes-intents-rest-and-internal-apis), [§21](#21-combat-intents-rest-and-internal-apis) |
+| Visibility | `token.speed` owner-only; `combatant` removed → redacted `removed: true`; both combatant redactions + `removed`, `movedFt`; redacted character + derived `down` | [§12](012-scenes.md#12-scenes-record-types), [§20](020-combat.md#20-combat-record-types) |
+| Intents | `map.placeToken` / `map.updateToken` `shape?`; `char.roll` `check \| save` + `ability`; `cbt.applyCard` `targets[]` → `{hpChangeIds}`; `cbt.undo` → `{hpChangeIds}`; new `cbt.rollAbility` → `{rollIds, entryId}` | [§13](012-scenes.md#13-scenes-intents-rest-and-internal-apis), [§21](020-combat.md#21-combat-intents-rest-and-internal-apis) |
 | REST | `POST` / `PUT /api/entities` `tokenShape?` (PUT omitted → null) | §13 |
-| Events | New `CombatantRolled`; `CharacterRolled` `kind` + `check`, `save`, `ability?`; `AttackApplied` / `CombatEntryUndone` once per row; `TurnChanged` (Next) + `movedFt` reset; `TokenMoved` + hook rows | [§16](#16-scenes-domain-events), [§22](#22-combat-domain-events) |
-| Hooks | Token-changed hooks run in `map.moveToken` (player actor possible, never reject) | [§25](#25-combat-token-changed-hooks), ADR-0031 |
-| Notification | `damage-card` resolution `{targets […]}`, > 256 B: per-kind cap needed ([OQ-CBT-39](../specs/combat-tracker.md#15-open-questions), FR-NOTE-03) | [§23](#23-combat-notification-kinds) |
-| Client registries / APIs | New append-only `tokenOverlays` (`src/client/common/features/scenes-map/token-overlays.ts`); selection / targeting API `@dm/features/scenes-map/selection`; `useShellAlert()` (**built**, [§18](#18-scenes-client-registries)); roll-route kind `SheetRollKind` (+ `check`, `save`; built) | [§26](#26-combat-registries-and-seams), [FR-MAP-33/34](../specs/scenes-map.md#6-functional-requirements), [FR-SHELL-22](../specs/play-shell.md#6-functional-requirements) |
+| Events | New `CombatantRolled`; `CharacterRolled` `kind` + `check`, `save`, `ability?`; `AttackApplied` / `CombatEntryUndone` once per row; `TurnChanged` (Next) + `movedFt` reset; `TokenMoved` + hook rows | [§16](012-scenes.md#16-scenes-domain-events), [§22](020-combat.md#22-combat-domain-events) |
+| Hooks | Token-changed hooks run in `map.moveToken` (player actor possible, never reject) | [§25](023-combat-notifications-windows.md#25-combat-token-changed-hooks), ADR-0031 |
+| Notification | `damage-card` resolution `{targets […]}`, > 256 B: per-kind cap needed ([OQ-CBT-39](../specs/combat-tracker.md#15-open-questions), FR-NOTE-03) | [§23](023-combat-notifications-windows.md#23-combat-notification-kinds) |
+| Client registries / APIs | New append-only `tokenOverlays` (`src/client/common/features/scenes-map/token-overlays.ts`); selection / targeting API `@dm/features/scenes-map/selection`; `useShellAlert()` (**built**, [§18](018-scenes-client.md#18-scenes-client-registries)); roll-route kind `SheetRollKind` (+ `check`, `save`; built) | [§26](026-combat-registries.md#26-combat-registries-and-seams), [FR-MAP-33/34](../specs/scenes-map.md#6-functional-requirements), [FR-SHELL-22](../specs/play-shell.md#6-functional-requirements) |
 | Browser storage | `pp.sound.v1.<campaignId>.<playerId>` `{muted, volume}` (**built**) | [FR-SHELL-24](../specs/play-shell.md#6-functional-requirements) |
 | Shared derivation | `abilityMod`, `proficiencyBonus`, `checkBonus`, `saveBonus` in `@shared/entities` | ADR-0032 |
 
@@ -56,7 +56,7 @@ Consolidated 2026-10-14 from the playtest revisions (#171, gate #172) of [play-s
 | Signals | Optional `audience` hook (§7); new `map.drag` (§15) | ADR-0033, FR-SYNC-28, FR-MAP-39–41 |
 | Intents | `cbt.rollInitiative`: from round 1 rejects (whole intent) if any listed combatant has initiative (§21) | FR-CBT-46/47 |
 | Events | `AttackRolled` changes gain the DM sender's DM-only `roll` entry (§22); payloads unchanged | FR-CBT-52 |
-| JSON leaf | `cbt.attack` log entry: payload `manual? {toHit, damage}`; dmPayload `rolls? {toHit, damage}` ([data model §17](../data-model/README.md#17-combat-encounter-combatant-combat-log-entry)). *(sprint 2, built, fix/combat2-split-attack)* payload `toHit` \| null (damage-only line); dmPayload `hitComputed`, `toHitRolled`, `damageRolled` \| null, `rolls.toHit?` / `rolls.damage?` each optional | FR-CBT-53, FR-DICE-28, FR-CBT-73 |
+| JSON leaf | `cbt.attack` log entry: payload `manual? {toHit, damage}`; dmPayload `rolls? {toHit, damage}` ([data model §17](../data-model/014-combat.md#17-combat-encounter-combatant-combat-log-entry)). *(sprint 2, built, fix/combat2-split-attack)* payload `toHit` \| null (damage-only line); dmPayload `hitComputed`, `toHitRolled`, `damageRolled` \| null, `rolls.toHit?` / `rolls.damage?` each optional | FR-CBT-53, FR-DICE-28, FR-CBT-73 |
 | Client registries | `canvas-layers.ts` + `labels`; `tokenOverlays` result + `cross`, badges in the label row; roll routes may answer `hidden` (§26) | FR-MAP-42/43, FR-CHAR-24 |
 | Browser storage | Layout `WindowState.area? {w, h}` (`pp.layout.v1.*`, same key, still parses old entries) | FR-SHELL-15/29 |
 | Shared UI | Tooltip delay 400 ms / skip 300 ms, suppression, `ui-tooltip`; presence unknown while not live (§18) | FR-SHELL-30/31/33, FR-SYNC-29 |
@@ -76,7 +76,7 @@ Consolidated 2026-10-14 from the playtest revisions (#171, gate #172) of [play-s
 
 ## 127. Sprint 7: small copy (FU4)
 
-From [play-shell §14](../specs/play-shell.md#14-dependencies) slice FU4 (BL-48 + sim-10 extras, DM #311, rulings-b #17–#19). **Built by `fix/fu-small-copy`**. Data-model side: [data-model §96](../data-model/README.md#96-sprint-7-small-copy-fu4). No new intent, event, record type or close code.
+From [play-shell §14](../specs/play-shell.md#14-dependencies) slice FU4 (BL-48 + sim-10 extras, DM #311, rulings-b #17–#19). **Built by `fix/fu-small-copy`**. Data-model side: [data-model §98](../data-model/021-combat-extras-and-damage.md#98-sprint-7-small-copy-fu4). No new intent, event, record type or close code.
 
 | Item | Change | Visibility / rule | Source |
 |---|---|---|---|

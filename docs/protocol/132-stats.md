@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 132. Sprint 7: stats core — `stats.query`, Show awards, From on heals, overkill line callout (ST-core)
 
-From [stats](../specs/stats.md#6-functional-requirements) FR-STATS-01–16, -20, -21, -23, -25, [combat-tracker](../specs/combat-tracker.md#65-sprint-7-stats-facts) FR-CBT-136–138, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-72, -73 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-48 (DM #311, #315; [ADR-0059](../architecture/adr/0059-stats-read-models.md)). **Built by `fix/st-core`** (server + shared + the DM dialog's From; the Stats window and toasts: ST2). Data side: [data model §102](../data-model/README.md#102-sprint-7-stats-core-st-core).
+From [stats](../specs/stats.md#6-functional-requirements) FR-STATS-01–16, -20, -21, -23, -25, [combat-tracker](../specs/combat-tracker.md#65-sprint-7-stats-facts) FR-CBT-136–138, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-72, -73 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-48 (DM #311, #315; [ADR-0059](../architecture/adr/0059-stats-read-models.md)). **Built by `fix/st-core`** (server + shared + the DM dialog's From; the Stats window and toasts: ST2). Data side: [data model §103](../data-model/103-stats.md#103-sprint-7-stats-core-st-core).
 
 **Intents**
 
@@ -37,7 +37,7 @@ From [stats](../specs/stats.md#6-functional-requirements) FR-STATS-01–16, -20,
 
 ## 133. Sprint 7: Stats window — Fight leaderboard, Session awards, live refresh, overkill toast, Show awards (ST2)
 
-From [stats](../specs/stats.md#6-functional-requirements) FR-STATS-17–20, -22, -24, -25, [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-93, -94 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-48 (views), -49 (DM #311, #315; OQ-NOTE-28 A). **Built by `build/st-window`**: browser only. The intents, ack shapes, `callout` line fields and the `stats-awards` kind are [§130](#130-sprint-7-stats-core--statsquery-show-awards-from-on-heals-overkill-line-callout-st-core)'s; no new record type, intent, event, signal or wire field (CON-44: 0 B). Data side: [data model §104](../data-model/README.md#104-sprint-7-stats-window-st2).
+From [stats](../specs/stats.md#6-functional-requirements) FR-STATS-17–20, -22, -24, -25, [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-93, -94 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-48 (views), -49 (DM #311, #315; OQ-NOTE-28 A). **Built by `build/st-window`**: browser only. The intents, ack shapes, `callout` line fields and the `stats-awards` kind are [§132](#132-sprint-7-stats-core--statsquery-show-awards-from-on-heals-overkill-line-callout-st-core)'s; no new record type, intent, event, signal or wire field (CON-44: 0 B). Data side: [data model §104](../data-model/103-stats.md#104-sprint-7-stats-window-st2).
 
 | Kind | Owner | Clients | Default open | Default geometry | Launcher | Gate | Source |
 |---|---|---|---|---|---|---|---|
@@ -57,7 +57,7 @@ From [stats](../specs/stats.md#6-functional-requirements) FR-STATS-17–20, -22,
 
 ## 140. Sprint 8: stats tier B core — `fell` lines, fight summary, Highlights, luck, trophies, session partials (SB0)
 
-From [stats](../specs/stats.md#61-tier-b-sprint-8) FR-STATS-26, -29, -31–33, -35, -37–40, -42, -43, -45–49, -51–53, [combat-tracker](../specs/combat-tracker.md#67-sprint-8-kill-flag-and-the-end-summary) FR-CBT-152, -153, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-89, -90 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-68 (DM #334, #335; [ADR-0062](../architecture/adr/0062-stats-session-partials.md)). **Built by `build/sb-core`** (server + shared; the feed toast, Highlights / Luck UI and End open: SB1; Trophies tab: SB2). No new intent, event, record type or signal. Data side: [data model §110](../data-model/README.md#110-sprint-8-stats-tier-b-core-sb0).
+From [stats](../specs/stats.md#61-tier-b-sprint-8) FR-STATS-26, -29, -31–33, -35, -37–40, -42, -43, -45–49, -51–53, [combat-tracker](../specs/combat-tracker.md#67-sprint-8-kill-flag-and-the-end-summary) FR-CBT-152, -153, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-89, -90 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-68 (DM #334, #335; [ADR-0062](../architecture/adr/0062-stats-session-partials.md)). **Built by `build/sb-core`** (server + shared; the feed toast, Highlights / Luck UI and End open: SB1; Trophies tab: SB2). No new intent, event, record type or signal. Data side: [data model §110](../data-model/103-stats.md#110-sprint-8-stats-tier-b-core-sb0).
 
 **Wire changes**
 
@@ -79,7 +79,7 @@ From [stats](../specs/stats.md#61-tier-b-sprint-8) FR-STATS-26, -29, -31–33, -
 
 ## 146. Sprint 8: stats tier-B UI — kill feed, Highlights, End summary open, Luck tab, Trophies tab (SB1 + SB2)
 
-From [stats](../specs/stats.md#61-tier-b-sprint-8) FR-STATS-26–30, -34, -36, -41, -44, -48, -50, -52, -53, [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-68 (views), -69 and [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-97–99 (#334, #335; seams S4, S5, S11). **Built by `build/sb-stats-ui`**: browser only. No intent, event, record type, signal or wire field (CON-44: 0 B). Reads §140's acks and lines. Data side: [data model §116](../data-model/README.md#116-sprint-8-stats-tier-b-ui-sb1--sb2).
+From [stats](../specs/stats.md#61-tier-b-sprint-8) FR-STATS-26–30, -34, -36, -41, -44, -48, -50, -52, -53, [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-68 (views), -69 and [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-97–99 (#334, #335; seams S4, S5, S11). **Built by `build/sb-stats-ui`**: browser only. No intent, event, record type, signal or wire field (CON-44: 0 B). Reads §140's acks and lines. Data side: [data model §116](../data-model/103-stats.md#116-sprint-8-stats-tier-b-ui-sb1--sb2).
 
 | Piece | Contract | Source |
 |---|---|---|
@@ -96,7 +96,7 @@ From [stats](../specs/stats.md#61-tier-b-sprint-8) FR-STATS-26–30, -34, -36, -
 
 ## 162. Sprint 10: Stats Campaign tab — `stats.query {scope: "campaign"}` (T3)
 
-From [stats](../specs/stats.md#63-sprint-10-t3-campaign-tab) FR-STATS-81–88 (DM #344; no spec phase, integrator rulings). **Built by `fix/stats-campaign`.** No record type, event, signal, snapshot or stored field (CON-44: 0 B); one new `stats.query` scope. Data side: [data model §129](../data-model/README.md#129-sprint-10-stats-campaign-tab-t3).
+From [stats](../specs/stats.md#63-sprint-10-t3-campaign-tab) FR-STATS-81–88 (DM #344; no spec phase, integrator rulings). **Built by `fix/stats-campaign`.** No record type, event, signal, snapshot or stored field (CON-44: 0 B); one new `stats.query` scope. Data side: [data model §129](../data-model/103-stats.md#129-sprint-10-stats-campaign-tab-t3).
 
 | Intent / seam | Who | Validation | Ack / contract | FR |
 |---|---|---|---|---|

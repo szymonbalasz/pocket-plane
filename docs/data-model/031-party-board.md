@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 31. Sprint 3: party board core (P core)
 
-From [party-board](../specs/party-board.md#8-data-model) (PARTY, `complete`; gate 1 #207, #208; seams S8, S10; build rulings #221). **Built by `build/party-core`** (schema lock 3rd, after R0): two tables, one `loot_entry` column + kind (drizzle push, push-safe). Three **lazy** record types ([ADR-0045](../architecture/adr/0045-lazy-record-types.md)): in no snapshot, loaded with `sync.load`. Protocol side: [protocol §44](../protocol/README.md#44-sprint-3-party-board-core-p-core).
+From [party-board](../specs/party-board.md#8-data-model) (PARTY, `complete`; gate 1 #207, #208; seams S8, S10; build rulings #221). **Built by `build/party-core`** (schema lock 3rd, after R0): two tables, one `loot_entry` column + kind (drizzle push, push-safe). Three **lazy** record types ([ADR-0045](../architecture/adr/0045-lazy-record-types.md)): in no snapshot, loaded with `sync.load`. Protocol side: [protocol §44](../protocol/044-party-board.md#44-sprint-3-party-board-core-p-core).
 
 | Table / leaf | Change | Default (push-safe) | Visibility | Source |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@ Indexes unique `party_item_seq`, `party_item_campaign_seq` (`campaign_id`, `seq`
 
 ## 37. Sprint 3: party board handouts (P2)
 
-From [party-board](../specs/party-board.md#8-data-model) (PARTY slice 2). **Built by `build/party-handouts`**: no new table, column or record type. Protocol side: [protocol §50](../protocol/README.md#50-sprint-3-party-board-handouts-p2).
+From [party-board](../specs/party-board.md#8-data-model) (PARTY slice 2). **Built by `build/party-handouts`**: no new table, column or record type. Protocol side: [protocol §50](../protocol/044-party-board.md#50-sprint-3-party-board-handouts-p2).
 
 - **Notification rows:** kind `handout-shared` in `notification` (payload `{handoutId}`, state `info`, audience `all` or `player`; FR-PARTY-06). The row and its handout id stay after an unshare or delete (OQ-PARTY-15); the handout's records still leave the player.
 - **Browser-only state (never sent):** seen revs `localStorage` `pp.party.v1.<campaignId>.<playerId>` = `{seen: {handoutId: rev}}` (zod `SeenMap`, ≤ 500 entries, oldest dropped; invalid → empty + warning, overwritten by the next mark; unavailable → memory only, one warning; FR-PARTY-13); tab choice `pp.party.tab.v1.<campaignId>.<dm | playerId>` = `{tab}` (FR-PARTY-11; sprint 9 values per [§122](#122-sprint-9-party-manager-pm2)); the viewer's selected handout + mode (page memory).
@@ -52,7 +52,7 @@ From [party-board](../specs/party-board.md#8-data-model) (PARTY slice 2). **Buil
 
 ## 65. Sprint 5: party core (P0)
 
-From [party-board](../specs/party-board.md#8-data-model) FR-PARTY-31–35, -40 and [assets-pipeline](../specs/assets-pipeline.md#8-data-model) FR-ASSET-24–26 (DM gate #256; seams S1, S5, S10, S14; rulings P #23, #26). **Built by `build/party-s5-core`** (schema lane 1, first): one table, one column (drizzle push, push-safe). Protocol side: [protocol §82](../protocol/README.md#82-sprint-5-party-core-p0).
+From [party-board](../specs/party-board.md#8-data-model) FR-PARTY-31–35, -40 and [assets-pipeline](../specs/assets-pipeline.md#8-data-model) FR-ASSET-24–26 (DM gate #256; seams S1, S5, S10, S14; rulings P #23, #26). **Built by `build/party-s5-core`** (schema lane 1, first): one table, one column (drizzle push, push-safe). Protocol side: [protocol §82](../protocol/044-party-board.md#82-sprint-5-party-core-p0).
 
 | Table / column | Change | Default (push-safe) | Visibility | Source |
 |---|---|---|---|---|
@@ -74,12 +74,12 @@ Indexes unique `handout_present_campaign_player` (`campaign_id`, `player_id`), `
 - **Invariant (FR-PARTY-35, tested after every command):** a row exists only for a player of its campaign who can see its handout (`sharedWith`). `party.shareHandout` deletes the losers' rows of that handout, `party.deleteHandout` every row of it, in the same transaction.
 - **Persisted runtime state:** rows stay until closed (player, DM or access loss); a crash keeps committed rows (the next snapshot reopens the popup).
 - **Attachments:** handouts (and, from C5, compendium entries) reference attachments like any asset; `assets.require` ignores `listed`. A re-upload of an attachment's bytes with `listed: true` sets `listed` (FR-ASSET-26); `listed: false` never unlists. Unreferenced attachments stay (no delete, OQ-ASSET-05).
-- **Fixtures:** `handout-attachment` (`ransom-note.svg` as an attachment + h6 "Ransom Note", unshared; its asset id from `r.id(key, "asset")`: since C5 core the loader records an attachment's `AssetIngested` id, [§68](#68-sprint-5-compendium-entry-images-c5-core)), `handout-present-1` (h2 → player-1); bundle `party-s5` = `party-board` + `cmp-srd-mini` + both; both units also in `session-sim-9`.
+- **Fixtures:** `handout-attachment` (`ransom-note.svg` as an attachment + h6 "Ransom Note", unshared; its asset id from `r.id(key, "asset")`: since C5 core the loader records an attachment's `AssetIngested` id, [§68](068-images-and-assets.md#68-sprint-5-compendium-entry-images-c5-core)), `handout-present-1` (h2 → player-1); bundle `party-s5` = `party-board` + `cmp-srd-mini` + both; both units also in `session-sim-9`.
 - **Snapshot size** (CON-44, #256; `con44-s5.test.ts`, `snapshot-size.test.ts` worst case): heavy harness + party-s5 units, a present for every player: `handout-present` DM **1,459 B** at 6 rows (heavy DM 674,871 B, 897,993 B left of 1.5 MiB), **259 B** in each player frame (players max 282,383 B); at the 20-row cap (20 players) DM **4,819 B** (bound 5,100). 50 attachments: every snapshot byte-identical.
 
 ## 72. Sprint 5: Add to party from the compendium (P4)
 
-From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-40–42 (DM gate #256). **Built by `build/cmp-add-to-party`**: DM client only; no table, column or record type. Protocol side: [protocol §92](../protocol/README.md#92-sprint-5-add-to-party-from-the-compendium-p4).
+From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-40–42 (DM gate #256). **Built by `build/cmp-add-to-party`**: DM client only; no table, column or record type. Protocol side: [protocol §92](../protocol/044-party-board.md#92-sprint-5-add-to-party-from-the-compendium-p4).
 
 - **Writes:** the existing `party.addItem` ([§31](#31-sprint-3-party-board-core-p-core)): one `party_item` insert or merge, one `loot_entry {kind: item, world → party}`, one `loot-received` notification, one transaction. The party row keeps a name copy only (no link back to the entry, OQ-PARTY-13; Add to party copies no images, FR-CMP-49).
 - **Fixtures:** bundle `party-cmp` = `party-board` + `cmp-srd-mini` (existing units; SRD "Potion of Healing" merges into `party-items-1`'s "Potion of healing" ×2 → ×4).
@@ -87,11 +87,11 @@ From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-40–
 
 ## 115. Sprint 8: Party status (CB3)
 
-From [party-board](../specs/party-board.md#8-data-model) (sprint 8) and [ADR-0063](../architecture/adr/0063-party-hp-visibility.md) (#335). **Built by `build/cb-party`**. Protocol side: [protocol §145](../protocol/README.md#145-sprint-8-party-status--other-pcs-hp-temp-hp-ac-partysummary-window-cb3). **No table, column or record type.**
+From [party-board](../specs/party-board.md#8-data-model) (sprint 8) and [ADR-0063](../architecture/adr/0063-party-hp-visibility.md) (#335). **Built by `build/cb-party`**. Protocol side: [protocol §145](../protocol/044-party-board.md#145-sprint-8-party-status--other-pcs-hp-temp-hp-ac-partysummary-window-cb3). **No table, column or record type.**
 
 | Field | Change | Rule | Source |
 |---|---|---|---|
-| Other-player character redaction (`RedactedCharacter`, [§372 row](#11-scenes-entity)) | + `hpCurrent`, `hpMax`, `tempHp`, `ac` | copies of `entity.hp_current`, `statBlock.hpMax`, `entity.temp_hp`, `statBlock.ac` in the visibility fn; never the death counters | FR-PARTY-52 |
+| Other-player character redaction (`RedactedCharacter`, [§372 row](009-scenes.md#11-scenes-entity)) | + `hpCurrent`, `hpMax`, `tempHp`, `ac` | copies of `entity.hp_current`, `statBlock.hpMax`, `entity.temp_hp`, `statBlock.ac` in the visibility fn; never the death counters | FR-PARTY-52 |
 
 - **Derived (client, not stored):** row order, band tone and bar fraction, the turn marker, which companions list (present pets, owned combatants of the started encounter).
 - **Fixtures:** `cb-party-six` (3 PCs, worst-width figures; `wf-frame-e2e` only).
@@ -99,7 +99,7 @@ From [party-board](../specs/party-board.md#8-data-model) (sprint 8) and [ADR-006
 
 ## 122. Sprint 9: Party Manager (PM2)
 
-From [party-board](../specs/party-board.md#8-data-model) (sprint 9, DM #338, #339). **Built by `build/party-manager`**. Protocol side: [protocol §153](../protocol/README.md#153-sprint-9-party-manager--party-status-tab-companions-under-owners-tab-registry-pm2). **No table, column, record type or wire field.**
+From [party-board](../specs/party-board.md#8-data-model) (sprint 9, DM #338, #339). **Built by `build/party-manager`**. Protocol side: [protocol §153](../protocol/044-party-board.md#153-sprint-9-party-manager--party-status-tab-companions-under-owners-tab-registry-pm2). **No table, column, record type or wire field.**
 
 | Browser state | Change | Rule | Source |
 |---|---|---|---|

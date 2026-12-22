@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 85. Sprint 5: image attach control (P1)
 
-From [assets-pipeline](../specs/assets-pipeline.md#61-sprint-5-image-attach-control-and-attachments) FR-ASSET-20–23, -27 and [party-board](../specs/party-board.md#66-sprint-5-loot-tab-present-uploads) FR-PARTY-39 (DM gate #256; seams S4, S5; rulings P #17, #18). **Built by `build/image-attach`**: client only; no record type, event, intent or schema change (the `listed` field and attachments: [§82](#82-sprint-5-party-core-p0)). No data-model change.
+From [assets-pipeline](../specs/assets-pipeline.md#61-sprint-5-image-attach-control-and-attachments) FR-ASSET-20–23, -27 and [party-board](../specs/party-board.md#66-sprint-5-loot-tab-present-uploads) FR-PARTY-39 (DM gate #256; seams S4, S5; rulings P #17, #18). **Built by `build/image-attach`**: client only; no record type, event, intent or schema change (the `listed` field and attachments: [§82](044-party-board.md#82-sprint-5-party-core-p0)). No data-model change.
 
 | Piece | Contract |
 |---|---|
@@ -19,7 +19,7 @@ From [assets-pipeline](../specs/assets-pipeline.md#61-sprint-5-image-attach-cont
 
 ## 86. Sprint 5: compendium entry images (C5 core)
 
-From [compendium](../specs/compendium.md#9-api--events) FR-CMP-45–49, -53 and [assets-pipeline](../specs/assets-pipeline.md#6-functional-requirements) FR-ASSET-35–38 ([ADR-0054](../architecture/adr/0054-compendium-rest-asset-ids.md), amending ADR-0023 "Secrecy"; DM gate #256). **Built by `fix/cmpimg-core`**: server only (form slots, gallery and lightbox are C5 UI). No new route, event, intent, record type or registry. Data side: [data model §68](../data-model/README.md#68-sprint-5-compendium-entry-images-c5-core).
+From [compendium](../specs/compendium.md#9-api--events) FR-CMP-45–49, -53 and [assets-pipeline](../specs/assets-pipeline.md#6-functional-requirements) FR-ASSET-35–38 ([ADR-0054](../architecture/adr/0054-compendium-rest-asset-ids.md), amending ADR-0023 "Secrecy"; DM gate #256). **Built by `fix/cmpimg-core`**: server only (form slots, gallery and lightbox are C5 UI). No new route, event, intent, record type or registry. Data side: [data model §68](../data-model/068-images-and-assets.md#68-sprint-5-compendium-entry-images-c5-core).
 
 | Piece | Contract |
 |---|---|
@@ -34,7 +34,7 @@ From [compendium](../specs/compendium.md#9-api--events) FR-CMP-45–49, -53 and 
 
 ## 94. Sprint 5: compendium entry images client (C5 UI)
 
-From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-49–52 (OQ-CMP-37–42, DM gate #256; seams S5) and [assets-pipeline](../specs/assets-pipeline.md#6-functional-requirements) FR-ASSET-20 (the `ImageAttach` contract, consumed unchanged). **Built by `build/cmpimg-ui`**: client only, both clients. No new route, intent, event, record type or registry: the form sends §86's `imageAssetIds` on `POST` / `PUT /api/compendium/entries`; views read §86's `GET` body. Data side: [data model §73](../data-model/README.md#73-sprint-5-compendium-entry-images-client-c5-ui).
+From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-49–52 (OQ-CMP-37–42, DM gate #256; seams S5) and [assets-pipeline](../specs/assets-pipeline.md#6-functional-requirements) FR-ASSET-20 (the `ImageAttach` contract, consumed unchanged). **Built by `build/cmpimg-ui`**: client only, both clients. No new route, intent, event, record type or registry: the form sends §86's `imageAssetIds` on `POST` / `PUT /api/compendium/entries`; views read §86's `GET` body. Data side: [data model §73](../data-model/068-images-and-assets.md#73-sprint-5-compendium-entry-images-client-c5-ui).
 
 | Piece | Contract |
 |---|---|
@@ -47,7 +47,7 @@ From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-49–
 
 ## 108. Sprint 6: image tags core (IM-1)
 
-From [assets-pipeline](../specs/assets-pipeline.md#63-sprint-6-image-search-and-tags-track-im) FR-ASSET-39–43, -49, -50 (DM gate #288; seams S1, S12; rulings IM #10, #23, #25, #28). **Built by `fix/im-core`**: server, shared schemas, fixtures; no client UI (picker: IM-2). Data side: [data model §86](../data-model/README.md#86-sprint-6-image-tags-core-im-1).
+From [assets-pipeline](../specs/assets-pipeline.md#63-sprint-6-image-search-and-tags-track-im) FR-ASSET-39–43, -49, -50 (DM gate #288; seams S1, S12; rulings IM #10, #23, #25, #28). **Built by `fix/im-core`**: server, shared schemas, fixtures; no client UI (picker: IM-2). Data side: [data model §86](../data-model/068-images-and-assets.md#86-sprint-6-image-tags-core-im-1).
 
 | Piece | Contract |
 |---|---|

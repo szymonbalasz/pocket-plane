@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 82. Sprint 5: tool bars at home, windows pushed right (W3)
 
-From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-60, [fog-of-war](../specs/fog-of-war.md#8-data-model) FR-FOG-58 and [play-shell](../specs/play-shell.md#8-data-model) FR-SHELL-55. **Built by `fix/tool-bar-spot`**: no table, column, record type or payload change. Protocol side: [protocol §104](../protocol/README.md#104-sprint-5-tool-bars-at-home-windows-pushed-right-w3).
+From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-60, [fog-of-war](../specs/fog-of-war.md#8-data-model) FR-FOG-58 and [play-shell](../specs/play-shell.md#8-data-model) FR-SHELL-55. **Built by `fix/tool-bar-spot`**: no table, column, record type or payload change. Protocol side: [protocol §104](../protocol/067-window-placement.md#104-sprint-5-tool-bars-at-home-windows-pushed-right-w3).
 
 | State | Where | Rule | Source |
 |---|---|---|---|
@@ -19,7 +19,7 @@ From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-60, [fog-of-war](.
 
 ## 100. Sprint 7: window frame (FU1)
 
-From [play-shell](../specs/play-shell.md#8-data-model) FR-SHELL-56 (OQ-SHELL-55 B), -77–81, -85–88 and [notifications](../specs/notifications.md#8-data-model) FR-NOTE-44. **Built by `fix/fu-frame`**: no table, column, record type or payload change. Protocol side: [protocol §126](../protocol/README.md#126-sprint-7-window-frame--auto-minimise-instead-of-covering-pcs-useful-sizes-pushed-windows-return-space--focus-tooltips-fu1).
+From [play-shell](../specs/play-shell.md#8-data-model) FR-SHELL-56 (OQ-SHELL-55 B), -77–81, -85–88 and [notifications](../specs/notifications.md#8-data-model) FR-NOTE-44. **Built by `fix/fu-frame`**: no table, column, record type or payload change. Protocol side: [protocol §129](../protocol/067-window-placement.md#129-sprint-7-window-frame--auto-minimise-instead-of-covering-pcs-useful-sizes-pushed-windows-return-space--focus-tooltips-fu1).
 
 | Data | Where | Rule | Source |
 |---|---|---|---|
@@ -54,7 +54,7 @@ From [play-shell](../specs/play-shell.md#8-data-model) FR-SHELL-95–119 ([ADR-0
 
 ## 111. Sprint 8: toast policy (WF4)
 
-From [notifications](../specs/notifications.md#8-data-model) FR-NOTE-50–53 (#333, #335). **Built by `fix/wf-sizes-toasts`**. Protocol side: [protocol §141](../protocol/README.md#141-sprint-8-one-toast-policy-stats-and-companion-card-useful-sizes-wf4). **No table, column, record type or wire field.**
+From [notifications](../specs/notifications.md#8-data-model) FR-NOTE-50–53 (#333, #335). **Built by `fix/wf-sizes-toasts`**. Protocol side: [protocol §141](../protocol/114-toasts.md#141-sprint-8-one-toast-policy-stats-and-companion-card-useful-sizes-wf4). **No table, column, record type or wire field.**
 
 - **Registries (code, not stored):** server kind def and client view gain `toastClass` (`card` | `alert` | `info`), named on every registry line.
 - **Client memory (per page, never sent or stored):** each notification toast's class (`cls`); the one callout `{id, content, remaining}` (cleared on a campaign switch).
@@ -73,7 +73,7 @@ From [play-shell](../specs/play-shell.md#8-data-model) FR-SHELL-104–106, -109.
 
 ## 128. Sprint 10: window frame and Party Manager hardening (H2)
 
-From [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-97, -102, -156 and [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-115 (sprint-10 notes; DM #341). **Built by `fix/h2-frame`**. Protocol side: [protocol §160](../protocol/README.md#160-sprint-10-window-frame-and-party-manager-hardening-h2). **No table, column, record type or wire field.**
+From [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-97, -102, -156 and [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-115 (sprint-10 notes; DM #341). **Built by `fix/h2-frame`**. Protocol side: [protocol §160](../protocol/151-window-frame.md#160-sprint-10-window-frame-and-party-manager-hardening-h2). **No table, column, record type or wire field.**
 
 | Browser state | Change | Rule | Source |
 |---|---|---|---|

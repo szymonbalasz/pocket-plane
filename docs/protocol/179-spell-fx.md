@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 179. Spell FX core: `effect.fx`, `vfx.cast`, `vfx.setEffectFx`, the `vfx.hit` cue (VFX core)
 
-From [spell-fx](../specs/spell-fx.md) (VFX, in-review, DM direction #372) and [ADR-0071](../architecture/adr/0071-spell-fx.md) (accepted, #373). **Built by `fix/vfx-core`** (DM #374): shared catalogue, schema, commands, the hit cue path and empty registries; no rendering. Data side: [data model §142](../data-model/README.md#142-spell-fx-core-effectfx-spellsfx-vfx-core).
+From [spell-fx](../specs/spell-fx.md) (VFX, in-review, DM direction #372) and [ADR-0071](../architecture/adr/0071-spell-fx.md) (accepted, #373). **Built by `fix/vfx-core`** (DM #374): shared catalogue, schema, commands, the hit cue path and empty registries; no rendering. Data side: [data model §142](../data-model/142-spell-fx.md#142-spell-fx-core-effectfx-spellsfx-vfx-core).
 
 **WS intents**
 
@@ -48,7 +48,7 @@ From [spell-fx](../specs/spell-fx.md) (VFX, in-review, DM direction #372) and [A
 
 ## 181. Spell FX build: auras, hit looks, Cast, Preferences, Layers, cells (VFX build)
 
-From [spell-fx](../specs/spell-fx.md) (VFX, DM #374) on the core of §179. **Built by `build/vfx`.** Client only: no intent, event, signal or record change (Cast sends §179's `vfx.cast`; End `cbtx.endEffect`; Map effect… `vfx.setEffectFx`; the rows' picker `char.putRow`). Data side: [data model §143](../data-model/README.md#143-spell-fx-build-client-preference-ppvfx-visual-kit-auras-vfx-build).
+From [spell-fx](../specs/spell-fx.md) (VFX, DM #374) on the core of §179. **Built by `build/vfx`.** Client only: no intent, event, signal or record change (Cast sends §179's `vfx.cast`; End `cbtx.endEffect`; Map effect… `vfx.setEffectFx`; the rows' picker `char.putRow`). Data side: [data model §143](../data-model/142-spell-fx.md#143-spell-fx-build-client-preference-ppvfx-visual-kit-auras-vfx-build).
 
 | Part | Contract | FR |
 |---|---|---|

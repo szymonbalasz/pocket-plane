@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 167. Sprint 12: theme switch (T1)
 
-From [theme-system](../specs/post-mvp/theme-system.md#6-functional-requirements) FR-THEME-01–04, -06, -08, -09, -16, -18, -20 ([ADR-0069](../architecture/adr/0069-theme-switch.md); DM #351, #353). **Built by `build/theme-switch`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §131](../data-model/README.md#131-sprint-12-theme-switch-t1).
+From [theme-system](../specs/post-mvp/theme-system.md#6-functional-requirements) FR-THEME-01–04, -06, -08, -09, -16, -18, -20 ([ADR-0069](../architecture/adr/0069-theme-switch.md); DM #351, #353). **Built by `build/theme-switch`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §131](../data-model/131-themes-and-kit.md#131-sprint-12-theme-switch-t1).
 
 | Seam | Contract | FR |
 |---|---|---|
@@ -25,7 +25,7 @@ From [theme-system](../specs/post-mvp/theme-system.md#6-functional-requirements)
 
 ## 168. Sprint 12: Gilt & Stone (T2)
 
-From [theme-system](../specs/post-mvp/theme-system.md#6-functional-requirements) FR-THEME-05, -10 – -15, -17, -19 and [character-sheet-full](../specs/character-sheet-full.md#62-printed-sheet-layout) FR-CHARX-119 ([ADR-0069](../architecture/adr/0069-theme-switch.md); DM #351, #353). **Built by `build/theme-gilt`**: one stylesheet, client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §132](../data-model/README.md#132-sprint-12-gilt--stone-t2).
+From [theme-system](../specs/post-mvp/theme-system.md#6-functional-requirements) FR-THEME-05, -10 – -15, -17, -19 and [character-sheet-full](../specs/character-sheet-full.md#62-printed-sheet-layout) FR-CHARX-119 ([ADR-0069](../architecture/adr/0069-theme-switch.md); DM #351, #353). **Built by `build/theme-gilt`**: one stylesheet, client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §132](../data-model/131-themes-and-kit.md#132-sprint-12-gilt--stone-t2).
 
 | Part | Rule | Source |
 |---|---|---|
@@ -45,7 +45,7 @@ From [theme-system](../specs/post-mvp/theme-system.md#6-functional-requirements)
 
 ## 169. Sprint 12: Gilt & Stone default, Simple Dark (T3)
 
-From [theme-system](../specs/post-mvp/theme-system.md#6-functional-requirements) FR-THEME-01, -03, -04, -20 T3 notes and OQ-THEME-03 B ([ADR-0069](../architecture/adr/0069-theme-switch.md); DM #355; amends §167). **Built by `fix/theme-default`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §133](../data-model/README.md#133-sprint-12-gilt--stone-default-simple-dark-t3).
+From [theme-system](../specs/post-mvp/theme-system.md#6-functional-requirements) FR-THEME-01, -03, -04, -20 T3 notes and OQ-THEME-03 B ([ADR-0069](../architecture/adr/0069-theme-switch.md); DM #355; amends §167). **Built by `fix/theme-default`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §133](../data-model/131-themes-and-kit.md#133-sprint-12-gilt--stone-default-simple-dark-t3).
 
 | Seam | Contract | FR |
 |---|---|---|
@@ -64,7 +64,7 @@ From [theme-system](../specs/post-mvp/theme-system.md#6-functional-requirements)
 
 ## 170. Sprint 13: kit parts, variants as data, dialog title bar (K0)
 
-From [kit-parity](../specs/post-mvp/kit-parity.md#61-cross-cutting) FR-KIT-01, -05 – -07, -70, -71 (DM #355, #356; [ADR-0069](../architecture/adr/0069-theme-switch.md)). **Built by `fix/kit-parts`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §134](../data-model/README.md#134-sprint-13-kit-parts-k0).
+From [kit-parity](../specs/post-mvp/kit-parity.md#61-cross-cutting) FR-KIT-01, -05 – -07, -70, -71 (DM #355, #356; [ADR-0069](../architecture/adr/0069-theme-switch.md)). **Built by `fix/kit-parts`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §134](../data-model/131-themes-and-kit.md#134-sprint-13-kit-parts-k0).
 
 | Part | Contract | FR |
 |---|---|---|

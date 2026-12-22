@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 121. Sprint 9: command palette and keyboard shortcuts (SP1)
 
-From [play-shell](../specs/play-shell.md#8-data-model) §8 sprint 9 (FR-SHELL-184, -193, -194; [ADR-0067](../architecture/adr/0067-command-registry.md)). **Built by `build/sp-palette`**: no table, column or record type. Protocol side: [protocol §152](../protocol/README.md#152-sprint-9-command-palette-and-keyboard-shortcuts-sp1).
+From [play-shell](../specs/play-shell.md#8-data-model) §8 sprint 9 (FR-SHELL-184, -193, -194; [ADR-0067](../architecture/adr/0067-command-registry.md)). **Built by `build/sp-palette`**: no table, column or record type. Protocol side: [protocol §152](../protocol/152-command-palette-and-rules.md#152-sprint-9-command-palette-and-keyboard-shortcuts-sp1).
 
 | Field / store | Rule | Source |
 |---|---|---|
@@ -18,7 +18,7 @@ From [play-shell](../specs/play-shell.md#8-data-model) §8 sprint 9 (FR-SHELL-18
 
 ## 126. Sprint 9: rules quick reference (SP2)
 
-From [compendium](../specs/compendium.md#8-data-model) §8 / §8.1 sprint 9 (#338, #339). **Built by `build/sp-rules`**: no new table, column or record type. Protocol side: [protocol §158](../protocol/README.md#158-sprint-9-rules-quick-reference-sp2).
+From [compendium](../specs/compendium.md#8-data-model) §8 / §8.1 sprint 9 (#338, #339). **Built by `build/sp-rules`**: no new table, column or record type. Protocol side: [protocol §158](../protocol/152-command-palette-and-rules.md#158-sprint-9-rules-quick-reference-sp2).
 
 | Field / store | Change | Rule | Source |
 |---|---|---|---|

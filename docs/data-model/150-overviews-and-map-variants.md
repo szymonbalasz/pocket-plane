@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 150. Overview scenes core (fix/ovw-core)
 
-From [overview-scenes](../specs/overview-scenes.md#8-data-model) ([ADR-0075](../architecture/adr/0075-overview-scenes.md), #398). Two new tables; no existing table changes. Wire shapes and rules: [protocol §190](../protocol/README.md#190-overview-scenes-core-fixovw-core).
+From [overview-scenes](../specs/overview-scenes.md#8-data-model) ([ADR-0075](../architecture/adr/0075-overview-scenes.md), #398). Two new tables; no existing table changes. Wire shapes and rules: [protocol §190](../protocol/190-overviews-and-map-variants.md#190-overview-scenes-core-fixovw-core).
 
 ### Overview (`overview`, record type `overview`) — owner [overview-scenes](../specs/overview-scenes.md#8-data-model)
 

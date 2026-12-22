@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 95. Sprint 5: Initiative trigger chips, Effect… source, one Invisible (W4)
 
-From [combat-extras](../specs/combat-extras.md) FR-CBTX-54–56 (OQ-CBTX-27 B, -28 A, -29 A, #256; seams S9) and [fog-of-war](../specs/fog-of-war.md) FR-FOG-59. **Built by `fix/init-chips-effect`**: client only; no record type, intent, event, signal or wire field (CON-44: 0 B). Amends [§51](#51-sprint-3-rule-trigger-sheet-ui-r6)'s "Initiative trigger chips" row (FR-CBTX-52: triggers no longer go into "+N"). Data model: [§74](../data-model/README.md#74-sprint-5-initiative-trigger-chips-effect-source-one-invisible-w4).
+From [combat-extras](../specs/combat-extras.md) FR-CBTX-54–56 (OQ-CBTX-27 B, -28 A, -29 A, #256; seams S9) and [fog-of-war](../specs/fog-of-war.md) FR-FOG-59. **Built by `fix/init-chips-effect`**: client only; no record type, intent, event, signal or wire field (CON-44: 0 B). Amends [§51](040-rule-triggers.md#51-sprint-3-rule-trigger-sheet-ui-r6)'s "Initiative trigger chips" row (FR-CBTX-52: triggers no longer go into "+N"). Data model: [§74](../data-model/074-initiative.md#74-sprint-5-initiative-trigger-chips-effect-source-one-invisible-w4).
 
 | Piece | Contract | Source |
 |---|---|---|
@@ -19,7 +19,7 @@ From [combat-extras](../specs/combat-extras.md) FR-CBTX-54–56 (OQ-CBTX-27 B, -
 
 ## 101. Sprint 5: ally side client (R4)
 
-From [combat-tracker](../specs/combat-tracker.md#63-sprint-5-ally-side) FR-CBT-98–104 (#252; OQ-CBT-71 A, -72 C, -73 A, -74 A, #256; seams S9). **Built by `build/combat-sides`** on R0's server core ([§83](#83-sprint-5-combat-core-r0): `cbt.setSide`, `CombatantSideChanged`, the redaction, the `cbt.side` kind). **No wire change**: no new intent, event, record type, signal or field (CON-44: 0 B beyond §83's measured rows). Data model: [§79](../data-model/README.md#79-sprint-5-ally-side-client-r4).
+From [combat-tracker](../specs/combat-tracker.md#63-sprint-5-ally-side) FR-CBT-98–104 (#252; OQ-CBT-71 A, -72 C, -73 A, -74 A, #256; seams S9). **Built by `build/combat-sides`** on R0's server core ([§83](066-combat-damage.md#83-sprint-5-combat-core-r0): `cbt.setSide`, `CombatantSideChanged`, the redaction, the `cbt.side` kind). **No wire change**: no new intent, event, record type, signal or field (CON-44: 0 B beyond §83's measured rows). Data model: [§79](../data-model/074-initiative.md#79-sprint-5-ally-side-client-r4).
 
 | Piece | Contract | Source |
 |---|---|---|
@@ -36,7 +36,7 @@ From [combat-tracker](../specs/combat-tracker.md#63-sprint-5-ally-side) FR-CBT-9
 
 ## 111. Sprint 6: Initiative rows — whole names, whole trigger chips, nothing below "↓ N more" (WF4)
 
-From [combat-extras](../specs/combat-extras.md) FR-CBTX-57, -58 and [combat-tracker](../specs/combat-tracker.md) FR-CBT-125 (BL-43, sim-9 c03 / c10, #286). **Built by `fix/init-rows-s6`**: client only; no record type, intent, event, signal or wire field (CON-44: 0 B). Amends [§95](#95-sprint-5-initiative-trigger-chips-effect-source-one-invisible-w4) (full trigger chips: no 96-px cap) and the `cbt.initiative` row of the window table (footer no longer sticky). Data model: [§88](../data-model/README.md#88-sprint-6-initiative-rows-wf4).
+From [combat-extras](../specs/combat-extras.md) FR-CBTX-57, -58 and [combat-tracker](../specs/combat-tracker.md) FR-CBT-125 (BL-43, sim-9 c03 / c10, #286). **Built by `fix/init-rows-s6`**: client only; no record type, intent, event, signal or wire field (CON-44: 0 B). Amends [§95](#95-sprint-5-initiative-trigger-chips-effect-source-one-invisible-w4) (full trigger chips: no 96-px cap) and the `cbt.initiative` row of the window table (footer no longer sticky). Data model: [§88](../data-model/074-initiative.md#88-sprint-6-initiative-rows-wf4).
 
 | Piece | Contract | FR |
 |---|---|---|
@@ -49,7 +49,7 @@ From [combat-extras](../specs/combat-extras.md) FR-CBTX-57, -58 and [combat-trac
 
 ## 136. Sprint 8: combat polish core — `cbtx.moveCombatant`, tie order (CB0)
 
-From [combat-extras](../specs/combat-extras.md#6-functional-requirements) FR-CBTX-64–69 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-162–164, -168 (#334, #335; OQ-CBTX-31 A′, -32 A, -33 A, OQ-CBT-99 A, -100 A; review-b #16, #23). **Built by `fix/cb-core`**. Data side: [data model §107](../data-model/README.md#107-sprint-8-combat-polish-core-cb0). Schema lane: merged after TT0.
+From [combat-extras](../specs/combat-extras.md#6-functional-requirements) FR-CBTX-64–69 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-162–164, -168 (#334, #335; OQ-CBTX-31 A′, -32 A, -33 A, OQ-CBT-99 A, -100 A; review-b #16, #23). **Built by `fix/cb-core`**. Data side: [data model §107](../data-model/021-combat-extras-and-damage.md#107-sprint-8-combat-polish-core-cb0). Schema lane: merged after TT0.
 
 **Intents**
 
@@ -89,7 +89,7 @@ No wire change: the drag and Move up / down send `cbtx.moveCombatant` ([§136](#
 
 ## 147. Sprint 8: current-turn token highlight — turn ring (CB2)
 
-From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-108–112 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-166 (#334, #335: OQ-MAP-67 A, OQ-MAP-68 A; seams S1). **Built by `build/cb-turn-ring`**: client only, derived from `turnCombatantId` / `playerTurnCombatantId` and `combatant.tokenId`, already in every snapshot. No record type, field, intent, event, signal, frame or Konva layer (CON-44: 0 B). Amends §26's token overlays row. Data side: [data model §117](../data-model/README.md#117-sprint-8-current-turn-token-highlight-cb2).
+From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-108–112 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-166 (#334, #335: OQ-MAP-67 A, OQ-MAP-68 A; seams S1). **Built by `build/cb-turn-ring`**: client only, derived from `turnCombatantId` / `playerTurnCombatantId` and `combatant.tokenId`, already in every snapshot. No record type, field, intent, event, signal, frame or Konva layer (CON-44: 0 B). Amends §26's token overlays row. Data side: [data model §117](../data-model/074-initiative.md#117-sprint-8-current-turn-token-highlight-cb2).
 
 | Seam | Contract | FR |
 |---|---|---|

@@ -579,7 +579,7 @@ Per [visual-direction](../design/visual-direction.md): shadcn defaults, dark, de
 
 ## 8. Data model
 
-All rows per campaign; `seq` by the DB ([CON-20](../data-model/README.md#8-conflicts-log)); timestamps `ctx.clock`.
+All rows per campaign; `seq` by the DB ([CON-20](../data-model/001-foundation.md#8-conflicts-log)); timestamps `ctx.clock`.
 
 | Entity | Field | Type | Notes |
 |---|---|---|---|
@@ -1180,7 +1180,7 @@ DM #385, [ADR](../architecture/adr/0073-tray-attacks.md). Four thin slices; feat
 | Playtest pass (#171) | [scenes-map](scenes-map.md) overlay `cross` + badges in the label row (FR-MAP-43); [character-sheet](character-sheet.md) route `hidden` (FR-CHAR-24); [play-shell](play-shell.md) work area (FR-SHELL-29), Initiative height (FR-SHELL-32); [dice-roll-log](dice-roll-log.md) DM-view convention (FR-DICE-28) | complete (#172) |
 | *(Sprint 6)* #252, BL-30; [entities](entities.md) FR-ENT-31–40 (pets), [character-sheet-full](character-sheet-full.md) FR-CHARX-59–70 (card), [party-board](party-board.md) FR-PARTY-41–46, [scenes-map](scenes-map.md) FR-MAP-74–79 (same track); [combat-extras](combat-extras.md) (Add with pets, effects of an in-turn companion, effect hooks: OQ-CBT-84); IM-0 `fix/im-matcher` (the shared matcher `src/shared/search/match.ts` for the summon and pet lookups, seams S6); [fog-of-war](fog-of-war.md) (owned-token vision, OQ-MAP-54; source order OQ-MAP-56); [dice-roll-log](dice-roll-log.md) (a `game-log-entry.audiencePlayerId` so a companion's roll lines reach the DM + its owner only, FR-CBT-114, OQ-CBT-80; one column + one visibility branch, in CP0); [play-shell](play-shell.md) / WF (WF1 frame lock and the card's S3 geometry; WF4 Initiative rows before CP2; WF3 before CP5 on the canvas: seams S2–S5); [proposed companion visibility ADR](../architecture/adr/0056-companion-visibility.md) | Owner / mode / pet / card on combatants; summon / dismiss; the owner's alert and attacks. **No new dependency** (zod, drizzle, react-konva, lucide as built) | proposed (sprint-6 gate 1) |
 
-**Shared-file changes, Phase 3** (built, #139–#141): tables, events, record types, routes and registry lines as in [protocol §20–26](../protocol/README.md#26-combat-registries-and-seams) and [data model §17](../data-model/README.md).
+**Shared-file changes, Phase 3** (built, #139–#141): tables, events, record types, routes and registry lines as in [protocol §20–26](../protocol/026-combat-registries.md#26-combat-registries-and-seams) and [data model §17](../data-model/README.md).
 
 **Shared changes — feedback pass** (written into data-model / protocol at consolidation, marked "to build"; builders report `shared change needed:`):
 - `src/server/db/` — `combatant.moved_ft` int not null default 0. No new table; `hp_change` unchanged (apply group = `cardId`).

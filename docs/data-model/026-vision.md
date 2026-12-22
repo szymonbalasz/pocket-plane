@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 26. Sprint 3: vision core (V0)
 
-From [fog-of-war](../specs/fog-of-war.md#8-data-model) v2 (FOG, `complete`; sprint-3 gate 1 #207, #208, #210; [ADR-0042](../architecture/adr/0042-dynamic-vision.md)), [scene-tools](../specs/scene-tools.md#8-data-model) (SCN sprint 3) and [character-sheet-full](../specs/character-sheet-full.md#81-stat-block-additions-entities-json-leaf-zod-only-no-column) (senses). **Built by `fix/vision-core`** (V0): every column, table and zod below (drizzle push, push-safe defaults) plus the per-player copies' derive (static only: no vision source exists before V2) and the boot backfill. Nothing new reaches players: with no senses set, every player view and the DM's equal sprint 2's (migration test, FR-FOG-40). Protocol side: [protocol §37](../protocol/README.md#37-sprint-3-vision-core-v0).
+From [fog-of-war](../specs/fog-of-war.md#8-data-model) v2 (FOG, `complete`; sprint-3 gate 1 #207, #208, #210; [ADR-0042](../architecture/adr/0042-dynamic-vision.md)), [scene-tools](../specs/scene-tools.md#8-data-model) (SCN sprint 3) and [character-sheet-full](../specs/character-sheet-full.md#81-stat-block-additions-entities-json-leaf-zod-only-no-column) (senses). **Built by `fix/vision-core`** (V0): every column, table and zod below (drizzle push, push-safe defaults) plus the per-player copies' derive (static only: no vision source exists before V2) and the boot backfill. Nothing new reaches players: with no senses set, every player view and the DM's equal sprint 2's (migration test, FR-FOG-40). Protocol side: [protocol §37](../protocol/037-vision.md#37-sprint-3-vision-core-v0).
 
 | Table / leaf | Change | Default (push-safe) | Visibility | Source |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@ From [fog-of-war](../specs/fog-of-war.md#8-data-model) v2 (FOG, `complete`; spri
 | `token` | + `invisible` (bool, #210) | false | DM wire only when true; players never get the key | [FR-FOG-45](../specs/fog-of-war.md#6-functional-requirements) |
 | `scene_structure` | + `door_seen` (JSON `{<n>: playerId[]}`, nullable) | null = pre-v2: no door for any player until the backfill | server only | [FR-SCN-36](../specs/scene-tools.md#6-functional-requirements) |
 | `scene_structure.walls` / `doors` (JSON leaves) | coordinates are numbers with ≤ 2 decimals (more → `invalid`); integers stay valid; length ≥ 0.05 | no migration | as before | [FR-SCN-07](../specs/scene-tools.md#6-functional-requirements) |
-| `entity.statBlock.senses` (JSON leaf, both kinds) | `{visionFt, darkvisionFt: int 0–120 step 5, seesMagicalDarkness: bool, seesInvisible?: bool}` (zod in V0; `char.edit` key **built** in V5, [protocol §39](../protocol/README.md#39-sprint-3-sheet-senses-v5); `seesInvisible` stored only when true) | absent = 0, 0, false, false | not on the other-players whitelist (DM + owner only) | [FR-CHARX-49 / -53](../specs/character-sheet-full.md#6-functional-requirements) |
+| `entity.statBlock.senses` (JSON leaf, both kinds) | `{visionFt, darkvisionFt: int 0–120 step 5, seesMagicalDarkness: bool, seesInvisible?: bool}` (zod in V0; `char.edit` key **built** in V5, [protocol §39](../protocol/031-character-sheet.md#39-sprint-3-sheet-senses-v5); `seesInvisible` stored only when true) | absent = 0, 0, false, false | not on the other-players whitelist (DM + owner only) | [FR-CHARX-49 / -53](../specs/character-sheet-full.md#6-functional-requirements) |
 | `vision` (record type, **derived**, no table) | `{id = sceneId:playerId, sceneId, playerId, blind, see, dark, inv?}` | none in V0 (no source) | that player only; DM on demand (View as) | [FR-FOG-39](../specs/fog-of-war.md#6-functional-requirements) |
 
 ### Explored memory (`fog_explored_shape`, record type `fog-explored`, [ADR-0076](../architecture/adr/0076-explored-memory-shapes.md)) — owner [fog-of-war](../specs/fog-of-war.md#8-data-model)
@@ -30,11 +30,11 @@ From [fog-of-war](../specs/fog-of-war.md#8-data-model) v2 (FOG, `complete`; spri
 - **Who writes them:** `derive` before every subject write (place, `placeTokenIn`, duplicate, move, owner change, size refresh, SCN prop / template writes, `scn.addDoor`); a scene re-derive (`rederiveScene`) after fog commands, on a new player (active scene; other scenes → `visionStale`) and on activating a stale scene; the **boot backfill** (`fog-of-war.seen-by-backfill` start hook, before listen, one transaction per scene with a null copy, no event, `updatedAt` untouched, idempotent). `updatedAt` moves only with a wire-visible field (`fogged`, `f`), so a `seenBy`-only change is dropped from every frame.
 - **Derived** (never stored): static state, darkness containment, sight polygons (`@shared/fog-of-war/vision`, V2 on), `blind`, `vision`. The vision cache (FR-FOG-38) is memory only (V2).
 - **Persisted runtime state:** fog rows (+ shapes, darkness, setting, `rev`, `visionStale`), undo stacks, explored memory, `seen_by` / `door_seen` / `fogged` / `invisible`, committed with their command.
-- **Snapshot size** (CON-44, #208: DM ceiling 1 MiB, players 512 KiB, no headroom guard): heavy harness + FOG v2 rows on the active scene (12 typical shapes, 2 darkness shapes, each player's explored memory): DM 672,677 B (375,899 B left), `fog` 1 row 1,355 B (windowed), no `view-as` rows; players 278,468–281,528 B (`fog-explored` 297 B each); the View-as ack with memory at the run cap 6,255 B. `vision` at 4 sources ≤ 22,430 B at caps (benchmark, [protocol §37](../protocol/README.md#37-sprint-3-vision-core-v0)).
+- **Snapshot size** (CON-44, #208: DM ceiling 1 MiB, players 512 KiB, no headroom guard): heavy harness + FOG v2 rows on the active scene (12 typical shapes, 2 darkness shapes, each player's explored memory): DM 672,677 B (375,899 B left), `fog` 1 row 1,355 B (windowed), no `view-as` rows; players 278,468–281,528 B (`fog-explored` 297 B each); the View-as ack with memory at the run cap 6,255 B. `vision` at 4 sources ≤ 22,430 B at caps (benchmark, [protocol §37](../protocol/037-vision.md#37-sprint-3-vision-core-v0)).
 
 ## 36. Sprint 3: dynamic vision server + Invisible (V2)
 
-From [fog-of-war](../specs/fog-of-war.md#8-data-model) v2 (FOG §14 slice V2). **Built by `build/vision-server`**: no new table or column; V2 writes [§26](#26-sprint-3-vision-core-v0)'s per-player fields by sight. Protocol side: [protocol §49](../protocol/README.md#49-sprint-3-dynamic-vision-server--invisible-v2).
+From [fog-of-war](../specs/fog-of-war.md#8-data-model) v2 (FOG §14 slice V2). **Built by `build/vision-server`**: no new table or column; V2 writes [§26](#26-sprint-3-vision-core-v0)'s per-player fields by sight. Protocol side: [protocol §49](../protocol/037-vision.md#49-sprint-3-dynamic-vision-server--invisible-v2).
 
 | Field | Written by (V2) | Rule | Source |
 |---|---|---|---|
@@ -51,14 +51,14 @@ From [fog-of-war](../specs/fog-of-war.md#8-data-model) v2 (FOG §14 slice V2). *
 
 ## 40. Sprint 3: vision client (V3)
 
-From [fog-of-war](../specs/fog-of-war.md#8-data-model) v2 (FOG §14 slice V3). **Built by `build/vision-client`**: no schema change, no new record type or field. Protocol side: [protocol §54](../protocol/README.md#54-sprint-3-vision-client-v3).
+From [fog-of-war](../specs/fog-of-war.md#8-data-model) v2 (FOG §14 slice V3). **Built by `build/vision-client`**: no schema change, no new record type or field. Protocol side: [protocol §54](../protocol/037-vision.md#54-sprint-3-vision-client-v3).
 
 - **Client only** (FOG §8 "Derived"): the DM's View as pick (`fog-of-war/view-as.ts`, null = "DM") and the loaded `(sceneId, playerId)` pair it draws (mirrored from the sync connection's `viewAs`); the player's blind state (read from the own `vision` row).
 - **CON-44:** unchanged (no new record or field; View-as rows load on demand, [§26](#26-sprint-3-vision-core-v0)).
 
 ## 48. Sprint 4: vision core (V6)
 
-From [fog-of-war](../specs/fog-of-war.md#8-data-model) (FOG sprint 4; #245) and [character-sheet-full](../specs/character-sheet-full.md#81-stat-block-additions-entities-json-leaf-zod-only-no-column) (FR-CHARX-49). **Built by `fix/vision-s4-core`** (schema lock first this sprint; drizzle push, push-safe: one new table, nullable columns). Protocol side: [protocol §63](../protocol/README.md#63-sprint-4-vision-core-v6).
+From [fog-of-war](../specs/fog-of-war.md#8-data-model) (FOG sprint 4; #245) and [character-sheet-full](../specs/character-sheet-full.md#81-stat-block-additions-entities-json-leaf-zod-only-no-column) (FR-CHARX-49). **Built by `fix/vision-s4-core`** (schema lock first this sprint; drizzle push, push-safe: one new table, nullable columns). Protocol side: [protocol §63](../protocol/037-vision.md#63-sprint-4-vision-core-v6).
 
 ### Fog settings (`fog_settings`, record type `fog-settings`) — owner [fog-of-war](../specs/fog-of-war.md#8-data-model)
 
@@ -86,7 +86,7 @@ From [fog-of-war](../specs/fog-of-war.md#8-data-model) (FOG sprint 4; #245) and 
 
 ## 57. Sprint 4: sight while dragging (V8)
 
-From [fog-of-war](../specs/fog-of-war.md) FR-FOG-53 / -54, [scenes-map](../specs/scenes-map.md) FR-MAP-39. **Built by `build/vision-drag`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing is written while dragging. Protocol side: [protocol §74](../protocol/README.md#74-sprint-4-sight-while-dragging-v8).
+From [fog-of-war](../specs/fog-of-war.md) FR-FOG-53 / -54, [scenes-map](../specs/scenes-map.md) FR-MAP-39. **Built by `build/vision-drag`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing is written while dragging. Protocol side: [protocol §74](../protocol/037-vision.md#74-sprint-4-sight-while-dragging-v8).
 
 | Piece | Kind | Contents | Visibility | Source |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ From [fog-of-war](../specs/fog-of-war.md) FR-FOG-53 / -54, [scenes-map](../specs
 
 ## 63. Sprint 4: party vision client, View as Party, Blinded (V10)
 
-From [fog-of-war](../specs/fog-of-war.md) FR-FOG-48, -20, -21, -43, -49–51. **Built by `build/party-vision`**: no table or column. Protocol side: [protocol §80](../protocol/README.md#80-sprint-4-party-vision-client-view-as-party-blinded-v10).
+From [fog-of-war](../specs/fog-of-war.md) FR-FOG-48, -20, -21, -43, -49–51. **Built by `build/party-vision`**: no table or column. Protocol side: [protocol §80](../protocol/037-vision.md#80-sprint-4-party-vision-client-view-as-party-blinded-v10).
 
 | Piece | Kind | Contents | Visibility | Source |
 |---|---|---|---|---|

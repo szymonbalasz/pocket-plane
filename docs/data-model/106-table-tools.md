@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 106. Sprint 8: table-tools core (TT0)
 
-From [dice-extras](../specs/dice-extras.md#8-data-model) §8 sprint 8, [assets-pipeline](../specs/assets-pipeline.md#64-sprint-8-audio-assets-track-tt) FR-ASSET-54 and [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-46, -48 (#334, #335; [ADR-0061](../architecture/adr/0061-roll-requests.md)). **Built by `fix/tt-core`** (schema lane first, seams S7). Protocol side: [protocol §135](../protocol/README.md#135-sprint-8-table-tools-core--macros-roll-requests-audio-assets-pause-and-sound-fields-tt0).
+From [dice-extras](../specs/dice-extras.md#8-data-model) §8 sprint 8, [assets-pipeline](../specs/assets-pipeline.md#64-sprint-8-audio-assets-track-tt) FR-ASSET-54 and [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-46, -48 (#334, #335; [ADR-0061](../architecture/adr/0061-roll-requests.md)). **Built by `fix/tt-core`** (schema lane first, seams S7). Protocol side: [protocol §135](../protocol/135-table-tools.md#135-sprint-8-table-tools-core--macros-roll-requests-audio-assets-pause-and-sound-fields-tt0).
 
 | Field / table | Change | Rule | Source |
 |---|---|---|---|
@@ -17,11 +17,11 @@ From [dice-extras](../specs/dice-extras.md#8-data-model) §8 sprint 8, [assets-p
 - **Relations:** a target → its `notification` (kind `roll-request`) and answer `game_log_entry` by id; a macro → player / creature by id. **Derived:** macro lists, "All PCs", `success` (= total ≥ dc).
 - **Persisted runtime state:** the two tables and four columns.
 - **Fixtures:** bundle `session-sim-12` (empty sprint-8 section); TT units `dicex-macros` (TT1), `audio-chime`, `camp-alert-sounds` (TT3) join it later.
-- **CON-44:** see [protocol §135](../protocol/README.md#135-sprint-8-table-tools-core--macros-roll-requests-audio-assets-pause-and-sound-fields-tt0) (DM +203,534 B at the caps; players ≤ +39,461 B).
+- **CON-44:** see [protocol §135](../protocol/135-table-tools.md#135-sprint-8-table-tools-core--macros-roll-requests-audio-assets-pause-and-sound-fields-tt0) (DM +203,534 B at the caps; players ≤ +39,461 B).
 
 ## 108. Sprint 8: alert sounds (TT3)
 
-From [assets-pipeline](../specs/assets-pipeline.md#64-sprint-8-audio-assets-track-tt) FR-ASSET-52–60 and [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-48 (#334, #335). **Built by `build/tt-sounds`**; no schema change (TT0's columns). Protocol side: [protocol §137](../protocol/README.md#137-sprint-8-alert-sounds--audio-upload--probe-sound-picks-shell-playback-tt3).
+From [assets-pipeline](../specs/assets-pipeline.md#64-sprint-8-audio-assets-track-tt) FR-ASSET-52–60 and [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-48 (#334, #335). **Built by `build/tt-sounds`**; no schema change (TT0's columns). Protocol side: [protocol §137](../protocol/135-table-tools.md#137-sprint-8-alert-sounds--audio-upload--probe-sound-picks-shell-playback-tt3).
 
 | Field / store | Rule | Source |
 |---|---|---|
@@ -35,7 +35,7 @@ From [assets-pipeline](../specs/assets-pipeline.md#64-sprint-8-audio-assets-trac
 
 ## 114. Sprint 8: saved macros and roll requests (TT1+TT2)
 
-From [dice-extras](../specs/dice-extras.md#8-data-model) FR-DICEX-64–82 (#334, #335; [ADR-0061](../architecture/adr/0061-roll-requests.md)). **Built by `build/tt-dice`**; no schema change (TT0's tables, [§106](#106-sprint-8-table-tools-core-tt0)). Protocol side: [protocol §144](../protocol/README.md#144-sprint-8-saved-macros-and-dm-roll-requests--intents-prompt-views-requests-window-tt1tt2).
+From [dice-extras](../specs/dice-extras.md#8-data-model) FR-DICEX-64–82 (#334, #335; [ADR-0061](../architecture/adr/0061-roll-requests.md)). **Built by `build/tt-dice`**; no schema change (TT0's tables, [§106](#106-sprint-8-table-tools-core-tt0)). Protocol side: [protocol §144](../protocol/135-table-tools.md#144-sprint-8-saved-macros-and-dm-roll-requests--intents-prompt-views-requests-window-tt1tt2).
 
 | Table / field | Written by | Rule | Source |
 |---|---|---|---|
@@ -50,7 +50,7 @@ From [dice-extras](../specs/dice-extras.md#8-data-model) FR-DICEX-64–82 (#334,
 
 ## 118. Sprint 8: pause screen (TT4)
 
-From [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-46, -47 and [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-125–129, -136 (#334, #335). **Built by `build/tt-pause`**; no schema change (TT0's `campaign.pause`). Protocol side: [protocol §148](../protocol/README.md#148-sprint-8-pause-screen--camppause--campresume-the-card-the-dm-control-tt4).
+From [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-46, -47 and [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-125–129, -136 (#334, #335). **Built by `build/tt-pause`**; no schema change (TT0's `campaign.pause`). Protocol side: [protocol §148](../protocol/135-table-tools.md#148-sprint-8-pause-screen--camppause--campresume-the-card-the-dm-control-tt4).
 
 | Field / store | Rule | Source |
 |---|---|---|

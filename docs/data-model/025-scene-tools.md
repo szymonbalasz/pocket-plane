@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 25. Sprint 2: scene tools
 
-From [scene-tools](../specs/scene-tools.md#8-data-model) (SCN, `complete`; DM gate 2, #196; [ADR-0039](../architecture/adr/0039-fog-visibility.md), [ADR-0040](../architecture/adr/0040-token-move-guards.md), [ADR-0041](../architecture/adr/0041-active-scene-window.md)). **Built by `fix/scn-core`**: the tables below (drizzle push), the zod shapes and pure geometry (`@shared/scene-tools`: `schemas`, `geometry`), the four record types and their visibility, the scene-hook rows. Commands that write them: build/scene-tools-structure, -props, -templates, -settings. Protocol side: [protocol §36](../protocol/README.md#36-sprint-2-phase-2-scene-tools).
+From [scene-tools](../specs/scene-tools.md#8-data-model) (SCN, `complete`; DM gate 2, #196; [ADR-0039](../architecture/adr/0039-fog-visibility.md), [ADR-0040](../architecture/adr/0040-token-move-guards.md), [ADR-0041](../architecture/adr/0041-active-scene-window.md)). **Built by `fix/scn-core`**: the tables below (drizzle push), the zod shapes and pure geometry (`@shared/scene-tools`: `schemas`, `geometry`), the four record types and their visibility, the scene-hook rows. Commands that write them: build/scene-tools-structure, -props, -templates, -settings. Protocol side: [protocol §36](../protocol/036-scene-tools.md#36-sprint-2-phase-2-scene-tools).
 
 | Table | Record type | Default (push-safe) | Visibility | Source |
 |---|---|---|---|---|
@@ -66,7 +66,7 @@ From [scene-tools](../specs/scene-tools.md#8-data-model) (SCN, `complete`; DM ga
 
 ## 52. Sprint 4: map-tools core (Mc)
 
-From [scene-tools](../specs/scene-tools.md#8-data-model) sprint 4 (FR-SCN-20, -21, -41, -44, -46; #243 [8], #245). **Built by `fix/maptools-core`** (schema lock 3rd this sprint, after R0; drizzle push). Protocol side: [protocol §68](../protocol/README.md#68-sprint-4-map-tools-core-mc).
+From [scene-tools](../specs/scene-tools.md#8-data-model) sprint 4 (FR-SCN-20, -21, -41, -44, -46; #243 [8], #245). **Built by `fix/maptools-core`** (schema lock 3rd this sprint, after R0; drizzle push). Protocol side: [protocol §68](../protocol/036-scene-tools.md#68-sprint-4-map-tools-core-mc).
 
 ### Changed
 
@@ -82,7 +82,7 @@ From [scene-tools](../specs/scene-tools.md#8-data-model) sprint 4 (FR-SCN-20, -2
 
 ## 61. Sprint 4: drag path and combat trail (M2)
 
-From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-52–55. **Built by `build/drag-path`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing stored or sent. Protocol side: [protocol §78](../protocol/README.md#78-sprint-4-drag-path-and-combat-trail-m2).
+From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-52–55. **Built by `build/drag-path`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing stored or sent. Protocol side: [protocol §78](../protocol/036-scene-tools.md#78-sprint-4-drag-path-and-combat-trail-m2).
 
 | Piece | Kind | Contents | Visibility | Source |
 |---|---|---|---|---|
@@ -95,7 +95,7 @@ From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-52–55. **Built b
 
 ## 81. Sprint 5: combat trails drawn from the token (R3)
 
-From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-65–67 and [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-97. **Built by `fix/combat-trails`**: no table, column, record type or payload change (R0 added `token.trail`, §66). Protocol side: [protocol §103](../protocol/README.md#103-sprint-5-combat-trails-drawn-from-the-token-r3).
+From [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-65–67 and [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-97. **Built by `fix/combat-trails`**: no table, column, record type or payload change (R0 added `token.trail`, §66). Protocol side: [protocol §103](../protocol/036-scene-tools.md#103-sprint-5-combat-trails-drawn-from-the-token-r3).
 
 - **Removed:** the client trail state (§61's `previews.trails`); each client draws `token.trail` from its store.
 - **Derived (not stored):** a trail's segments (`dragPath` per cell pair) and its colour (the owner's `colorOf` at draw time, K3, §82).

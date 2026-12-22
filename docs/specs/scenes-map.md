@@ -360,7 +360,7 @@ Envelopes, rejects, close codes: [live-sync](live-sync.md). Per ADR-0021 D, scen
 | Event | Changes | Logged | After commit |
 |---|---|---|---|
 | `SceneCreated` / `Updated` / `Duplicated` / `Deleted`; `SceneFolderCreated` / `Renamed` / `Deleted`; `SceneListMoved {kind, id}` (FR-MAP-116) | `scene` / `scene-folder` upsert or delete; duplicate and delete include the scene's `token`s; folder delete the moved `scene`s, `overview`s and `scene-folder`s; a move every row renumbered; `SceneDeleted` + rows from token-changed hooks (FR-MAP-30) | yes | — |
-| `SceneActivated {sceneId, previousSceneId}` | both `scene` upserts | yes | Cache updated by a commit hook, before listeners ([CON-23](../protocol/README.md#11-conflicts-log)); resync players |
+| `SceneActivated {sceneId, previousSceneId}` | both `scene` upserts | yes | Cache updated by a commit hook, before listeners ([CON-23](../protocol/011-conflicts-log.md#11-conflicts-log)); resync players |
 | `TokenPlaced` / `Updated` / `Duplicated` / `Deleted` / `Hidden` / `Revealed` | `token` upsert / delete (players per [FR-SYNC-19](live-sync.md#6-functional-requirements)); `Updated` / `Deleted` / `Hidden` / `Revealed` + rows from token-changed hooks (FR-MAP-30; combat: `combatant`, `encounter`) | yes | — |
 | `TokenMoved {tokenId, sceneId, col, row}` | `token` upsert + rows from token-changed hooks (FR-MAP-38; combat: `combatant` movement) | **no** | — |
 | entities' `EntityUpdated` | + `token` upserts from FR-MAP-20 | yes (entities) | — |

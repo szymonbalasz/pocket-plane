@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 91. Sprint 5: player colours core (K0)
 
-From [campaign-management](../specs/campaign-management.md#9-api--events) FR-CAMP-23–26, -28, -29, [notifications](../specs/notifications.md#9-api--events) FR-NOTE-38 and [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-61 ([ADR-0055](../architecture/adr/0055-player-colour.md); DM gate #256). **Built by `fix/colours-core`**: server, zod, the client helper and theme tokens; the picker is K2, map / log / notification colouring K3 / K4. **No signal change** (0 B: the colour derives from the server-stamped `from`). Data side: [data model §71](../data-model/README.md#71-sprint-5-player-colours-core-k0).
+From [campaign-management](../specs/campaign-management.md#9-api--events) FR-CAMP-23–26, -28, -29, [notifications](../specs/notifications.md#9-api--events) FR-NOTE-38 and [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-61 ([ADR-0055](../architecture/adr/0055-player-colour.md); DM gate #256). **Built by `fix/colours-core`**: server, zod, the client helper and theme tokens; the picker is K2, map / log / notification colouring K3 / K4. **No signal change** (0 B: the colour derives from the server-stamped `from`). Data side: [data model §71](../data-model/071-player-colours.md#71-sprint-5-player-colours-core-k0).
 
 **Intent** (strict zod `SetColorInput`, `@shared/campaign-management/schemas`; command in `src/server/features/campaign-management/colors.ts`)
 
@@ -58,7 +58,7 @@ From [campaign-management](../specs/campaign-management.md#7-uiux-notes) FR-CAMP
 
 ## 106. Sprint 5: player colours on the map (K3)
 
-From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-68–70, -72, -73, [scene-tools](../specs/scene-tools.md#6-functional-requirements) FR-SCN-47 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-40's cue ring ([ADR-0055](../architecture/adr/0055-player-colour.md); OQ-MAP-52 A, OQ-MAP-53 A, OQ-SCN-41 A, OQ-CAMP-25 A, OQ-CAMP-27 A, #256). **Built by `build/map-colours`** on K0's `colorOf` ([§91](#91-sprint-5-player-colours-core-k0)): client drawing only. No intent, event, record type, field, registry or signal field; every signal frame keeps its sprint 4 shape. Data side: [data model §84](../data-model/README.md#84-sprint-5-player-colours-on-the-map-k3).
+From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-68–70, -72, -73, [scene-tools](../specs/scene-tools.md#6-functional-requirements) FR-SCN-47 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-40's cue ring ([ADR-0055](../architecture/adr/0055-player-colour.md); OQ-MAP-52 A, OQ-MAP-53 A, OQ-SCN-41 A, OQ-CAMP-25 A, OQ-CAMP-27 A, #256). **Built by `build/map-colours`** on K0's `colorOf` ([§91](#91-sprint-5-player-colours-core-k0)): client drawing only. No intent, event, record type, field, registry or signal field; every signal frame keeps its sprint 4 shape. Data side: [data model §84](../data-model/071-player-colours.md#84-sprint-5-player-colours-on-the-map-k3).
 
 | Piece | Contract | Source |
 |---|---|---|
@@ -68,7 +68,7 @@ From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-68–
 | Name chip | Others' pings (under the pulse, its 2 s) and laser trails (up-right of the head, fading with it): 11 px name ("Player 1" / "DM") in the colour on a dark pill; none on own marks. Konva `map-pointer-chip`, id = the mark's id, attr `by` | FR-MAP-68, -69 |
 | Template label | Pill: 8 px colour dot + "‹label› · N squares"; hovered (read from the stage pointer; the layer stays non-listening) or selected → "… · by ‹name›" | FR-SCN-47 |
 | Konva attrs | `map-ping` (id = `<senderKey>:<n>`), `map-laser` (id = `senderKey`, own too): `color`, `by`; `map-drag-path`, `map-drag-trail`: `color`, `by`; `scn-template`: `color` (drawn hex; hidden → the hidden tone), `by`; `scn-template-label` id = template id, child `scn-template-label-dot`; cue group (`note-token-cue`): `color`. `by` = player id \| `dm` everywhere (own marks carry the own id) | MAP §7, SCN App. A |
-| Contract | Token overlay `cue.color?` ([§26](#26-combat-registries-and-seams) token overlays row) | FR-NOTE-40 |
+| Contract | Token overlay `cue.color?` ([§26](026-combat-registries.md#26-combat-registries-and-seams) token overlays row) | FR-NOTE-40 |
 
 - **Fixtures:** none new: bundle `player-colours` (K0) is the walkthrough's; `session-sim-9` already holds `pc-colours`.
 - **Tests:** `scenes-map/map-colours.test.ts` (`FR-MAP-68 laser colour`, `FR-MAP-69 ping colour`, `FR-MAP-70 path colour`, `FR-MAP-72 casing`, `FR-MAP-73 recolour`), `scene-tools/template-colour.test.ts` (`FR-SCN-47 template colour` ×2), `notifications/token-cue.test.ts` (`FR-NOTE-40 names and cue`: the cue colour); server `scenes-map/map-colours.sync.test.ts` over real sockets (`FR-MAP-73 signal frames unchanged`: ping, pull, laser, drag, `scn.template` keep `{type, name, data, from}`, no `color`, before and after a recolour; leak scans clean); `e2e/map-colours.e2e.ts` (`player-colours`: CAMP §13 K2's template recolour, K3, K4, K5).
@@ -76,7 +76,7 @@ From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-68–
 
 ## 107. Sprint 5: player colours in the Game log, roll popup and notifications (K4)
 
-From [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-60, -61 (OQ-DICE-39 A′, OQ-DICE-40 A) and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-39–41 (OQ-NOTE-22–24 A, OQ-CAMP-27 A; DM gate #256). **Built by `build/log-note-colours`**: client only; reads K0's `rollerRole` / `rollerPlayerId` and `byRole` / `byPlayerId` / `closedBy*` stamps ([§91](#91-sprint-5-player-colours-core-k0)) through `colorKeyOf`. No intent, event, record type, signal or wire field. Data side: [data model §85](../data-model/README.md#85-sprint-5-player-colours-in-the-game-log-roll-popup-and-notifications-k4).
+From [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-60, -61 (OQ-DICE-39 A′, OQ-DICE-40 A) and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-39–41 (OQ-NOTE-22–24 A, OQ-CAMP-27 A; DM gate #256). **Built by `build/log-note-colours`**: client only; reads K0's `rollerRole` / `rollerPlayerId` and `byRole` / `byPlayerId` / `closedBy*` stamps ([§91](#91-sprint-5-player-colours-core-k0)) through `colorKeyOf`. No intent, event, record type, signal or wire field. Data side: [data model §85](../data-model/071-player-colours.md#85-sprint-5-player-colours-in-the-game-log-roll-popup-and-notifications-k4).
 
 | Piece | Contract |
 |---|---|
@@ -92,7 +92,7 @@ From [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DIC
 
 ## 110. Sprint 6: free player colour core (PF0)
 
-From [campaign-management](../specs/campaign-management.md#9-api--events) FR-CAMP-30–34, -36, -37 ([ADR-0057](../architecture/adr/0057-free-player-colour.md); DM gate #288). **Built by `fix/colour-free-core`**: the colour on every field and frame is a lowercase `#rrggbb`. No new route, intent, event, record type, signal or registry; the picker is PF2. Data side: [data model §87](../data-model/README.md#87-sprint-6-free-player-colour-core-pf0).
+From [campaign-management](../specs/campaign-management.md#9-api--events) FR-CAMP-30–34, -36, -37 ([ADR-0057](../architecture/adr/0057-free-player-colour.md); DM gate #288). **Built by `fix/colour-free-core`**: the colour on every field and frame is a lowercase `#rrggbb`. No new route, intent, event, record type, signal or registry; the picker is PF2. Data side: [data model §87](../data-model/071-player-colours.md#87-sprint-6-free-player-colour-core-pf0).
 
 **Intent** (strict zod `SetColorInput`; command `src/server/features/campaign-management/colors.ts`)
 
@@ -125,7 +125,7 @@ From [campaign-management](../specs/campaign-management.md#9-api--events) FR-CAM
 
 ## 119. Sprint 6: colour picker and Dice section (PF2)
 
-From [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-35 (OQ-CAMP-28 A, -29 B + (a), -31 A; BL-36) and [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-57, -58 (OQ-DICEX-48 A). **Built by `build/colour-picker-2`**: client only; sends PF0's `camp.setColor` ([§110](#110-sprint-6-free-player-colour-core-pf0)) and the existing dice settings / `dicex.setLook`. No new route, intent, event, record type, signal, browser key or snapshot byte. Supersedes [§98](#98-sprint-5-colour-picker-k2). Data side: [data model §92](../data-model/README.md#92-sprint-6-colour-picker-and-dice-section-pf2).
+From [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-35 (OQ-CAMP-28 A, -29 B + (a), -31 A; BL-36) and [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-57, -58 (OQ-DICEX-48 A). **Built by `build/colour-picker-2`**: client only; sends PF0's `camp.setColor` ([§110](#110-sprint-6-free-player-colour-core-pf0)) and the existing dice settings / `dicex.setLook`. No new route, intent, event, record type, signal, browser key or snapshot byte. Supersedes [§98](#98-sprint-5-colour-picker-k2). Data side: [data model §92](../data-model/071-player-colours.md#92-sprint-6-colour-picker-and-dice-section-pf2).
 
 | Piece | Contract | Source |
 |---|---|---|

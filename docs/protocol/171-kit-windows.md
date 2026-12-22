@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 171. Sprint 13: Game log rows, roll popup totals (K1)
 
-From [kit-parity](../specs/post-mvp/kit-parity.md#64-game-log-and-roll-popup) §6.4 FR-KIT-40 – -49 (DM #355, #356; OQ-KIT-02 B, -06 A). **Built by `build/kit-log`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §135](../data-model/README.md#135-sprint-13-game-log-rows-k1).
+From [kit-parity](../specs/post-mvp/kit-parity.md#64-game-log-and-roll-popup) §6.4 FR-KIT-40 – -49 (DM #355, #356; OQ-KIT-02 B, -06 A). **Built by `build/kit-log`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §135](../data-model/131-themes-and-kit.md#135-sprint-13-game-log-rows-k1).
 
 | Part | Contract | FR |
 |---|---|---|
@@ -24,7 +24,7 @@ From [kit-parity](../specs/post-mvp/kit-parity.md#64-game-log-and-roll-popup) §
 
 ## 172. Sprint 13: Initiative rows on the kit grid (K2)
 
-From [kit-parity](../specs/post-mvp/kit-parity.md#63-initiative-dm-and-player) FR-KIT-20 – -31, -72 (DM #355, #356; OQ-KIT-07 A, -08 A). **Built by `build/kit-initiative`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Window sizes unchanged (`cbt.initiative` DM 400×500, player 280×400). Data side: [data model §136](../data-model/README.md#136-sprint-13-initiative-rows-k2).
+From [kit-parity](../specs/post-mvp/kit-parity.md#63-initiative-dm-and-player) FR-KIT-20 – -31, -72 (DM #355, #356; OQ-KIT-07 A, -08 A). **Built by `build/kit-initiative`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Window sizes unchanged (`cbt.initiative` DM 400×500, player 280×400). Data side: [data model §136](../data-model/131-themes-and-kit.md#136-sprint-13-initiative-rows-k2).
 
 | Part | Contract | FR |
 |---|---|---|
@@ -45,7 +45,7 @@ From [kit-parity](../specs/post-mvp/kit-parity.md#63-initiative-dm-and-player) F
 
 ## 173. Sprint 13: compendium table, stat block card, party cards, Creatures, sheet header (K4)
 
-From [kit-parity](../specs/post-mvp/kit-parity.md#68-compendium-and-stat-block) §6.8 – 6.9 FR-KIT-76, -77, -82 – -85 (DM #355, #356; OQ-KIT-05 A). **Built by `build/kit-library`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §137](../data-model/README.md#137-sprint-13-compendium-party-status-creatures-sheet-header-k4).
+From [kit-parity](../specs/post-mvp/kit-parity.md#68-compendium-and-stat-block) §6.8 – 6.9 FR-KIT-76, -77, -82 – -85 (DM #355, #356; OQ-KIT-05 A). **Built by `build/kit-library`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Data side: [data model §137](../data-model/131-themes-and-kit.md#137-sprint-13-compendium-party-status-creatures-sheet-header-k4).
 
 | Part | Contract | FR |
 |---|---|---|
@@ -64,7 +64,7 @@ From [kit-parity](../specs/post-mvp/kit-parity.md#68-compendium-and-stat-block) 
 
 ## 174. Sprint 13: notices and the damage card on the kit grid (K3)
 
-From [kit-parity](../specs/post-mvp/kit-parity.md#65-notices-toasts-turn-card-damage-card-toast) FR-KIT-55 – -66 (DM #355, #356; OQ-KIT-03 A, -11 A). **Built by `build/kit-notices`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Stack width (320), placement, fold, timers and the popup (440, drag, placement) unchanged. Data side: [data model §138](../data-model/README.md#138-sprint-13-notices-and-the-damage-card-k3).
+From [kit-parity](../specs/post-mvp/kit-parity.md#65-notices-toasts-turn-card-damage-card-toast) FR-KIT-55 – -66 (DM #355, #356; OQ-KIT-03 A, -11 A). **Built by `build/kit-notices`**: client only; no record type, intent, event, signal or wire field (0 bytes on the wire). Stack width (320), placement, fold, timers and the popup (440, drag, placement) unchanged. Data side: [data model §138](../data-model/131-themes-and-kit.md#138-sprint-13-notices-and-the-damage-card-k3).
 
 | Part | Contract | FR |
 |---|---|---|

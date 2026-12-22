@@ -17,7 +17,7 @@ From [scenes-map](../specs/scenes-map.md) FR-MAP-12, -29, -44 and [fog-of-war](.
 
 ## 79. Sprint 4: label collisions, icon chips, best-rectangle Fit (M5)
 
-From [scenes-map](../specs/scenes-map.md) FR-MAP-56, -57, -58 (merged FR-MAP-44 order; seams S4, S9; review A18) and [combat-extras](../specs/combat-extras.md) FR-CBTX-53. **Built by `fix/map-labels-fit`** (canvas lock after M2): client only; no record type, intent, event, signal or wire field (CON-44: 0 B). Data model: [§62](../data-model/README.md#62-sprint-4-label-collisions-icon-chips-best-rectangle-fit-m5).
+From [scenes-map](../specs/scenes-map.md) FR-MAP-56, -57, -58 (merged FR-MAP-44 order; seams S4, S9; review A18) and [combat-extras](../specs/combat-extras.md) FR-CBTX-53. **Built by `fix/map-labels-fit`** (canvas lock after M2): client only; no record type, intent, event, signal or wire field (CON-44: 0 B). Data model: [§62](../data-model/062-map-fit-and-labels.md#62-sprint-4-label-collisions-icon-chips-best-rectangle-fit-m5).
 
 | Piece | Contract | Source |
 |---|---|---|
@@ -60,7 +60,7 @@ From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-80, -
 
 ## 122. Sprint 6: layout test cells at the new Fit, the oracle ranks the PC cut (WF follow-up)
 
-From [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-45, -57, -58, -62 (#292, #302 item 3). **Built by `fix/placement-s6`**: tests only; `placement.ts` unchanged, so no app behaviour changes (CON-44: 0 B). Amends §109's oracle fields and §118's `test-cells.ts` row. Data side: [data model §94](../data-model/README.md#94-sprint-6-layout-test-cells-at-the-new-fit-wf-follow-up).
+From [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-45, -57, -58, -62 (#292, #302 item 3). **Built by `fix/placement-s6`**: tests only; `placement.ts` unchanged, so no app behaviour changes (CON-44: 0 B). Amends §109's oracle fields and §118's `test-cells.ts` row. Data side: [data model §94](../data-model/062-map-fit-and-labels.md#94-sprint-6-layout-test-cells-at-the-new-fit-wf-follow-up).
 
 | Piece | Contract | Source |
 |---|---|---|
@@ -72,7 +72,7 @@ From [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-45,
 
 ## 131. Sprint 7: map follow-ups (FU3)
 
-From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-88 (client part), -89–92 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-150 (#315: OQ-MAP-61 A; seams S6). **Built by `fix/fu-map`**: client only, no record type, intent, event, signal, frame or Konva layer (CON-44: 0 B). Amends §118's `pcsPan` row ("> 6 obstacles → null"), reveal-refit row ("once the scene-open fit ran": now the baseline that fit took) and `data-fit-reason` row. Data side: [data model §102](../data-model/README.md#102-sprint-7-map-follow-ups-fu3).
+From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-88 (client part), -89–92 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-150 (#315: OQ-MAP-61 A; seams S6). **Built by `fix/fu-map`**: client only, no record type, intent, event, signal, frame or Konva layer (CON-44: 0 B). Amends §118's `pcsPan` row ("> 6 obstacles → null"), reveal-refit row ("once the scene-open fit ran": now the baseline that fit took) and `data-fit-reason` row. Data side: [data model §102](../data-model/062-map-fit-and-labels.md#102-sprint-7-map-follow-ups-fu3).
 
 | Piece | Contract | Source |
 |---|---|---|
@@ -115,7 +115,7 @@ From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-88 (c
 
 ## 143. Sprint 8: map refits after the placer (WF3)
 
-From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-93–98 and [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-108's port (BL-65, sim-11 h / r03; #333, #335: OQ-SHELL-64 B, OQ-MAP-63 A). **Built by `fix/wf-refits`**: client only, no record type, intent, event, signal, frame or Konva layer (CON-44: 0 B). Amends §131's load / open fit, resize refit and fit-past-toasts rows and §139's `ManagerContext` row ("WF3 wires it": wired). Data side: [data model §113](../data-model/README.md#113-sprint-8-map-refits-after-the-placer-wf3).
+From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-93–98 and [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-108's port (BL-65, sim-11 h / r03; #333, #335: OQ-SHELL-64 B, OQ-MAP-63 A). **Built by `fix/wf-refits`**: client only, no record type, intent, event, signal, frame or Konva layer (CON-44: 0 B). Amends §131's load / open fit, resize refit and fit-past-toasts rows and §139's `ManagerContext` row ("WF3 wires it": wired). Data side: [data model §113](../data-model/062-map-fit-and-labels.md#113-sprint-8-map-refits-after-the-placer-wf3).
 
 | Seam | Contract | FR |
 |---|---|---|

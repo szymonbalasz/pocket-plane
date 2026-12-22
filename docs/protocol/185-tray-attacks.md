@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 185. Tray attacks core (fix/tray-core)
 
-From [ADR-0073](../architecture/adr/0073-tray-attacks.md) and DM [#385](../decisions-log.md): [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-128–130, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-94, -96, [combat-tracker](../specs/combat-tracker.md#68-sprint-15-attacks-through-the-tray) FR-CBT-170, -171, -173, -175, -176 (server). **Built by `fix/tray-core`** (slice S1; clients unchanged until S2–S4). Absent `parts` = as before. Data side: [data model §147](../data-model/README.md#147-tray-attacks-core-fixtray-core).
+From [ADR-0073](../architecture/adr/0073-tray-attacks.md) and DM [#385](../decisions-log.md): [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-128–130, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-94, -96, [combat-tracker](../specs/combat-tracker.md#68-sprint-15-attacks-through-the-tray) FR-CBT-170, -171, -173, -175, -176 (server). **Built by `fix/tray-core`** (slice S1; clients unchanged until S2–S4). Absent `parts` = as before. Data side: [data model §147](../data-model/038-dice.md#147-tray-attacks-core-fixtray-core).
 
 | Item | Shape | Rule | FR |
 |---|---|---|---|

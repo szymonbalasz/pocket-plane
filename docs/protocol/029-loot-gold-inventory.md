@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 29. Reward: party loot
 
-Built by `build/party-loot` from [party-loot](../specs/party-loot.md) (LOOT, #146, #150, #152). Data side: [data model §19](../data-model/README.md#19-reward-loot-entry-party-pot-wallet).
+Built by `build/party-loot` from [party-loot](../specs/party-loot.md) (LOOT, #146, #150, #152). Data side: [data model §19](../data-model/019-loot-gold-inventory.md#19-reward-loot-entry-party-pot-wallet).
 
 **Record types** (scope `campaign`; DM full; player **full** for their own campaign, no redacted form; [FR-LOOT-10](../specs/party-loot.md#6-functional-requirements))
 
@@ -40,11 +40,11 @@ Built by `build/party-loot` from [party-loot](../specs/party-loot.md) (LOOT, #14
 
 **Snapshot budget:** ≤ 100 × 471 B (measured, 200-char text, #163) + pot + ≤ 10 wallets ≈ 50 KB worst, same for DM and players (LOOT §12, CON-44).
 
-**Registry lines:** server feature `partyLootFeature`; record types `loot-entry`, `party-pot`, `wallet`; notification kind `loot-received` (server + both client views); window `loot.log` (both) *(S5: both lines removed by its owner, FR-LOOT-21)*; bundle `party-loot`; fixture units `loot-1`, `loot-wallets`, `loot-second` ([data model §19](../data-model/README.md#19-reward-loot-entry-party-pot-wallet)).
+**Registry lines:** server feature `partyLootFeature`; record types `loot-entry`, `party-pot`, `wallet`; notification kind `loot-received` (server + both client views); window `loot.log` (both) *(S5: both lines removed by its owner, FR-LOOT-21)*; bundle `party-loot`; fixture units `loot-1`, `loot-wallets`, `loot-second` ([data model §19](../data-model/019-loot-gold-inventory.md#19-reward-loot-entry-party-pot-wallet)).
 
 ## 55. Sprint 3: party board gold (P3)
 
-From [party-board](../specs/party-board.md#64-gold-ledger-party-loot-evolved) (PARTY slice 3; #207 G28, #221). **Built by `build/party-gold`** in party-loot's folders (seams S8): `loot.split`, the `loot.edit` item conflict, the Split… dialog and item rows in `loot.log`. No new record type; `CoinSplit` is [§44](#44-sprint-3-party-board-core-p-core)'s. Data side: [data model §41](../data-model/README.md#41-sprint-3-party-board-gold-p3).
+From [party-board](../specs/party-board.md#64-gold-ledger-party-loot-evolved) (PARTY slice 3; #207 G28, #221). **Built by `build/party-gold`** in party-loot's folders (seams S8): `loot.split`, the `loot.edit` item conflict, the Split… dialog and item rows in `loot.log`. No new record type; `CoinSplit` is [§44](044-party-board.md#44-sprint-3-party-board-core-p-core)'s. Data side: [data model §41](../data-model/019-loot-gold-inventory.md#41-sprint-3-party-board-gold-p3).
 
 **Intents** (party-loot feature; extend the [§29](#29-reward-party-loot) table)
 
@@ -62,7 +62,7 @@ From [party-board](../specs/party-board.md#64-gold-ledger-party-loot-evolved) (P
 
 ## 56. Sprint 3: party inventory (P4)
 
-From [party-board](../specs/party-board.md#63-party-inventory) (PARTY slice 4; #207 G27, #221). **Built by `build/party-inventory`**: the item intents beyond `party.addItem` ([§44](#44-sprint-3-party-board-core-p-core)), CHARX's `sheet-items.ts` helper, party-loot's item-row helper, and the Inventory tab. Events `PartyItemEdited`, `PartyItemRemoved`, `ItemMoved` are §44's, now emitted. No new record type. Data side: [data model §42](../data-model/README.md#42-sprint-3-party-inventory-p4).
+From [party-board](../specs/party-board.md#63-party-inventory) (PARTY slice 4; #207 G27, #221). **Built by `build/party-inventory`**: the item intents beyond `party.addItem` ([§44](044-party-board.md#44-sprint-3-party-board-core-p-core)), CHARX's `sheet-items.ts` helper, party-loot's item-row helper, and the Inventory tab. Events `PartyItemEdited`, `PartyItemRemoved`, `ItemMoved` are §44's, now emitted. No new record type. Data side: [data model §42](../data-model/019-loot-gold-inventory.md#42-sprint-3-party-inventory-p4).
 
 **Intents** (`src/server/features/party-board/item-commands.ts`; none optimistic)
 
@@ -108,7 +108,7 @@ From [party-board](../specs/party-board.md#66-sprint-5-loot-tab-present-uploads)
 
 ## 218. Loot by session (build/loot-sessions)
 
-From [session-timeline](../specs/session-timeline.md) FR-TLINE-04, -19 – -22 (#491). **Built by `build/loot-sessions` (slice 4)**: award times on items, session labels in Loot, Inventory and Stores. No intent, event, record type, signal or snapshot byte. Column: [data model §167](../data-model/README.md#167-loot-by-session-buildloot-sessions).
+From [session-timeline](../specs/session-timeline.md) FR-TLINE-04, -19 – -22 (#491). **Built by `build/loot-sessions` (slice 4)**: award times on items, session labels in Loot, Inventory and Stores. No intent, event, record type, signal or snapshot byte. Column: [data model §167](../data-model/019-loot-gold-inventory.md#167-loot-by-session-buildloot-sessions).
 
 **Record `party-item`** (lazy) gains `awardedAt?`: ISO times, newest first, at most 10 and never more than `qty`, equal ones once. Absent = not awarded yet (in a DM-only Stores, or a DM-only item: the DM only), or on a row players see: from before the column. Read it with `awardTimes` (`@shared/party-board/award-times`): a party row from before → its `createdAt`, any other → none, no label. Visible as the row is.
 
@@ -127,7 +127,7 @@ From [session-timeline](../specs/session-timeline.md) FR-TLINE-04, -19 – -22 (
 
 **No frame tells a player when the DM stashed something**, also not once the stronghold is shown. Stashed items have no time, a show dates the rows anew, and `lastAward` reads the log through `lootEntryVisibility` / `redactLootEntry`, so neither a label nor its absence says anything. Tested on raw frames: `party-board/award-leak.test.ts`.
 
-**Client** (rules: [§217](#217-session-timeline-buildsession-timeline)'s labels)
+**Client** (rules: [§217](159-sessions-and-recap.md#217-session-timeline-buildsession-timeline)'s labels)
 
 | Part | Does |
 |---|---|

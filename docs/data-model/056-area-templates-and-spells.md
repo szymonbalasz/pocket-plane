@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 56. Sprint 4: freeform AoE tool (M1)
 
-From [scene-tools](../specs/scene-tools.md#8-data-model) sprint 4 (FR-SCN-43–45). **Built by `build/aoe-freeform`**; no table, column or record type. Protocol side: [protocol §73](../protocol/README.md#73-sprint-4-freeform-aoe-tool-m1).
+From [scene-tools](../specs/scene-tools.md#8-data-model) sprint 4 (FR-SCN-43–45). **Built by `build/aoe-freeform`**; no table, column or record type. Protocol side: [protocol §73](../protocol/061-area-templates-and-spells.md#73-sprint-4-freeform-aoe-tool-m1).
 
 - **Client only (never stored or sent):** each drawn template's covered cells (memoised per geometry), the Free chip state, the gesture in progress (`place` from the raw press point, `move` of a kept origin, `end` handle preview).
 - **Fixtures:** `mt-templates` (`fixtures/units/scene-tools/`): **Thunderwave** kept cube 15 ft at (1.5, 10.5), angle 300, `placedByPlayerId` player-2 (8 golden squares); **Web** kept DM cube 20 ft at (0, 6), angle 0 (seen by both players). `mt-crowd` (`fixtures/units/scenes-map/`): Goblin Sneak (4, 9), Goblin Sneak 2 (5, 9) (`enemy-1`), Crypt Ogre (4, 10) (`scenes-extras`' Cave Ogre, large); all visible, seen by both players. Bundle **`map-tools`** = `vision` + `scn-templates` + `mt-templates` + `mt-crowd` (Goblin Ambush inactive at load).
@@ -12,7 +12,7 @@ From [scene-tools](../specs/scene-tools.md#8-data-model) sprint 4 (FR-SCN-43–4
 
 ## 67. Sprint 5: kept-template right-click menu (K1)
 
-From [scene-tools](../specs/scene-tools.md#8-data-model) sprint 5 (FR-SCN-48–51) and [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-71. **Built by `fix/tpl-menu`**; no table, column, record type or field. Protocol side: [protocol §84](../protocol/README.md#84-sprint-5-kept-template-right-click-menu-k1).
+From [scene-tools](../specs/scene-tools.md#8-data-model) sprint 5 (FR-SCN-48–51) and [scenes-map](../specs/scenes-map.md#8-data-model) FR-MAP-71. **Built by `fix/tpl-menu`**; no table, column, record type or field. Protocol side: [protocol §84](../protocol/061-area-templates-and-spells.md#84-sprint-5-kept-template-right-click-menu-k1).
 
 - **Client only (never stored or sent):** the open template menu `{templateId, sceneId, at}` (one per page, `aoe-store.ts`); the deferred right press `{screen, p, laser, menu}` (`MapCanvas.tsx`, FR-MAP-71 step 4: dropped on release, a ≥ 4 px drag, leaving live).
 - **Derived:** the menu's template = `templateAt` over the shown scene's kept templates in draw order (FR-SCN-49); its items from the role and `hidden` (Delete, Edit…, DM Hide / Reveal), disabled while not live.
@@ -21,7 +21,7 @@ From [scene-tools](../specs/scene-tools.md#8-data-model) sprint 5 (FR-SCN-48–5
 
 ## 144. AoE cell origin (fix/aoe-cell-origin)
 
-From [scene-tools](../specs/scene-tools.md) FR-SCN-43 / -20 / -41 (DM [#375](../decisions-log.md), [#377](../decisions-log.md)). **Built by `fix/aoe-cell-origin`** (shared change granted). Protocol side: [protocol §182](../protocol/README.md#182-aoe-cell-origin-fixaoe-cell-origin).
+From [scene-tools](../specs/scene-tools.md) FR-SCN-43 / -20 / -41 (DM [#375](../decisions-log.md), [#377](../decisions-log.md)). **Built by `fix/aoe-cell-origin`** (shared change granted). Protocol side: [protocol §182](../protocol/061-area-templates-and-spells.md#182-aoe-cell-origin-fixaoe-cell-origin).
 
 | Table / record | Change | Notes |
 |---|---|---|
@@ -36,7 +36,7 @@ From [scene-tools](../specs/scene-tools.md) FR-SCN-43 / -20 / -41 (DM [#375](../
 
 ## 152. AoE tool polish (fix/aoe-template-polish)
 
-From [scene-tools](../specs/scene-tools.md#6-functional-requirements) FR-SCN-57–60 ([#427](../decisions-log.md)). **No new table, column or record type.** `aoe_template.shape` keeps `cylinder` as a valid value: rows kept earlier stay as they are, the AoE tool just no longer places new ones. Protocol side: [protocol §193](../protocol/README.md#193-aoe-tool-polish-fixaoe-template-polish).
+From [scene-tools](../specs/scene-tools.md#6-functional-requirements) FR-SCN-57–60 ([#427](../decisions-log.md)). **No new table, column or record type.** `aoe_template.shape` keeps `cylinder` as a valid value: rows kept earlier stay as they are, the AoE tool just no longer places new ones. Protocol side: [protocol §193](../protocol/061-area-templates-and-spells.md#193-aoe-tool-polish-fixaoe-template-polish).
 
 ## 160. Template looks (build/zone-looks)
 
@@ -54,7 +54,7 @@ From [scene-tools](../specs/scene-tools.md) FR-SCN-64–73 (#466). Added nullabl
 
 ## 169. Area spells (build/area-spells)
 
-From [area-spells](../specs/area-spells.md#8-data-model) (#492). One **new table** and one **new nullable column**; nothing renamed or dropped, so `upgrade:check` has nothing to move. Wire shapes and rules: [protocol §221](../protocol/README.md#221-area-spells-buildarea-spells).
+From [area-spells](../specs/area-spells.md#8-data-model) (#492). One **new table** and one **new nullable column**; nothing renamed or dropped, so `upgrade:check` has nothing to move. Wire shapes and rules: [protocol §221](../protocol/061-area-templates-and-spells.md#221-area-spells-buildarea-spells).
 
 **`card_saves`** (record type `card-saves`, DM only): a save card's rolled saves, one row per card.
 

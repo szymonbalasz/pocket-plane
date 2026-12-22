@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 142. Spell FX core: `effect.fx`, `spells[].fx` (VFX core)
 
-From [spell-fx §8](../specs/spell-fx.md#8-data-model) and [ADR-0071](../architecture/adr/0071-spell-fx.md). **Built by `fix/vfx-core`.** No new table or record type. Wire: [protocol §179](../protocol/README.md#179-spell-fx-core-effectfx-vfxcast-vfxseteffectfx-the-vfxhit-cue-vfx-core).
+From [spell-fx §8](../specs/spell-fx.md#8-data-model) and [ADR-0071](../architecture/adr/0071-spell-fx.md). **Built by `fix/vfx-core`.** No new table or record type. Wire: [protocol §179](../protocol/179-spell-fx.md#179-spell-fx-core-effectfx-vfxcast-vfxseteffectfx-the-vfxhit-cue-vfx-core).
 
 | Entity | Field | Type | Default | Visibility | Source |
 |---|---|---|---|---|---|
@@ -20,7 +20,7 @@ From [spell-fx §8](../specs/spell-fx.md#8-data-model) and [ADR-0071](../archite
 
 ## 143. Spell FX build: client preference `pp.vfx`, visual-kit auras (VFX build)
 
-From [spell-fx §8](../specs/spell-fx.md#8-data-model). **Built by `build/vfx`.** No new table, column or record type; no wire change. Client side: [protocol §181](../protocol/README.md#181-spell-fx-build-auras-hit-looks-cast-preferences-layers-cells-vfx-build).
+From [spell-fx §8](../specs/spell-fx.md#8-data-model). **Built by `build/vfx`.** No new table, column or record type; no wire change. Client side: [protocol §181](../protocol/179-spell-fx.md#181-spell-fx-build-auras-hit-looks-cast-preferences-layers-cells-vfx-build).
 
 | Entity | Field | Type | Default | Visibility | Source |
 |---|---|---|---|---|---|

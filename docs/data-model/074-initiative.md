@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 74. Sprint 5: Initiative trigger chips, Effect… source, one Invisible (W4)
 
-From [combat-extras](../specs/combat-extras.md#8-data-model) FR-CBTX-54–56 and [fog-of-war](../specs/fog-of-war.md) FR-FOG-59. **Built by `fix/init-chips-effect`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing stored or sent. Protocol side: [protocol §95](../protocol/README.md#95-sprint-5-initiative-trigger-chips-effect-source-one-invisible-w4).
+From [combat-extras](../specs/combat-extras.md#8-data-model) FR-CBTX-54–56 and [fog-of-war](../specs/fog-of-war.md) FR-FOG-59. **Built by `fix/init-chips-effect`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing stored or sent. Protocol side: [protocol §95](../protocol/095-initiative.md#95-sprint-5-initiative-trigger-chips-effect-source-one-invisible-w4).
 
 | Piece | Kind | Contents | Visibility | Source |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ From [combat-extras](../specs/combat-extras.md#8-data-model) FR-CBTX-54–56 and
 
 ## 79. Sprint 5: ally side client (R4)
 
-From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-98–104 (#252). **Built by `build/combat-sides`**: no table, column or record type (R0's `combatant.side` / `public_side` and `encounter_entry.side`, [§66](#66-sprint-5-combat-core-r0)). Protocol side: [protocol §101](../protocol/README.md#101-sprint-5-ally-side-client-r4).
+From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-98–104 (#252). **Built by `build/combat-sides`**: no table, column or record type (R0's `combatant.side` / `public_side` and `encounter_entry.side`, [§66](021-combat-extras-and-damage.md#66-sprint-5-combat-core-r0)). Protocol side: [protocol §101](../protocol/095-initiative.md#101-sprint-5-ally-side-client-r4).
 
 | Piece | Kind | Contents | Visibility | Source |
 |---|---|---|---|---|
@@ -27,7 +27,7 @@ From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-98–104 (
 
 ## 88. Sprint 6: Initiative rows (WF4)
 
-From [combat-extras](../specs/combat-extras.md#8-data-model) FR-CBTX-57, -58 and [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-125. **Built by `fix/init-rows-s6`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing stored or sent. Protocol side: [protocol §111](../protocol/README.md#111-sprint-6-initiative-rows--whole-names-whole-trigger-chips-nothing-below--n-more-wf4).
+From [combat-extras](../specs/combat-extras.md#8-data-model) FR-CBTX-57, -58 and [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-125. **Built by `fix/init-rows-s6`**. No table, column, record type or snapshot change (CON-44: 0 B); nothing stored or sent. Protocol side: [protocol §111](../protocol/095-initiative.md#111-sprint-6-initiative-rows--whole-names-whole-trigger-chips-nothing-below--n-more-wf4).
 
 | Derived (not stored) | Where | Rule | Audience | Source |
 |---|---|---|---|---|
@@ -38,7 +38,7 @@ From [combat-extras](../specs/combat-extras.md#8-data-model) FR-CBTX-57, -58 and
 
 ## 117. Sprint 8: current-turn token highlight (CB2)
 
-From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-108–112 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-166. **Built by `build/cb-turn-ring`**: no table, column, record type or payload change. Protocol side: [protocol §147](../protocol/README.md#147-sprint-8-current-turn-token-highlight--turn-ring-cb2).
+From [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-108–112 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-166. **Built by `build/cb-turn-ring`**: no table, column, record type or payload change. Protocol side: [protocol §147](../protocol/095-initiative.md#147-sprint-8-current-turn-token-highlight--turn-ring-cb2).
 
 - **Derived (not stored):** the ringed tokens per client = the token bound to its turn combatant (DM `turnCombatantId`, players `playerTurnCombatantId`) + those of its `in-owner-turn` companions; dashed (DM) = that combatant's `hidden` / `ownerHidden`.
 - **Fixtures:** no new unit; bundle `combat-polish`, e2e alias `cb-turn-ring-e2e` (CB0); `session-sim-12` unchanged.

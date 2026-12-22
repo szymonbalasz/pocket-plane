@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 76. Sprint 4: token creature type (C-art core)
 
-Built by `fix/cmp-art-core` ([FR-ENT-26, -27, -30](../specs/entities.md#6-functional-requirements), [FR-CMP-39](../specs/compendium.md#6-functional-requirements), OQ-CMP-33; [ADR-0050](../architecture/adr/0050-token-creature-type.md)). No new record type, intent, signal or event name. The draw and the Art menu are C-art (`build/cmp-token-art`); until then tokens carry `creatureType` and still draw initials. Data side: [data model §59](../data-model/README.md#59-sprint-4-token-creature-type-c-art-core).
+Built by `fix/cmp-art-core` ([FR-ENT-26, -27, -30](../specs/entities.md#6-functional-requirements), [FR-CMP-39](../specs/compendium.md#6-functional-requirements), OQ-CMP-33; [ADR-0050](../architecture/adr/0050-token-creature-type.md)). No new record type, intent, signal or event name. The draw and the Art menu are C-art (`build/cmp-token-art`); until then tokens carry `creatureType` and still draw initials. Data side: [data model §59](../data-model/059-tokens-and-creatures.md#59-sprint-4-token-creature-type-c-art-core).
 
 | Change | Contract | Source |
 |---|---|---|
@@ -14,11 +14,11 @@ Built by `fix/cmp-art-core` ([FR-ENT-26, -27, -30](../specs/entities.md#6-functi
 | `EntityUpdated` / `ImportedEntityUpdated` | `changes` may list tokens filled by the definition-changed hook line `scenes-map.creature-type-fill`: the definition gained a type, its tokens with `creatureType` null get it (never `"initials"`); imported: every campaign's, frames only to the active one (one log row per campaign, FR-CMP-08) | FR-ENT-27, FR-MAP-20 |
 | Monster `statBlock.type` (entity / imported-entity, DM only) | optional, 14 lower-case types; the Open5e adapter maps it (`ADAPTER_VERSION` 3), and SRD second damage dice into `attacks[].extraDamage` | FR-ENT-26, FR-CMP-39, OQ-CMP-33 |
 
-- CON-44: +20 B per token received as null, ≤ +29 B with `monstrosity`; heavy DM ≤ 637,897 B, players ≤ 258,017 B ([data model §59](../data-model/README.md#59-sprint-4-token-creature-type-c-art-core)).
+- CON-44: +20 B per token received as null, ≤ +29 B with `monstrosity`; heavy DM ≤ 637,897 B, players ≤ 258,017 B ([data model §59](../data-model/059-tokens-and-creatures.md#59-sprint-4-token-creature-type-c-art-core)).
 
 ## 81. Sprint 4: token art (C-art)
 
-From [entities](../specs/entities.md) FR-ENT-28, -29 (OQ-ENT-22, -30), [compendium](../specs/compendium.md) FR-CMP-19 (S4), [combat-tracker](../specs/combat-tracker.md) FR-CBT-43 (S4 Type), [scenes-map](../specs/scenes-map.md) FR-MAP-29, -35. **Built by `build/cmp-token-art`** (canvas lock after M5): client only; no record type, intent, event, signal or wire field (CON-44: 0 B; the menu sends §76's `map.updateToken {creatureType}`). Data model: [§64](../data-model/README.md#64-sprint-4-token-art-c-art).
+From [entities](../specs/entities.md) FR-ENT-28, -29 (OQ-ENT-22, -30), [compendium](../specs/compendium.md) FR-CMP-19 (S4), [combat-tracker](../specs/combat-tracker.md) FR-CBT-43 (S4 Type), [scenes-map](../specs/scenes-map.md) FR-MAP-29, -35. **Built by `build/cmp-token-art`** (canvas lock after M5): client only; no record type, intent, event, signal or wire field (CON-44: 0 B; the menu sends §76's `map.updateToken {creatureType}`). Data model: [§64](../data-model/059-tokens-and-creatures.md#64-sprint-4-token-art-c-art).
 
 | Piece | Contract | Source |
 |---|---|---|
@@ -50,7 +50,7 @@ From [token-mirrors](../specs/token-mirrors.md) ([ADR-0077](../architecture/adr/
 
 ## 205. Animated tokens (build/animated-tokens)
 
-From [animated-tokens](../specs/animated-tokens.md) FR-ANIM-01–16 ([ADR-0080](../architecture/adr/0080-animated-tokens.md)). One new route; no new intent, event or record type. Data side: [data model §158](../data-model/README.md#158-animated-tokens-buildanimated-tokens).
+From [animated-tokens](../specs/animated-tokens.md) FR-ANIM-01–16 ([ADR-0080](../architecture/adr/0080-animated-tokens.md)). One new route; no new intent, event or record type. Data side: [data model §158](../data-model/059-tokens-and-creatures.md#158-animated-tokens-buildanimated-tokens).
 
 | Surface | Change |
 |---|---|
@@ -65,7 +65,7 @@ From [animated-tokens](../specs/animated-tokens.md) FR-ANIM-01–16 ([ADR-0080](
 
 ## 206. Token forms (build/token-forms)
 
-From [token-forms](../specs/token-forms.md) FR-FORM-01–16 ([ADR-0081](../architecture/adr/0081-token-forms.md)). Two intents, two events; no new route or record type. Data side: [data model §159](../data-model/README.md#159-token-forms-buildtoken-forms).
+From [token-forms](../specs/token-forms.md) FR-FORM-01–16 ([ADR-0081](../architecture/adr/0081-token-forms.md)). Two intents, two events; no new route or record type. Data side: [data model §159](../data-model/059-tokens-and-creatures.md#159-token-forms-buildtoken-forms).
 
 | Surface | Change |
 |---|---|
@@ -85,7 +85,7 @@ From [token-forms](../specs/token-forms.md) FR-FORM-01–16 ([ADR-0081](../archi
 
 ## 211. Creature tags (fix/creature-tags)
 
-From [entities](../specs/entities.md) FR-ENT-45. One command and route; no new event, intent or record type. Column: [data model §11](../data-model/README.md#11-scenes-entity).
+From [entities](../specs/entities.md) FR-ENT-45. One command and route; no new event, intent or record type. Column: [data model §11](../data-model/009-scenes.md#11-scenes-entity).
 
 | Surface | Change |
 |---|---|

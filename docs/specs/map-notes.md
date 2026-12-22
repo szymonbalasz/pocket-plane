@@ -187,7 +187,7 @@ Reference [visual-direction](../design/visual-direction.md). The kit's Popover, 
 
 | Event | Payload | Visibility rule |
 |---|---|---|
-| `MapNotePlaced`, `MapNoteUpdated`, `MapNoteMoved`, `MapNoteVisibilitySet`, `MapNoteDeleted` | `{sceneId, noteId}` | Record type `map-note`, scope `scene`, `sceneOf` = `sceneId`, `dmWindow: "active-scene"`, as `overview-item`: the sync resolver already treats the shown overview as the active scene and `provideSceneCampaign` answers overview IDs ([protocol §190](../protocol/README.md#190-overview-scenes-core-fixovw-core)). DM: all. Player: FR-MAPN-11 |
+| `MapNotePlaced`, `MapNoteUpdated`, `MapNoteMoved`, `MapNoteVisibilitySet`, `MapNoteDeleted` | `{sceneId, noteId}` | Record type `map-note`, scope `scene`, `sceneOf` = `sceneId`, `dmWindow: "active-scene"`, as `overview-item`: the sync resolver already treats the shown overview as the active scene and `provideSceneCampaign` answers overview IDs ([protocol §190](../protocol/190-overviews-and-map-variants.md#190-overview-scenes-core-fixovw-core)). DM: all. Player: FR-MAPN-11 |
 
 All logged; none undoable.
 

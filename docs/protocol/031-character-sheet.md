@@ -4,18 +4,18 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 31. Sprint 1: character-sheet-full
 
-From [character-sheet-full](../specs/character-sheet-full.md) (CHARX, `complete`, #178, #179; [ADR-0036](../architecture/adr/0036-full-sheet-derivation.md)). **Built by `fix/charx-core`** (shared branch first, slice 1) and **`build/character-sheet-full`** (slices 2–3): marked *built*. Slice 4 (combat routes) **built by `fix/charx-combat-routes`**. Data side: [data model §20](../data-model/README.md#20-sprint-1-creature-sheet), [§11](../data-model/README.md#11-scenes-entity).
+From [character-sheet-full](../specs/character-sheet-full.md) (CHARX, `complete`, #178, #179; [ADR-0036](../architecture/adr/0036-full-sheet-derivation.md)). **Built by `fix/charx-core`** (shared branch first, slice 1) and **`build/character-sheet-full`** (slices 2–3): marked *built*. Slice 4 (combat routes) **built by `fix/charx-combat-routes`**. Data side: [data model §20](../data-model/020-character-sheet.md#20-sprint-1-creature-sheet), [§11](../data-model/009-scenes.md#11-scenes-entity).
 
 **Record types**
 
 | Type | Status | Visibility | Source |
 |---|---|---|---|
 | `creature-sheet` | **built**: table; record type + zod record `CreatureSheetRecord` (`@shared/character-sheet/sheet`), the row + `id` (= `entityId`) | DM full; owner (row's `ownerPlayerId` copy) full; others hidden | [FR-CHARX-36](../specs/character-sheet-full.md#6-functional-requirements) |
-| `entity` | redaction **built**: other players get the one whitelist `id, kind, name, portraitAssetId, ownerPlayerId, down, level, className, species` + `deathState` (*built, fix/cbtx-core*, [§32](#32-sprint-1-combat-extras)) + `hpCurrent, hpMax, tempHp, ac` (*sprint 8, built, build/cb-party*, [ADR-0063](../architecture/adr/0063-party-hp-visibility.md)); a key whose value is `undefined` is left out | FR-ENT-15 + whitelist | [FR-CHARX-35](../specs/character-sheet-full.md#6-functional-requirements) |
+| `entity` | redaction **built**: other players get the one whitelist `id, kind, name, portraitAssetId, ownerPlayerId, down, level, className, species` + `deathState` (*built, fix/cbtx-core*, [§32](032-combat-extras.md#32-sprint-1-combat-extras)) + `hpCurrent, hpMax, tempHp, ac` (*sprint 8, built, build/cb-party*, [ADR-0063](../architecture/adr/0063-party-hp-visibility.md)); a key whose value is `undefined` is left out | FR-ENT-15 + whitelist | [FR-CHARX-35](../specs/character-sheet-full.md#6-functional-requirements) |
 
 **WS intents** (default deny; none optimistic) **built** (strict zod in `@shared/character-sheet/sheet` and `schemas`; names `CHARX_INTENTS`): `char.create`, `char.approve`, `char.setLock`, `char.edit`, `char.putRow` / `char.deleteRow` / `char.moveRow`, `char.useResource`, *(rest buttons, [§183](#183-rest-buttons-fixrest-buttons))* `char.rest`, `char.roll` gains `skill?`, `attackId?`, `spellId?` and the new kinds. Payloads, roles and results: [CHARX §9](../specs/character-sheet-full.md#9-api--events). `char.edit` `set` keys = `SHEET_EDIT_FIELDS`; row lists = `SHEET_ROW_LISTS`; counters = `SheetResource` (all **built**, `src/shared/events/character-sheet.ts`).
 
-**Domain events**: [§8](#8-domain-events) rows; `CharacterRolled` amendment in [§22](#22-combat-domain-events). Schemas and emitters **built**. All logged, none undoable ([FR-CHARX-19](../specs/character-sheet-full.md#6-functional-requirements)).
+**Domain events**: [§8](005-records-intents-events.md#8-domain-events) rows; `CharacterRolled` amendment in [§22](020-combat.md#22-combat-domain-events). Schemas and emitters **built**. All logged, none undoable ([FR-CHARX-19](../specs/character-sheet-full.md#6-functional-requirements)).
 
 **Internal server APIs** (in the caller's transaction; emit nothing)
 
@@ -33,7 +33,7 @@ From [character-sheet-full](../specs/character-sheet-full.md) (CHARX, `complete`
 
 ## 39. Sprint 3: sheet senses (V5)
 
-From [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) (CHARX sprint 3, FR-CHARX-49–53; #207, #210). **Built by `build/sheet-senses`** (V5, sheet lock): the `char.edit` key only; no record type, table or event. FOG's re-derive on a senses edit (FR-CHARX-52) is V2's definition-changed hook line. Data side: [data model §26](../data-model/README.md#26-sprint-3-vision-core-v0) (`entity.statBlock.senses`).
+From [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) (CHARX sprint 3, FR-CHARX-49–53; #207, #210). **Built by `build/sheet-senses`** (V5, sheet lock): the `char.edit` key only; no record type, table or event. FOG's re-derive on a senses edit (FR-CHARX-52) is V2's definition-changed hook line. Data side: [data model §26](../data-model/026-vision.md#26-sprint-3-vision-core-v0) (`entity.statBlock.senses`).
 
 | Piece | Contract |
 |---|---|
@@ -45,7 +45,7 @@ From [character-sheet-full](../specs/character-sheet-full.md#6-functional-requir
 
 ## 71. Sprint 4: magic weapon rows on the sheet (S4-1a)
 
-From [character-sheet-full](../specs/character-sheet-full.md) (FR-CHARX-54–57) and [combat-tracker](../specs/combat-tracker.md) (FR-CBT-86); MOD §13.1. **Built by `build/weapon-rows`** (sheet folder lock after V6; `creature-form.tsx` before C-art; `src/shared/dice-roll-log/{schemas,roll-kind}.ts` under a sequence lock, orchestrator-approved). Data side: [data model §54](../data-model/README.md#54-sprint-4-magic-weapon-rows-s4-1a). The `Attack` zod (`bonus`, `extraDamage`) is S4-0's ([§66](#66-sprint-4-rules-core-s4-0)).
+From [character-sheet-full](../specs/character-sheet-full.md) (FR-CHARX-54–57) and [combat-tracker](../specs/combat-tracker.md) (FR-CBT-86); MOD §13.1. **Built by `build/weapon-rows`** (sheet folder lock after V6; `creature-form.tsx` before C-art; `src/shared/dice-roll-log/{schemas,roll-kind}.ts` under a sequence lock, orchestrator-approved). Data side: [data model §54](../data-model/020-character-sheet.md#54-sprint-4-magic-weapon-rows-s4-1a). The `Attack` zod (`bonus`, `extraDamage`) is S4-0's ([§66](066-combat-damage.md#66-sprint-4-rules-core-s4-0)).
 
 **Intents** (no new intent)
 

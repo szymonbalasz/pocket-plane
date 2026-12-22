@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 135. Sprint 8: table-tools core — macros, roll requests, audio assets, pause and sound fields (TT0)
 
-From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-64, -67, -73, -77, -92, -93, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-79, -80, -83, [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-58, -64, [assets-pipeline](../specs/assets-pipeline.md#64-sprint-8-audio-assets-track-tt) FR-ASSET-54, -57, -59 and [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-46, -48 (#334, #335; [ADR-0061](../architecture/adr/0061-roll-requests.md)). **Built by `fix/tt-core`** (records, zod, events, kind def, helpers; no intent: macros / requests TT1+2, sounds TT3, pause TT4). Data side: [data model §106](../data-model/README.md#106-sprint-8-table-tools-core-tt0).
+From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-64, -67, -73, -77, -92, -93, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-79, -80, -83, [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-58, -64, [assets-pipeline](../specs/assets-pipeline.md#64-sprint-8-audio-assets-track-tt) FR-ASSET-54, -57, -59 and [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-46, -48 (#334, #335; [ADR-0061](../architecture/adr/0061-roll-requests.md)). **Built by `fix/tt-core`** (records, zod, events, kind def, helpers; no intent: macros / requests TT1+2, sounds TT3, pause TT4). Data side: [data model §106](../data-model/106-table-tools.md#106-sprint-8-table-tools-core-tt0).
 
 **Record types** (scope `campaign`)
 
@@ -46,7 +46,7 @@ From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-6
 
 ## 137. Sprint 8: alert sounds — audio upload + probe, sound picks, shell playback (TT3)
 
-From [assets-pipeline](../specs/assets-pipeline.md#64-sprint-8-audio-assets-track-tt) FR-ASSET-52–61, [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-48–50, [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-130–134 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-41 (#334, #335). **Built by `build/tt-sounds`** on TT0's records and events ([§135](#135-sprint-8-table-tools-core--macros-roll-requests-audio-assets-pause-and-sound-fields-tt0)). Data side: [data model §108](../data-model/README.md#108-sprint-8-alert-sounds-tt3).
+From [assets-pipeline](../specs/assets-pipeline.md#64-sprint-8-audio-assets-track-tt) FR-ASSET-52–61, [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-48–50, [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-130–134 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-41 (#334, #335). **Built by `build/tt-sounds`** on TT0's records and events ([§135](#135-sprint-8-table-tools-core--macros-roll-requests-audio-assets-pause-and-sound-fields-tt0)). Data side: [data model §108](../data-model/106-table-tools.md#108-sprint-8-alert-sounds-tt3).
 
 **REST**
 
@@ -65,7 +65,7 @@ From [assets-pipeline](../specs/assets-pipeline.md#64-sprint-8-audio-assets-trac
 
 ## 144. Sprint 8: saved macros and DM roll requests — intents, prompt views, Requests window (TT1+TT2)
 
-From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-64–92, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-79–84, [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-58–62, -64 and [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-87–90 (#334, #335; [ADR-0061](../architecture/adr/0061-roll-requests.md)). **Built by `build/tt-dice`** on TT0's records and events ([§135](#135-sprint-8-table-tools-core--macros-roll-requests-audio-assets-pause-and-sound-fields-tt0)). Data side: [data model §114](../data-model/README.md#114-sprint-8-saved-macros-and-roll-requests-tt1tt2).
+From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-64–92, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-79–84, [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-58–62, -64 and [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-87–90 (#334, #335; [ADR-0061](../architecture/adr/0061-roll-requests.md)). **Built by `build/tt-dice`** on TT0's records and events ([§135](#135-sprint-8-table-tools-core--macros-roll-requests-audio-assets-pause-and-sound-fields-tt0)). Data side: [data model §114](../data-model/106-table-tools.md#114-sprint-8-saved-macros-and-roll-requests-tt1tt2).
 
 **Intents** (WS; zod in `@shared/dice-extras/macros`, `requests`; none takes `public` or an audience)
 
@@ -102,7 +102,7 @@ From [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-6
 
 ## 148. Sprint 8: pause screen — `camp.pause` / `camp.resume`, the card, the DM control (TT4)
 
-From [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-46, -47, [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-125–129, -134–136, [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-90 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-63 (#334, #335). **Built by `build/tt-pause`** on TT0's field and events ([§135](#135-sprint-8-table-tools-core--macros-roll-requests-audio-assets-pause-and-sound-fields-tt0)) and WF1's registries ([§139](#139-sprint-8-one-window-placer-wf1)). Data side: [data model §118](../data-model/README.md#118-sprint-8-pause-screen-tt4).
+From [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-46, -47, [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-125–129, -134–136, [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-90 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-63 (#334, #335). **Built by `build/tt-pause`** on TT0's field and events ([§135](#135-sprint-8-table-tools-core--macros-roll-requests-audio-assets-pause-and-sound-fields-tt0)) and WF1's registries ([§139](067-window-placement.md#139-sprint-8-one-window-placer-wf1)). Data side: [data model §118](../data-model/106-table-tools.md#118-sprint-8-pause-screen-tt4).
 
 | Intent (DM, WS) | Contract | Event | FR |
 |---|---|---|---|

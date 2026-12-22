@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 125. Sprint 7: gems core and campaign feature switches (GM0)
 
-From [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-38–41, -44, -45, [gems](../specs/gems.md#6-functional-requirements) FR-GEM-01–07, -09–16, -37, -39, -40, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-69 and [live-sync](../specs/live-sync.md#6-functional-requirements) FR-SYNC-39 (DM #140, #312, #315; [ADR-0058](../architecture/adr/0058-feature-switches.md)). **Built by `fix/gems-core`** (server + shared + `useFeature`; no gem UI: GM3). Data side: [data model §96](../data-model/README.md#96-sprint-7-gems-core-and-campaign-feature-switches-gm0).
+From [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-38–41, -44, -45, [gems](../specs/gems.md#6-functional-requirements) FR-GEM-01–07, -09–16, -37, -39, -40, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-69 and [live-sync](../specs/live-sync.md#6-functional-requirements) FR-SYNC-39 (DM #140, #312, #315; [ADR-0058](../architecture/adr/0058-feature-switches.md)). **Built by `fix/gems-core`** (server + shared + `useFeature`; no gem UI: GM3). Data side: [data model §96](../data-model/096-gems.md#96-sprint-7-gems-core-and-campaign-feature-switches-gm0).
 
 **Intents**
 
@@ -43,25 +43,25 @@ From [campaign-management](../specs/campaign-management.md#6-functional-requirem
 
 ## 128. Sprint 7: gems sheet block, counts and Campaign options (GM3)
 
-From [gems](../specs/gems.md#6-functional-requirements) FR-GEM-08, -17, -32, -35, -36, [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-71–76 and [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-42, -43 (#315: OQ-GEM-03 B, -06 A, -11 D, -12 A, -14 A; OQ-CHARX-37 A; OQ-CAMP-33 A). **Built by `build/gems-sheet`**: client only; sends GM0's `gem.adjust`, `gem.spend` (plain spends) and `camp.setFeature` ([§125](#125-sprint-7-gems-core-and-campaign-feature-switches-gm0)). No new route, intent, event, record type, signal, browser key or snapshot byte. Data side: [data model §98](../data-model/README.md#98-sprint-7-gems-sheet-block-counts-and-campaign-options-gm3).
+From [gems](../specs/gems.md#6-functional-requirements) FR-GEM-08, -17, -32, -35, -36, [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-71–76 and [campaign-management](../specs/campaign-management.md#6-functional-requirements) FR-CAMP-42, -43 (#315: OQ-GEM-03 B, -06 A, -11 D, -12 A, -14 A; OQ-CHARX-37 A; OQ-CAMP-33 A). **Built by `build/gems-sheet`**: client only; sends GM0's `gem.adjust`, `gem.spend` (plain spends) and `camp.setFeature` ([§125](#125-sprint-7-gems-core-and-campaign-feature-switches-gm0)). No new route, intent, event, record type, signal, browser key or snapshot byte. Data side: [data model §99](../data-model/096-gems.md#99-sprint-7-gems-sheet-block-counts-and-campaign-options-gm3).
 
 | Piece | Contract | Source |
 |---|---|---|
 | Sheet section `gem.counts` (`@ui/features/gems/GemBlock.tsx`, appended to `sheet-sections.ts`) | slot `header`, order 60 (after `cbtx.effects`), kinds `character`, both clients; `available` = gems on (`isFeatureOn`) and the entity is a character. Five chips in GEM order (Inspiration, Fortune, Combat, Divine Knowledge, Action), lucide `sparkles` / `coins` / `swords` / `eye` / `zap` in `text.primary`, zeros muted, name + where it's spent in a Tooltip, `aria-label` "‹Name›: N"; static "max 5" (Tooltip "A table rule, not enforced"); counts above 5 drawn like any other | FR-CHARX-71, -72, FR-GEM-08, -35 |
 | Controls | **Owner** (entity `ownerPlayerId` = you) and **DM**: "Spend" menu: Fortune, Divine Knowledge, Action gem Bonus action (1) / Reaction (1) / Action (2), Inspiration: to recall; an item is disabled while fewer than its cost are held; a pick shows "‹Spend a … gem?› ✓ ✗" for 4 s, ✓ sends one `gem.spend {characterId, gem, use?}`. **DM**: each chip opens a Popover with − / + (`gem.adjust` ±1; − disabled at 0). The sheet lock never blocks them; not `live` → disabled, a pending confirm resets; one intent in flight; a reject → inline `gem-error` (server text) | FR-CHARX-72, -76, FR-GEM-17, -32 |
 | Summary card (`SummaryCard.tsx`) | gems on: one read-only row of the five counts under "Level N Class" (`charx-summary-gems`); off: nothing | FR-CHARX-73 |
-| Players window (`PlayersPanel.tsx`) *(superseded, [§219](#219-settings-buildsettings): the button and Dialog are gone, the switches are in Settings → Campaign)* | header line: "Options" (lucide `settings-2`) → Dialog "Campaign options — ‹campaign›" (`CampaignOptions.tsx`): one row per `FEATURES` entry (label, description, Switch from `campaign.features`); on → `camp.setFeature {on: true}` at once; off → the row shows `offConfirm` + "Turn off" / "Cancel" (no second dialog); disabled unless `live`; the switch's resync keeps it open. Party lines: gems on → "· ‹counts›" after the passives (`PartyLineGems`) | FR-CAMP-42, -43, FR-GEM-36 |
+| Players window (`PlayersPanel.tsx`) *(superseded, [§219](208-settings-and-updates.md#219-settings-buildsettings): the button and Dialog are gone, the switches are in Settings → Campaign)* | header line: "Options" (lucide `settings-2`) → Dialog "Campaign options — ‹campaign›" (`CampaignOptions.tsx`): one row per `FEATURES` entry (label, description, Switch from `campaign.features`); on → `camp.setFeature {on: true}` at once; off → the row shows `offConfirm` + "Turn off" / "Cancel" (no second dialog); disabled unless `live`; the switch's resync keeps it open. Party lines: gems on → "· ‹counts›" after the passives (`PartyLineGems`) | FR-CAMP-42, -43, FR-GEM-36 |
 | Test IDs | `gem-block` (+ `data-record-id` = character), `gem-count` (`data-value` = gem, `data-count`), `gem-max-label`, `gem-adjust` (DM Popover, `data-value`), `gem-award`, `gem-remove` (`data-value`), `gem-spend-menu`, `gem-spend` (`data-value` = `fortune` \| `divine` \| `action:bonus` \| `action:reaction` \| `action:action` \| `inspiration`), `gem-spend-ask` (`data-value`), `gem-spend-confirm`, `gem-spend-cancel`, `gem-error`, `gem-summary-count` (`data-value`, `data-count`, `data-record-id`), `charx-summary-gems`; `camp-options-open`, `camp-options`, `camp-feature` (`data-value` = key, `data-state` = `on` \| `off`), `camp-feature-switch`, `camp-feature-confirm`, `camp-feature-cancel`, `camp-feature-error`, `camp-player-char-gems` (+ `data-record-id`) | GEM §7, CAMP §7 |
 | Tests | `gems-ui.test.tsx` (`FR-CHARX-71 gem section off / on`, `FR-CHARX-72 owner / DM controls`, `FR-GEM-08 max 5 label shown, no over-limit styling at 6`, Spend menu choices `FR-GEM-12/14/16/17`, `FR-CHARX-73 summary counts`, `FR-CAMP-43 party gem counts`), `campaign-options.test.tsx` (`FR-CAMP-42 options dialog`); e2e `gems-ui.e2e.ts` (bundle `gems-ui-e2e` = `gems-hidden` alias) | |
 | CON-44 | 0 B: no record, field or frame | — |
 
 ## 130. Sprint 7: Inspiration reroll (GM1)
 
-From [gems](../specs/gems.md#6-functional-requirements) FR-GEM-05, -13, -18–24, -33, -37, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-62–68, -70, -71 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-126, -127, -129 (#140, #315; OQ-GEM-05 A, -13 A, -20 A, -21 B, OQ-DICE-41 A, OQ-CBT-85 A; rulings-a #1, #15, #17, #19). **Built by `build/gems-reroll`**. Data side: [data model §98](../data-model/README.md#98-sprint-7-inspiration-reroll-gm1).
+From [gems](../specs/gems.md#6-functional-requirements) FR-GEM-05, -13, -18–24, -33, -37, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-62–68, -70, -71 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-126, -127, -129 (#140, #315; OQ-GEM-05 A, -13 A, -20 A, -21 B, OQ-DICE-41 A, OQ-CBT-85 A; rulings-a #1, #15, #17, #19). **Built by `build/gems-reroll`**. Data side: [data model §101](../data-model/096-gems.md#101-sprint-7-inspiration-reroll-gm1).
 
 ## 134. Sprint 7: Combat gem (GM2)
 
-From [gems](../specs/gems.md#6-functional-requirements) FR-GEM-05, -13, -25–31, -34, -37, -38 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-128–135 (#140, #315; OQ-GEM-07 A, -08 A, -13 A, -14 A, -21 B, OQ-CBT-87 A; rulings-a #1, #15, #16). **Built by `build/gems-combat`**. Data side: [data model §105](../data-model/README.md#105-sprint-7-combat-gem-gm2).
+From [gems](../specs/gems.md#6-functional-requirements) FR-GEM-05, -13, -25–31, -34, -37, -38 and [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-128–135 (#140, #315; OQ-GEM-07 A, -08 A, -13 A, -14 A, -21 B, OQ-CBT-87 A; rulings-a #1, #15, #16). **Built by `build/gems-combat`**. Data side: [data model §105](../data-model/096-gems.md#105-sprint-7-combat-gem-gm2).
 
 **Intents**
 
@@ -93,7 +93,7 @@ From [gems](../specs/gems.md#6-functional-requirements) FR-GEM-05, -13, -25–31
 
 ## 150. Sprint 9: dice + gems lines (FX2)
 
-From [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-91–93, [gems](../specs/gems.md#6-functional-requirements) FR-GEM-41–44, [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-74 and [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-94–95 (#338, #339; review-b rulings 10–12). **Built by `fix/fx-dice-lines`**. Data side: [data model §120](../data-model/README.md#120-sprint-9-dice--gems-lines-fx2).
+From [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-91–93, [gems](../specs/gems.md#6-functional-requirements) FR-GEM-41–44, [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-74 and [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-94–95 (#338, #339; review-b rulings 10–12). **Built by `fix/fx-dice-lines`**. Data side: [data model §120](../data-model/096-gems.md#120-sprint-9-dice--gems-lines-fx2).
 
 | Intent / helper | Change | FR |
 |---|---|---|
@@ -102,7 +102,7 @@ From [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DIC
 | `updateNotification(env, id, patch, {emit: false}) → RecordChange` | no `NotificationUpdated`; the caller puts the change in its own event's `changes`. Default unchanged | FR-NOTE-74 |
 | `cards.replaceToHit → {critFlipped, change, payload}`, `cards.applyMaxDice → {rollIds, change}` | write the card with `{emit: false}`; `cards.cardLineItems(env, p, item, old)` = the attack line's items as the card shows them, roll ids swapped (to-hit, maxed part) or left out (a dropped item's, with its part and offered rolls) (FR-DICE-91's `others`) | FR-GEM-41, -42 |
 
-**Events and visibility** (amends [§22](#22-combat-domain-events)'s event order and §130 / §134's `GemSpent` rows)
+**Events and visibility** (amends [§22](020-combat.md#22-combat-domain-events)'s event order and §130 / §134's `GemSpent` rows)
 
 | Event | Changes (order) | Player sees |
 |---|---|---|

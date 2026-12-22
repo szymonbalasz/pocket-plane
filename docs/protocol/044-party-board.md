@@ -4,11 +4,11 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 44. Sprint 3: party board core (P core)
 
-From [party-board](../specs/party-board.md) (PARTY, `complete`; gate 1 #207, #208; seams S8, S10; build rulings #221). **Built by `build/party-core`**: three lazy record types, the handout intents and `party.addItem` (server only; no UI and no `handout-shared` notification yet: P2), events, and LOOT's item rows. Data side: [data model §31](../data-model/README.md#31-sprint-3-party-board-core-p-core).
+From [party-board](../specs/party-board.md) (PARTY, `complete`; gate 1 #207, #208; seams S8, S10; build rulings #221). **Built by `build/party-core`**: three lazy record types, the handout intents and `party.addItem` (server only; no UI and no `handout-shared` notification yet: P2), events, and LOOT's item rows. Data side: [data model §31](../data-model/031-party-board.md#31-sprint-3-party-board-core-p-core).
 
 | Piece | Contract |
 |---|---|
-| Record types (`src/server/features/party-board/records.ts`) | Campaign scope, **lazy** ([§38](#38-sprint-3-lazy-record-types)): `handout` `"all"`, `handout-body` `"ids"` (`byIds` provider), `party-item` `"all"`. Never in a snapshot (DM included); `sync.load` only |
+| Record types (`src/server/features/party-board/records.ts`) | Campaign scope, **lazy** ([§38](005-records-intents-events.md#38-sprint-3-lazy-record-types)): `handout` `"all"`, `handout-body` `"ids"` (`byIds` provider), `party-item` `"all"`. Never in a snapshot (DM included); `sync.load` only |
 | Visibility (`@shared/party-board/visibility`) | `handout` / `handout-body`: DM `full`; a player `redacted` iff `sharedWith.mode = all` or their id is listed (header: `sharedWith → {mode}`, no ids; body: no `sharedWith`), else `hidden`. A share change is therefore an upsert to gainers, a delete to losers, nothing to others (FR-SYNC-19; a body whose wire stays the same is dropped). `party-item`: `full` (scope gate) |
 | `party.createHandout {title, body, imageAssetIds}` (DM) | Strict zod (FR-PARTY-02: title clean 1–80, body clean 0–10 000, 0–10 unique asset ids, each `assets.require` → `not_found`). 201st in the campaign → `conflict` "Handout limit reached (200)". Row unshared, `rev` 1. Result `{handoutId}`. Event `HandoutCreated {handoutId}`; changes `handout`, `handout-body` (before null) |
 | `party.updateHandout {handoutId, title, body, imageAssetIds}` (DM) | Full replacement; unknown / other campaign → `not_found`; same values → `ack`, no event. `rev` + 1. `HandoutUpdated {handoutId, rev}`; changes `handout`, plus `handout-body` only when `body` changed (`handout-body.rev` = the body's own rev) |
@@ -21,9 +21,9 @@ From [party-board](../specs/party-board.md) (PARTY, `complete`; gate 1 #207, #20
 
 ## 50. Sprint 3: party board handouts (P2)
 
-From [party-board](../specs/party-board.md) (PARTY slice 2; #207, #221, #223). **Built by `build/party-handouts`**: the `handout-shared` notification kind + both client views, and windows `party.board` (Handouts tab) + `party.handout` in both clients. No new intent, record type or event; the handout intents are [§44](#44-sprint-3-party-board-core-p-core)'s. Data side: [data model §37](../data-model/README.md#37-sprint-3-party-board-handouts-p2).
+From [party-board](../specs/party-board.md) (PARTY slice 2; #207, #221, #223). **Built by `build/party-handouts`**: the `handout-shared` notification kind + both client views, and windows `party.board` (Handouts tab) + `party.handout` in both clients. No new intent, record type or event; the handout intents are [§44](#44-sprint-3-party-board-core-p-core)'s. Data side: [data model §37](../data-model/031-party-board.md#37-sprint-3-party-board-handouts-p2).
 
-**Notification kind** (registries per [§23](#23-combat-notification-kinds) / [§26](#26-combat-registries-and-seams); server line `handoutSharedKind`, `src/server/features/party-board/kind.ts`)
+**Notification kind** (registries per [§23](023-combat-notifications-windows.md#23-combat-notification-kinds) / [§26](026-combat-registries.md#26-combat-registries-and-seams); server line `handoutSharedKind`, `src/server/features/party-board/kind.ts`)
 
 | Kind | Owner | Audience | Action | Payload | Resolution | `genericResolve` | End rule | Source |
 |---|---|---|---|---|---|---|---|---|
@@ -32,20 +32,20 @@ From [party-board](../specs/party-board.md) (PARTY slice 2; #207, #221, #223). *
 - Created by `party.shareHandout` in its transaction, after `HandoutShared` (§22 event order); a failing `notify` rolls the share back. Recipients are never told who else got it (a `player` row reaches its player only, FR-NOTE-06).
 - View (both clients, `@ui/features/party-board/note-view`): scroll icon, the text, "Open" (`party-note-open` + `data-record-id` = handout id) → selects the handout and opens `party.handout`; a body load without the id there shows "No longer shared" (FR-PARTY-09). Toasts per FR-NOTE-13/14 (the DM toasts `all` rows, as loot).
 
-**Windows** (registries per [§18](#18-scenes-client-registries) / [§24](#24-combat-windows); one line each in `src/client/{dm,player}/windows.ts`)
+**Windows** (registries per [§18](018-scenes-client.md#18-scenes-client-registries) / [§24](023-combat-notifications-windows.md#24-combat-windows); one line each in `src/client/{dm,player}/windows.ts`)
 
 | Kind | Owner | Clients | Default open | Default geometry | Launcher | Gate | Source |
 |---|---|---|---|---|---|---|---|
 | `party.board` | PARTY | both | no | top-left `dx` 56 (left edge), 440×560, min 340×360, `minOpenH` 400 (no full-size slot at 1280×720 → that height on top at the edge covering least). Tabs Handouts / Inventory *(S5: / Loot, FR-PARTY-29)* (choice per browser) ~~, "Coin: open Party loot" → `loot.log`~~ *(S5: removed)*. `activity` = newest `seq` / `sharedAt` / `updatedAt` of the store's `handout` rows | "Party" (scroll icon, order 58) | — | [FR-PARTY-11](../specs/party-board.md#62-party-window-and-viewer) |
 | `party.handout` | PARTY | both | no | top-right, 640×560, min 360×320, `minOpenH` 400 (opens on top rather than shrinking). Shows the client-selected handout (`@ui/features/party-board/selection`, never sent); DM: also the editor (Edit / New) | none | — | [FR-PARTY-14](../specs/party-board.md#62-party-window-and-viewer) |
 
-- **Loads** ([§38](#38-sprint-3-lazy-record-types)): the Handouts tab and the viewer `useLazyRecords("handout")` (whole type); the viewer `useLazyRecords("handout-body", [id])`; the Inventory tab `useLazyRecords("party-item")` (read-only list until P4). Loaded rows only (never store presence); every snapshot reloads open windows (FR-SYNC-37). Loading → Skeleton (`party-handout-loading`), reject → "Couldn't load — Retry" (`party-handout-retry`), loaded without the header or body → "No longer shared" (`party-handout-gone`).
+- **Loads** ([§38](005-records-intents-events.md#38-sprint-3-lazy-record-types)): the Handouts tab and the viewer `useLazyRecords("handout")` (whole type); the viewer `useLazyRecords("handout-body", [id])`; the Inventory tab `useLazyRecords("party-item")` (read-only list until P4). Loaded rows only (never store presence); every snapshot reloads open windows (FR-SYNC-37). Loading → Skeleton (`party-handout-loading`), reject → "Couldn't load — Retry" (`party-handout-retry`), loaded without the header or body → "No longer shared" (`party-handout-gone`).
 - **DM intents from the UI:** `party.createHandout` (editor Save on New; result id → the viewer shows it), `party.updateHandout` (editor Save), `party.shareHandout` (Share… dialog, "Share with everyone" `{mode: all}`, Unshare `{mode: none}`), `party.deleteHandout` (row menu, inline confirm). One in flight per form; reject → inline; lost (disconnect) → Toast "Connection lost — check the handout(s) before saving / sharing / deleting again".
 - Test IDs per PARTY §7, plus `party-handout-create` (New handout), `party-editor-counter`, `party-editor-changed`, `party-editor-image-left` / `-remove` / `-right`, `party-share-dialog`, `party-item-loading`, `party-note-open`. `party-handout-new` carries `data-value` `new` / `updated`.
 
 ## 82. Sprint 5: party core (P0)
 
-From [party-board](../specs/party-board.md#66-sprint-5-loot-tab-present-uploads) FR-PARTY-31–35, -40 and [assets-pipeline](../specs/assets-pipeline.md#61-sprint-5-image-attach-control-and-attachments) FR-ASSET-24–26 (DM gate #256; seams S1, S5, S11, S14; rulings P #23, #26). **Built by `build/party-s5-core`**: server only (popup and DM controls: P2; attach control: P1). Data side: [data model §65](../data-model/README.md#65-sprint-5-party-core-p0).
+From [party-board](../specs/party-board.md#66-sprint-5-loot-tab-present-uploads) FR-PARTY-31–35, -40 and [assets-pipeline](../specs/assets-pipeline.md#61-sprint-5-image-attach-control-and-attachments) FR-ASSET-24–26 (DM gate #256; seams S1, S5, S11, S14; rulings P #23, #26). **Built by `build/party-s5-core`**: server only (popup and DM controls: P2; attach control: P1). Data side: [data model §65](../data-model/031-party-board.md#65-sprint-5-party-core-p0).
 
 | Piece | Contract |
 |---|---|
@@ -59,7 +59,7 @@ From [party-board](../specs/party-board.md#66-sprint-5-loot-tab-present-uploads)
 | `POST /api/assets` `listed` field | Optional multipart `listed` = `"true"` \| `"false"` (absent = listed), else 400 `invalid` (path `listed`). Parsed in the assets feature route (`routes.ts`); no `app.ts` change (S11). DM only as before (player token → 401) |
 | `assets.ingest` `listed?` | false = attachment: row `listed = false`; `AssetIngested {…, listed: false}` logged with **no** record change. Same bytes later with `listed: true` → `existing` + `AssetListed {assetId}` (logged; `asset` upsert, DM only). `listed: false` never unlists. Record type `asset` serves listed rows only (snapshot) |
 | `AssetListed {assetId}` (`src/shared/events/assets-pipeline.ts`) | Logged, not undoable; change `asset` upsert (before null) |
-| Fixtures | `ingestStep(file, {listed: false})` (ruling #26; a string option is still the name); the attachment's id via `r.id(key, "asset")` (the loader records `AssetIngested` ids since C5 core, [§86](#86-sprint-5-compendium-entry-images-c5-core); P0's `fixtureAttachmentId` removed). Units `handout-attachment`, `handout-present-1`; bundle `party-s5`; both units in `session-sim-9` |
+| Fixtures | `ingestStep(file, {listed: false})` (ruling #26; a string option is still the name); the attachment's id via `r.id(key, "asset")` (the loader records `AssetIngested` ids since C5 core, [§86](085-images-and-assets.md#86-sprint-5-compendium-entry-images-c5-core); P0's `fixtureAttachmentId` removed). Units `handout-attachment`, `handout-present-1`; bundle `party-s5`; both units in `session-sim-9` |
 | CON-44 | `handout-present` DM 1,459 B at 6 rows, 259 B per player, 4,819 B at 20 rows (bound 5,100); attachments 0 B. Ceilings DM 1.5 MiB, players 512 KiB hold |
 
 ## 87. Sprint 5: handout present client (P2)
@@ -77,7 +77,7 @@ From [party-board](../specs/party-board.md#66-sprint-5-loot-tab-present-uploads)
 
 ## 92. Sprint 5: Add to party from the compendium (P4)
 
-From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-40–42 (OQ-CMP-34, DM gate #256; seams S5; ruling P #19). **Built by `build/cmp-add-to-party`**: DM client only. No new route, intent, event, record type or registry: the action sends party-board's `party.addItem` ([§44](#44-sprint-3-party-board-core-p-core)). Data side: [data model §72](../data-model/README.md#72-sprint-5-add-to-party-from-the-compendium-p4).
+From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-40–42 (OQ-CMP-34, DM gate #256; seams S5; ruling P #19). **Built by `build/cmp-add-to-party`**: DM client only. No new route, intent, event, record type or registry: the action sends party-board's `party.addItem` ([§44](#44-sprint-3-party-board-core-p-core)). Data side: [data model §72](../data-model/031-party-board.md#72-sprint-5-add-to-party-from-the-compendium-p4).
 
 | Piece | Contract |
 |---|---|
@@ -90,7 +90,7 @@ From [compendium](../specs/compendium.md#6-functional-requirements) FR-CMP-40–
 
 ## 145. Sprint 8: Party status — other PCs' HP, temp HP, AC; `party.summary` window (CB3)
 
-From [party-board](../specs/party-board.md#610-sprint-8-party-summary-track-cb) FR-PARTY-51–58, [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-140–143 (DM #334, #335; [ADR-0063](../architecture/adr/0063-party-hp-visibility.md)). **Built by `build/cb-party`.** No intent, event, record type or signal. Data side: [data model §115](../data-model/README.md#115-sprint-8-party-status-cb3).
+From [party-board](../specs/party-board.md#610-sprint-8-party-summary-track-cb) FR-PARTY-51–58, [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-140–143 (DM #334, #335; [ADR-0063](../architecture/adr/0063-party-hp-visibility.md)). **Built by `build/cb-party`.** No intent, event, record type or signal. Data side: [data model §115](../data-model/031-party-board.md#115-sprint-8-party-status-cb3).
 
 **Wire change**
 
@@ -115,11 +115,11 @@ From [party-board](../specs/party-board.md#610-sprint-8-party-summary-track-cb) 
 
 ## 153. Sprint 9: Party Manager — Party status tab, companions under owners, tab registry (PM2)
 
-From [party-board](../specs/party-board.md#611-sprint-9-party-manager-track-pm) FR-PARTY-59–67, [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-155 (use), -156, -157, -160, -161 (DM #338, #339; seams S1, S3). **Built by `build/party-manager`**: browser only. No intent, event, record type, signal or wire field (CON-44: 0 B). Data side: [data model §122](../data-model/README.md#122-sprint-9-party-manager-pm2).
+From [party-board](../specs/party-board.md#611-sprint-9-party-manager-track-pm) FR-PARTY-59–67, [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-155 (use), -156, -157, -160, -161 (DM #338, #339; seams S1, S3). **Built by `build/party-manager`**: browser only. No intent, event, record type, signal or wire field (CON-44: 0 B). Data side: [data model §122](../data-model/031-party-board.md#122-sprint-9-party-manager-pm2).
 
 | Kind | Owner | Clients | Default open | Default geometry | Launcher | Gate | Source |
 |---|---|---|---|---|---|---|---|
-| `party.board` *(renamed "Party Manager"; kind, test IDs, `openPartyTab`, tab-memory key unchanged)* | PARTY | both | no | top-left `dx` 56, **550 × 560** (band-capped; *sprint 10 H2: **600 × 560**, [§160](#160-sprint-10-window-frame-and-party-manager-hardening-h2)*), `usefulSize` 440 × 400, min 340 × 360, `minOpenH` 400; `absorbs: ["party.summary"]`, `onAbsorb` → tab `status` | "Party Manager" (lucide `Scroll`, order 58) | — | FR-SHELL-155, -156 |
+| `party.board` *(renamed "Party Manager"; kind, test IDs, `openPartyTab`, tab-memory key unchanged)* | PARTY | both | no | top-left `dx` 56, **550 × 560** (band-capped; *sprint 10 H2: **600 × 560**, [§160](151-window-frame.md#160-sprint-10-window-frame-and-party-manager-hardening-h2)*), `usefulSize` 440 × 400, min 340 × 360, `minOpenH` 400; `absorbs: ["party.summary"]`, `onAbsorb` → tab `status` | "Party Manager" (lucide `Scroll`, order 58) | — | FR-SHELL-155, -156 |
 | ~~`party.summary`~~ | — | — | — | removed: def, both registry lines, size-table / golden / harness rows, launcher button; a stored entry is absorbed by `party.board` (FR-SHELL-155) | — | — | FR-SHELL-157, FR-PARTY-64 |
 
 | Piece | Contract | Source |

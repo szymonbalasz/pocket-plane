@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 159. Sprint 9: session recap — `recap.query`, `recap.share`, `session-recap` kind (SP3)
 
-From [session-recap](../specs/session-recap.md#6-functional-requirements) FR-RECAP-01–29 and [stats](../specs/stats.md#62-sprint-9-recap-reads-track-sp) FR-STATS-78–80 (#338, #339; review-a rulings 4, 5, 16, 20; seams S6–S8, S10). **Built by `build/sp-recap`**. Data side: [data model §127](../data-model/README.md#127-sprint-9-session-recap-sp3). No record type, event, signal or snapshot field.
+From [session-recap](../specs/session-recap.md#6-functional-requirements) FR-RECAP-01–29 and [stats](../specs/stats.md#62-sprint-9-recap-reads-track-sp) FR-STATS-78–80 (#338, #339; review-a rulings 4, 5, 16, 20; seams S6–S8, S10). **Built by `build/sp-recap`**. Data side: [data model §127](../data-model/127-sessions-and-recap.md#127-sprint-9-session-recap-sp3). No record type, event, signal or snapshot field.
 
 **Intents** (none optimistic)
 
@@ -29,7 +29,7 @@ From [session-recap](../specs/session-recap.md#6-functional-requirements) FR-REC
 
 ## 217. Session timeline (build/session-timeline)
 
-From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, -13, -15 – -19 (#491). **Built by `build/session-timeline` slice 1: server part and client seams; no UI.** Two intents, one changed answer, one new `NoteChanged` value; no record type, event, signal or snapshot byte. Column: [data model §166](../data-model/README.md#166-session-timeline-buildsession-timeline).
+From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, -13, -15 – -19 (#491). **Built by `build/session-timeline` slice 1: server part and client seams; no UI.** Two intents, one changed answer, one new `NoteChanged` value; no record type, event, signal or snapshot byte. Column: [data model §166](../data-model/127-sessions-and-recap.md#166-session-timeline-buildsession-timeline).
 
 **Shared rules** (`src/shared/session-timeline/`, pure): the one place each is written.
 
@@ -68,7 +68,7 @@ From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, 
 | `useSessionLabels({inView})` | `{ready, at(time), of(times)}` → `{key, text, day}`: `key` = the day or `since` / `before` / `earlier`, `day` null = not a link; `of` = each session once, newest first. Loads the `note` rows (no bodies) once in view. Not `ready` → show no labels |
 | `useOpenSession()` → `(day)` | Stores the target day (`sessionTarget`), then opens Party Manager on tab `sessions`. |
 
-**A note open twice (slice 2, amends [§197](#197-linked-notes-co-writing-buildnotes-collab)).** No new intent, signal or record.
+**A note open twice (slice 2, amends [§197](196-linked-notes.md#197-linked-notes-co-writing-buildnotes-collab)).** No new intent, signal or record.
 
 | Intent | Change | FR |
 |---|---|---|

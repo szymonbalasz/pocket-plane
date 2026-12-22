@@ -83,7 +83,7 @@ From [linked-notes](../specs/linked-notes.md) FR-NOTES-11 and [ADR-0078](../arch
 
 ## 204. Linked notes categories (build/notes-categories)
 
-From [linked-notes](../specs/linked-notes.md) FR-NOTES-25 – -28, -30 (#454). **Built by `build/notes-categories` (slice N8).** One new intent, one column (`note.category`, [data model §154](../data-model/README.md#154-linked-notes-records-buildnotes-core)), the `note` record and `notes.create` gain `category`; no new event, signal or table. The token menu (FR-NOTES-29) is N9's.
+From [linked-notes](../specs/linked-notes.md) FR-NOTES-25 – -28, -30 (#454). **Built by `build/notes-categories` (slice N8).** One new intent, one column (`note.category`, [data model §154](../data-model/154-linked-notes.md#154-linked-notes-records-buildnotes-core)), the `note` record and `notes.create` gain `category`; no new event, signal or table. The token menu (FR-NOTES-29) is N9's.
 
 | Intent (DM and players) | Payload → result | Rule | FR |
 |---|---|---|---|

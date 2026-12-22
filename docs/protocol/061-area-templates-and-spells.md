@@ -19,7 +19,7 @@ Built by `fix/area-geom` ([FR-SCN-41/42](../specs/scene-tools.md#6-functional-re
 
 ## 73. Sprint 4: freeform AoE tool (M1)
 
-Built by `build/aoe-freeform` ([FR-SCN-21, -22, -43, -44, -45](../specs/scene-tools.md#6-functional-requirements); #243 [8], #245). **No wire change**: the client sends the intents and signal of [§68](#68-sprint-4-map-tools-core-mc) with decimal fields. Data side: [data model §56](../data-model/README.md#56-sprint-4-freeform-aoe-tool-m1).
+Built by `build/aoe-freeform` ([FR-SCN-21, -22, -43, -44, -45](../specs/scene-tools.md#6-functional-requirements); #243 [8], #245). **No wire change**: the client sends the intents and signal of [§68](036-scene-tools.md#68-sprint-4-map-tools-core-mc) with decimal fields. Data side: [data model §56](../data-model/056-area-templates-and-spells.md#56-sprint-4-freeform-aoe-tool-m1).
 
 | Client action | Sends | Source |
 |---|---|---|
@@ -33,7 +33,7 @@ Built by `build/aoe-freeform` ([FR-SCN-21, -22, -43, -44, -45](../specs/scene-to
 
 ## 84. Sprint 5: kept-template right-click menu (K1)
 
-Built by `fix/tpl-menu` ([FR-SCN-48–51](../specs/scene-tools.md#6-functional-requirements), [FR-MAP-71](../specs/scenes-map.md#6-functional-requirements); #250 [1], #256). **No wire change**: the menu sends the existing intents of [§68](#68-sprint-4-map-tools-core-mc) / FR-SCN-26; no new event, record, signal or field. Data side: [data model §67](../data-model/README.md#67-sprint-5-kept-template-right-click-menu-k1).
+Built by `fix/tpl-menu` ([FR-SCN-48–51](../specs/scene-tools.md#6-functional-requirements), [FR-MAP-71](../specs/scenes-map.md#6-functional-requirements); #250 [1], #256). **No wire change**: the menu sends the existing intents of [§68](036-scene-tools.md#68-sprint-4-map-tools-core-mc) / FR-SCN-26; no new event, record, signal or field. Data side: [data model §67](../data-model/056-area-templates-and-spells.md#67-sprint-5-kept-template-right-click-menu-k1).
 
 | Client action | Sends | Source |
 |---|---|---|
@@ -96,7 +96,7 @@ From [scene-tools](../specs/scene-tools.md#6-functional-requirements) FR-SCN-57�
 
 ## 207. Template looks (build/zone-looks)
 
-From [scene-tools](../specs/scene-tools.md) FR-SCN-64–73, [spell-fx](../specs/spell-fx.md) FR-VFX-45 (#466). No new intent, event, route or record type. Data side: [data model §160](../data-model/README.md#160-template-looks-buildzone-looks).
+From [scene-tools](../specs/scene-tools.md) FR-SCN-64–73, [spell-fx](../specs/spell-fx.md) FR-VFX-45 (#466). No new intent, event, route or record type. Data side: [data model §160](../data-model/056-area-templates-and-spells.md#160-template-looks-buildzone-looks).
 
 | Surface | Change |
 |---|---|
@@ -110,7 +110,7 @@ From [scene-tools](../specs/scene-tools.md) FR-SCN-64–73, [spell-fx](../specs/
 
 ## 221. Area spells (build/area-spells)
 
-From [area-spells](../specs/area-spells.md) §6, §8, §9 (#492). Shapes: `@shared/combat-tracker/schemas` (`CardSaveDc`, `ApplyCardTarget.save`, `CardSaveTarget`, `CardSavesRecord`, `RollSavesInput`), `@shared/combat-tracker/rules` (`steppedDamage`, `stepSuffix`); `SaveStep`, `OnSuccess`, `outcomeAmount` are the traps' (§214). Columns: [data model §169](../data-model/README.md#169-area-spells-buildarea-spells).
+From [area-spells](../specs/area-spells.md) §6, §8, §9 (#492). Shapes: `@shared/combat-tracker/schemas` (`CardSaveDc`, `ApplyCardTarget.save`, `CardSaveTarget`, `CardSavesRecord`, `RollSavesInput`), `@shared/combat-tracker/rules` (`steppedDamage`, `stepSuffix`); `SaveStep`, `OnSuccess`, `outcomeAmount` are the traps' (§214). Columns: [data model §169](../data-model/056-area-templates-and-spells.md#169-area-spells-buildarea-spells).
 
 **The save step at Apply** (amends `cbt.applyCard`, §21)
 

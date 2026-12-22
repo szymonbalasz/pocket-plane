@@ -4,7 +4,7 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 114. Sprint 6: the DM toast stack stays home (WF2)
 
-From [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-42, -43 (amends FR-NOTE-32) and [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-59's notifications reporter (DM gate #288: OQ-NOTE-25 A, OQ-MAP-57 D). **Built by `fix/pending-toast-home`**: browser only, no record type, intent, event, signal or wire field (CON-44: 0 B). Supersedes the P3 / sim-6 candidate list in the `dmStackPlacement` row ([§33](#33-sprint-2-phase-1-combat-p2a)) where it differs.
+From [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-42, -43 (amends FR-NOTE-32) and [play-shell](../specs/play-shell.md#6-functional-requirements) FR-SHELL-59's notifications reporter (DM gate #288: OQ-NOTE-25 A, OQ-MAP-57 D). **Built by `fix/pending-toast-home`**: browser only, no record type, intent, event, signal or wire field (CON-44: 0 B). Supersedes the P3 / sim-6 candidate list in the `dmStackPlacement` row ([§33](032-combat-extras.md#33-sprint-2-phase-1-combat-p2a)) where it differs.
 
 | Piece | Contract | Source |
 |---|---|---|
@@ -16,7 +16,7 @@ From [notifications](../specs/notifications.md#6-functional-requirements) FR-NOT
 
 ## 141. Sprint 8: one toast policy, Stats and companion card useful sizes (WF4)
 
-From [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-50–53, [stats](../specs/stats.md#6-functional-requirements) FR-STATS-66, -67 and [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-83 (#333, #335; seams S3–S5, S13). **Built by `fix/wf-sizes-toasts`**: browser only. No record type, intent, event, signal or wire field (CON-44: 0 B). Data side: [data model §111](../data-model/README.md#111-sprint-8-toast-policy-wf4).
+From [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-50–53, [stats](../specs/stats.md#6-functional-requirements) FR-STATS-66, -67 and [character-sheet-full](../specs/character-sheet-full.md#6-functional-requirements) FR-CHARX-83 (#333, #335; seams S3–S5, S13). **Built by `fix/wf-sizes-toasts`**: browser only. No record type, intent, event, signal or wire field (CON-44: 0 B). Data side: [data model §111](../data-model/082-windows-and-toasts.md#111-sprint-8-toast-policy-wf4).
 
 | Piece | Contract | Source |
 |---|---|---|

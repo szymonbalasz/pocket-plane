@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 154. Linked notes records (build/notes-core)
 
-From [linked-notes §8](../specs/linked-notes.md#8-data-model) ([ADR-0078](../architecture/adr/0078-note-co-writing.md), #446). **Three new tables; no existing table changes** (#416: a DB without them boots and they start empty). Protocol side: [protocol §196](../protocol/README.md#196-linked-notes-records-buildnotes-core).
+From [linked-notes §8](../specs/linked-notes.md#8-data-model) ([ADR-0078](../architecture/adr/0078-note-co-writing.md), #446). **Three new tables; no existing table changes** (#416: a DB without them boots and they start empty). Protocol side: [protocol §196](../protocol/196-linked-notes.md#196-linked-notes-records-buildnotes-core).
 
 ### Note (`note`, record type `note`) — owner [linked-notes](../specs/linked-notes.md#8-data-model)
 

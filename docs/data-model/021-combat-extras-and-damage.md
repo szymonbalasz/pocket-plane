@@ -4,7 +4,7 @@ Part of the [data model](README.md): the section index and how to add one are th
 
 ## 21. Sprint 1: effect and combat play state
 
-From [combat-extras](../specs/combat-extras.md) (CBTX, `complete`, #178; [ADR-0035](../architecture/adr/0035-combat-rule-hooks.md) "Refines ADR-0009"). **Built (fix/cbtx-core):** the `effect` table (`effect` in `src/server/db/schema.ts`, drizzle push), the play-state columns ([§11](#11-scenes-entity) entity, [§17](#17-combat-encounter-combatant-combat-log-entry) combatant + combat log entry), the zod record + player redaction (`@shared/combat-extras/schemas`), conditions (`@shared/combat-extras/conditions`), `deathStateOf` (`@shared/combat-extras/rules`). **Built (build/combat-extras):** the `effect` record type (`src/server/features/combat-extras/records.ts`, registered in CBTX's own `index.ts`) and every writer (`cbtx.*` commands, `hpRules`, the combat rule hooks, the token-changed hook). Protocol side: [protocol §32](../protocol/README.md#32-sprint-1-combat-extras).
+From [combat-extras](../specs/combat-extras.md) (CBTX, `complete`, #178; [ADR-0035](../architecture/adr/0035-combat-rule-hooks.md) "Refines ADR-0009"). **Built (fix/cbtx-core):** the `effect` table (`effect` in `src/server/db/schema.ts`, drizzle push), the play-state columns ([§11](009-scenes.md#11-scenes-entity) entity, [§17](014-combat.md#17-combat-encounter-combatant-combat-log-entry) combatant + combat log entry), the zod record + player redaction (`@shared/combat-extras/schemas`), conditions (`@shared/combat-extras/conditions`), `deathStateOf` (`@shared/combat-extras/rules`). **Built (build/combat-extras):** the `effect` record type (`src/server/features/combat-extras/records.ts`, registered in CBTX's own `index.ts`) and every writer (`cbtx.*` commands, `hpRules`, the combat rule hooks, the token-changed hook). Protocol side: [protocol §32](../protocol/032-combat-extras.md#32-sprint-1-combat-extras).
 
 ### Effect (`effect`, record type `effect`) — owner [combat-extras](../specs/combat-extras.md#8-data-model)
 
@@ -21,23 +21,23 @@ From [combat-extras](../specs/combat-extras.md) (CBTX, `complete`, #178; [ADR-00
 | secret, hidden | bool ×2, default false | `hidden` = copy of the target's bound combatant `hidden` | FR-CBTX-13, FR-CBTX-31 |
 | endedAt, endedReason, endedRound, endedTurnId, endedByHpChangeId | timestamp \| null, `removed` \| `expired` \| `replaced` \| `concentration` \| `incapacitated` \| `save-failed` \| `down` \| `encounter-ended` \| null, int \| null, ID \| null ×2 (plain ids) | **Soft end** (Prev and undo restore); `endedAt` iff `endedReason` | FR-CBTX-06/07/22 |
 | createdAt, updatedAt | timestamp | `ctx.clock` | CBTX §8 |
-| *(sprint 2, built, fix/mod-core)* modifiers, presetKey | JSON leaf Modifier[] 0–6 (default `[]`), text ≤ 40 \| null | `custom` effects only; players get them on PC effects only, `presetKey` built-in keys only ([§23](#23-sprint-2-effect-modifiers-tier-1)) | [FR-MOD-03/21](../specs/effect-modifiers.md#6-functional-requirements) |
+| *(sprint 2, built, fix/mod-core)* modifiers, presetKey | JSON leaf Modifier[] 0–6 (default `[]`), text ≤ 40 \| null | `custom` effects only; players get them on PC effects only, `presetKey` built-in keys only ([§23](023-effect-modifiers.md#23-sprint-2-effect-modifiers-tier-1)) | [FR-MOD-03/21](../specs/effect-modifiers.md#6-functional-requirements) |
 
 - **Constraints the DB enforces:** partial unique indexes on rows with `ended_at is null`: one `concentration` per target (`effect_one_concentration_combatant`, `…_character`), one `condition` per (target, key) (`effect_one_condition_combatant`, `…_character`); one index per target side because SQLite treats nulls as distinct. Indexes on campaign, encounter, each target, concentration; `seq` unique.
 - **Visibility** ([FR-CBTX-31](../specs/combat-extras.md#6-functional-requirements)): DM full; players **hidden** if `secret`, `hidden` or ended, else **redacted** `{id, kind, condition, level, label, targetCombatantId, targetCharacterId, encounterId, endsRound}` (`PlayerEffectRecord`, `redactEffect`, `effectVisibleToPlayers`). Snapshot: active effects only, not windowed (capped by FR-CBTX-04: ≤ 20 per target, ≤ 300 per campaign).
-- **Play state** ([§11](#11-scenes-entity), [§17](#17-combat-encounter-combatant-combat-log-entry)): `combatant.tempHp` (monsters; never to players), `entity.tempHp`, `deathSuccesses`, `deathFailures` (characters; DM + owner; others get the derived `deathState`, and since [ADR-0063](../architecture/adr/0063-party-hp-visibility.md) `tempHp`, never the counters), `hp_change.tempBefore` / `tempAfter` / `deathBefore` / `deathAfter` / `noteIds`.
+- **Play state** ([§11](009-scenes.md#11-scenes-entity), [§17](014-combat.md#17-combat-encounter-combatant-combat-log-entry)): `combatant.tempHp` (monsters; never to players), `entity.tempHp`, `deathSuccesses`, `deathFailures` (characters; DM + owner; others get the derived `deathState`, and since [ADR-0063](../architecture/adr/0063-party-hp-visibility.md) `tempHp`, never the counters), `hp_change.tempBefore` / `tempAfter` / `deathBefore` / `deathAfter` / `noteIds`.
 - **Derived** (never stored): `deathState` (FR-CBTX-19), rounds left (`endsRound − round`), bar fraction / tone, concentration DC, whether a PC is skipped (dead).
 - **Snapshot size** (CON-44): the heavy scenario carries 40 active effects (6 concentrations + 6 linked on PCs, 20 monster conditions, 4 secret, 4 hidden) + 20 soft-ended, max-length labels and UUID ids: ≈ 700 B per effect DM, ≈ 280 B player (CBTX §12 estimated 300 / 200 B with short strings). DM 746 KB (ceiling 768 KiB; effects 28 KB), each player ≈ 270 KB (512 KiB). At ≈ 700 B the 300-effect cap alone would add ≈ 210 KB to the DM frame. With the record type registered (build/combat-extras): DM 745,846 B (728.4 KiB; effects 40 rows, 28 KB), each player ≈ 263 KiB (effects 32 rows, 9 KB); only active effects are state (ended ones are history).
 
 ## 22. Sprint 2: combat (P2a)
 
-From the sprint-2 "Shared changes" of [combat-tracker](../specs/combat-tracker.md#14-dependencies), [combat-extras](../specs/combat-extras.md#14-dependencies), [entities](../specs/entities.md#14-dependencies), [notifications](../specs/notifications.md#14-dependencies), [scenes-map](../specs/scenes-map.md#14-dependencies) (DM gate 1, #190). **Built by `fix/combat2-core`**; behaviour in the P2a feature branches ([protocol §33](../protocol/README.md#33-sprint-2-phase-1-combat-p2a)).
+From the sprint-2 "Shared changes" of [combat-tracker](../specs/combat-tracker.md#14-dependencies), [combat-extras](../specs/combat-extras.md#14-dependencies), [entities](../specs/entities.md#14-dependencies), [notifications](../specs/notifications.md#14-dependencies), [scenes-map](../specs/scenes-map.md#14-dependencies) (DM gate 1, #190). **Built by `fix/combat2-core`**; behaviour in the P2a feature branches ([protocol §33](../protocol/032-combat-extras.md#33-sprint-2-phase-1-combat-p2a)).
 
 | Table / leaf | Change | Default (push-safe) | Visibility | Source |
 |---|---|---|---|---|
 | `encounter` | + `create_tokens`, `add_hidden` (bool) | 1, 1 | DM only | [FR-CBT-62](../specs/combat-tracker.md#6-functional-requirements) |
 | `encounter_entry` | + `hp_mode` (`average` \| `rolled`) | `average` | DM only | FR-CBT-62 |
-| `token` | + `character_id` (text, nullable, no FK): display copy, [§12](#12-scenes-scene-scene-folder-token) | null; boot backfill fills character tokens | DM + every player who sees the token | [FR-MAP-50](../specs/scenes-map.md#6-functional-requirements) |
+| `token` | + `character_id` (text, nullable, no FK): display copy, [§12](009-scenes.md#12-scenes-scene-scene-folder-token) | null; boot backfill fills character tokens | DM + every player who sees the token | [FR-MAP-50](../specs/scenes-map.md#6-functional-requirements) |
 | `entity.stat_block` (JSON leaf) | + optional `hpFormula` | absent | as the stat block | [FR-ENT-25](../specs/entities.md#6-functional-requirements) |
 | `notification.payload` (`damage-card`) | `toHit` / `damage` nullable, + `attackId?`, `spellId?`, `saveDc?` | old rows parse | per FR-NOTE-06 | [FR-CBT-70/71](../specs/combat-tracker.md#6-functional-requirements) |
 
@@ -50,7 +50,7 @@ From the sprint-2 "Shared changes" of [combat-tracker](../specs/combat-tracker.m
 
 ## 51. Sprint 4: rules core (S4-0)
 
-From [effect-modifiers](../specs/effect-modifiers.md#82-records) sprint 4 (MOD §8.2, FR-MOD-53, -55), [combat-tracker](../specs/combat-tracker.md#8-data-model) (FR-CBT-81, -84) and [character-sheet-full](../specs/character-sheet-full.md) (FR-CHARX-54, -58); [ADR-0049](../architecture/adr/0049-trigger-state.md). **Built by `fix/rules4-core`** (schema lock 2nd this sprint, after V6; drizzle push, push-safe: one new table, one nullable column). No command writes the new table or fields yet (S4-1a / S4-1b / S4-2 / S4-3). Protocol side: [protocol §66](../protocol/README.md#66-sprint-4-rules-core-s4-0).
+From [effect-modifiers](../specs/effect-modifiers.md#82-records) sprint 4 (MOD §8.2, FR-MOD-53, -55), [combat-tracker](../specs/combat-tracker.md#8-data-model) (FR-CBT-81, -84) and [character-sheet-full](../specs/character-sheet-full.md) (FR-CHARX-54, -58); [ADR-0049](../architecture/adr/0049-trigger-state.md). **Built by `fix/rules4-core`** (schema lock 2nd this sprint, after V6; drizzle push, push-safe: one new table, one nullable column). No command writes the new table or fields yet (S4-1a / S4-1b / S4-2 / S4-3). Protocol side: [protocol §66](../protocol/066-combat-damage.md#66-sprint-4-rules-core-s4-0).
 
 ### Trigger state (`trigger_state`, record type `trigger-state`) — owner [effect-modifiers](../specs/effect-modifiers.md#82-records)
 
@@ -96,7 +96,7 @@ From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-81–84 an
 
 ## 66. Sprint 5: combat core (R0)
 
-From [combat-tracker](../specs/combat-tracker.md#8-data-model) (FR-CBT-88, -91, -92, -94, -97–100; [ADR-0053](../architecture/adr/0053-apply-hit.md); #252) and [scenes-map](../specs/scenes-map.md#8-data-model) (FR-MAP-65, -66). **Built by `fix/s5-combat-core`** (schema lane 2, seams S1; drizzle push, push-safe: one new table, nullable / defaulted columns, no backfill). Protocol side: [protocol §83](../protocol/README.md#83-sprint-5-combat-core-r0).
+From [combat-tracker](../specs/combat-tracker.md#8-data-model) (FR-CBT-88, -91, -92, -94, -97–100; [ADR-0053](../architecture/adr/0053-apply-hit.md); #252) and [scenes-map](../specs/scenes-map.md#8-data-model) (FR-MAP-65, -66). **Built by `fix/s5-combat-core`** (schema lane 2, seams S1; drizzle push, push-safe: one new table, nullable / defaulted columns, no backfill). Protocol side: [protocol §83](../protocol/066-combat-damage.md#83-sprint-5-combat-core-r0).
 
 ### Hit ruling (`hit_ruling`, record type `hit-ruling`) — owner [combat-tracker](../specs/combat-tracker.md#8-data-model)
 
@@ -109,7 +109,7 @@ From [combat-tracker](../specs/combat-tracker.md#8-data-model) (FR-CBT-88, -91, 
 | targets | **JSON leaf** 1–20 × `{targetId, hit, multiplier}` | ruling order, unique target ids | FR-CBT-88 |
 | createdAt | timestamp | `ctx.clock`; never edited | — |
 
-- **Lifecycle:** written only by `cbt.applyHit`; the row stays after its card resolves (Undo reopens into the damage step) and goes with its encounter. On the wire it leaves with its card: Apply sends its delete, a dismissal (`note.dismiss`, End) sends it through the `damage-card` kind's `onClose` ([protocol §26](../protocol/README.md#26-combat-registries-and-seams)), Undo's reopen its upsert (FR-CBT-91).
+- **Lifecycle:** written only by `cbt.applyHit`; the row stays after its card resolves (Undo reopens into the damage step) and goes with its encounter. On the wire it leaves with its card: Apply sends its delete, a dismissal (`note.dismiss`, End) sends it through the `damage-card` kind's `onClose` ([protocol §26](../protocol/026-combat-registries.md#26-combat-registries-and-seams)), Undo's reopen its upsert (FR-CBT-91).
 
 ### Changed
 
@@ -129,7 +129,7 @@ From [combat-tracker](../specs/combat-tracker.md#8-data-model) (FR-CBT-88, -91, 
 
 ## 69. Sprint 5: late damage (R1)
 
-From [combat-tracker](../specs/combat-tracker.md#8-data-model) (FR-CBT-89–94) and [effect-modifiers](../specs/effect-modifiers.md#6-functional-requirements) (FR-MOD-63). **Built by `build/late-damage`**; no schema change (R0's [§66](#66-sprint-5-combat-core-r0) fields, now written). Protocol side: [protocol §88](../protocol/README.md#88-sprint-5-late-damage-r1).
+From [combat-tracker](../specs/combat-tracker.md#8-data-model) (FR-CBT-89–94) and [effect-modifiers](../specs/effect-modifiers.md#6-functional-requirements) (FR-MOD-63). **Built by `build/late-damage`**; no schema change (R0's [§66](#66-sprint-5-combat-core-r0) fields, now written). Protocol side: [protocol §88](../protocol/066-combat-damage.md#88-sprint-5-late-damage-r1).
 
 | Table / field | Written by | Rule | Source |
 |---|---|---|---|
@@ -144,7 +144,7 @@ From [combat-tracker](../specs/combat-tracker.md#8-data-model) (FR-CBT-89–94) 
 
 ## 75. Sprint 5: combat log wording (R2)
 
-From [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-95, -96 and [effect-modifiers](../specs/effect-modifiers.md#6-functional-requirements) FR-MOD-62. **Built by `fix/combat-lines`**: no table, column, record type or payload change; `cbt.attack` lines render differently from the same stored `payload` / `dmPayload` (old rows included). Protocol side: [protocol §96](../protocol/README.md#96-sprint-5-combat-log-wording-r2).
+From [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-95, -96 and [effect-modifiers](../specs/effect-modifiers.md#6-functional-requirements) FR-MOD-62. **Built by `fix/combat-lines`**: no table, column, record type or payload change; `cbt.attack` lines render differently from the same stored `payload` / `dmPayload` (old rows included). Protocol side: [protocol §96](../protocol/066-combat-damage.md#96-sprint-5-combat-log-wording-r2).
 
 - **Derived (line text):** the ruling's full stop; the DM's damage parts (`dmPayload.mods.damage`) inside the base part's muted run; a trigger part's type word = `parts[].type` ?? `damageType`.
 - **Fixtures:** none new (`rules-effects` holds every unit L12–L14 needs).
@@ -152,7 +152,7 @@ From [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-C
 
 ## 97. Sprint 7: combat follow-ups (FU-combat)
 
-From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-141, -145 and [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-88 (#315: OQ-CBT-92 A; seams S7, S8). **Built by `fix/fu-combat`**. Protocol side: [protocol §125](../protocol/README.md#125-sprint-7-combat-follow-ups-fu-combat). **No new entity, field or column.**
+From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-141, -145 and [scenes-map](../specs/scenes-map.md#6-functional-requirements) FR-MAP-88 (#315: OQ-CBT-92 A; seams S7, S8). **Built by `fix/fu-combat`**. Protocol side: [protocol §126](../protocol/032-combat-extras.md#126-sprint-7-combat-follow-ups-fu-combat). **No new entity, field or column.**
 
 | Field / record | Change | Rule | Source |
 |---|---|---|---|
@@ -167,7 +167,7 @@ From [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-141, -145 
 
 ## 98. Sprint 7: small copy (FU4)
 
-From [play-shell §14](../specs/play-shell.md#14-dependencies) slice FU4 (BL-48 + sim-10 extras). **Built by `fix/fu-small-copy`**. Protocol side: [protocol §125](../protocol/README.md#125-sprint-7-small-copy-fu4). No schema change.
+From [play-shell §14](../specs/play-shell.md#14-dependencies) slice FU4 (BL-48 + sim-10 extras). **Built by `fix/fu-small-copy`**. Protocol side: [protocol §127](../protocol/028-feedback-and-playtest.md#127-sprint-7-small-copy-fu4). No schema change.
 
 | Field / record | Change | Rule | Source |
 |---|---|---|---|
@@ -181,7 +181,7 @@ From [play-shell §14](../specs/play-shell.md#14-dependencies) slice FU4 (BL-48 
 
 ## 107. Sprint 8: combat polish core (CB0)
 
-From [combat-extras](../specs/combat-extras.md#8-data-model) FR-CBTX-65–67 and [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-162–163, -168 (#334, #335). **Built by `fix/cb-core`** (schema lane: after TT0). Protocol side: [protocol §136](../protocol/README.md#136-sprint-8-combat-polish-core--cbtxmovecombatant-tie-order-cb0).
+From [combat-extras](../specs/combat-extras.md#8-data-model) FR-CBTX-65–67 and [combat-tracker](../specs/combat-tracker.md#8-data-model) FR-CBT-162–163, -168 (#334, #335). **Built by `fix/cb-core`** (schema lane: after TT0). Protocol side: [protocol §136](../protocol/095-initiative.md#136-sprint-8-combat-polish-core--cbtxmovecombatant-tie-order-cb0).
 
 | Field | Change | Rule | Source |
 |---|---|---|---|
@@ -194,7 +194,7 @@ From [combat-extras](../specs/combat-extras.md#8-data-model) FR-CBTX-65–67 and
 
 ## 130. Sprint 11: combat + dice fixes (F3)
 
-From [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-50, [combat-extras](../specs/combat-extras.md#6-functional-requirements) FR-CBTX-44 and [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-83 (DM #349). **Built by `fix/f3-combat-dice`**. Protocol side: [protocol §163](../protocol/README.md#163-sprint-11-combat--dice-fixes-f3). **No table, column, record type or wire field.**
+From [combat-tracker](../specs/combat-tracker.md#6-functional-requirements) FR-CBT-50, [combat-extras](../specs/combat-extras.md#6-functional-requirements) FR-CBTX-44 and [dice-extras](../specs/dice-extras.md#6-functional-requirements) FR-DICEX-83 (DM #349). **Built by `fix/f3-combat-dice`**. Protocol side: [protocol §163](../protocol/032-combat-extras.md#163-sprint-11-combat--dice-fixes-f3). **No table, column, record type or wire field.**
 
 - **Derived (client, not stored):** the skip cue's down in-turn companions (from the DM's combatant rows at send time); the Dice tray's state before the last stage (page memory, for putting it back after a prompt answer).
 - **Fixtures:** unit `f3-down-companions` (Goblin 2, Mira's charmed `after-owner` companion, 4 → 0; Brakka's `in-owner-turn` Drake Companion 22 → 0; still the Wolf's turn); unit `f3-request-perception` (a second open request: public Perception, Mira only); bundles `f3-combat-dice` (= `fu-s7` + both + `h1-request-insight`; walkthrough), `f3-skip-e2e` (= `fu-s7` + `f3-down-companions`), `f3-prompt-tray-e2e` (= `dice-display` + `h1-request-insight` + `f3-request-perception`). Not in `session-sim-13`: `f3-down-companions` changes existing HP.
