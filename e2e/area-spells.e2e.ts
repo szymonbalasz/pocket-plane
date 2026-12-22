@@ -11,6 +11,7 @@ import { rollNow } from "./support/rolls";
 import { sceneRow } from "./support/scenes";
 import { openWindow } from "./support/shell";
 import { dmIntent } from "./support/text-fit";
+import { storedTheme } from "./support/theme";
 
 async function box(l: Locator) {
   const b = await l.boundingBox();
@@ -98,6 +99,11 @@ test("FR-AREA-01 FR-AREA-02 FR-AREA-03 FR-AREA-04 FR-AREA-12 FR-AREA-13 FR-AREA-
   await targets.click();
   await expect(rows).toHaveCount(11);
   await expect(dm.getByTestId("area-template-option")).toHaveCount(0);
+  // Named under the buttons; Thorn's save is the DM's to set, and Apply stays on.
+  await expect(popup.getByTestId("area-taken")).toHaveText("Sphere, by Player 1");
+  await expect(rowOf("Thorn").getByTestId("area-save")).toHaveAttribute("data-value", "unset");
+  await expect(popup.getByTestId("area-unset-saves")).toHaveText("Thorn: set the save");
+  await expect(popup.getByTestId("cbt-popup-apply")).toBeEnabled();
   await expect(rowOf("Mira")).toHaveCount(0);
   await expect(rowOf("Thorn").getByTestId("area-adv")).toHaveCount(0);
   await expect(rowOf("Quasit").getByTestId("area-adv")).toHaveAttribute("data-value", "on");
@@ -132,8 +138,8 @@ test("FR-AREA-01 FR-AREA-02 FR-AREA-03 FR-AREA-04 FR-AREA-12 FR-AREA-13 FR-AREA-
     }),
   );
   for (const t of seen) {
-    expect([t.name, t.save]).toEqual([t.name, t.result === "success" ? "half" : "full"]);
     if (t.name === "Thorn") continue;
+    expect([t.name, t.save]).toEqual([t.name, t.result === "success" ? "half" : "full"]);
     const left = Math.max(0, 7 - taken(8, t.save, t.defense));
     expect([t.name, t.preview]).toEqual([t.name, `7 → ${left}`]);
   }
@@ -213,6 +219,7 @@ test("FR-AREA-02 FR-AREA-07 FR-AREA-09 FR-AREA-15 FR-AREA-17 FR-AREA-18 the DM's
   await expect(fog).toContainText("5 ft radius · by DM · 2 creatures");
   await fog.click();
   await expect(rows).toHaveCount(2);
+  await expect(popup.getByTestId("area-taken")).toHaveText("Fog Cloud, by DM");
   for (const name of ["Quasit", "Thorn"]) {
     await popup.getByTestId("cbt-popup-target-add").click();
     await dm.getByTestId("cbt-popup-target-option").filter({ hasText: name }).click();
@@ -239,7 +246,9 @@ test("FR-AREA-02 FR-AREA-07 FR-AREA-09 FR-AREA-15 FR-AREA-17 FR-AREA-18 the DM's
 
   // Thorn by hand; Nothing re-presets the others only.
   const thorn = rowOf("Thorn");
+  await expect(popup.getByTestId("area-unset-saves")).toHaveText("Thorn: set the save");
   await pick(thorn, "area-save-option", "half");
+  await expect(popup.getByTestId("area-unset-saves")).toHaveCount(0);
   await expect(thorn.getByTestId("cbt-popup-target-preview")).toHaveText("10 → 6");
   await pick(popup, "area-on-success-option", "none");
   const states = await rows.evaluateAll((els) =>
@@ -331,90 +340,146 @@ test("FR-AREA-24 the DM's own sphere stays while the popup is open; Later brings
   await dm.context().close();
 });
 
-test("FR-AREA-05 FR-AREA-16 (sec. 7) 20 rows at 1280×720: one line each, the list scrolls, buttons and Apply in view, no player's token covered; a 21st turns both off", async ({
-  browser,
-}) => {
-  const { secret, link, recordId } = e2eEnv();
-  const encounterId = recordId("area-combat", "encounter");
-  const dm = await rolePage(browser);
-  await dm.setViewportSize({ width: 1280, height: 720 });
-  await loginDm(dm, secret);
-  await live(dm);
-  await expect(dm.getByTestId("map-canvas")).toHaveAttribute("data-loading", "false");
-  // Mira low on the left: clear of the popup as it opens there (even with one more row), under it
-  // once its list is full, unless it was placed for that height.
-  await dmIntent(dm, secret, "map.teleportToken", {
-    tokenId: recordId("area-hall", "token", 0),
-    col: 3,
-    row: 13,
-  });
-  await dmIntent(dm, secret, "cbtx.addCombatants", {
-    encounterId,
-    items: [{ definitionId: recordId("enemy-1", "imported-entity"), quantity: 11 }],
-  });
-  const player = await rolePage(browser);
-  await player.goto(link("Player 1"));
-  await live(player);
-  const sheet = await miraSheet(player);
+for (const theme of ["gilt", "default"] as const) {
+  test(`FR-AREA-05 FR-AREA-16 (sec. 7) 20 rows at 1280×720 in ${theme}: one line each, columns in line, "N more" under the list, buttons and Apply in view, no player's token covered; a 21st turns both off`, async ({
+    browser,
+  }) => {
+    const { secret, link, recordId } = e2eEnv();
+    const encounterId = recordId("area-combat", "encounter");
+    const dm = await rolePage(browser);
+    await storedTheme(dm, theme);
+    await dm.setViewportSize({ width: 1280, height: 720 });
+    await loginDm(dm, secret);
+    await live(dm);
+    await expect(dm.getByTestId("map-canvas")).toHaveAttribute("data-loading", "false");
+    // Mira low on the left: clear of the popup as it opens there (even with one more row), under it
+    // once its list is full, unless it was placed for that height.
+    await dmIntent(dm, secret, "map.teleportToken", {
+      tokenId: recordId("area-hall", "token", 0),
+      col: 3,
+      row: 13,
+    });
+    if (theme === "gilt") {
+      await dmIntent(dm, secret, "cbtx.addCombatants", {
+        encounterId,
+        items: [{ definitionId: recordId("enemy-1", "imported-entity"), quantity: 11 }],
+      });
+    }
+    const player = await rolePage(browser);
+    await player.goto(link("Player 1"));
+    await live(player);
+    const sheet = await miraSheet(player);
 
-  const init = await openWindow(dm, "cbt.initiative");
-  await rollSpell(sheet, "Fireball");
-  await init.getByTestId("cbt-init-card").last().click();
-  const popup = dm.getByTestId("cbt-popup");
-  await expect(popup.getByTestId("area-save-dc")).toHaveText(/DC 15 DEX/);
-  await dm.screenshot({ path: test.info().outputPath("open.png") });
-  const at = await box(popup);
+    const init = await openWindow(dm, "cbt.initiative");
+    await rollSpell(sheet, "Fireball");
+    await init.getByTestId("cbt-init-card").last().click();
+    const popup = dm.getByTestId("cbt-popup");
+    await expect(popup.getByTestId("area-save-dc")).toHaveText(/DC 15 DEX/);
+    await dm.screenshot({ path: test.info().outputPath("open.png") });
+    const at = await box(popup);
 
-  const rows = popup.getByTestId("cbt-popup-target-row");
-  const goblins = dm
-    .getByTestId("cbt-popup-target-option")
-    .filter({ hasText: /Goblin|Quasit|Cloaked/ });
-  for (let n = 1; n <= 20; n++) {
+    const rows = popup.getByTestId("cbt-popup-target-row");
+    const goblins = dm
+      .getByTestId("cbt-popup-target-option")
+      .filter({ hasText: /Goblin|Quasit|Cloaked/ });
+    // Everything that adds height: the template's name, a player's row, a full list.
+    await popup.getByTestId("area-targets").click();
+    await expect(popup.getByTestId("area-taken")).toHaveText("Fog Cloud, by DM");
+    await expect(rows).toHaveCount(2);
+    await popup.getByTestId("cbt-popup-target-add").click();
+    await dm.getByTestId("cbt-popup-target-option").filter({ hasText: "Thorn" }).click();
+    await expect(rows).toHaveCount(3);
+    for (let n = 4; n <= 20; n++) {
+      await popup.getByTestId("cbt-popup-target-add").click();
+      await goblins.first().click();
+      await expect(rows).toHaveCount(n);
+    }
+    await expect(popup.getByTestId("area-roll-saves")).toHaveText("Roll saves (19)");
+    await popup.getByTestId("area-roll-saves").click();
+    await expect(popup.getByTestId("area-roll-saves")).toHaveText("Saves rolled");
+    await expect(popup.locator('[data-testid="area-save-result"][data-value="none"]')).toHaveCount(
+      1,
+    );
+    await expect(popup.getByTestId("area-unset-saves")).toHaveText("Thorn: set the save");
+
+    // Placed at its full height when it opened: it grew in place, and covers neither player's token.
+    const full = await box(popup);
+    expect([full.x, full.y]).toEqual([at.x, at.y]);
+    expect(full.y + full.h).toBeLessThanOrEqual(720);
+    const pcs = await footprintsOf(dm, ["Mira", "Thorn"]);
+    expect(pcs.map((p) => p.label).sort()).toEqual(["Mira", "Thorn"]);
+    expect(pcs.filter((p) => overlaps(full, p)).map((p) => p.label)).toEqual([]);
+    // The list scrolls; the save line, Roll saves and Apply are on screen.
+    const list = popup.locator('[data-slot="card-targets"]');
+    expect((await box(list)).h).toBeLessThanOrEqual(288);
+    for (const id of [
+      "area-on-success",
+      "area-roll-saves",
+      "area-taken",
+      "cbt-popup-more",
+      "area-unset-saves",
+      "cbt-popup-apply",
+    ]) {
+      await expect(popup.getByTestId(id)).toBeInViewport({ ratio: 1 });
+    }
+    // A row's controls stay on one line and leave its name room.
+    const lines = await rows.evaluateAll((els) =>
+      els.map((e) => {
+        const line = e.firstElementChild as HTMLElement;
+        const name = e.querySelector("[data-target-name]") as HTMLElement;
+        return {
+          text: name.textContent,
+          over: line.scrollWidth - line.clientWidth,
+          name: name.clientWidth,
+          cut: name.scrollWidth > name.clientWidth,
+        };
+      }),
+    );
+    expect(lines.filter((l) => l.over > 0 || (l.cut && l.name < 60))).toEqual([]);
+    // Save and Defense start at the same place on every row, a player's (no adv) included, and
+    // hovering a row (Remove shows) moves nothing.
+    const starts = () =>
+      rows.evaluateAll((els) => {
+        const at = (e: Element, id: string) =>
+          Math.round(e.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().x ?? -1);
+        return [
+          ...new Set(els.map((e) => `${at(e, "area-save")} ${at(e, "cbt-popup-target-mult")}`)),
+        ];
+      });
+    const columns = await starts();
+    expect(columns).toHaveLength(1);
+    await rows.first().hover();
+    await expect(rows.first().getByTestId("cbt-popup-target-remove")).toBeVisible();
+    expect(await starts()).toEqual(columns);
+
+    // "N more": the rows not wholly in the list; it scrolls to them, and goes at the end.
+    const more = popup.getByTestId("cbt-popup-more");
+    const below = () =>
+      list.evaluate((el) => {
+        const ul = el.querySelector("ul") as HTMLElement;
+        const fold = ul.getBoundingClientRect().bottom + 1;
+        return [...ul.children].filter((r) => r.getBoundingClientRect().bottom > fold).length;
+      });
+    const hidden = await below();
+    expect(hidden).toBeGreaterThan(10);
+    await expect(more).toHaveText(`${hidden} more`);
+    await dm.screenshot({ path: test.info().outputPath(`full-${theme}.png`) });
+    await more.click();
+    await expect.poll(below).toBeLessThan(hidden);
+    await expect(more).toHaveText(`${await below()} more`);
+    await list.locator("ul").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(more).toBeHidden();
+
+    // FR-AREA-05: the 21st.
     await popup.getByTestId("cbt-popup-target-add").click();
     await goblins.first().click();
-    await expect(rows).toHaveCount(n);
-  }
-  await expect(popup.getByTestId("area-roll-saves")).toHaveText("Roll saves (20)");
-  await popup.getByTestId("area-roll-saves").click();
-  await expect(popup.getByTestId("area-roll-saves")).toHaveText("Saves rolled");
-  await expect(popup.locator('[data-testid="area-save-result"][data-value="none"]')).toHaveCount(0);
-
-  // Placed at its full height when it opened: it grew in place, and covers neither player's token.
-  const full = await box(popup);
-  expect([full.x, full.y]).toEqual([at.x, at.y]);
-  expect(full.y + full.h).toBeLessThanOrEqual(720);
-  const pcs = await footprintsOf(dm, ["Mira", "Thorn"]);
-  expect(pcs.map((p) => p.label).sort()).toEqual(["Mira", "Thorn"]);
-  expect(pcs.filter((p) => overlaps(full, p)).map((p) => p.label)).toEqual([]);
-  // The list scrolls; the save line, Roll saves and Apply are on screen.
-  const list = popup.locator('[data-slot="card-targets"]');
-  expect((await box(list)).h).toBeLessThanOrEqual(288);
-  for (const id of ["area-on-success", "area-roll-saves", "cbt-popup-apply"]) {
-    await expect(popup.getByTestId(id)).toBeInViewport({ ratio: 1 });
-  }
-  // A row's controls stay on one line and leave its name room.
-  const lines = await rows.evaluateAll((els) =>
-    els.map((e) => {
-      const line = e.firstElementChild as HTMLElement;
-      const name = e.querySelector("[data-target-name]") as HTMLElement;
-      return {
-        text: name.textContent,
-        over: line.scrollWidth - line.clientWidth,
-        name: name.clientWidth,
-        cut: name.scrollWidth > name.clientWidth,
-      };
-    }),
-  );
-  expect(lines.filter((l) => l.over > 0 || (l.cut && l.name < 60))).toEqual([]);
-  await dm.screenshot({ path: test.info().outputPath("full.png") });
-
-  // FR-AREA-05: the 21st.
-  await popup.getByTestId("cbt-popup-target-add").click();
-  await goblins.first().click();
-  await expect(rows).toHaveCount(21);
-  await expect(popup.getByTestId("cbt-popup-max-targets")).toHaveText("Max 20 targets");
-  await expect(popup.getByTestId("area-roll-saves")).toBeDisabled();
-  await expect(popup.getByTestId("cbt-popup-apply")).toBeDisabled();
-  await player.context().close();
-  await dm.context().close();
-});
+    await expect(rows).toHaveCount(21);
+    await expect(popup.getByTestId("cbt-popup-max-targets")).toHaveText("Max 20 targets");
+    await expect(popup.getByTestId("area-roll-saves")).toBeDisabled();
+    await expect(popup.getByTestId("cbt-popup-apply")).toBeDisabled();
+    await popup.getByTestId("cbt-popup-dismiss").click();
+    await expect(popup).toHaveCount(0);
+    await player.context().close();
+    await dm.context().close();
+  });
+}
