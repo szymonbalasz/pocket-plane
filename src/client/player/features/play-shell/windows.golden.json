@@ -72,6 +72,12 @@
     "parked": "cmp.rules,recap.session"
   },
   {
+    "at": "open @1600×900 upd.shown",
+    "rect": "718,60,400×300",
+    "placed": "auto",
+    "parked": ""
+  },
+  {
     "at": "reopen @1600×900 note.history",
     "rect": "774,76,360×480",
     "placed": "stored",
@@ -142,6 +148,12 @@
     "rect": "594,468,526×420",
     "placed": "reopened",
     "parked": "cmp.rules,recap.session"
+  },
+  {
+    "at": "reopen @1600×900 upd.shown",
+    "rect": "718,60,400×300",
+    "placed": "stored",
+    "parked": ""
   },
   {
     "at": "reopen 1440×900 @1440×900 note.history",
@@ -216,6 +228,12 @@
     "parked": "recap.session"
   },
   {
+    "at": "reopen 1440×900 @1440×900 upd.shown",
+    "rect": "540,60,400×300",
+    "placed": "reopened",
+    "parked": "dice.details"
+  },
+  {
     "at": "reopen 1280×800 @1280×800 note.history",
     "rect": "479,83,360×480",
     "placed": "reopened",
@@ -288,6 +306,12 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen 1280×800 @1280×800 upd.shown",
+    "rect": "532,488,360×300",
+    "placed": "reopened",
+    "parked": ""
+  },
+  {
     "at": "reopen 1280×720 @1280×720 note.history",
     "rect": "505,60,360×436",
     "placed": "reopened",
@@ -358,6 +382,12 @@
     "rect": "474,200,354×280",
     "placed": "reopened",
     "parked": "dice.details"
+  },
+  {
+    "at": "reopen 1280×720 @1280×720 upd.shown",
+    "rect": "466,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
   },
   {
     "at": "protected @1280×720 note.history",
@@ -444,6 +474,12 @@
     "parked": "recap.session"
   },
   {
+    "at": "open @1440×900 upd.shown",
+    "rect": "540,60,400×300",
+    "placed": "auto",
+    "parked": "dice.details"
+  },
+  {
     "at": "reopen @1440×900 note.history",
     "rect": "604,76,360×480",
     "placed": "stored",
@@ -514,6 +550,12 @@
     "rect": "540,456,440×432",
     "placed": "reopened",
     "parked": "recap.session"
+  },
+  {
+    "at": "reopen @1440×900 upd.shown",
+    "rect": "540,60,400×300",
+    "placed": "reopened",
+    "parked": "dice.details"
   },
   {
     "at": "reopen 1280×800 @1280×800 note.history",
@@ -588,6 +630,12 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen 1280×800 @1280×800 upd.shown",
+    "rect": "532,488,360×300",
+    "placed": "reopened",
+    "parked": ""
+  },
+  {
     "at": "reopen 1280×720 @1280×720 note.history",
     "rect": "505,60,360×436",
     "placed": "reopened",
@@ -658,6 +706,12 @@
     "rect": "474,200,354×280",
     "placed": "reopened",
     "parked": "dice.details"
+  },
+  {
+    "at": "reopen 1280×720 @1280×720 upd.shown",
+    "rect": "466,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
   },
   {
     "at": "protected @1280×720 note.history",
@@ -744,6 +798,12 @@
     "parked": "dice.details"
   },
   {
+    "at": "open @1280×800 upd.shown",
+    "rect": "532,488,360×300",
+    "placed": "auto",
+    "parked": ""
+  },
+  {
     "at": "reopen @1280×800 note.history",
     "rect": "479,83,360×480",
     "placed": "stored",
@@ -816,6 +876,12 @@
     "parked": "dice.details"
   },
   {
+    "at": "reopen @1280×800 upd.shown",
+    "rect": "532,488,360×300",
+    "placed": "reopened",
+    "parked": ""
+  },
+  {
     "at": "reopen 1280×720 @1280×720 note.history",
     "rect": "505,60,360×436",
     "placed": "reopened",
@@ -886,6 +952,12 @@
     "rect": "474,200,354×280",
     "placed": "reopened",
     "parked": "dice.details"
+  },
+  {
+    "at": "reopen 1280×720 @1280×720 upd.shown",
+    "rect": "466,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
   },
   {
     "at": "protected @1280×720 note.history",
@@ -972,6 +1044,12 @@
     "parked": "dice.details"
   },
   {
+    "at": "open @1280×720 upd.shown",
+    "rect": "466,60,400×420",
+    "placed": "auto",
+    "parked": "notes.main"
+  },
+  {
     "at": "reopen @1280×720 note.history",
     "rect": "505,60,360×436",
     "placed": "stored",
@@ -1042,6 +1120,12 @@
     "rect": "474,200,354×280",
     "placed": "reopened",
     "parked": "dice.details"
+  },
+  {
+    "at": "reopen @1280×720 upd.shown",
+    "rect": "466,60,400×420",
+    "placed": "reopened",
+    "parked": "notes.main"
   },
   {
     "at": "protected @1280×720 note.history",

@@ -9,6 +9,7 @@ import { testNotificationView } from "@ui/features/notifications/test-view";
 import { createNotificationViews, type RegisteredView } from "@ui/features/notifications/views";
 import { handoutSharedView } from "@ui/features/party-board/note-view";
 import { lootReceivedView } from "@ui/features/party-loot/note-view";
+import { productUpdatesView } from "@ui/features/product-updates/note-view";
 import { sessionRecapView } from "@ui/features/session-recap/note-view";
 import { statsAwardsView, statsFightSummaryView } from "@ui/features/stats/note-view";
 import { playerDamageCardView } from "./features/combat-tracker/card-view";
@@ -25,6 +26,7 @@ const views: RegisteredView[] = [
   { ...rollRequestPlayerView, toastClass: "card" }, // roll-request (dice-extras, FR-NOTE-59)
   { ...statsFightSummaryView, toastClass: "info" }, // stats-fight-summary (stats, FR-NOTE-68)
   { ...sessionRecapView, toastClass: "info" }, // session-recap (session-recap, FR-RECAP-23)
+  { ...productUpdatesView, toastClass: "info" }, // product-updates (product-updates, FR-UPD-18)
 ];
 
 export const playerNotificationViews = createNotificationViews(views);
