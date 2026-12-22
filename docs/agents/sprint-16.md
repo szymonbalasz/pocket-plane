@@ -78,3 +78,4 @@ DM decision [#489](../decisions-log.md): build the whole [next features](../road
 | 2026-12-22 | S3 test signal landed (`87d6fae1`): party links first try, a nightly speed gate that catches a real slowdown, macOS nightly, `flaky:list` |
 | 2026-12-22 | F1 and F2 specs landed (#490). S1 campaign safety (#494), F3 slice 1 with its spec (#491) and F2 slice 1 landed together |
 | 2026-12-22 | F1 DM and campaign options landed: the gear opens Settings, 11 of 11 walkthrough steps, headings and order improved after it |
+| 2026-12-22 | F5 area spells landed: Fireball on 11 targets in 4 clicks for the DM, every amount checked, two crashes survived; its walkthrough's four suggestions are in |
