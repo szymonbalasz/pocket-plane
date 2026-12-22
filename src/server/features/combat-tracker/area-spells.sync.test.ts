@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { cardSaves, player } from "../../db/schema";
 import { startTestServer, type TestClient, type TestServer } from "../../testing/harness";
 import { TEST_SECRET } from "../../testing/services";
+import { PUT_ENTRY } from "../compendium/homebrew";
 import { type AreaSetup, areaSetup, CLOAKED } from "./area-testing";
 import { leaksIn } from "./testing";
 
@@ -198,5 +199,61 @@ describe("FR-AREA-22 the saves line on players' sockets", () => {
     s.players[0]?.intent("cbt.rollSaves", input);
     await s.players[0]?.next("reject", 3000);
     expect(t.s.db.select().from(cardSaves).all()).toEqual([]);
+  });
+});
+
+describe("FR-AREA-07 the save card on players' sockets", () => {
+  test("FR-AREA-07 a DM-only spell of that name changes nothing a player gets; a shared one does", async () => {
+    const t = areaSetup();
+    const homebrew = (name: string, shared: boolean) =>
+      t.run(PUT_ENTRY, {
+        shared,
+        entry: {
+          kind: "spell",
+          name,
+          facets: {
+            level: 1,
+            school: "evocation",
+            classes: [],
+            concentration: false,
+            ritual: false,
+          },
+          body: {
+            castingTime: "1 action",
+            range: "60 feet",
+            components: "V",
+            duration: "Instantaneous",
+            text: "It must succeed on a Dexterity saving throw or take 1d8 fire damage.",
+          },
+        },
+      });
+    homebrew("Secret Spark", false);
+    homebrew("Shared Spark", true);
+    const spell = (name: string) =>
+      t.spell({
+        name,
+        level: 1,
+        roll: "save",
+        saveAbility: "dex",
+        damage: "1d8",
+        damageType: "fire",
+      });
+    const secret = spell("Secret Spark");
+    const shared = spell("Shared Spark");
+    const s = await serve(t);
+    const [mira, other] = s.players as [TestClient, TestClient];
+    const roll = async (spellId: string) => {
+      const from = [mira.raw().length, other.raw().length] as const;
+      mira.intent("cbt.rollDamage", { attackerId: t.id("Mira"), spellId });
+      await mira.next("ack", 3000);
+      await barrier(other);
+      return [mira.raw().slice(from[0]), other.raw().slice(from[1])] as const;
+    };
+    const [mine, theirs] = await roll(secret);
+    expect(mine).toContain('"onSuccess":"half"');
+    expect(mine).not.toContain('"onSuccess":"none"');
+    // The card is its roller's; the other player gets no save DC at all.
+    expect(theirs).not.toContain("onSuccess");
+    expect((await roll(shared))[0]).toContain('"onSuccess":"none"');
   });
 });
