@@ -4887,3 +4887,21 @@ From [entities](../specs/entities.md) FR-ENT-14 (DM, 2026-12-19; OQ-ENT-07 and A
 | Classification | `ENTITY_REFERENCES` in `src/server/features/entities/delete.ts`: blocks / owned / other. The test `FR-ENT-14 schema walk` fails on a foreign key to `entity.id` that isn't listed |
 | MCP | `DELETE /api/entities/:id` on `ALLOWED_ROUTES` (the one delete, FR-AGENT-14 amended); tool `creature_delete {id, name}` (name must match) |
 | Client | Creatures window row action `ent.delete` (`creatureActions`, append): **Delete…** on custom non-pet monster rows → confirm Dialog. Test IDs `ent-delete` (+ `data-record-id`), `ent-delete-dialog`, `ent-delete-confirm`, `ent-delete-cancel`, `ent-delete-error` |
+
+## 221. Area spells (build/area-spells)
+
+From [area-spells](../specs/area-spells.md) §6, §8, §9 (#492). Shapes: `@shared/combat-tracker/schemas` (`CardSaveDc`, `ApplyCardTarget.save`, `CardSaveTarget`, `CardSavesRecord`, `RollSavesInput`), `@shared/combat-tracker/rules` (`steppedDamage`, `stepSuffix`); `SaveStep`, `OnSuccess`, `outcomeAmount` are the traps' (§214). Columns: [data model §169](../data-model/README.md#169-area-spells-buildarea-spells).
+
+**The save step at Apply** (amends `cbt.applyCard`, §21)
+
+| Surface | Change | Visibility | FR |
+|---|---|---|---|
+| `cbt.applyCard` `targets[].save?` | `full` \| `half` \| `none`; save cards only (`invalid` "This card has no save"); absent = full. Raw = ⌊⌊part × save⌋ × multiplier⌋ for the base part, each extra part and each trigger part, summed. A caller that doesn't send it gets today's amounts, lines and rows | DM | FR-AREA-18, -19 |
+| `hp-change.saveStep?` | Save cards: the step (full when absent on the intent). Other rows: the key is absent. Also on `AttackApplied`'s facts | DM | FR-AREA-19 |
+| `cbt.attack` payload `save?` | `half` \| `none`: "14 fire damage (half on a save)", "7 fire damage (half on a save, then half)". Only where players may read it (below), whoever sees the line now, so a later reveal tells nothing new | As the entry | FR-AREA-20 |
+| `cbt.attack` dmPayload `save?` | The step where players may not read it (`payload.save` is then absent) | DM | FR-AREA-20 |
+| `damage-card` resolution `targets[].save?` | As the payload's | Card's audience | FR-AREA-20 |
+| `damage-card` payload `saveDc.onSuccess?` | `half` \| `none`; absent (older cards) = half | Card's audience | FR-AREA-07 |
+| `char.putRow` spell `onSuccess?` | `half` \| `none`, only with `roll: "save"` (`invalid`); absent = from the spell's text | As the sheet | FR-AREA-06 |
+
+**Who may read a creature's save** (`saveReaders`, `combat-tracker/saves.ts`; one rule for the words above and the saves line): the DM shows saving throws, neither the attacker nor the creature is hidden from players (`combatantVisibility`), and the roll guard doesn't keep the creature back (`creatureGuard`: hidden by its token or fog, or renamed). Decided when the command runs.

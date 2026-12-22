@@ -12,6 +12,12 @@ export const DAMAGE_MULTIPLIERS = ["normal", "half", "none", "double"] as const;
 export const DamageMultiplier = z.enum(DAMAGE_MULTIPLIERS);
 export type DamageMultiplier = z.infer<typeof DamageMultiplier>;
 
+/**
+ * FR-AREA-19: what a save card's target takes after its save, before its defense. The values are
+ * the traps' `SAVE_STEPS` (that module imports this one, so they are spelled out here).
+ */
+export const HP_SAVE_STEPS = ["full", "half", "none"] as const;
+
 const Id = z.string();
 const Int = z.number().int();
 const EncounterRef = z.object({ encounterId: Id }).strict();
@@ -241,6 +247,8 @@ export const HpChangeFacts = z
     damageRolled: Int.nullable(),
     damageTotal: Int,
     multiplier: DamageMultiplier.nullable(),
+    /** FR-AREA-19: the save step; absent = not a save card. */
+    saveStep: z.enum(HP_SAVE_STEPS).optional(),
     raw: Int,
     applied: Int,
     overkill: Int,
@@ -295,6 +303,17 @@ export const HitApplied = defineEvent({
       entryIds: z.array(Id).min(1).max(20),
     })
     .strict(),
+  logged: true,
+  undoable: false,
+});
+
+/**
+ * `cbt.rollSaves` (FR-AREA-10, -13): `card-saves` upsert (DM only) and one `cbt.saves`
+ * `game-log-entry` (players per FR-AREA-22). Not undoable: rolls are facts (FR-CBT-52).
+ */
+export const SavesRolled = defineEvent({
+  type: "SavesRolled",
+  payload: z.object({ cardId: Id, encounterId: Id, entryId: Id }).strict(),
   logged: true,
   undoable: false,
 });

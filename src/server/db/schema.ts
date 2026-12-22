@@ -10,6 +10,7 @@ import {
   EFFECT_KINDS,
 } from "@shared/combat-extras/schemas";
 import {
+  type CardSaveTarget,
   type HitRulingTarget,
   HP_MODES,
   type HpDamagePart,
@@ -35,7 +36,7 @@ import {
   TOKEN_SHAPES,
   TURN_MODES,
 } from "@shared/entities/schemas";
-import { DAMAGE_MULTIPLIERS } from "@shared/events/combat-tracker";
+import { DAMAGE_MULTIPLIERS, HP_SAVE_STEPS } from "@shared/events/combat-tracker";
 import { ROLL_CATEGORIES, ROLL_MODES } from "@shared/events/dice-roll-log";
 import { ENDPOINT_KINDS, LOOT_ENTRY_KINDS } from "@shared/events/party-loot";
 import type { ExploredShape } from "@shared/fog-of-war/schemas";
@@ -956,6 +957,8 @@ export const hpChange = sqliteTable(
      * `damageTotal`, `multiplier`; `raw` above stays the whole amount); null = none. DM only.
      */
     damageParts: text("damage_parts", { mode: "json" }).$type<HpDamagePart[] | null>(),
+    /** FR-AREA-19: a save card's step, before `multiplier`; null = not a save card. */
+    saveStep: text("save_step", { enum: HP_SAVE_STEPS }),
     entryId: text("entry_id")
       .notNull()
       .references((): AnySQLiteColumn => gameLogEntry.id),
@@ -998,6 +1001,34 @@ export const hitRuling = sqliteTable(
   (t) => [
     uniqueIndex("hit_ruling_card").on(t.cardId),
     index("hit_ruling_encounter").on(t.encounterId),
+  ],
+);
+
+/**
+ * A save card's rolled saves (combat-tracker, record type `card-saves`, FR-AREA-13): one per
+ * card, written by `cbt.rollSaves`. DM only. Like `hit_ruling`, the row outlives its card's
+ * resolution (undo reopens the card with its saves) and goes with its encounter.
+ */
+export const cardSaves = sqliteTable(
+  "card_saves",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references((): AnySQLiteColumn => campaign.id),
+    encounterId: text("encounter_id")
+      .notNull()
+      .references((): AnySQLiteColumn => encounter.id, { onDelete: "cascade" }),
+    cardId: text("card_id")
+      .notNull()
+      .references((): AnySQLiteColumn => notification.id),
+    /** JSON leaf 1–40 × `{targetId, rollId, asked, mode, total, success}`, oldest first. */
+    targets: text("targets", { mode: "json" }).$type<CardSaveTarget[]>().notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("card_saves_card").on(t.cardId),
+    index("card_saves_encounter").on(t.encounterId),
   ],
 );
 

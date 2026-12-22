@@ -14,7 +14,7 @@
 // Both rewrite the owner's trigger state after the use rows flip (FR-MOD-54).
 import { leftText } from "@shared/character-sheet/counters";
 import type { AttackLineDmPart, AttackLinePart } from "@shared/combat-tracker/log-kinds";
-import { MULTIPLIER_FACTOR } from "@shared/combat-tracker/rules";
+import { steppedDamage } from "@shared/combat-tracker/rules";
 import type { HpTriggerPart } from "@shared/combat-tracker/schemas";
 import { windowed, windowWords } from "@shared/effect-modifiers/trigger-fire";
 import { and, eq } from "drizzle-orm";
@@ -126,9 +126,10 @@ export const modApplyHook: ApplyHook = {
         }
       }
       const multiplier = x.multiplier ?? a.input.multiplier;
+      // FR-AREA-18: on a save card the part takes the target's save step first.
       const value = Math.max(
         0,
-        Math.floor((x.value ?? part.value) * MULTIPLIER_FACTOR[multiplier]),
+        steppedDamage(true, x.value ?? part.value, a.input.save, multiplier),
       );
       if (use) {
         env.tx

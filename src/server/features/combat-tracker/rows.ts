@@ -46,9 +46,14 @@ export const toCombatantRecord = ({
   // FR-CBT-179: absent when empty, so records without moves keep their shape.
   ...(moveSteps && moveSteps.length > 0 ? { moveSteps } : {}),
 });
-export const toHpChangeRecord = (r: typeof hpChange.$inferSelect): HpChangeRecord => ({
+export const toHpChangeRecord = ({
+  saveStep,
+  ...r
+}: typeof hpChange.$inferSelect): HpChangeRecord => ({
   ...r,
   rollIds: r.rollIds as string[],
+  // FR-AREA-19: absent unless a save card's, so every other record keeps its shape.
+  ...(saveStep ? { saveStep } : {}),
 });
 
 export const toHitRulingRecord = (r: typeof hitRuling.$inferSelect): HitRulingRecord => ({ ...r });
