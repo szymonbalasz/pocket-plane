@@ -1,14 +1,14 @@
 ---
 title: Settings
 prefix: SET
-status: in-review
+status: complete
 owner: spec-settings
 phase: post-mvp
 ---
 
 # Settings
 
-> Five-minute read. Asked for by the DM, 2026-12-22 ([#489](../decisions-log.md)): "we need a dedicated place for gm options and campaign options. e.g. if i want to enable gems for the campaign, i do it from the players menu which is just weird." The DM left the open points to the orchestrator; every pick is in §15 for the DM's review.
+> Five-minute read. Asked for by the DM, 2026-12-22 ([#489](../decisions-log.md)): "we need a dedicated place for gm options and campaign options. e.g. if i want to enable gems for the campaign, i do it from the players menu which is just weird." The DM left the open points to the orchestrator (§15). Complete 2026-12-22 ([#490](../decisions-log.md)): the orchestrator's picks under #489, for the DM's review.
 
 ## 1. Summary
 
@@ -213,7 +213,7 @@ Bundle **`settings`** (new, on `base`): two campaigns (`campaign-second` with ge
 | [kit-parity](post-mvp/kit-parity.md) | **Amends** FR-KIT-11 (one more menu item) | complete |
 | [gems](gems.md), [assets-pipeline](assets-pipeline.md) | FR-GEM-36, FR-ASSET-67: "Campaign options" now reads "Settings → Campaign" | complete |
 | [dice-roll-log](dice-roll-log.md), [fog-of-war](fog-of-war.md), [scene-tools](scene-tools.md) | FR-DICE-23, FR-FOG-17, FR-SCN-29: a second place, nothing removed | complete |
-| [product-updates](product-updates.md) | Registers the What's new tab | in review |
+| [product-updates](product-updates.md) | Registers the What's new tab | complete |
 
 **Build slices** (branch `build/settings`, in order)
 

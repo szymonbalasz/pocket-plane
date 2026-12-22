@@ -245,8 +245,11 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: �
 | **Roll popup** | The card in the toast region that shows a received roll with its dice ([ADR-0048](architecture/adr/0048-dice-display.md)). | Toast |
 | **Die shape** | A die drawn flat as its outline with the value ([dice-extras](specs/dice-extras.md)). | — |
 | **Dice look** | An owner's dice appearance (style, colours, material); everyone sees the roller's look. | — |
-| **Preferences** | The window for a person's own settings (colour, sound, dice, layout, account), opened from the identity chip; each setting keeps its storage ([play-shell](specs/play-shell.md)). | Campaign settings |
-| **Identity chip** | The top-right "● Name ⚙" button in both clients that opens Preferences and shows muted sound. | — |
+| **Settings** | The DM's window for campaign and personal options, opened from the identity chip: tabs **Campaign** (campaign-wide options, one section each), **You** (the DM's own preferences) and **What's new** ([settings](specs/settings.md)). Avoid: Campaign options. | Preferences |
+| **Preferences** | A person's own settings (colour, sound, dice, layout, account): the players' window, opened from the identity chip, and the You tab of the DM's Settings; each setting keeps its storage ([play-shell](specs/play-shell.md)). | Settings |
+| **Product update** | One noticeable new or changed feature, as a title and a short text in `updates/`, listed for the DM under What's new, who can show it to players ([product-updates](specs/product-updates.md)). Not a software update. | Note |
+| **First run** | The time this server first started with a product update; "Since last session" goes by it, not by the update's own date ([product-updates](specs/product-updates.md)). | — |
+| **Identity chip** | The top-right "● Name ⚙" button in both clients that opens Settings (DM) or Preferences (players); a player's shows muted sound. | — |
 | **Player colour** | A person's colour (`#rrggbb`), stored once and derived everywhere (pointer, templates, path, log names); must pass the validity and distance rules ([ADR-0055](architecture/adr/0055-player-colour.md), [ADR-0057](architecture/adr/0057-free-player-colour.md)). | Dice look |
 | **Palette colour** | One of the 8 suggested player colours shown in the picker. | Player colour |
 | **Dice style** | A named starting look (Ivory, Obsidian, …). | Preset (MOD) |

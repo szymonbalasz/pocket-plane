@@ -1,14 +1,14 @@
 ---
 title: Product updates
 prefix: UPD
-status: in-review
+status: complete
 owner: spec-settings
 phase: post-mvp
 ---
 
 # Product updates
 
-> Five-minute read. Asked for by the DM, 2026-12-22 ([#489](../decisions-log.md)): a place "for product updates, where i can grab product changes … then i can shortcut for changes since last session and let players know what's changed, keeping it very brief, just a title and brief description of new or changed features." The DM left the open points to the orchestrator; every pick is in §15 for the DM's review.
+> Five-minute read. Asked for by the DM, 2026-12-22 ([#489](../decisions-log.md)): a place "for product updates, where i can grab product changes … then i can shortcut for changes since last session and let players know what's changed, keeping it very brief, just a title and brief description of new or changed features." The DM left the open points to the orchestrator (§15). Complete 2026-12-22 ([#490](../decisions-log.md)): the orchestrator's picks under #489, for the DM's review.
 
 ## 1. Summary
 
@@ -233,7 +233,7 @@ In test mode the server reads **`fixtures/updates/`** instead of `updates/`: fiv
 
 | On | What we need | Status |
 |---|---|---|
-| [settings](settings.md) | The tab registry (`settings-tabs.ts`, FR-SET-02) | in review |
+| [settings](settings.md) | The tab registry (`settings-tabs.ts`, FR-SET-02) | complete |
 | [notifications](notifications.md) | A new info kind, own size cap; one line in `kinds.ts` and in both `notification-views.ts` | complete |
 | [stats](stats.md) | Its session list (`SessionCache`), unchanged | complete |
 | [session-recap](session-recap.md) | The Share pattern (window, pause, history) | complete |
