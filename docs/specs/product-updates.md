@@ -52,8 +52,8 @@ phase: post-mvp
 | ID | Requirement | Notes |
 |---|---|---|
 | FR-UPD-01 | One file per change: **`updates/<date>-<slug>.json`** at the repo root, e.g. `updates/2026-12-20-encounter-folders.json`. The file name without `.json` is the update's **id** (at most 60 characters, kebab-case) and carries its date. | Two branches never touch the same file (OQ-UPD-01) |
-| FR-UPD-02 | Content: **`{"title", "text", "kind": "new" \| "changed", "audience": "all" \| "dm"}`**, nothing else. Title: 1–60 characters, no full stop at the end. Text: 1–160 characters, one or two sentences. Both on one line, trimmed. Together at most 260 bytes as stored (UTF-8, JSON escapes counted). | So 20 always fit in a Show (FR-UPD-16) |
-| FR-UPD-03 | **Plain words.** Title and text are refused when they hold: a requirement, question, ADR or backlog number (`FR-CBT-12`, `ADR-0016`, `BL-7`); a decision number (`#489`); code marks (backtick, `_`, `{`, `}`, `<`, `>`, `\`, `()`, `--`); a dotted name (`camp.setFeature`, `play.ts`); a camelCase word (except macOS, iPad, iPhone); one of these in capitals: API, CI, DB, MCP, REST, WS ("a long rest" is fine); or one of these words: endpoint, fixture, intent, payload, refactor, schema, slice, snapshot, websocket. | One shared check, used by the test and the server |
+| FR-UPD-02 | Content: **`{"title", "text", "kind": "new" \| "changed", "audience": "all" \| "dm"}`**, nothing else. Title: 1–60 characters, no full stop at the end. Text: 1–160 characters, one or two sentences. Both on one line, trimmed. Together at most 260 bytes as stored (UTF-8, JSON escapes counted, the quotes around each not). | So 20 always fit in a Show (FR-UPD-16) |
+| FR-UPD-03 | **Plain words.** Title and text are refused when they hold: a requirement, question, ADR, backlog or contract number (`FR-CBT-12`, `ADR-0016`, `BL-7`, `CON-20`); a decision number (`#489`); code marks (backtick, `_`, `{`, `}`, `<`, `>`, `\`, `()`, `--`); a dotted name (`camp.setFeature`, `play.ts`); a camelCase word (except macOS, iPad, iPhone); one of these in capitals: API, CI, DB, MCP, REST, WS ("a long rest" is fine); or one of these words: endpoint, fixture, intent, payload, refactor, schema, slice, snapshot, websocket. | One shared check, used by the test and the server |
 | FR-UPD-04 | A test reads **every** file in `updates/` and fails with the file's name and the reason (FR-UPD-01–03, a date that doesn't exist, a second file with the same title). | `scripts/lib/updates.test.ts`: tests in `src/shared/` may not read files. CI runs it; `bun run check` picks it when a file in `updates/` changed (one rule in `affected.ts`) |
 | FR-UPD-05 | A file is **never renamed** once on `main` (it would count as a new update). Its text may be corrected. A deleted file leaves the list; what was already shown stays as it was shown. | Convention, in AGENTS |
 
@@ -88,7 +88,7 @@ phase: post-mvp
 |---|---|---|
 | FR-UPD-16 | **`upd.show {ids}`** (DM; 1–20 different ids). The server looks each one up itself: unknown → `not_found`; **DM only → `invalid`**, nothing sent. One transaction: one notification of kind **`product-updates`**, audience `all`, holding the titles, texts and kinds **as they read now**, newest first. | Never trusts text from the client |
 | FR-UPD-17 | The window **`upd.shown` "What's new"** opens on every connected player's screen, as a shared recap does ([FR-RECAP-21](session-recap.md#6-functional-requirements)): only on the live event, placed clear of characters, after resume while paused, and not over a player who is typing ([FR-SHELL-227](play-shell.md#6-functional-requirements)); two shows → the newest. When it closes, a map it moved goes back (FR-MAP-125). The DM's own screen gets one Toast only. | |
-| FR-UPD-18 | It stays in everyone's notifications ("What's new: 5 updates", or the title when there is one) with **Open** (`note-product-updates-open`), so a player who was away reads it later. It counts as unread for them, except on their very first visit in a browser, where what is already there counts as seen ([FR-NOTE-18](notifications.md#6-functional-requirements)). | |
+| FR-UPD-18 | It stays in everyone's notifications ("What's new: 5 updates", or "What's new: ‹title›" when there is one) with **Open** (`note-product-updates-open`), so a player who was away reads it later. It counts as unread for them, except on their very first visit in a browser, where what is already there counts as seen ([FR-NOTE-18](notifications.md#6-functional-requirements)). | |
 | FR-UPD-19 | **Players can open only what was shown.** No route, command or record gives a player the list. | Leak test |
 
 **Agents**
@@ -118,7 +118,7 @@ Reference [visual-direction](../design/visual-direction.md). Kit Select, Checkbo
 - **States:** loading skeleton rows; error with **Retry**; empty "Nothing new since last session." with a **Last 30 days** button; disconnected → Show disabled, the loaded list stays.
 - **DM view:** the tab. The bottom row is pinned; the list scrolls.
 - **Player view:** window `upd.shown`: titles, texts, badges, the day it was shown. No launcher entry, 400 × 420, min 320 × 240, not reopened by a reload.
-- **Test IDs:** `upd-tab`, `upd-range`, `upd-row` + `data-record-id` + `data-value` (`all` \| `dm`), `upd-tick`, `upd-copy`, `upd-show`, `upd-empty`, `upd-error`, `upd-retry`, `upd-window`, `upd-shown-row`, `note-product-updates-open`.
+- **Test IDs:** `upd-tab`, `upd-range`, `upd-last-30`, `upd-row` + `data-record-id` + `data-value` (`all` \| `dm`), `upd-tick`, `upd-copy`, `upd-show`, `upd-empty`, `upd-error`, `upd-retry`, `upd-window`, `upd-shown-row`, `note-product-updates-open`.
 
 **Copied text:**
 
@@ -161,9 +161,9 @@ note: no product update in this branch. If people will notice the change, add up
 
 | Method | Path | Who | Purpose |
 |---|---|---|---|
-| GET | `/api/updates` | DM | `{updates: [{id, title, text, kind, audience, firstRunAt}], lastSession: {from, to} \| null}`, newest first, at most 500. Player link or no secret → 401 |
+| GET | `/api/updates` | DM | `{updates: [{id, title, text, kind, audience, firstRunAt, firstRunDay}], lastSession: {from, to, day} \| null}`, newest first, at most 500; the days are the server's local dates. No active campaign → `lastSession` null. Player link or no secret → 401 |
 
-Read when the tab opens and after a reconnect.
+Read when the tab opens, on coming back to it (the ticks stay; an update not listed before comes ticked) and after a reconnect.
 
 **WS intents**
 
