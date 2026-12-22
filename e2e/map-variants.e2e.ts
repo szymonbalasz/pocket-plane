@@ -109,7 +109,7 @@ test("FR-MVAR-05 FR-MVAR-09 FR-MVAR-10 DM shows Night from the Map tool and Roof
 
   // Palette: Show map: Roofs off.
   await dm.getByTestId("map-canvas").focus();
-  await dm.keyboard.press("Control+k");
+  await dm.keyboard.press("ControlOrMeta+k");
   await dm.keyboard.type("show map roofs");
   await expect(
     dm.locator('[data-testid="ui-palette-item"][data-record-id="mvar.show.2"]'),
@@ -175,7 +175,7 @@ test("FR-MVAR-22 FR-MVAR-23 FR-MVAR-29 Players see: Fog off shows the Goblin, To
 
   // Palette: Players: show tokens.
   await dm.getByTestId("map-canvas").focus();
-  await dm.keyboard.press("Control+k");
+  await dm.keyboard.press("ControlOrMeta+k");
   await dm.keyboard.type("players show tokens");
   await expect(
     dm.locator('[data-testid="ui-palette-item"][data-record-id="mvar.players.tokens"]'),

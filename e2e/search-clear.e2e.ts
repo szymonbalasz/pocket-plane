@@ -82,7 +82,7 @@ test("FR-KIT-108 FR-KIT-109 search fields clear with the × and Esc", async ({ b
 
   // The palette stays open until an Esc on the empty field.
   await dm.getByTestId("map-canvas").focus();
-  await dm.keyboard.press("Control+k");
+  await dm.keyboard.press("ControlOrMeta+k");
   await expect(dm.getByTestId("ui-palette")).toBeVisible();
   await clears(dm.getByTestId("ui-palette-input"), dm.getByTestId("ui-palette-input-clear"), "gob");
   await expect(dm.getByTestId("ui-palette")).toBeVisible();

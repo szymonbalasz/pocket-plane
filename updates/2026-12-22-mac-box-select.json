@@ -1,0 +1,6 @@
+{
+  "title": "Box select with ⌘ on a Mac",
+  "text": "Hold ⌘ and drag on empty map to select several tokens, as ⌘+click already adds one.",
+  "kind": "changed",
+  "audience": "dm"
+}

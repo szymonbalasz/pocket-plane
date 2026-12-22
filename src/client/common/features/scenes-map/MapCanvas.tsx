@@ -58,11 +58,11 @@ export interface MapCanvasProps {
   selectedTokenIds?: readonly string[];
   /** FR-MAP-33: crosshair cursor, token drag off. */
   targeting?: boolean;
-  /** DM: left click on a token; `toggle` = Ctrl or Shift held. Also a drag start of an unselected token. */
+  /** DM: left click on a token; `toggle` = Ctrl, ⌘ or Shift held. Also a drag start of an unselected token. */
   onTokenClick?(t: TokenView, toggle: boolean): void;
   /** DM: a click (< 4 px travel) on empty canvas with the Select tool. */
   onEmptyClick?(): void;
-  /** DM: Ctrl/Shift + left-drag on empty canvas; the ids whose footprint centre is inside. */
+  /** DM: Ctrl/⌘/Shift + left-drag on empty canvas; the ids whose footprint centre is inside. */
   onBoxSelect?(tokenIds: string[]): void;
   /** Right-click (long-press on touch) on a token: DM FR-MAP-18; player FR-NOTES-29. */
   onTokenMenu?(t: TokenView, at: { x: number; y: number }): void;
