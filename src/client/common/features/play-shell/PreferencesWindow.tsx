@@ -49,10 +49,10 @@ export function sectionIdProblems(
 }
 
 /** The sections this client renders for `store`, in `order` (FR-SHELL-71, -72). */
-export function shownSections(
-  sections: readonly PrefSection[],
+export function shownSections<S extends PrefSection>(
+  sections: readonly S[],
   store: RecordStore,
-): readonly PrefSection[] {
+): readonly S[] {
   return sections
     .filter((s) => {
       try {

@@ -7,6 +7,7 @@ import type { You } from "@shared/protocol/frames";
 import type { RecordStore } from "@shared/protocol/store";
 import type { ComponentType } from "react";
 import type { Viewport } from "./geometry";
+import type { PaletteCommand } from "./palette/types";
 
 export type ShellClient = "dm" | "player";
 
@@ -142,6 +143,12 @@ export interface WindowDef {
    * runtime of `note.history`). Renders its own UI, if any; gets no props.
    */
   companion?: ComponentType;
+  /**
+   * FR-SET-15: commands that come with this window, for a client whose code `commands.ts` can't
+   * import (the DM's). The palette adds them to `COMMANDS`; no shortcut `keys`, ids unique across
+   * both.
+   */
+  commands?: readonly PaletteCommand[];
   component: ComponentType<WindowProps>;
 }
 
@@ -201,6 +208,10 @@ export function createWindowRegistry(
   }
   return { client, defs: [...defs], get: (kind) => byKind.get(kind) };
 }
+
+/** FR-SET-15: the commands this client's windows bring, in registry order. */
+export const windowCommands = (registry: Pick<WindowRegistry, "defs">): readonly PaletteCommand[] =>
+  registry.defs.flatMap((d) => d.commands ?? []);
 
 /** Kinds this client may render right now (FR-SHELL-07, FR-SHELL-18). */
 export function availableKinds(registry: WindowRegistry, store: RecordStore): Set<string> {
