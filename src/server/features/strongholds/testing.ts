@@ -7,12 +7,13 @@ import { CommandError } from "../../commands/errors";
 import type { Db } from "../../db/client";
 import { lootEntry, partyItem } from "../../db/schema";
 import type { DispatchedEvent } from "../../events/types";
+import type { Services } from "../../services";
 import type { Viewer } from "../../ws/records";
 import { partyPot, storesCoins, wallets } from "../party-loot/rows";
 import { seedLoot } from "../party-loot/testing";
 
-export function seedRs() {
-  const t = seedLoot();
+export function seedRs(services?: Services) {
+  const t = seedLoot(services);
   const src = { db: t.s.db, presence: { list: () => [] } };
   const load = (v: Viewer, type: string) => t.s.records.load(src, v, type)[type] ?? [];
   const dmV = t.viewer("dm");

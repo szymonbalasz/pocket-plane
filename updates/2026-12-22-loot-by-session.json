@@ -1,0 +1,6 @@
+{
+  "title": "Loot grouped by session",
+  "text": "The Loot tab lists treasure under the session you got it in, and every item names its session. Click it to read that day's recap.",
+  "kind": "changed",
+  "audience": "all"
+}

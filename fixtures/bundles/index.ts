@@ -138,6 +138,7 @@ import sessionSim13 from "./session-sim-13";
 import sessionSim17 from "./session-sim-17";
 import sessionSim18 from "./session-sim-18";
 import sessions from "./sessions";
+import sessionsLootE2e from "./sessions-loot-e2e";
 import sheetLinks from "./sheet-links";
 import spPalette from "./sp-palette";
 import spPaletteE2e from "./sp-palette-e2e";
@@ -469,4 +470,6 @@ export const bundles: readonly Bundle[] = [
   mapCrashE2e,
   // Session timeline (build/session-timeline)
   sessions,
+  // Loot by session (build/loot-sessions)
+  sessionsLootE2e,
 ];

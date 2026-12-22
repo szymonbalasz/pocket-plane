@@ -287,7 +287,8 @@ export const addItem = defineCommand({
     const end: HolderEnd = holder ?? PARTY;
     if (end.kind === "stores") requireStores(env, cid, end.strongholdId);
     const stores = storesCoinsBefore(env, cid, storesIds(end));
-    const { change, after } = putToHolder(env, cid, end, item, dmOnly === true);
+    const now = [env.ctx.clock.iso()];
+    const { change, after } = putToHolder(env, cid, end, item, now, dmOnly === true);
     const entry = insertItemEntry(env, cid, WORLD, end, after.name, item.qty, dmOnly === true);
     env.emit({
       type: PartyItemAdded.type,

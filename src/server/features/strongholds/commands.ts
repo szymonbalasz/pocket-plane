@@ -54,7 +54,7 @@ import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { CommandError, conflict, invalid, notFound } from "../../commands/errors";
 import { partyItem, stronghold, strongholdSeqNext } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
-import { putToHolder } from "../party-board/holders";
+import { putToHolder, timesLeaving } from "../party-board/holders";
 import { holderItems } from "../party-board/rows";
 import { potChange } from "../party-loot/commands";
 import { insertItemEntry } from "../party-loot/item-entries";
@@ -371,7 +371,7 @@ export const deleteStronghold = defineCommand({
       env.tx.delete(partyItem).where(eq(partyItem.id, item.id)).run();
       changes.push({ type: PARTY_ITEM_TYPE, id: item.id, before: item, after: null });
       try {
-        changes.push(putToHolder(env, cid, PARTY, item).change);
+        changes.push(putToHolder(env, cid, PARTY, item, timesLeaving(env, item, item.qty)).change);
       } catch (err) {
         if (err instanceof CommandError && err.message === PARTY_FULL_MESSAGE)
           throw conflict(PARTY_FULL_ON_DELETE);

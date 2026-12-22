@@ -5,7 +5,7 @@
 // players" Switch, the Defenders chip (DM: click to edit, eye-off toggle), DM menu Rename /
 // Delete…, "All strongholds" (`openPartyTab("strongholds")`). Tabs Facilities, Staff, Stores,
 // Reminders, Notes (tab per browser; visited tabs stay mounted, as FR-PARTY-50); totals under them
-// (FR-HOLD-31). Disconnected → last view, every action disabled (FR-HOLD-34).
+// (FR-HOLD-31); a hidden tab knows it is out of view (FR-TLINE-04). Disconnected → last view, every action disabled (FR-HOLD-34).
 import { REMINDER_TYPE, type ReminderView } from "@shared/reminders/schemas";
 import {
   DEFENDERS_MAX,
@@ -32,6 +32,7 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Tip } from "../../components/ui/tip";
 import { useLazyRecords, useRecords, useSync } from "../../sync/store";
+import { TabChosen } from "../party-board/in-view";
 import { useOpenPartyTab } from "../party-board/open-tab";
 import type { WindowProps } from "../play-shell/registry";
 import type { ReminderDraft } from "../reminders/logic";
@@ -322,7 +323,10 @@ function Loaded({
         {tabs.map((t) => (
           <TabsContent key={t} value={t} forceMount hidden={tab !== t} className="min-h-0 flex-1">
             <ScrollArea className="h-full">
-              <div className="pr-2">{visited.has(t) ? body(t) : null}</div>
+              {/* FR-TLINE-04: hidden tabs stay mounted; each is told whether it's the chosen one. */}
+              <TabChosen.Provider value={tab === t}>
+                <div className="pr-2">{visited.has(t) ? body(t) : null}</div>
+              </TabChosen.Provider>
             </ScrollArea>
           </TabsContent>
         ))}

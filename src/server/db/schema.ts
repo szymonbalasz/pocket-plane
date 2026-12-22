@@ -1106,6 +1106,11 @@ export const partyItem = sqliteTable(
     strongholdId: text("stronghold_id"),
     storesHidden: integer("stores_hidden", { mode: "boolean" }).notNull().default(false),
     dmOnly: integer("dm_only", { mode: "boolean" }).notNull().default(false),
+    /**
+     * When its units were awarded, newest first (data model §167, FR-TLINE-22): at most 10 and never
+     * more than `qty`. Null = a row from before the column.
+     */
+    awardedAt: text("awarded_at", { mode: "json" }).$type<string[]>(),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },

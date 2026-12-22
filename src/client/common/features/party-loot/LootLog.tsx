@@ -5,6 +5,7 @@
 // Stores (FR-LOOT-34) and the log names them from `stronghold-index` (FR-LOOT-35; a name opens the
 // Stronghold window); the Stronghold window's Stores tab reuses `MoveForm` (preset) and `Purse`.
 // FR-CMP-84: an item line's name links to the compendium item of that name (as a sheet's).
+// FR-TLINE-20: the log sits under the session each entry belongs to; a row's time is its tooltip.
 import { CREATURE_SHEET_TYPE, type CreatureSheetRecord } from "@shared/character-sheet/sheet";
 import { ENTITY_TYPE } from "@shared/entities/schemas";
 import { formatCoin, formatGpValue, nonZeroCoins } from "@shared/party-loot/format";
@@ -48,8 +49,12 @@ import { cn } from "../../lib/utils";
 import { useHasType, useRecords, useSync } from "../../sync/store";
 import { CompendiumNameLinks, LinkedName } from "../compendium/name-links";
 import { timeOf } from "../notifications/parts";
+import { useInView } from "../party-board/in-view";
+import { type SessionLabel, useSessionLabels } from "../session-timeline/labels";
+import { SessionLabelText } from "../session-timeline/SessionLabelText";
 import { useOpenStronghold } from "../strongholds/memory";
 import {
+  bySession,
   type CharacterRef,
   type CoinDraft,
   canMove,
@@ -547,14 +552,18 @@ function SplitDialog({
   );
 }
 
-function Time({ iso }: { iso: string }) {
-  const t = timeOf(iso);
+/** FR-TLINE-20: one session's heading in the log. */
+function SessionHeading({ label }: { label: SessionLabel }) {
   return (
-    <Tooltip content={t.full}>
-      <time dateTime={iso} className="text-xs text-muted-foreground tabular-nums">
-        {t.short}
-      </time>
-    </Tooltip>
+    <li className="pt-2 pb-1">
+      <h4
+        data-testid="loot-session"
+        data-day={label.key}
+        className="text-xs font-medium text-muted-foreground"
+      >
+        <SessionLabelText label={label} />
+      </h4>
+    </li>
   );
 }
 
@@ -717,47 +726,52 @@ function EntryRow({
       data-record-id={entry.id}
       data-kind={entry.kind}
       data-edited={edited}
-      className="flex flex-col gap-1 py-1.5 text-sm"
+      className="flex items-start gap-1.5 py-1.5 text-sm"
     >
-      <div className="flex items-start gap-1.5">
-        <span className="min-w-0 flex-1 break-words">
-          {line ??
-            (isMove ? <span data-testid="loot-entry-route">{route(false)}</span> : entry.text)}
-        </span>
-        <Time iso={entry.createdAt} />
-        {onEdit && (
-          <Tip content="Edit" off={!canEdit}>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-6"
-              aria-label="Edit"
-              data-testid="loot-entry-edit"
-              disabled={!canEdit}
-              onClick={onEdit}
-            >
-              <PencilIcon className="size-3.5" />
-            </Button>
-          </Tip>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <CoinBadges coins={coinsOf(entry)} testId="loot-entry-coin" />
-        {isMove && entry.text && (
-          <span className="text-xs text-muted-foreground">{entry.text}</span>
-        )}
-        {edited && entry.editedAt && (
-          <Tooltip content={`Edited ${timeOf(entry.editedAt).full}`}>
-            <Badge
-              variant="secondary"
-              data-testid="loot-entry-edited"
-              className="px-1.5 py-0 text-muted-foreground"
-            >
-              Edited
-            </Badge>
-          </Tooltip>
-        )}
-      </div>
+      {/* FR-TLINE-20: the time is the row's tooltip. "Edited" and Edit have their own, so they stay
+          outside its trigger. */}
+      <Tooltip content={timeOf(entry.createdAt).full}>
+        <div data-testid="loot-entry-text" className="flex min-w-0 flex-1 flex-col gap-1">
+          {(line || isMove || entry.text) && (
+            <span className="break-words">
+              {line ??
+                (isMove ? <span data-testid="loot-entry-route">{route(false)}</span> : entry.text)}
+            </span>
+          )}
+          <div className="flex flex-wrap items-center gap-1 empty:hidden">
+            <CoinBadges coins={coinsOf(entry)} testId="loot-entry-coin" />
+            {isMove && entry.text && (
+              <span className="text-xs text-muted-foreground">{entry.text}</span>
+            )}
+          </div>
+        </div>
+      </Tooltip>
+      {edited && entry.editedAt && (
+        <Tooltip content={`Edited ${timeOf(entry.editedAt).full}`}>
+          <Badge
+            variant="secondary"
+            data-testid="loot-entry-edited"
+            className="px-1.5 py-0 text-muted-foreground"
+          >
+            Edited
+          </Badge>
+        </Tooltip>
+      )}
+      {onEdit && (
+        <Tip content="Edit" off={!canEdit}>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-6"
+            aria-label="Edit"
+            data-testid="loot-entry-edit"
+            disabled={!canEdit}
+            onClick={onEdit}
+          >
+            <PencilIcon className="size-3.5" />
+          </Button>
+        </Tip>
+      )}
     </li>
   );
 }
@@ -776,6 +790,7 @@ export function LootLog() {
   const wallets = useRecords<WalletRecord>(WALLET_TYPE);
   const chars = useCharacters();
   const stores = useStores();
+  const labels = useSessionLabels({ inView: useInView() });
   const names = useMemo(() => new Map(chars.map((c) => [c.id, c.name])), [chars]);
   const holdNames = useMemo(() => new Map(stores.map((s) => [s.id, s.name])), [stores]);
   const [editing, setEditing] = useState<string | null>(null);
@@ -803,6 +818,27 @@ export function LootLog() {
   const sorted = newestFirst(entries);
   const editingEntry = editing ? entries.find((e) => e.id === editing) : undefined;
   const potCoins = pot ? coinsOf(pot) : ZERO_COINS;
+  const row = (e: LootEntryRecord) =>
+    editingEntry?.id === e.id ? (
+      <EditRow key={`edit-${e.id}`} entry={e} live={live} onDone={() => setEditing(null)} />
+    ) : (
+      <EntryRow
+        key={e.id}
+        entry={e}
+        nameOf={(id) => names.get(id)}
+        strongholdName={(id) => holdNames.get(id)}
+        canEdit={live}
+        onEdit={isDm && e.kind === "loot" ? () => setEditing(e.id) : undefined}
+      />
+    );
+  // FR-TLINE-20: one flat list, headings between the rows, so a row being edited keeps its typing
+  // when its session changes ("Since last session" → today). No session list → no headings.
+  const log = labels.ready
+    ? bySession(sorted, (e) => labels.at(e.createdAt)).flatMap((g) => [
+        <SessionHeading key={`session-${g.label.key}`} label={g.label} />,
+        ...g.entries.map(row),
+      ])
+    : sorted.map(row);
 
   return (
     <ScrollArea className="h-full">
@@ -873,27 +909,7 @@ export function LootLog() {
             </span>
           ) : (
             <CompendiumNameLinks client={you.role} names={itemNames(sorted)}>
-              <ul className="flex flex-col divide-y">
-                {sorted.map((e) =>
-                  editingEntry?.id === e.id ? (
-                    <EditRow
-                      key={`edit-${e.id}`}
-                      entry={e}
-                      live={live}
-                      onDone={() => setEditing(null)}
-                    />
-                  ) : (
-                    <EntryRow
-                      key={e.id}
-                      entry={e}
-                      nameOf={(id) => names.get(id)}
-                      strongholdName={(id) => holdNames.get(id)}
-                      canEdit={live}
-                      onEdit={isDm && e.kind === "loot" ? () => setEditing(e.id) : undefined}
-                    />
-                  ),
-                )}
-              </ul>
+              <ul className="flex flex-col divide-y">{log}</ul>
             </CompendiumNameLinks>
           )}
         </section>
