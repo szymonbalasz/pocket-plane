@@ -4958,7 +4958,7 @@ From [session-timeline](../specs/session-timeline.md) FR-TLINE-04, -19 – -22 (
 | `party.moveItem`, `hold.delete` | The moved part's newest times join the target's; what stays keeps its newest | `timesLeaving`, `putToHolder`, `takeFromHolder` (`party-board/holders.ts`) |
 | The same, out of a DM-only Stores (into another one too), or a DM-only item that becomes a normal one | The moved part counts as awarded **only now** | `timesLeaving` |
 | `party.moveItem` from a character's sheet | The newest loot entry **players can see** that brought an item of that name in, else `[]` | `lastAward` (`party-loot/award-read.ts`) |
-| `party.editItem` | Cut to the new quantity. `dmOnly` true → false: only now, and `createdAt` = now, in a hidden Stores too | `item-commands.ts` |
+| `party.editItem` | Cut to the new quantity. `dmOnly` true → false: only now, `createdAt` = now and a new `seq`, in a hidden Stores too | `item-commands.ts` |
 | `party.removeItem` | Cut to what is left | `takeFromHolder` |
 | `hold.update {dmOnly}` | Unchanged | — |
 

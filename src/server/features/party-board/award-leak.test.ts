@@ -103,9 +103,15 @@ describe("FR-TLINE-22 leak check", () => {
     stash("Orb", keep, true);
     await expectShown("Orb", move("Orb", keep, PARTY));
     stash("Lens", keep, true);
-    const reveal = (name: string) =>
-      run("party.editItem", { itemId: idOf(name), name, qty: 1, notes: "", dmOnly: false });
+    // Party items added between the stash and the reveal: a lower `seq` would date the stash.
+    const reveal = (name: string) => {
+      run("party.addItem", { name: `Before ${name}`, qty: 1, notes: "" });
+      return run("party.editItem", { itemId: idOf(name), name, qty: 1, notes: "", dmOnly: false });
+    };
+    const expectNewer = (name: string) =>
+      expect(held(p1, name)?.seq).toBeGreaterThan(held(p1, `Before ${name}`)?.seq as number);
     await expectShown("Lens", reveal("Lens"));
+    expectNewer("Lens");
 
     // Through another DM-only Stores, and no longer DM only in it, before that one is shown.
     stash("Chalice", vault);
@@ -116,6 +122,7 @@ describe("FR-TLINE-22 leak check", () => {
     run("hold.update", { strongholdId: second, dmOnly: false });
     await expectShown("Chalice", chalice);
     await expectShown("Mask", mask);
+    expectNewer("Mask");
 
     // A DM-only stronghold deleted.
     stash("Sceptre", doomed);
@@ -141,11 +148,15 @@ describe("FR-TLINE-22 leak check", () => {
     expectClean(p1);
 
     // A fresh page and a hard restart read the same rows, as clean.
-    const mine = items(p1).map((i) => [i.name, i.awardedAt]);
+    const rows = (c: TestClient) =>
+      items(c)
+        .map((i) => ({ name: i.name, seq: i.seq, awardedAt: i.awardedAt }))
+        .sort((a, b) => a.seq - b.seq);
+    const mine = rows(p1);
     const fresh = async () => {
       const c = await h.live(P1());
       await load(c);
-      expect(items(c).map((i) => [i.name, i.awardedAt])).toEqual(mine);
+      expect(rows(c)).toEqual(mine);
       expectClean(c);
     };
     await fresh();

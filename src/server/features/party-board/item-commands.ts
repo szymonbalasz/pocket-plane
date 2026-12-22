@@ -28,7 +28,7 @@ import { LOOT_ENTRY_TYPE } from "@shared/party-loot/schemas";
 import { eq } from "drizzle-orm";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { conflict, forbidden, invalid, notFound } from "../../commands/errors";
-import { partyItem } from "../../db/schema";
+import { partyItem, partyItemSeqNext } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
 import {
   addSheetItem,
@@ -92,7 +92,8 @@ export const editItem = defineCommand({
         ...input,
         dmOnly: nextDmOnly,
         awardedAt: revealed ? [now] : keepNewest(awardTimes(before), input.qty),
-        ...(revealed ? { createdAt: now } : {}),
+        // Players receive both: neither may tell when the DM stashed it.
+        ...(revealed ? { createdAt: now, seq: partyItemSeqNext } : {}),
         updatedAt: now,
       })
       .where(eq(partyItem.id, itemId))
