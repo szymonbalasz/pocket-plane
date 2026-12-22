@@ -24,8 +24,9 @@ import { Badge, Skeleton } from "@ui/components/ui/primitives";
 import { KindBadge } from "@ui/features/product-updates/KindBadge";
 import { loadChunk } from "@ui/lib/lazy-chunk";
 import { useSync } from "@ui/sync/store";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { settingsTab } from "../settings/tab-store";
 import { defineSettingsTab } from "../settings/types";
 import {
   emptyText,
@@ -61,7 +62,17 @@ export async function copyUpdates(
   }
 }
 
+const NEWS_TAB = "upd.news";
+
+/** Whether this tab is the one shown: Settings keeps a visited tab mounted behind the others. */
+function useTabShown(): boolean {
+  const campaignId = useSync((s) => s.store.you?.campaignId ?? null);
+  const read = () => settingsTab.get(campaignId) === NEWS_TAB;
+  return useSyncExternalStore(settingsTab.state.subscribe, read, read);
+}
+
 export function NewsTab() {
+  const shown = useTabShown();
   const live = useSync((s) => s.state === "live");
   const connection = useSync((s) => s.connection);
   const [news, setNews] = useState<NewsState | null>(null);
@@ -83,10 +94,10 @@ export function NewsTab() {
       on = false;
     };
   }, []);
-  // On open, and again each time the connection is back.
+  // Each time the tab opens, and again when the connection is back (UPD §9).
   useEffect(() => {
-    if (live) return read();
-  }, [live, read]);
+    if (live && shown) return read();
+  }, [live, shown, read]);
 
   const change = (next: NewsState) => {
     setRefusal(null);
@@ -187,7 +198,12 @@ export function NewsBody({
         <div data-testid="upd-empty" className="flex flex-1 flex-col items-start gap-2 text-sm">
           <p className="text-muted-foreground">{emptyText(news)}</p>
           {news.range === "session" && news.data.lastSession ? (
-            <Button size="sm" variant="outline" onClick={() => onChange(withRange(news, "month"))}>
+            <Button
+              size="sm"
+              variant="outline"
+              data-testid="upd-last-30"
+              onClick={() => onChange(withRange(news, "month"))}
+            >
               Last 30 days
             </Button>
           ) : null}
@@ -299,7 +315,7 @@ function Row({
 }
 
 export const newsTab = defineSettingsTab({
-  id: "upd.news",
+  id: NEWS_TAB,
   title: "What's new",
   order: 30,
   Component: NewsTab,

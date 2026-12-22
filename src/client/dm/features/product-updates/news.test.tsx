@@ -170,7 +170,7 @@ describe("What's new: the tab", () => {
     const empty = render(s);
     expect(empty).toContain('data-testid="upd-empty"');
     expect(empty).toContain("Nothing new since last session.");
-    expect(empty.match(/Last 30 days/g)).toHaveLength(1);
+    expect(empty).toContain('data-testid="upd-last-30"');
     expect(emptyText({ ...s, range: "all" })).toBe("No updates yet.");
     expect(emptyText({ range: "session", data: data([], null) })).toBe(
       "Nothing new in the last 30 days.",

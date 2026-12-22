@@ -43,6 +43,15 @@ test("FR-UPD-11 FR-UPD-13 FR-UPD-14 FR-UPD-15 FR-UPD-17 FR-UPD-18 the DM's tab s
   await expect(row(UPD.seals).getByTestId("upd-tick")).toBeChecked();
   await expect(row(UPD.doors).getByTestId("upd-tick")).toBeChecked();
 
+  // UPD §9: another tab and back reads the list again; the ticks stay.
+  await row(UPD.seals).getByTestId("upd-tick").click();
+  await settings.locator('[data-testid="set-tab"][data-value="set.you"]').click();
+  const again = dm.waitForResponse((r) => new URL(r.url()).pathname === "/api/updates");
+  await settings.locator('[data-testid="set-tab"][data-value="upd.news"]').click();
+  expect((await again).status()).toBe(200);
+  await expect(row(UPD.seals).getByTestId("upd-tick")).not.toBeChecked();
+  await row(UPD.seals).getByTestId("upd-tick").click();
+
   await tab.getByTestId("upd-copy").click();
   await expect(dm.getByText("Copied", { exact: true })).toBeVisible();
   const copied = await dm.evaluate(() => navigator.clipboard.readText());
