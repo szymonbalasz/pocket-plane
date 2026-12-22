@@ -4928,3 +4928,10 @@ The rule for who may read a save has two layers in `saves.ts`: `creatureListed` 
 - `cbt.rollDamage` stamps `saveDc.onSuccess` on every new save card: the row's `onSuccess`, else read from the texts of every spell entry of that exact name (matched as FR-CMP-77) **the roller may read**, else `half`. A player's card so never tells of a DM-only homebrew spell.
 - One text: "half as much" / "half damage" → half; "succeed on a … saving throw or take ‹dice›", or "On a failed save, … takes ‹dice› … damage" → none; else unknown. All entries none → `none`; anything else → `half`.
 - The texts reach the command through a reader given at registration (`rollDamageCommandWith(spellTextsOf(db))`); the bare `rollDamageCommand` (fixtures, tests) has none.
+
+**The DM's popup on a save card** (FR-AREA-09 to -18; `dm/features/combat-tracker/{save-rows.tsx,targets.ts}`)
+
+- A card with `saveDc` draws `SaveCells` rows: every row goes out with `hit: true`, its `save` step and `multiplier` = the defense. Presets come from `card-saves` (current = asked as the adv switch stands) and `saveDc.onSuccess`; the DM's edits (`CardDraft.area`) are client memory until Apply.
+- `GET /api/encounters/:id/magic-resistance` is read when a spell's save card opens and when the fight's monsters change; Roll saves waits for it, and a failed read counts as nobody.
+- `PopupRowView.save` (popup parts) = the row's save step; absent = no save card. Trigger parts default to the first row whose step isn't `none`.
+- A card without a to-hit is placed at the height of its **full** target list (`fullListHeight`), so filling the list never grows it over a player's token.

@@ -22,13 +22,19 @@
 // (Attacker, a Type per untyped damage roll, Make card / Cancel), in the same panel; a crit card
 // completed from a logged roll says its dice weren't doubled (OQ-CBT-104 A). FR-CBT-178 (#428):
 // Clear on the damage line takes a card's damage off; the next roll fills the emptied fields.
+// Area spells (area-spells FR-AREA-09 to -18): on a save card the rows are `SaveCells` (save result,
+// adv, Save, Defense; every row a Hit), with Roll saves over the list; a card without a to-hit is
+// placed at its full list's height.
 
+import { characterRolls } from "@shared/character-sheet/logic";
 import { naturalMark } from "@shared/combat-tracker/log-kinds";
-import { MULTIPLIER_LABEL, rawDamage } from "@shared/combat-tracker/rules";
+import { MULTIPLIER_LABEL } from "@shared/combat-tracker/rules";
 import {
   APPLY_TARGETS_MAX,
   attackPhrase,
+  CARD_SAVES_TYPE,
   type CardPartRef,
+  type CardSavesRecord,
   CBT_INTENTS,
   type ClearDamageResult,
   type CombatantView,
@@ -39,6 +45,7 @@ import {
   HIT_RULING_TYPE,
   type HitRulingRecord,
   partRollIdsOf,
+  type SaveStep,
   type UseRollResult,
 } from "@shared/combat-tracker/schemas";
 import { lineText } from "@shared/dice-roll-log/kind-types";
@@ -153,6 +160,7 @@ import {
 import {
   clampIntoWorkArea,
   dragPopup,
+  fullListHeight,
   measurePlacement,
   type Placement,
   placementTiers,
@@ -165,16 +173,20 @@ import {
   type UseRollStep,
   useCombatDialogs,
 } from "./popup-store";
+import { RollSavesButton, SaveCells, SaveLine, useMagicResistance } from "./save-rows";
 import {
+  type AreaDraft,
   addAction,
   applyReady,
   cardShape,
   eligibleTargets,
   extraPartPresets,
   type HpTemp,
+  NO_SCORES,
   naturalContradiction,
   previewText,
   rowPreset,
+  saveRow,
   targetList,
   totalOf,
   weaponRaw,
@@ -521,6 +533,7 @@ function PartChip({
 }
 
 const NO_DRAFT = emptyDraft();
+const NO_AREA: AreaDraft = { rows: {} };
 
 /**
  * FR-CBT-90: one damage total that a late roll fills (base or an extra part): the DM's text once
@@ -605,6 +618,12 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
   const selection = useMapSelection();
   const store = useSync((s) => s.store);
   const entries = useRecords<GameLogEntryView>(GAME_LOG_ENTRY_TYPE);
+  const cardSaves = useRecords<CardSavesRecord>(CARD_SAVES_TYPE);
+  // FR-AREA-14: read for a spell's save card only.
+  const magic = useMagicResistance(
+    p?.saveDc && p.spellId !== undefined ? p.encounterId : null,
+    combatants.filter((c) => c.kind === "monster" && c.active !== false && !c.removed),
+  );
   // FR-CBT-90: the DM's edits live per card in popup-store (kept across Later, another card, a
   // reconnect; lost on reload). Untouched fields follow the card, so a late roll fills them.
   const draft = useCombatDialogs((s) => s.drafts[card.id]) ?? NO_DRAFT;
@@ -679,6 +698,11 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
   const extraTotals = extraParts.map(
     (x, i) => totalOf(fieldValue(draft.extra[i], x.total)) ?? x.total,
   );
+  // FR-AREA-09, -13, -17: a save card's stored saves and what a success does here.
+  const saveDc = p.saveDc;
+  const area = draft.area ?? NO_AREA;
+  const onSuccess = area.onSuccess ?? saveDc?.onSuccess ?? "half";
+  const stored = cardSaves.find((r) => r.cardId === card.id)?.targets ?? [];
   const base = list.rows.map(({ c, source }) => {
     const ac = acOf(c, defs);
     // FR-MOD-24, -25: Hit vs the effective AC; the multiplier preset from the target's defenses
@@ -703,12 +727,19 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
       total,
       multiplier: extraMults[i] as DamageMultiplier,
     }));
+    const stats = c.entityId ? defs.get(c.entityId)?.statBlock : undefined;
+    const save = saveDc
+      ? saveRow({
+          kind: c.kind,
+          stored: stored.find((t) => t.targetId === c.id) ?? null,
+          draft: area.rows[c.id],
+          onSuccess,
+          resists: magic.ids.has(c.id),
+          noScores: stats !== undefined && characterRolls(stats, "save", saveDc.ability) === null,
+        })
+      : null;
     const raw =
-      damageTotal === null
-        ? null
-        : parts.length
-          ? weaponRaw(hit, damageTotal, st.mult, parts)
-          : rawDamage(hit, damageTotal, st.mult);
+      damageTotal === null ? null : weaponRaw(hit, damageTotal, st.mult, parts, save?.save);
     const hp = hpOf(c, defs);
     const contra = ruling ? null : naturalContradiction(rolledNatural, hit);
     return {
@@ -721,6 +752,7 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
       mult: st.mult,
       raw,
       hp,
+      save,
       contra,
       presets,
       extraMults,
@@ -733,6 +765,7 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
     multiplier: x.mult,
     ac: x.ac,
     hp: x.hp,
+    ...(x.save ? { save: x.save.save } : {}),
   }));
   // FR-MOD-39: a line's parts on a Hit row join its preview (the server decides at apply).
   // FR-MOD-63: in the damage step the first Hit row is the first ruled hit still listed.
@@ -767,6 +800,11 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
       per: { ...d.per, [id]: { ...(d.per[id] ?? { hit: null, mult }), ...patch } },
     }));
   };
+  const setSave = (id: string, patch: { save?: SaveStep; adv?: boolean }) =>
+    edit((d) => {
+      const a = d.area ?? NO_AREA;
+      return { area: { ...a, rows: { ...a.rows, [id]: { ...a.rows[id], ...patch } } } };
+    });
   const remove = (c: CombatantView) => {
     if (ruling) {
       // FR-CBT-89: ✕ drops a ruled hit (it resolves `dropped` at Apply).
@@ -823,6 +861,8 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
           targetId: x.c.id,
           hit: x.hit,
           multiplier: x.mult,
+          // FR-AREA-19: the save step, then `multiplier`.
+          ...(x.save ? { save: x.save.save } : {}),
           ...(x.extraMults.length ? { extraMultipliers: x.extraMults } : {}),
         })),
       });
@@ -1086,12 +1126,24 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
             {unused}
           </p>
         )}
-        {p.saveDc && (
-          <p className="text-xs text-muted-foreground">
-            DC {p.saveDc.dc} {p.saveDc.ability.toUpperCase()} · Half on a successful save
-          </p>
-        )}
+        <SaveLine
+          card={p}
+          onSuccess={onSuccess}
+          onChange={(v) => edit((d) => ({ area: { ...(d.area ?? NO_AREA), onSuccess: v } }))}
+        />
       </div>
+      {saveDc && (
+        <div data-slot="card-area" className="flex flex-wrap items-center gap-1.5">
+          <RollSavesButton
+            cardId={card.id}
+            rows={rows.flatMap((x) => (x.save ? [{ id: x.c.id, ...x.save }] : []))}
+            tooMany={list.tooMany}
+            ready={magic.ready}
+            disabled={disabled}
+            send={send}
+          />
+        </div>
+      )}
       <section aria-label="Targets" className="flex min-h-0 flex-col gap-1.5">
         <div className="flex items-baseline justify-between">
           <h3 className="text-xs font-medium text-muted-foreground">Targets ({rows.length})</h3>
@@ -1102,13 +1154,13 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
           )}
         </div>
         {rows.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
+          <p data-slot="card-targets" className="text-xs text-muted-foreground">
             {ruling
               ? "Every ruled hit dropped: Dismiss the card."
               : "Select tokens on the map (Ctrl / Shift to add, drag a box) or add a target."}
           </p>
         ) : (
-          <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+          <ul data-slot="card-targets" className="flex max-h-72 flex-col gap-1 overflow-y-auto">
             {rows.map((x) => (
               <li
                 key={x.c.id}
@@ -1121,84 +1173,98 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
                 {/* FR-KIT-64: one compact line; K8 (K6 gap 7): it never wraps, a long name
                     truncates in its chip. */}
                 <div className="flex items-center gap-1.5 text-sm">
-                  <TargetChip
-                    name={x.c.name}
-                    tip={`${x.c.name} · AC ${x.facts.ac?.value ?? x.ac ?? "—"}`}
-                  >
-                    <Medallion
-                      name={x.c.name}
-                      imageAssetId={x.c.imageAssetId}
+                  {x.save ? (
+                    <SaveCells
+                      c={x.c}
                       colour={medallionColour(store, x.c)}
-                      size="sm"
+                      row={x.save}
+                      defense={x.mult}
+                      onSave={(save) => setSave(x.c.id, { save })}
+                      onAdv={(adv) => setSave(x.c.id, { adv })}
+                      onDefense={(mult) => setRow(x.c.id, { mult })}
                     />
-                    <span
-                      data-target-name
-                      className="min-w-0 truncate font-medium"
-                      title={x.c.name}
-                    >
-                      {x.c.name}
-                    </span>
-                    {x.c.hidden && (
-                      <EyeOffIcon
-                        className="size-3.5 shrink-0 text-muted-foreground"
-                        aria-label="Hidden"
-                      />
-                    )}
-                    {/* K8 (K6 gap 7): the kit's "Goblin · AC 15", on every card (the Hit toggle
+                  ) : (
+                    <>
+                      <TargetChip
+                        name={x.c.name}
+                        tip={`${x.c.name} · AC ${x.facts.ac?.value ?? x.ac ?? "—"}`}
+                      >
+                        <Medallion
+                          name={x.c.name}
+                          imageAssetId={x.c.imageAssetId}
+                          colour={medallionColour(store, x.c)}
+                          size="sm"
+                        />
+                        <span
+                          data-target-name
+                          className="min-w-0 truncate font-medium"
+                          title={x.c.name}
+                        >
+                          {x.c.name}
+                        </span>
+                        {x.c.hidden && (
+                          <EyeOffIcon
+                            className="size-3.5 shrink-0 text-muted-foreground"
+                            aria-label="Hidden"
+                          />
+                        )}
+                        {/* K8 (K6 gap 7): the kit's "Goblin · AC 15", on every card (the Hit toggle
                         beside it says the comparison; FR-CBT-72's damage-only text). K12
                         re-test: it steps aside (TargetChip) before the name truncates. */}
-                    <span data-target-ac className="flex shrink-0 items-center gap-1.5">
-                      <span aria-hidden className="text-muted-foreground">
-                        ·
-                      </span>
-                      <AcCell combatantId={x.c.id} facts={x.facts} damageOnly />
-                    </span>
-                  </TargetChip>
-                  {!ruling && (
-                    <Button
-                      size="sm"
-                      variant={x.hit ? "default" : "outline"}
-                      className="h-6 shrink-0 px-1.5 text-xs"
-                      data-testid="cbt-popup-target-hit"
-                      data-record-id={x.c.id}
-                      data-value={x.hit ? "hit" : "miss"}
-                      aria-pressed={x.hit}
-                      onClick={() => setRow(x.c.id, { hit: !x.hit })}
-                    >
-                      {x.hit ? "Hit" : "Miss"}
-                    </Button>
-                  )}
-                  {x.contra && (
-                    <span
-                      data-testid="cbt-popup-target-natural"
-                      data-record-id={x.c.id}
-                      data-value={x.contra.natural}
-                      className="shrink-0 text-xs font-medium text-hp-bloodied"
-                    >
-                      natural {x.contra.natural}
-                    </span>
-                  )}
-                  <ToggleGroup
-                    type="single"
-                    data-testid="cbt-popup-target-mult"
-                    data-record-id={x.c.id}
-                    data-value={x.mult}
-                    className="shrink-0"
-                    value={x.mult}
-                    onValueChange={(v) => v && setRow(x.c.id, { mult: v as DamageMultiplier })}
-                  >
-                    {MULTS.map((m) => (
-                      <ToggleGroupItem
-                        key={m}
-                        value={m}
-                        className="h-6 px-1 text-[11px]"
-                        data-testid="cbt-popup-target-mult-option"
-                        data-value={m}
+                        <span data-target-ac className="flex shrink-0 items-center gap-1.5">
+                          <span aria-hidden className="text-muted-foreground">
+                            ·
+                          </span>
+                          <AcCell combatantId={x.c.id} facts={x.facts} damageOnly />
+                        </span>
+                      </TargetChip>
+                      {!ruling && (
+                        <Button
+                          size="sm"
+                          variant={x.hit ? "default" : "outline"}
+                          className="h-6 shrink-0 px-1.5 text-xs"
+                          data-testid="cbt-popup-target-hit"
+                          data-record-id={x.c.id}
+                          data-value={x.hit ? "hit" : "miss"}
+                          aria-pressed={x.hit}
+                          onClick={() => setRow(x.c.id, { hit: !x.hit })}
+                        >
+                          {x.hit ? "Hit" : "Miss"}
+                        </Button>
+                      )}
+                      {x.contra && (
+                        <span
+                          data-testid="cbt-popup-target-natural"
+                          data-record-id={x.c.id}
+                          data-value={x.contra.natural}
+                          className="shrink-0 text-xs font-medium text-hp-bloodied"
+                        >
+                          natural {x.contra.natural}
+                        </span>
+                      )}
+                      <ToggleGroup
+                        type="single"
+                        data-testid="cbt-popup-target-mult"
+                        data-record-id={x.c.id}
+                        data-value={x.mult}
+                        className="shrink-0"
+                        value={x.mult}
+                        onValueChange={(v) => v && setRow(x.c.id, { mult: v as DamageMultiplier })}
                       >
-                        {MULTIPLIER_LABEL[m]}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
+                        {MULTS.map((m) => (
+                          <ToggleGroupItem
+                            key={m}
+                            value={m}
+                            className="h-6 px-1 text-[11px]"
+                            data-testid="cbt-popup-target-mult-option"
+                            data-value={m}
+                          >
+                            {MULTIPLIER_LABEL[m]}
+                          </ToggleGroupItem>
+                        ))}
+                      </ToggleGroup>
+                    </>
+                  )}
                   <span
                     data-testid="cbt-popup-target-preview"
                     data-record-id={x.c.id}
@@ -1228,6 +1294,15 @@ export function PopupBody({ card, close }: { card: NotificationRecord; close(): 
                     </Tip>
                   </span>
                 </div>
+                {x.save?.noScores && (
+                  <p
+                    data-testid="area-no-scores"
+                    data-record-id={x.c.id}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {NO_SCORES}
+                  </p>
+                )}
                 {x.contra && (
                   // FR-CBT-57/58: a ruling against a natural roll is public.
                   <p className="text-xs text-hp-bloodied">{x.contra.hint}</p>
@@ -1412,8 +1487,15 @@ function PopupPanel({
   const tiers = useOpenTiers(card);
   // Item 11: a card's toast never shows while its popup is open (FR-CBT-75, FR-NOTE-26).
   useEffect(() => hideToast(card.id), [card.id]);
+  const p = DamageCardPayload.safeParse(card.payload);
   return (
-    <PopupFrame tiers={tiers} origin={origin} close={close} recordId={card.id}>
+    <PopupFrame
+      tiers={tiers}
+      origin={origin}
+      close={close}
+      recordId={card.id}
+      fullList={p.success && p.data.toHit === null}
+    >
       <PopupBody card={card} close={close} />
     </PopupFrame>
   );
@@ -1425,12 +1507,15 @@ function PopupFrame({
   origin,
   close,
   recordId,
+  fullList = false,
   children,
 }: {
   tiers: string[][];
   origin: PopupOrigin | null;
   close(): void;
   recordId?: string;
+  /** A card without a to-hit: its list can fill in one press (area-spells sec. 7). */
+  fullList?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -1454,7 +1539,17 @@ function PopupFrame({
     };
     // FR-NOTE-81: off the PCs, read at open like the tiers.
     const store = sync?.getState().store;
-    const at = measurePlacement(tiers, size(), origin, pcScreenBoxes(pcTokenIds(store), store));
+    const now = size();
+    const listed = el.querySelector('[data-slot="card-targets"]')?.getBoundingClientRect().height;
+    const counted =
+      fullList && listed !== undefined ? { ...now, h: fullListHeight(now.h, listed) } : now;
+    const at = measurePlacement(
+      tiers,
+      counted,
+      origin,
+      pcScreenBoxes(pcTokenIds(store), store),
+      counted === now ? undefined : 0,
+    );
     setSide(at.side);
     setPos({ x: at.x, y: at.y ?? at.top });
     const reclamp = () => {

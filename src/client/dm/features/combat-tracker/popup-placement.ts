@@ -100,6 +100,17 @@ export const POPUP_W = 440;
  */
 export const TARGET_ROW_GROW = 84;
 
+/** The target list's height when full, px (`max-h-72`); longer lists scroll. */
+export const TARGET_LIST_H = 288;
+
+/**
+ * FR-AREA-01 (sec. 7), amends FR-NOTE-81: a card without a to-hit fills its list in one press, so
+ * its popup is placed at the height it has with a **full** list, inside the work area. `list` =
+ * the height the list (or the text in its place) has now.
+ */
+export const fullListHeight = (height: number, list: number): number =>
+  height + Math.max(0, TARGET_LIST_H - list);
+
 /**
  * FR-NOTE-84 (sim-17 walkthrough, DM 1280×720): the gap the popup keeps to Initiative when its 12 px
  * is what leaves it on a PC: the frame's retry gap (ADR-0060, FR-SHELL-98). Never on Initiative.
@@ -131,6 +142,8 @@ export interface PlacementInput {
    * pick).
    */
   prefer?: { x: number; y: number };
+  /** What the panel may still grow by over a PC (default `TARGET_ROW_GROW`; 0 = `height` is full). */
+  grow?: number;
 }
 
 export interface Placement {
@@ -173,13 +186,14 @@ export function popupPlacement(i: PlacementInput): Placement {
   const clamp = (x: number) => Math.min(right, Math.max(left, x));
   const tiers = [i.tokens, ...(i.others ?? [])];
   const pcs = i.pcs ?? [];
+  const grow = i.grow ?? TARGET_ROW_GROW;
   const all = [...tiers.flat(), ...pcs];
   const h = i.height === undefined ? bottom - top : Math.min(i.height, bottom - top);
   const clampY = (y: number) => Math.min(bottom - h, Math.max(top, y));
   // FR-NOTE-81: [rows or likely targets, likely targets, PCs (with the row to come), the rest].
   const score = (x: number, y: number) => {
     const covers = tiers.map((t) => coveredArea({ x, y, w: i.width, h }, t));
-    const onPc = coveredArea({ x, y, w: i.width, h: h + TARGET_ROW_GROW }, pcs);
+    const onPc = coveredArea({ x, y, w: i.width, h: h + grow }, pcs);
     return [covers[0] ?? 0, covers[1] ?? 0, onPc, ...covers.slice(2)];
   };
   const n = i.tokens.length;
@@ -222,7 +236,7 @@ export function popupPlacement(i: PlacementInput): Placement {
           bottom - h,
           ...(i.prefer ? [clampY(i.prefer.y)] : []),
           ...all.flatMap((t) => [clampY(t.y + t.h + EDGE_GAP), clampY(t.y - EDGE_GAP - h)]),
-          ...pcs.map((t) => clampY(t.y - EDGE_GAP - h - TARGET_ROW_GROW)),
+          ...pcs.map((t) => clampY(t.y - EDGE_GAP - h - grow)),
         ];
   // FR-CBT-75 (sim-6 N8): its notification's spot covers a likely target → the free spot (clear
   // of the first two tiers, as the origin must be) nearest the origin; lower tiers break ties.
@@ -267,7 +281,7 @@ export function popupPlacement(i: PlacementInput): Placement {
     const clears = (y: number) => {
       const [t0 = 0, t1 = 0] = score(tight, y);
       if (t0 > bestT0 || t1 > bestT1) return false;
-      return coveredArea({ x: tight, y, w: i.width, h: h + TARGET_ROW_GROW }, bare) === 0;
+      return coveredArea({ x: tight, y, w: i.width, h: h + grow }, bare) === 0;
     };
     const y = tight > right ? ys.find(clears) : undefined;
     if (y !== undefined) return result(tight, y);
@@ -284,6 +298,7 @@ export function measurePlacement(
   size?: { w: number; h: number },
   origin?: { x: number; y: number } | null,
   pcs: readonly TokenBox[] = [],
+  grow?: number,
 ): Placement {
   const viewport = { w: window.innerWidth, h: window.innerHeight };
   const win = document.querySelector<HTMLElement>(
@@ -299,6 +314,7 @@ export function measurePlacement(
     initiative: r && r.width > 0 ? { x: r.left, w: r.width } : null,
     width: size?.w ?? Math.min(POPUP_W, viewport.w - 32),
     height: size?.h,
+    grow,
     prefer: origin && size ? originPlacement(origin, size, viewport) : undefined,
   });
 }
