@@ -4,6 +4,8 @@
 // `public = true` for a line hidden since it was rolled. A rerolled chain moves together, both
 // directions along `supersededBy`. No filter change: `entryVisibility` hides the line and the
 // record-change matrix deletes it live for players.
+import { SavesLogPayload } from "@shared/combat-tracker/saves-kind";
+import { LOG_KIND_SAVES } from "@shared/combat-tracker/schemas";
 import {
   GAME_LOG_ENTRY_TYPE,
   type GameLogEntryRecord,
@@ -57,6 +59,11 @@ function chainOf(env: CommandEnv, first: GameLogEntryRecord): GameLogEntryRecord
   return [...chain.values()].sort((a, b) => a.n - b.n);
 }
 
+/** FR-AREA-22: the reveal's refusal, `confirmGuarded` or not. */
+export const NOBODY_LISTED = "No creature players may see";
+const listsNobody = (e: GameLogEntryRecord) =>
+  e.kind === LOG_KIND_SAVES && SavesLogPayload.parse(e.payload).saves.length === 0;
+
 export const setEntryHidden = defineCommand({
   name: SET_ENTRY_HIDDEN,
   input: SetEntryHiddenIntent,
@@ -67,6 +74,8 @@ export const setEntryHidden = defineCommand({
     // Same value: a line already where it should be stays as it is (no event when all do).
     const moving = chainOf(env, entry).filter((e) => seenByPlayers(e) === input.hidden);
     if (moving.length === 0) return;
+    // FR-AREA-22: a saves line that lists no creature players may see has nothing to reveal.
+    if (!input.hidden && moving.some(listsNobody)) throw conflict(NOBODY_LISTED);
     if (!input.hidden && !input.confirmGuarded) {
       const guarded = moving.some(
         (e) => nextStamp(e, false).public && rollGuarded(env, cid, e.rollIds, e.encounterId),

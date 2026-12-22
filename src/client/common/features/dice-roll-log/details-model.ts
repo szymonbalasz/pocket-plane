@@ -263,6 +263,7 @@ function damageSection(p: AttackLogPayload, dm: AttackLogDmPayload | undefined):
     label: dm?.parts?.[i]?.label ?? x.label ?? "(DM)",
     rolled: true,
   }));
+  const save = p.save ?? dm?.save;
   const set = dm?.overrides.damage === true || extra.some((x) => x.set);
   const mods = dm?.mods?.damage ?? [];
   const eq = set
@@ -298,6 +299,8 @@ function damageSection(p: AttackLogPayload, dm: AttackLogDmPayload | undefined):
     mode: null,
     tags: [
       ...(p.crit ? ["Critical"] : []),
+      // FR-AREA-20: the save step first, where this viewer may read it ("Half on a save").
+      ...(save ? [`${capital(save)} on a save`] : []),
       ...(p.multiplier !== "normal" ? [capital(p.multiplier)] : []),
       ...(dm?.overrides.damage ? setTags(dm.damageRolled) : []),
       ...extra.flatMap((x) => (x.set ? [`${capital(x.type)}: Set by DM, rolled ${x.rolled}`] : [])),

@@ -29,6 +29,13 @@ export const combatRest = {
     const { api, dmCall } = await session();
     return dmCall<null>(api.api.encounters[":id"].$delete({ param: { id } }));
   },
+  /** FR-AREA-14: the encounter's monsters whose saves against a spell start with advantage. */
+  async magicResistance(id: string) {
+    const { api, dmCall } = await session();
+    return dmCall<{ combatantIds: string[] }>(
+      api.api.encounters[":id"]["magic-resistance"].$get({ param: { id } }),
+    );
+  },
   /** FR-CBT-186. */
   async duplicateEncounter(id: string) {
     const { api, dmCall } = await session();

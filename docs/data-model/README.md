@@ -3172,3 +3172,29 @@ From [product-updates](../specs/product-updates.md#8-data-model) (#490). One **n
 - **Derived (never stored):** the last session, the ranges, the ticks. **Not stored:** titles and texts (the files are the source), which updates were already shown (OQ-UPD-06).
 - **State digest:** `product_update_run` is left out, as `db_meta`: the first start writes it at the wall clock.
 - **Snapshot size** (CON-44): 0 B; a Show is one `notification` row of at most ≈ 6 KB.
+
+## 169. Area spells (build/area-spells)
+
+From [area-spells](../specs/area-spells.md#8-data-model) (#492). One **new table** and one **new nullable column**; nothing renamed or dropped, so `upgrade:check` has nothing to move. Wire shapes and rules: [protocol §221](../protocol/README.md#221-area-spells-buildarea-spells).
+
+**`card_saves`** (record type `card-saves`, DM only): a save card's rolled saves, one row per card.
+
+| Field | Type | Rule | Source |
+|---|---|---|---|
+| `id`, `campaign_id` | ID, ID → Campaign | | |
+| `encounter_id` | ID → Encounter | Deleted with it (cascade) | FR-AREA-13 |
+| `card_id` | ID → Notification | Unique (`card_saves_card`) | FR-AREA-13 |
+| `targets` | **JSON leaf** | 1–40 × `{targetId, rollId, asked: "normal" \| "advantage", mode, total, success}`, oldest first; the oldest drops over 40 | FR-AREA-13, -15 |
+| `created_at` | ISO | `ctx.clock` | |
+
+Index: `card_saves_encounter`.
+
+| Where | Field | Type | Rule | Source |
+|---|---|---|---|---|
+| `hp_change` | `save_step` | `full` \| `half` \| `none` \| null | The save step, before `multiplier`; null = not a save card (every older row) | FR-AREA-19 |
+| `creature_sheet.spells` (JSON) | `onSuccess?` | `half` \| `none` | Only with `roll: save`; absent = from the spell's text | FR-AREA-06 |
+| `notification.payload` of a damage card (JSON) | `saveDc.onSuccess?` | `half` \| `none` | Absent = half | FR-AREA-07 |
+| `notification.resolution` of a damage card (JSON) | `targets[].save?` | `half` \| `none` | Only where players may read it | FR-AREA-20 |
+
+- **Derived (never stored):** the amount (`steppedDamage`), the Save and Defense presets, who is in the area, Magic Resistance.
+- **Not stored:** the popup's unsent edits (FR-CBT-90).

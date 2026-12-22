@@ -1,5 +1,10 @@
 // Fixture unit registry. Append-only (AGENTS §9.9): add your own lines.
 import type { Fixture } from "@server/features/fixtures-adapters/fixture-types";
+import areaCombat from "./area-spells/area-combat";
+import areaHall from "./area-spells/area-hall";
+import areaMira from "./area-spells/area-mira";
+import areaQuasit from "./area-spells/area-quasit";
+import areaSpellTexts from "./area-spells/area-spell-texts";
 import animatedToken from "./assets-pipeline/animated-token";
 import audioChime from "./assets-pipeline/audio-chime";
 import imageLarge from "./assets-pipeline/image-large";
@@ -447,4 +452,10 @@ export const units: readonly Fixture[] = [
   updSessionOpen,
   updSessionClose,
   updPrep,
+  // Area spells (build/area-spells)
+  areaSpellTexts,
+  areaQuasit,
+  areaMira,
+  areaHall,
+  areaCombat,
 ];
