@@ -1,26 +1,20 @@
 // The open session's Stats fold (FR-TLINE-10, FR-SESS-23): "Stats · 3 fights · 1 down · +420 gp";
 // open, the Recap window's sections for this viewer, loot included. The query runs for the one open
 // row, while the tab is in view.
-import { LOOT_ENTRY_TYPE, type LootEntryRecord } from "@shared/party-loot/schemas";
-import type { EventFrame } from "@shared/protocol/frames";
-import {
-  DmRecapResult,
-  PlayerRecapResult,
-  type RecapQueryInput,
-} from "@shared/session-recap/schemas";
-import { SessionRelinked } from "@shared/sessions/events";
-import { SESSION_TYPE, type SessionView } from "@shared/sessions/schemas";
-import { ChevronRightIcon } from "lucide-react";
+import { DmRecapResult, PlayerRecapResult } from "@shared/session-recap/schemas";
+import type { SessionView } from "@shared/sessions/schemas";
+import { CalendarClockIcon, ChevronRightIcon } from "lucide-react";
+import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/primitives";
+import { Tip } from "../../components/ui/tip";
 import { useSync } from "../../sync/store";
-import { coinsText, type Recap, refreshes } from "../session-recap/logic";
+import { coinsText, NOT_PLAYED, type Recap, refreshes } from "../session-recap/logic";
 import { RecapSections } from "../session-recap/RecapWindow";
 import { useRecapQuery } from "../session-recap/use-recap";
-import type { SessionList } from "../sessions/store";
+import { MoveDialog } from "../sessions/dialogs";
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-export const NO_PLAY = "Nothing was rolled this session";
 
 /**
  * Downs as the sections below show them: everyone in the fights' Downs lists, allies too. A character
@@ -33,9 +27,9 @@ function downs(recap: Recap): number {
   return Math.max(inFights, characters);
 }
 
-/** "3 fights · 1 down · +420 gp"; without play "Nothing was rolled this session". */
-export function statsLine(played: boolean, recap: Recap | null): string {
-  if (!played) return NO_PLAY;
+/** "3 fights · 1 down · +420 gp"; without play "Nothing was rolled this session"; "" = not known yet. */
+export function statsLine(session: Pick<SessionView, "play">, recap: Recap | null): string {
+  if (!(recap ? recap.played : session.play.length > 0)) return NOT_PLAYED;
   if (!recap) return "";
   const coins = recap.loot ? coinsText(recap.loot.totals.coins) : "";
   return [
@@ -45,72 +39,42 @@ export function statsLine(played: boolean, recap: Recap | null): string {
   ].join(" · ");
 }
 
-/** `recap.query`'s input for a session: a line of its newest play. Null = it has none. */
-export function recapInput(session: Pick<SessionView, "play">): RecapQueryInput | null {
-  const newest = session.play.at(-1);
-  return newest ? { n: newest.fromN } : null;
-}
+/** Without play and without loot the line says it all: nothing to open. */
+export const hasSections = (recap: Recap | null): boolean =>
+  recap === null || recap.played || (recap.loot?.rows.length ?? 0) > 0;
 
-/** Loot that is in this session, or was until this change (FR-TLINE-10). */
-export const lootIn = (
-  frame: Pick<EventFrame, "changes">,
-  list: Pick<SessionList, "ofLoot" | "ofAward">,
-  sessionId: string,
-): boolean =>
-  frame.changes.some((c) => {
-    if (c.type !== LOOT_ENTRY_TYPE) return false;
-    const e = c.data as Partial<LootEntryRecord> | undefined;
-    // Gone or hidden: a delete doesn't say where it was.
-    if (c.op !== "upsert" || !e?.createdAt) return true;
-    const { createdAt } = e;
-    return [list.ofLoot({ createdAt, sessionId: e.sessionId }), list.ofAward(createdAt)].some(
-      (s) => s?.id === sessionId,
-    );
-  });
-
-export function SessionStats(props: {
+export function SessionStats({
+  session,
+  inView,
+  live,
+  open,
+  onToggle,
+}: {
   session: SessionView;
-  list: Pick<SessionList, "ofLoot" | "ofAward">;
   inView: boolean;
   live: boolean;
   open: boolean;
   onToggle(): void;
 }) {
-  const input = recapInput(props.session);
-  if (input === null)
-    return (
-      <p data-testid="tline-stats-note" className="px-3 pb-2 text-xs text-muted-foreground">
-        {NO_PLAY}
-      </p>
-    );
-  return <Stats {...props} input={input} />;
-}
-
-function Stats({
-  session,
-  list,
-  inView,
-  live,
-  open,
-  onToggle,
-  input,
-}: Parameters<typeof SessionStats>[0] & { input: RecapQueryInput }) {
   const role = useSync((s) => (s.store.you?.role === "dm" ? "dm" : "player"));
+  /** The encounter the DM moves (FR-SESS-13). Here: its card can go while the dialog closes. */
+  const [moving, setMoving] = useState<string | null>(null);
   const newest = session.play.some((p) => p.toN === null);
   const { state, retry } = useRecapQuery<{ recap: Recap | null }>(
-    input,
+    { sessionId: session.id },
     role === "dm" ? DmRecapResult.parse : PlayerRecapResult.parse,
-    (f) =>
-      refreshes(f, newest) ||
-      lootIn(f, list, session.id) ||
-      // A fight or a day moved, another session's date changed: this one's numbers can too.
-      f.cause.name === SessionRelinked.type ||
-      f.changes.some((c) => c.type === SESSION_TYPE),
+    (f) => refreshes(f, newest),
     undefined,
     { inView },
   );
   const recap = state.result?.recap ?? null;
-  const line = statsLine(true, recap);
+  const line = statsLine(session, recap);
+  if (!hasSections(recap))
+    return (
+      <p data-testid="tline-stats-note" className="px-3 pb-2 text-xs text-muted-foreground">
+        {line}
+      </p>
+    );
   return (
     <section className="flex flex-col gap-2 px-3 pb-2" aria-label="Stats">
       <button
@@ -139,7 +103,31 @@ function Stats({
         </div>
       ) : recap ? (
         <div className="@container">
-          <RecapSections role={role} recap={recap} muted={!live} />
+          <RecapSections
+            role={role}
+            recap={recap}
+            muted={!live}
+            fightAction={
+              role === "dm"
+                ? (fight) => (
+                    <Tip content="Move to session…" off={!live}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-6"
+                        aria-label="Move to session…"
+                        data-testid="sess-move-fight"
+                        data-record-id={fight.key}
+                        disabled={!live}
+                        onClick={() => setMoving(fight.key)}
+                      >
+                        <CalendarClockIcon className="size-3.5" />
+                      </Button>
+                    </Tip>
+                  )
+                : undefined
+            }
+          />
         </div>
       ) : (
         <div className="flex flex-col gap-1.5" data-testid="tline-stats-loading">
@@ -147,6 +135,9 @@ function Stats({
             <Skeleton key={i} className="h-6 w-full" />
           ))}
         </div>
+      )}
+      {role === "dm" && moving && (
+        <MoveDialog open onOpenChange={() => setMoving(null)} target={{ fight: moving }} />
       )}
     </section>
   );

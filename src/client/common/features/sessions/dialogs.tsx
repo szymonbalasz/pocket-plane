@@ -301,8 +301,8 @@ const BY_DATE = "by-date";
 export type MoveTarget = { loot: string } | { fight: string } | { day: string } | { note: string };
 
 /**
- * Move to session… / Add to… / Set session of a note. `current`: where it was moved by hand (loot and
- * fights only: By date undoes that).
+ * Move to session… / Add to… / Set session of a note. `current`: where the loot was moved by hand
+ * (By date undoes that). Nothing tells it of a fight: no option is chosen at first then.
  */
 export function MoveDialog({
   open,
@@ -356,7 +356,7 @@ function MoveForm({
   const intent = useIntent();
   const { sessions } = useSessions();
   const byDate = "loot" in target || "fight" in target;
-  const was = byDate ? (current ?? BY_DATE) : "";
+  const was = "loot" in target ? (current ?? BY_DATE) : "";
   const [pick, setPick] = useState(was);
   const move = async () => {
     const sessionId = pick === BY_DATE ? null : pick;

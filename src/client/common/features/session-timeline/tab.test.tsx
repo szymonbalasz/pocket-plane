@@ -13,11 +13,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createStore } from "zustand";
 import { createWindowRegistry } from "../play-shell/registry";
 import { ShellProvider } from "../play-shell/ShellContext";
+import { NOT_PLAYED, type Recap } from "../session-recap/logic";
 import { movesDays } from "../sessions/loose-days";
 import { sessionList } from "../sessions/store";
 import { dayMeta } from "./NoSession";
 import type { OpenRow } from "./rows";
-import { lootIn, NO_PLAY, recapInput, statsLine } from "./SessionStats";
+import { hasSections, statsLine } from "./SessionStats";
 import { TimelineList } from "./SessionsTab";
 import { timelineView } from "./view";
 
@@ -237,53 +238,46 @@ describe("Sessions tab", () => {
 });
 
 describe("FR-TLINE-10 the Stats fold", () => {
+  const recapOf = (o: {
+    downed?: number;
+    fights?: { events: number; more?: number }[];
+    played?: boolean;
+    loot?: number;
+  }) =>
+    ({
+      played: o.played ?? true,
+      fights: (o.fights ?? []).map(({ events, ...more }) => ({
+        downed: { events: Array(events).fill({}), ...more },
+      })),
+      party: [{ downed: o.downed ?? 0 }, { downed: 0 }],
+      loot: {
+        rows: Array(o.loot ?? 1).fill({}),
+        totals: { coins: { pp: 0, gp: 420, ep: 0, sp: 0, cp: 0 } },
+      },
+    }) as unknown as Recap;
+  const line = (recap: Recap | null) => statsLine({ play: [{ fromN: 1, toN: 9 }] }, recap);
+
   test("FR-TLINE-10 the line: fights, downs and net gold; nothing before the answer", () => {
-    const recap = (downed: number, ...fights: { events: number; more?: number }[]) =>
-      ({
-        fights: fights.map(({ events, ...more }) => ({
-          downed: { events: Array(events).fill({}), ...more },
-        })),
-        party: [{ downed }, { downed: 0 }],
-        loot: { totals: { coins: { pp: 0, gp: 420, ep: 0, sp: 0, cp: 0 } } },
-      }) as unknown as Parameters<typeof statsLine>[1];
-    expect(statsLine(true, null)).toBe("");
-    expect(statsLine(true, recap(1, { events: 1 }))).toBe("1 fight · 1 down · +420 gp");
-    // An ally the fight names, though no character fell; past the list's end; outside any fight.
-    expect(statsLine(true, recap(0, { events: 1 }))).toContain("· 1 down ·");
-    expect(statsLine(true, recap(2, { events: 10, more: 2 }, { events: 1 }))).toContain(
-      "· 13 downs ·",
+    expect(line(null)).toBe("");
+    expect(line(recapOf({ downed: 1, fights: [{ events: 1 }] }))).toBe(
+      "1 fight · 1 down · +420 gp",
     );
-    expect(statsLine(true, recap(1))).toBe("0 fights · 1 down · +420 gp");
+    // An ally the fight names, though no character fell; past the list's end; outside any fight.
+    expect(line(recapOf({ fights: [{ events: 1 }] }))).toContain("· 1 down ·");
+    const many = recapOf({ downed: 2, fights: [{ events: 10, more: 2 }, { events: 1 }] });
+    expect(line(many)).toContain("· 13 downs ·");
+    expect(line(recapOf({ downed: 1 }))).toBe("0 fights · 1 down · +420 gp");
   });
 
-  test("FR-SESS-23 a session without play says so and asks for its newest play otherwise", () => {
-    expect(text(tab({ open: { session: "3" }, role: "player" }))).toContain(NO_PLAY);
-    expect(recapInput({ play: [] })).toBeNull();
-    const play = [
-      { fromN: 3, toN: 9 },
-      { fromN: 20, toN: null },
-    ];
-    expect(recapInput({ play })).toEqual({ n: 20 });
-  });
-
-  test("FR-TLINE-10 only loot that is, or was, in that session asks again", () => {
-    const list = sessionList(PLAYED);
-    const loot = (day: string, sessionId?: string, op = "upsert") =>
-      ({
-        changes: [
-          {
-            type: "loot-entry",
-            id: "x",
-            op,
-            data: { createdAt: `${YEAR}-${day}T23:00:00.000Z`, sessionId },
-          },
-        ],
-      }) as unknown as EventFrame;
-    expect(lootIn(loot("12-05"), list, "2")).toBe(true);
-    expect(lootIn(loot("12-06"), list, "2")).toBe(false);
-    // Moved here; moved away from here.
-    expect(lootIn(loot("12-06", "2"), list, "2")).toBe(true);
-    expect(lootIn(loot("12-05", "1"), list, "2")).toBe(true);
-    expect(lootIn(loot("12-06", undefined, "delete"), list, "2")).toBe(true);
+  test("FR-SESS-23 without play the line says so at once; only its loot can be opened", () => {
+    expect(text(tab({ open: { session: "3" }, role: "player" }))).toContain(NOT_PLAYED);
+    // Play this viewer can't see is no play; the answer decides, not the record.
+    expect(line(recapOf({ played: false }))).toBe(NOT_PLAYED);
+    expect(statsLine({ play: [] }, recapOf({ fights: [{ events: 0 }] }))).toContain("1 fight");
+    expect([0, 1].map((loot) => hasSections(recapOf({ played: false, loot })))).toEqual([
+      false,
+      true,
+    ]);
+    expect([null, recapOf({ loot: 0 })].map(hasSections)).toEqual([true, true]);
   });
 });

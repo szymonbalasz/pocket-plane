@@ -601,7 +601,6 @@ function SessionBody({ session, ctx }: { session: SessionView; ctx: RowContext }
       {!session.upcoming && (
         <SessionStats
           session={session}
-          list={ctx.list}
           inView={ctx.inView}
           live={live}
           open={ctx.view.stats}

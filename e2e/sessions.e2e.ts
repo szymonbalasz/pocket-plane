@@ -167,6 +167,28 @@ test("FR-SESS-11 FR-SESS-12 FR-SESS-13 FR-SESS-17 loot and a day move, a recap c
   await pick(dm, "By date");
   await expect(headings(p1Board)).toHaveText([held]);
 
+  // The fight moves to Session 3, where nothing was rolled, with its numbers; By date undoes it.
+  await boardOn(dm, "sessions");
+  await boardOn(p1, "sessions");
+  const statsOf = async (b: Locator, name: string) =>
+    (await open(b, name)).getByTestId("tline-stats");
+  await open(p1Board, "Session 3");
+  await expect(openRow(p1Board)).toContainText("Nothing was rolled this session");
+  await (await statsOf(dmBoard, held)).click();
+  await openRow(dmBoard).getByTestId("sess-move-fight").click();
+  await expect(dm.getByTestId("sess-move-confirm")).toBeDisabled();
+  await pick(dm, "Session 3");
+  await expect(openRow(dmBoard).getByTestId("tline-stats")).toContainText("0 fights");
+  await expect(openRow(p1Board).getByTestId("tline-stats")).toContainText("1 fight ");
+  await openRow(p1Board).getByTestId("tline-stats").click();
+  await expect(openRow(p1Board).getByTestId("recap-fight")).toHaveCount(1);
+  await expect(p1Board.locator('[data-testid^="sess-"]')).toHaveCount(0);
+  await (await statsOf(dmBoard, "Session 3")).click();
+  await openRow(dmBoard).getByTestId("sess-move-fight").click();
+  await pick(dm, "By date");
+  await expect(openRow(p1Board)).toContainText("Nothing was rolled this session");
+  await expect(await statsOf(dmBoard, held)).toContainText("1 fight ");
+
   // The DM's rolls three days ago: in no session, then added to one.
   await boardOn(dm, "sessions");
   await boardOn(p1, "sessions");
