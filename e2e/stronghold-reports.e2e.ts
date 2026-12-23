@@ -80,22 +80,38 @@ test("FR-HREP-01 FR-HREP-02 FR-HREP-06 FR-HREP-35 cards, morale and staff for th
   await pWin.getByTestId("hold-card-back").click();
   await expect(room(pWin, "Herb Beds")).toBeVisible();
 
-  // Staff: the DM writes About; the player reads it and gets no creature button.
+  // A room without a card gets one while both windows are open.
+  await expect(room(pWin, "Old Bathhouse").getByTestId("hold-facility-open")).toHaveCount(0);
+  await dmWin.getByTestId("hold-card-back").click();
+  await room(dmWin, "Old Bathhouse").getByTestId("hold-facility-menu").click();
+  await dm.getByTestId("hold-facility-edit").click();
+  await form.getByTestId("hold-facility-form-rules").fill("Closed since the spring flood.");
+  await form.getByTestId("hold-facility-form-save").click();
+  await room(pWin, "Old Bathhouse").getByTestId("hold-facility-open").click();
+  await expect(pWin.getByTestId("hold-card-rules")).toHaveText("Closed since the spring flood.");
+
+  // Staff: the DM writes About and links a creature; the player reads About, sees no creature.
   for (const win of [dmWin, pWin])
     await win.locator('[data-testid="hold-tab"][data-value="staff"]').click();
   await dmWin.getByTestId("hold-staff-open").filter({ hasText: "Brenna" }).click();
   await shown(dmWin, "hold-card-edit").click();
   const staffForm = dm.getByTestId("hold-staff-form");
   await staffForm.getByTestId("hold-staff-form-about").fill("Hates waste.");
+  await staffForm.getByTestId("hold-staff-form-creature-input").fill("Elite");
+  await dm.getByTestId("cbt-lookup-option").filter({ hasText: "Elite Goblin Warrior" }).click();
+  await expect(staffForm.getByTestId("hold-staff-form-creature")).toHaveText(
+    "Elite Goblin Warrior",
+  );
   await dm.screenshot({ path: info.outputPath("dm-staff-form.png") });
   await staffForm.getByTestId("hold-staff-form-save").click();
   await pWin.getByTestId("hold-staff-open").filter({ hasText: "Brenna" }).click();
   await expect(pWin.getByTestId("hold-card-about")).toHaveText("Hates waste.");
   await expect(pWin.getByTestId("hold-card-creature")).toHaveCount(0);
+  await dmWin.getByTestId("hold-card-creature").click();
+  await expect(shellWindow(dm, "char.sheet")).toContainText("Elite Goblin Warrior");
 
   // The vault: a card for the DM, no trace for the player.
   await dmWin.locator('[data-testid="hold-tab"][data-value="facilities"]').click();
-  await shown(dmWin, "hold-card-back").click();
   await room(dmWin, "HOLD-SECRET-VAULT").getByTestId("hold-facility-open").click();
   await expect(dmWin.getByTestId("hold-card-rules")).toContainText("HOLD-SECRET-RULES");
   expect(await p1.content()).not.toContain("HOLD-SECRET");

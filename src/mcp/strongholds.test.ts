@@ -193,7 +193,8 @@ describe("stronghold tools", () => {
       .select()
       .from(entity)
       .where(and(eq(entity.campaignId, campaignId), eq(entity.kind, "monster")))
-      .get()?.id;
+      .get()?.id as string;
+    expect(monster).toBeTruthy();
     const forge = named((await get()).rooms, "Forge Hall").id;
     const added = await call("stronghold_put_staff", {
       id: holdId,
@@ -203,11 +204,11 @@ describe("stronghold tools", () => {
         wage: 3,
         about: "Counts twice.",
         facilityId: forge,
-        ...(monster ? { creatureId: monster } : {}),
+        creatureId: monster,
       },
     });
     expect(added.json.staff).toMatchObject({ role: "steward", facilityId: forge });
-    expect(added.json.staff.creatureId).toBe(monster ?? null);
+    expect(added.json.staff.creatureId).toBe(monster);
     const id = added.json.staff.id;
     const again = await call("stronghold_put_staff", { id: holdId, staff: { id, wage: 4 } });
     expect(again.json.staff).toMatchObject({ wage: 4, about: "Counts twice.", role: "steward" });
@@ -357,5 +358,35 @@ describe("stronghold tools", () => {
       "bonusHidden",
     ])
       expect([secret, seen.includes(secret)]).toEqual([secret, false]);
+  });
+
+  test("FR-HREP-35 leak scan of every frame the player got; none after show, then hide", async () => {
+    const hold = await get();
+    const vault = named(hold.rooms, "HOLD-SECRET-VAULT").id;
+    const linked = named(hold.staff, "Odo").creatureId;
+    expect(linked).toBeTruthy();
+    // Everything since the snapshot: loads, events, acks.
+    const before = JSON.stringify(p1.frames);
+    for (const secret of [HOLD_SECRET_RULES, HOLD_SECRET_ABOUT, vault, linked])
+      expect([secret, before.includes(secret)]).toEqual([secret, false]);
+    const flip = (dmOnly: boolean) =>
+      call("stronghold_put_room", { id: holdId, room: { id: vault, dmOnly } });
+    await flip(false);
+    expect(await loadable(STRONGHOLD_DETAIL_TYPE, [vault])).toHaveLength(1);
+    expect((await get()).morale.percent).toBe(60);
+    await flip(true);
+    // The load's ack comes after the hide's event: from there on nothing of the vault.
+    expect(await loadable(STRONGHOLD_DETAIL_TYPE, [vault])).toEqual([]);
+    const from = p1.frames.length;
+    await call("stronghold_put_room", {
+      id: holdId,
+      room: { id: vault, rules: `${HOLD_SECRET_RULES} again`, bonus: null },
+    });
+    await call("stronghold_save", { id: holdId, defenders: 13 });
+    await loadable(STRONGHOLD_TYPE);
+    const after = JSON.stringify(p1.frames.slice(from));
+    expect(after).toContain("Greystone Keep");
+    for (const secret of [HOLD_SECRET_RULES, vault])
+      expect([secret, after.includes(secret)]).toEqual([secret, false]);
   });
 });

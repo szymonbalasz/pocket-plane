@@ -239,16 +239,27 @@ describe("HREP §13 details", () => {
       ),
     ];
     const loadBytes = JSON.stringify(loadIds(t, t.dmV, ids)).length;
-    const n = t.events.length;
-    dm(t, "hold.update", { strongholdId: id, dmOnly: true });
-    const changes = (t.since(n)[0]?.event.changes ?? []).filter(
-      (c) => c.type === STRONGHOLD_DETAIL_TYPE,
+    // FR-SYNC-34: a lazy row reaches whoever may see it, loaded or not, so showing sends them all.
+    const flip = (dmOnly: boolean) => {
+      const n = t.events.length;
+      dm(t, "hold.update", { strongholdId: id, dmOnly });
+      const changes = (t.since(n)[0]?.event.changes ?? []).filter(
+        (c) => c.type === STRONGHOLD_DETAIL_TYPE,
+      );
+      const sent = (v: Viewer) => t.s.records.filterChanges(changes, v).changes;
+      const bytes = (v: Viewer) => JSON.stringify(sent(v)).length;
+      return { player: sent(t.p1V), dmBytes: bytes(t.dmV), playerBytes: bytes(t.p1V) };
+    };
+    const hide = flip(true);
+    const show = flip(false);
+    console.log(
+      `HREP details at caps: load ${loadBytes} B; hide DM ${hide.dmBytes} B, player ` +
+        `${hide.playerBytes} B; show DM ${show.dmBytes} B, player ${show.playerBytes} B`,
     );
-    const seen = t.s.records.filterChanges(changes, t.p1V).changes;
-    const hideBytes = JSON.stringify(seen).length;
-    console.log(`HREP details at caps: load ${loadBytes} B; hide, player ${hideBytes} B`);
-    expect(loadBytes).toBeLessThanOrEqual(190_000);
-    expect(hideBytes).toBeLessThanOrEqual(19_000);
+    for (const n of [loadBytes, hide.dmBytes, show.dmBytes, show.playerBytes])
+      expect(n).toBeLessThanOrEqual(190_000);
+    expect(hide.playerBytes).toBeLessThanOrEqual(19_000);
+    const seen = hide.player;
     expect(seen).toHaveLength(ids.length);
     expect(seen.every((c) => c.op === "delete")).toBe(true);
   });

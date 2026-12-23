@@ -37,7 +37,7 @@ phase: post-mvp
 
 - **DM:** I pick Upgrade on the smithy, see the cost and what is needed, and start it. The old smithy works until the new one is done.
 - **DM:** I pass 30 days. The report is there; I ask one player for the income rolls, add a few lines in the castellan's voice, and approve.
-- **Player:** I roll the greenhouse's income and see "3 × 90 = 270 gp", then read the report.
+- **Player:** I roll the herb beds' income and see "3 × 90 = 270 gp", then read the report.
 
 ## 6. Functional requirements
 
@@ -73,7 +73,7 @@ phase: post-mvp
 | FR-HREP-16 | The date form shows a tick **Strongholds too** (on) while the campaign has a stronghold. Off = only the date changes. |
 | FR-HREP-17 | **Pass days…** becomes a button beside +1 day and +1 week: a number and an optional **What for** (≤ 60). The log line reads "5 days pass: travel to the coast. It is …" ([FR-CAL-08](calendar.md#6-functional-requirements)). |
 | FR-HREP-18 | **Long rest:** "Rest the party…" ([FR-PARTY-79](party-board.md#6-functional-requirements)) shows **A day passes** (on) for a long rest while the calendar is on and set up. One transaction with the rest. Resting from a single sheet never moves the date. |
-| FR-HREP-19 | The shared date line never names strongholds. What finished or fell due is a toast to the DM: "Greenhouse is finished", "Report 3 is ready". |
+| FR-HREP-19 | The shared date line never names strongholds. What finished or fell due is a toast to the DM: "Herb Beds is finished", "Report 3 is ready". |
 | FR-HREP-20 | **Calendar off:** building ends with Finish now, reports with Make report (FR-HREP-23). Nothing else is lost. |
 
 ### 6.4 Reports
@@ -229,7 +229,7 @@ Estimates; slices 1 and 3 measure them (CON-44).
 
 - **Snapshot:** 0 B. The `stronghold` record is unchanged, so ≤ 48 KB per edit and the ≤ 380 KB load hold.
 - **Details:** ≈ 1.5 KB a room, loaded when a stronghold opens: ≈ 15 KB for 10 rooms, ≤ 190 KB at 24 rooms and 40 staff with full texts.
-- **Show / hide:** showing sends no details or reports; clients load them when they open a tab. Hiding sends deletes only, ≈ 100 B each: ≤ 19 KB at the caps, on top of [FR-HOLD-12](strongholds.md#6-functional-requirements)'s frame.
+- **Show / hide:** showing sends each player every detail, loaded or not ([FR-SYNC-34](live-sync.md)): ≈ 15 KB for a real stronghold, 176 KB at the caps with every text full (measured). Hiding sends players deletes only, 6 KB at the caps; the DM gets the changed copies either way. On top of [FR-HOLD-12](strongholds.md#6-functional-requirements)'s frame.
 - **Reports:** headers ≈ 250 B each, ≤ 240 KB at every cap. A body ≈ 3 KB, ≤ 20 KB at the caps.
 - **Passing days:** one frame with the changed rooms, ≈ 5 KB for a real stronghold.
 
@@ -282,7 +282,7 @@ Shared files, for the orchestrator: `schema.ts`, `src/shared/events/`, `src/serv
 
 ## 15. Open questions
 
-**Said by the DM (2026-12-23), not open:** rooms can be upgraded; staff need no creature; a player rolls the income, never the app; no living costs; better records and a steward's report; days pass through the calendar.
+**Said by the DM (2026-12-23), not open:** rooms can be upgraded; staff need no creature; a player rolls the income, never the app; no living costs; better records and a steward's report; days pass through the calendar. Nothing about one campaign's steward is built in: who it is, the share, the period, the fixed costs and who rolls are settings of each stronghold, all optional.
 
 Picks for the DM's review (bold). None blocks.
 
