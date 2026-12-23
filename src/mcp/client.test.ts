@@ -253,6 +253,7 @@ describe("FR-AGENT-14 allow-list", () => {
       "notes.open",
       "notes.push",
       "notes.writeRecap",
+      "recap.query",
       "sessions.days",
       "sessions.delete",
       "sessions.merge",

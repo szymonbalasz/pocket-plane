@@ -9,6 +9,7 @@ import {
   WS_PATH,
 } from "@shared/protocol/frames";
 import { LoadResult, SYNC_LOAD } from "@shared/protocol/lazy";
+import { RECAP_QUERY_INTENT } from "@shared/session-recap/schemas";
 import { SESSIONS_INTENTS } from "@shared/sessions/schemas";
 import { z } from "zod";
 import {
@@ -63,6 +64,7 @@ export const ALLOWED_INTENTS = [
   SESSIONS_INTENTS.delete,
   SESSIONS_INTENTS.relink,
   SESSIONS_INTENTS.setRecap,
+  RECAP_QUERY_INTENT,
   "notes.writeRecap",
   "notes.open",
   "notes.push",

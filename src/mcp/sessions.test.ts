@@ -18,7 +18,7 @@ import { NOTE_BODY_MAX_BYTES } from "@shared/linked-notes/schemas";
 import { eq } from "drizzle-orm";
 import { Caller } from "./client";
 import { createMcpServer } from "./server";
-import { APPEND_RETRIES, STILL_TYPING, TEXT_CHANGED } from "./tools/sessions";
+import { APPEND_RETRIES, recapPace, STILL_TYPING, TEXT_CHANGED } from "./tools/sessions";
 
 let h: TestServer;
 let db: Db;
@@ -29,6 +29,8 @@ let players: TestClient[];
 /** What the last call reached, and a hook run just before each is sent. */
 let reaches: string[];
 let onReach: (reach: string) => void;
+/** Recap queries come faster than the server answers them. */
+let throttled: boolean;
 const log = { info: () => {}, warn: () => {}, error: () => {} };
 
 interface Result {
@@ -87,6 +89,9 @@ beforeEach(async () => {
   }
   reaches = [];
   onReach = () => {};
+  throttled = false;
+  recapPace.gapMs = 0;
+  recapPace.retryMs = 0;
   const caller = new Caller({
     dataDir: lockDir,
     profile: "verify",
@@ -94,6 +99,8 @@ beforeEach(async () => {
     log,
     trace: (r) => {
       reaches.push(r);
+      // The server's clock stands still: a second passes before each recap query.
+      if (r === "intent recap.query" && !throttled) h.clock.advance(1000);
       onReach(r);
     },
   });
@@ -161,6 +168,79 @@ describe("FR-SESS-24 reading sessions", () => {
     expect(binned.session.recapNoteId).toBeNull();
     expect(binned.recap).toEqual({ version: 0, text: "" });
     expect((await refused("session_get", { id: "nope" }))[0]).toBe("not_found");
+  });
+
+  const lootIds = (r: { loot: { rows: { id: string }[] } }) => r.loot.rows.map((x) => x.id);
+
+  test("FR-SESS-24 session_get: loot rows and fights with the ids session_relink takes, moves included", async () => {
+    const [one, two, three] = [SESS.one, SESS.two, SESS.three].map(idOf) as [
+      string,
+      string,
+      string,
+    ];
+    const fight = db.select().from(encounter).get()?.id as string;
+    const first = await ok("session_get", { id: one });
+    expect(first.played).toBe(true);
+    expect(first.fights).toEqual({
+      rows: [{ id: fight, label: SESS.fight, status: "ended", rounds: expect.any(Number) }],
+    });
+    expect(first.loot).toEqual({ rows: [] });
+    const second = await ok("session_get", { id: two });
+    expect(second.fights.rows).toEqual([{ ...first.fights.rows[0], continued: true }]);
+    const box = second.loot.rows.find((x: { text: string }) => x.text === SESS.strongbox);
+    expect(box).toMatchObject({ kind: "coins", holder: { kind: "party" }, coins: { gp: 420 } });
+    expect(second.loot.rows.find((x: { text: string }) => x.text === SESS.potion)).toMatchObject({
+      kind: "item",
+      qty: 1,
+    });
+
+    await ok("session_relink", { loot: box.id, sessionId: three });
+    await ok("session_relink", { fight, sessionId: two });
+    const after = await ok("session_get", { id: three });
+    expect(after).toMatchObject({ played: false, fights: { rows: [] } });
+    expect(lootIds(after)).toEqual([box.id]);
+    expect(lootIds(await ok("session_get", { id: two }))).not.toContain(box.id);
+    expect((await ok("session_get", { id: one })).fights.rows).toEqual([]);
+    const next = await ok("session_get", { id: idOf(SESS.next) });
+    expect(next).toMatchObject({ played: false, fights: { rows: [] }, loot: { rows: [] } });
+  });
+
+  test("FR-SESS-24 session_get: `more` past 60 loot rows", async () => {
+    const two = idOf(SESS.two);
+    for (let i = 0; i < 60; i++) {
+      const { entryId } = run("loot.add", { text: `Coin ${i}`, gp: 1 }) as { entryId: string };
+      run("sessions.relink", { loot: entryId, sessionId: two });
+    }
+    const { loot } = await ok("session_get", { id: two });
+    expect(loot.rows).toHaveLength(60);
+    expect(loot.more).toBe(2);
+  });
+
+  test("FR-SESS-24 session_get: a refused recap query is asked again, then the refusal passes on", async () => {
+    const queries = () => reaches.filter((r) => r === "intent recap.query").length;
+    throttled = true;
+    await ok("session_get", { id: idOf(SESS.one) });
+    await ok("session_get", { id: idOf(SESS.two) });
+    onReach = (r) => {
+      if (r === "intent recap.query" && queries() === 2) h.clock.advance(1000);
+    };
+    await ok("session_get", { id: idOf(SESS.three) });
+    expect(queries()).toBe(2);
+    onReach = () => {};
+    await ok("session_get", { id: idOf(SESS.next) });
+    run("loot.add", { text: "Late", gp: 1 });
+    const made = (await ok("session_save", { date: "2020-01-01" })).session.id;
+    expect((await refused("session_get", { id: made }))[0]).toBe("conflict");
+    expect(queries()).toBe(3);
+  });
+
+  test("FR-SESS-24 session_get: queries of one process keep their distance", async () => {
+    recapPace.gapMs = 60;
+    recapPace.next = 0;
+    const from = performance.now();
+    const ids = [SESS.one, SESS.two, SESS.three].map(idOf);
+    await Promise.all(ids.map((id) => ok("session_get", { id })));
+    expect(performance.now() - from).toBeGreaterThanOrEqual(115);
   });
 });
 
