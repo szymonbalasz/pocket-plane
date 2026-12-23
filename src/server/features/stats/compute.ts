@@ -33,7 +33,7 @@ import {
   type SessionRow,
   type StatsAwardsPayload,
 } from "@shared/stats/schemas";
-import { type SessionRef, sessionLabel } from "@shared/stats/session-ref";
+import type { SessionRef } from "@shared/stats/session-ref";
 import { and, eq, sql } from "drizzle-orm";
 import { forbidden, invalid, notFound } from "../../commands/errors";
 import type { Tx } from "../../db/client";
@@ -495,11 +495,10 @@ export function sessionStats(
   };
 }
 
-/** FR-NOTE-48's payload: the session, its date and its label "Session 38 · 6 Dec". */
-export const awardsPayload = (s: SessionPlay, thisYear: number): StatsAwardsPayload => ({
+/** FR-NOTE-48's payload: the session and its date. */
+export const awardsPayload = (s: SessionPlay): StatsAwardsPayload => ({
   sessionId: s.id,
   day: s.date,
-  label: sessionLabel(s, thisYear),
 });
 
 /**

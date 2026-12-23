@@ -111,11 +111,10 @@ const sharedFields = {
   note: NoteText.min(1).optional(),
   omit: z.array(OmittableSection).max(OMITTABLE_SECTIONS.length),
 };
-/** FR-RECAP-23: player-safe: the session, its date and label (as `stats-awards`), what was shared. */
+/** FR-RECAP-23: player-safe: the session and its date (as `stats-awards`), what was shared. */
 export const SessionRecapPayload = z.strictObject({
   sessionId: Id,
   day: Day,
-  label: z.string().min(1).max(SESSION_LABEL_MAX),
   ...sharedFields,
 });
 export type SessionRecapPayload = z.infer<typeof SessionRecapPayload>;

@@ -3,11 +3,13 @@
 // don't see (sprint 12 BL-121: nor the other damage awards); the DM keeps all. sim-14's case: Thorn leads in public, the DM's hidden 80 From Mira
 // on the hidden Elite makes Mira the DM's winner. No player frame or ack carries the hidden line,
 // its amount, its target or the DM's winner; acks are the same after a reconnect and a restart.
+
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { loadBundle } from "@fixtures/index";
 import { CBT_INTENTS, COMBATANT_TYPE, type CombatantRecord } from "@shared/combat-tracker/schemas";
 import { RECAP_QUERY_INTENT } from "@shared/session-recap/schemas";
+import { SESSIONS_INTENTS } from "@shared/sessions/schemas";
 import { type Award, STATS_QUERY_INTENT } from "@shared/stats/schemas";
 import { closeDb, type Db, openFileDb } from "../../db/client";
 import { player } from "../../db/schema";
@@ -91,7 +93,8 @@ describe("BL-111 Most damage dealt over WS (stats)", () => {
     const scout2 = named("Goblin Scout 2");
     expect(elite.hidden).toBe(true);
 
-    // The fixture clock is months back: a live line starts today's session. Public first.
+    // The fixture clock is months back: tonight gets its own session. Public first.
+    await ask(dm, SESSIONS_INTENTS.save, { name: "Tonight" });
     await ask(dm, CBT_INTENTS.applyHp, {
       combatantId: scout2.id,
       kind: "damage",

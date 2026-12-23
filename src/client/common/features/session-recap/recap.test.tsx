@@ -295,7 +295,7 @@ describe("FR-RECAP-21 share open", () => {
       ],
       NotificationCreated.type,
     );
-  const payload = { sessionId: "s7", day: "2026-10-23", label: "Session 7 · 23 Oct", omit: [] };
+  const payload = { sessionId: "s7", day: "2026-10-23", omit: [] };
   const ref = (sessionId: string) => ({ notice: { sessionId, day: "2026-10-23" } });
 
   test("FR-RECAP-21 opens by feature on players' clients, once; the DM only toasts", () => {
@@ -365,7 +365,7 @@ describe("FR-RECAP-21 share open", () => {
 
 describe("FR-RECAP-21 a share while the player is typing", () => {
   test("FR-RECAP-21 doesn't open the Recap over a player who is typing; its Toast has Open", () => {
-    const payload = { sessionId: "s7", day: "2026-10-23", label: "Session 7", omit: [] };
+    const payload = { sessionId: "s7", day: "2026-10-23", omit: [] };
     const data = { id: "n9", kind: SESSION_RECAP_KIND, payload, text: "Session recap: Fri 23 Oct" };
     const share = frame(
       [{ type: "notification", id: "n9", op: "upsert", data }],
@@ -450,9 +450,10 @@ describe("FR-SESS-20 FR-SESS-23 a stored session's recap", () => {
   });
 
   test("FR-SESS-13 FR-SESS-23 RecapSections: only the sections asked for; the caller's button on a fight, by encounter ID", () => {
+    const role = "dm" as const;
     const html = wrap(
       <RecapSections
-        role="dm"
+        role={role}
         recap={DM_RECAP}
         muted={false}
         only={["fights", "loot"]}

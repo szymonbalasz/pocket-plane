@@ -423,7 +423,7 @@ describe("FR-STATS-20 show awards", () => {
     expect(row?.text).toMatch(/^Session awards: Session 1 · /);
     const payload = StatsAwardsPayload.parse(row?.payload);
     expect(payload.sessionId).toBe(sessionId);
-    expect(Object.keys(payload).sort()).toEqual(["day", "label", "sessionId"]);
+    expect(Object.keys(payload).sort()).toEqual(["day", "sessionId"]);
     expect(t.err(() => t.run(STATS_SHOW_AWARDS_INTENT, { sessionId }, t.p1)).code).toBe(
       "forbidden",
     );
@@ -540,7 +540,7 @@ describe("STATS read helpers", () => {
   });
 
   test("FR-NOTE-48 awards notification: the kind's payload schema has no DM data", () => {
-    expect(Object.keys(StatsAwardsPayload.shape).sort()).toEqual(["day", "label", "sessionId"]);
+    expect(Object.keys(StatsAwardsPayload.shape).sort()).toEqual(["day", "sessionId"]);
     expect(STATS_QUERY_INTENT).toBe("stats.query");
   });
 });

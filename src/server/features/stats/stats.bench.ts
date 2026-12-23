@@ -62,7 +62,10 @@ describe("STATS §12 bench gates (100 sessions)", () => {
       const coldMs = performance.now() - coldStart;
       expect(sessions.length).toBeGreaterThanOrEqual(SESSIONS);
       const fightDm = await best(() => fightStats(dm, stored(dm), "b-enc-99-3"), GATES.fight);
-      const fightPlayer = await best(() => fightStats(player, stored(player), "b-enc-99-3"), GATES.fight);
+      const fightPlayer = await best(
+        () => fightStats(player, stored(player), "b-enc-99-3"),
+        GATES.fight,
+      );
       const session = await best(
         () => sessionStats(dm, stored(dm), { sessionId: MID }),
         GATES.session,
@@ -101,7 +104,10 @@ describe("STATS §12 bench gates (100 sessions)", () => {
       const highlights = fightStats(dm, stored(dm), "b-enc-99-3").fight?.highlights;
       expect(highlights?.mvp.value).toBeGreaterThan(0);
       const fightDm = await best(() => fightStats(dm, stored(dm), "b-enc-99-3"), GATES.fight);
-      const fightPlayer = await best(() => fightStats(player, stored(player), "b-enc-99-3"), GATES.fight);
+      const fightPlayer = await best(
+        () => fightStats(player, stored(player), "b-enc-99-3"),
+        GATES.fight,
+      );
       const { partials } = statsMemory(t.s);
       const luckSession = await best(
         () => luckStats(dm, stored(dm), partials, { sessionId: MID }),

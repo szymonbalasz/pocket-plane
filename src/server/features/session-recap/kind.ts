@@ -1,5 +1,5 @@
 // Notification kind `session-recap` (FR-RECAP-23): audience `all`, no action (state `info`: a
-// toast + a history row), payload player-safe `{sessionId, day, label, note?, omit}` ≤ 2 KB;
+// toast + a history row), payload player-safe `{sessionId, day, note?, omit}` ≤ 2 KB;
 // made only by `recap.share`. No `endRule`: a recap outlives fights. Toast class info (seams S6).
 import {
   RECAP_PAYLOAD_MAX_BYTES,

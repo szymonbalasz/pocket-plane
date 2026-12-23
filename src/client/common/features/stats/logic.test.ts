@@ -138,7 +138,7 @@ describe("FR-SHELL-94 awards open", () => {
     op: "upsert" as const,
     data: { id: "n1", kind, payload },
   });
-  const payload = { sessionId: "s37", day: "2026-10-20", label: "Session 37 · 20 Oct" };
+  const payload = { sessionId: "s37", day: "2026-10-20" };
 
   test("FR-SHELL-94 a live NotificationCreated frame with a stats-awards row → its session; anything else → null", () => {
     const created: Frame = {

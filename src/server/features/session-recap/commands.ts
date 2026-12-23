@@ -14,6 +14,7 @@ import {
   SESSION_RECAP_KIND,
 } from "@shared/session-recap/schemas";
 import { dayOf } from "@shared/session-timeline/days";
+import { sessionLabel } from "@shared/stats/session-ref";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { conflict } from "../../commands/errors";
 import { activeCampaign } from "../campaign-management/commands";
@@ -81,15 +82,16 @@ export function recapCommands(
     input: RecapShareInput,
     execute({ sessionId, note, omit }, env): RecapShareResult {
       const sessions = stored(readOf(env), env);
+      const s = shareable(sessions, sessionId);
       const payload = {
-        ...awardsPayload(shareable(sessions, sessionId), sessions.thisYear),
+        ...awardsPayload(s),
         ...(note ? { note } : {}),
         omit: omit ?? [],
       };
       const notificationId = notify(env, {
         kind: SESSION_RECAP_KIND,
         audience: "all",
-        text: recapShareText(payload.label),
+        text: recapShareText(sessionLabel(s, sessions.thisYear)),
         payload,
       });
       return { notificationId };

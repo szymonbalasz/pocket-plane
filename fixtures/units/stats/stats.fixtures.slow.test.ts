@@ -1,13 +1,13 @@
 // STATS §13 fixtures: `st-past-crypt`, `st-ambush-facts`; bundles `stats-past`, `stats`,
 // `stats-e2e`, and `session-sim-11`'s ST part. Expected numbers (one past session, fixed clock):
 //
-// Fight "Ambush at the Ford" (players: "Fight 2 · ‹day›"), DM | players:
+// Fight "Ambush at the Ford" (players: "Fight 2 · Session 1"), DM | players:
 //   Thorn   Dealt 30 | 30  Taken 9 | 0   Kills 1 | 1   (the hidden Elite's 9 is DM-only)
 //   Brakka  Dealt 12 | 12  Taken 55 | 55 Healed 8 | 8  Kills 1 | 1
 //   Mira    Dealt 11 | 0   Taken 11 | 11 Kills 1 | 0   (late damage on the hidden Goblin 2)
 //   Owlbear Dealt 7 | 7    Kills 1 | 1   (under Mira)
 //   DM only: Elite Dealt 9 (hidden), "DM (direct)" Dealt 3 (on the hidden Wolf)
-// Fight "Old Crypt" (players: "Fight 1 · ‹day›"): Thorn Dealt 43, Kills 2; Mira Taken 15, down;
+// Fight "Old Crypt" (players: "Fight 1 · Session 1"): Thorn Dealt 43, Kills 2; Mira Taken 15, down;
 //   DM: Skeleton 2 Dealt 15, "Unattributed" Healed 12.
 // Session awards, DM: Biggest hit Thorn 30; Biggest overkill Thorn 23; Most damage dealt Thorn 73;
 //   Most damage taken Brakka 55; Most healing Brakka 8; Most kills Thorn 3; Most nat 20s Thorn 3;
@@ -44,7 +44,6 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { combatant, encounter, entity, hpChange, notification, player } from "@server/db/schema";
 import { servicesFromBundle } from "@server/ws/testing/snapshot-size";
 import { DamageCardPayload } from "@shared/combat-tracker/schemas";
-import { dayLabel } from "@shared/stats/rules";
 import {
   type Award,
   CampaignResult,
@@ -125,7 +124,7 @@ describe("STATS §13 fixtures", () => {
   test("stats bundle: the Fight tab numbers per role (header)", async () => {
     const t = await loaded("stats");
     const dm = t.q<DmFightResult>({ scope: "fight" }, t.dm);
-    expect(dm.fight?.label).toBe("Ambush at the Ford");
+    expect(dm.fight?.label).toBe("Ambush at the Ford · Session 1");
     const d = table(dm.fight?.rows ?? []);
     expect(d.Thorn).toEqual([30, 9, 0, 1]);
     expect(d.Brakka).toEqual([12, 55, 8, 1]);
@@ -134,7 +133,10 @@ describe("STATS §13 fixtures", () => {
     expect(d["Elite Goblin Warrior"]).toEqual([9, 0, 0, 0]);
     expect(d["DM (direct)"]).toEqual([3, 0, 0, 0]);
     expect(d.Wolf).toEqual([0, 3, 0, 0]);
-    expect(dm.fights.map((f) => f.label)).toEqual(["Ambush at the Ford", "Old Crypt"]);
+    expect(dm.fights.map((f) => f.label)).toEqual([
+      "Ambush at the Ford · Session 1",
+      "Old Crypt · Session 1",
+    ]);
     for (const name of ["Player 1", "Player 2"]) {
       const p = t.q<PlayerFightResult>({ scope: "fight" }, t.as(name));
       expect(p.fight?.label).toMatch(/^Fight 2 · /);
@@ -275,7 +277,7 @@ describe("STATS §13 fixtures", () => {
     expect(thorn.records?.["biggest-hit"]).toEqual({
       value: 30,
       to: "Skeleton",
-      fight: "Old Crypt",
+      fight: "Old Crypt · Session 1",
     });
     // Bandit 4 stays a live target at 11 HP (walkthrough step 2).
     const b4 = t.s.db.select().from(combatant).where(eq(combatant.name, "Bandit 4")).get();
@@ -304,9 +306,6 @@ describe("STATS §13 fixtures", () => {
         Object.entries(c.records).map(([k, r]) => [k, r && [r.name, r.value, r.to, r.fight]]),
       );
     const awards = (c: CampaignStats) => c.awards.map((a) => [a.name, a.total]);
-    const day = (iso: string) => dayLabel(iso);
-    const at = t.s.db.select().from(encounter).all();
-    const started = (name: string) => day(at.find((e) => e.name === name)?.startedAt as string);
     const dm = ask(t.dm);
     expect([dm.sessions, dm.fights, dm.slain]).toEqual([1, 2, 9]);
     expect(rows(dm)).toEqual({
@@ -315,8 +314,8 @@ describe("STATS §13 fixtures", () => {
       Brakka: [12, 55, 8, 1, 1, 0, 0, 1],
     });
     expect(dm.rows.map((r) => r.name)).toEqual(["Thorn", "Mira", "Brakka"]);
-    const crypt = `Old Crypt · ${started("Old Crypt")}`;
-    const ambush = `Ambush at the Ford · ${started("Ambush at the Ford")}`;
+    const crypt = "Old Crypt · Session 1";
+    const ambush = "Ambush at the Ford · Session 1";
     expect(records(dm)).toEqual({
       "biggest-hit": ["Thorn", 30, "Skeleton", crypt],
       "biggest-overkill": ["Thorn", 23, "Goblin Scout", ambush],
@@ -337,8 +336,8 @@ describe("STATS §13 fixtures", () => {
       Mira: [43, 26, 0, 3, 1, 1, 1, 2],
       Brakka: [12, 55, 8, 1, 1, 0, 0, 1],
     });
-    const f1 = `Fight 1 · ${started("Old Crypt")}`;
-    const f2 = `Fight 2 · ${started("Ambush at the Ford")}`;
+    const f1 = "Fight 1 · Session 1";
+    const f2 = "Fight 2 · Session 1";
     // BL-121: the damage records are withheld (party damage players don't see); healing stays.
     expect(f1).toMatch(/^Fight 1 · /);
     expect(records(first)).toEqual({ "best-fight-healing": ["Brakka", 8, undefined, f2] });

@@ -19,7 +19,7 @@ import { eq } from "drizzle-orm";
 import { armCrashHook } from "../../commands/crash";
 import { closeDb, type Db } from "../../db/client";
 import { stateDigest } from "../../db/digest";
-import { campaign, notification, player } from "../../db/schema";
+import { campaign, notification, player, session as storedSession } from "../../db/schema";
 import type { Actor } from "../../events/types";
 import { silentLogger } from "../../log";
 import { createServices } from "../../services";
@@ -82,7 +82,10 @@ test("FR-STATS-78 recap seam: the recap's compose over stats-b equals the Stats 
           { scope: "fight", encounterId: fight.key },
           actor,
         ).fight;
-        expect(fight.label).toBe(stats?.label as string);
+        // FR-SESS-20: Stats names the session everywhere; the DM's recap card is in it already.
+        expect(actor === b.dm ? `${fight.label} · Session 1` : fight.label).toBe(
+          stats?.label as string,
+        );
         const h = stats?.highlights;
         if (!h) throw new Error(`no highlights for ${fight.label}`);
         expect({ mvp: fight.mvp, kills: fight.kills, downed: fight.downed }).toEqual({
@@ -105,7 +108,10 @@ test("FR-RECAP-20 crash seam: recap.share before / after commit (state:digest)",
     const shares = (b: { db: Db }) =>
       b.db.select().from(notification).where(eq(notification.kind, SESSION_RECAP_KIND)).all();
     const share = (b: Awaited<ReturnType<typeof boot>>) =>
-      b.run(RECAP_SHARE_INTENT, { fromN: 1, note: "Crash test" });
+      b.run(RECAP_SHARE_INTENT, {
+        sessionId: b.db.select().from(storedSession).get()?.id,
+        note: "Crash test",
+      });
     let b = await boot(loaded.openDb);
     const before = stateDigest(b.db.$client).sha256;
     armCrashHook({ point: "before-commit", target: RECAP_SHARE_INTENT }, kill);

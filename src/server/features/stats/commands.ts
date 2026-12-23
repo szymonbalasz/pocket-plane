@@ -13,6 +13,7 @@ import {
   STATS_SHOW_AWARDS_INTENT,
   StatsQueryInput,
 } from "@shared/stats/schemas";
+import { sessionLabel } from "@shared/stats/session-ref";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { conflict } from "../../commands/errors";
 import { activeCampaign } from "../campaign-management/commands";
@@ -114,12 +115,12 @@ export function statsCommands(
     execute({ sessionId }, env): ShowAwardsResult {
       const r = readOf(env);
       const sessions = stored(r, env);
-      const payload = awardsPayload(shareable(sessions, sessionId), sessions.thisYear);
+      const s = shareable(sessions, sessionId);
       const notificationId = notify(env, {
         kind: STATS_AWARDS_KIND,
         audience: "all",
-        text: `Session awards: ${payload.label}`,
-        payload,
+        text: `Session awards: ${sessionLabel(s, sessions.thisYear)}`,
+        payload: awardsPayload(s),
       });
       return { notificationId };
     },

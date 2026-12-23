@@ -3,7 +3,7 @@
 // `stats-awards` notification payload (FR-NOTE-48). Nothing here is a record type.
 import { Day } from "@shared/session-timeline/days";
 import { z } from "zod";
-import { SESSION_LABEL_MAX, SessionNotice, sessionRefFields } from "./session-ref";
+import { SessionNotice, sessionRefFields } from "./session-ref";
 
 export const STATS_QUERY_INTENT = "stats.query";
 export const STATS_SHOW_AWARDS_INTENT = "stats.showAwards";
@@ -558,11 +558,8 @@ export type DmStatsResult = z.infer<typeof DmStatsResult>;
 
 // ---------- notification (FR-NOTE-48) ----------
 
-/** Player-safe: the session, its date and its label "Session 38 · 6 Dec" (SESS §9). */
-export const StatsAwardsPayload = z.strictObject({
-  ...SessionNotice.pick({ sessionId: true, day: true }).required().shape,
-  label: z.string().min(1).max(SESSION_LABEL_MAX),
-});
+/** Player-safe: the session and its date (SESS §9); its name is in the row's text. */
+export const StatsAwardsPayload = SessionNotice.pick({ sessionId: true, day: true }).required();
 export type StatsAwardsPayload = z.infer<typeof StatsAwardsPayload>;
 /** What rows made before sessions were stored hold: a derived session's key, times and date label. */
 export const oldNoticeFields = {

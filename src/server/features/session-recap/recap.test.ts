@@ -437,7 +437,7 @@ describe("FR-RECAP-20–23 share", () => {
     );
   });
 
-  test("FR-RECAP-21 FR-RECAP-23 payload player-safe: the session, its date and label, note, omit", () => {
+  test("FR-RECAP-21 FR-RECAP-23 payload player-safe: the session and its date, note, omit", () => {
     const t = recapSetup();
     t.roll("Thorn", 12, { public: false });
     t.clock.advance(60_000);
@@ -449,7 +449,6 @@ describe("FR-RECAP-20–23 share", () => {
     expect(payload).toEqual({
       sessionId: t.sessionId,
       day: dayOf(t.clock.iso()),
-      label: p.label,
       note: "Hi",
       omit: [],
     });

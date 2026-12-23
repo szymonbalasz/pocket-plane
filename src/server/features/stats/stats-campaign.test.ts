@@ -11,12 +11,7 @@
 // Mira nat 1 (Player 1).
 import { describe, expect, test } from "bun:test";
 import { CBT_INTENTS } from "@shared/combat-tracker/schemas";
-import {
-  CampaignResult,
-  type CampaignStats,
-  type SessionResult,
-  type SessionsResult,
-} from "@shared/stats/schemas";
+import { CampaignResult, type CampaignStats, type SessionResult } from "@shared/stats/schemas";
 import type { Actor } from "../../events/types";
 import { applyHp } from "../combat-tracker/hp";
 import { startCommand } from "../combat-tracker/lifecycle";
@@ -266,7 +261,7 @@ describe("FR-STATS-87 read path", () => {
   test("FR-STATS-87 FR-STATS-46 more than 5 unbuilt sessions → pending (never memoised); built → the answer", async () => {
     const t = statsSetup();
     for (let i = 0; i < 7; i++) {
-      t.clock.advance(7 * HOUR);
+      t.nextDay();
       t.roll("Thorn", 20, { actor: t.p2 });
     }
     t.memory().partials.dropAll(t.h.campaignId);
@@ -280,6 +275,8 @@ describe("FR-STATS-87 read path", () => {
     } else {
       expect(first.rows.find((r) => r.name === "Thorn")?.nat20).toBe(7);
     }
-    expect(campaignOf(t, t.p1).sessions).toBe(t.sessions(t.p1).sessions.length);
+    // FR-SESS-29: sessions with play they see; the first one's is the DM's hidden initiative.
+    expect(campaignOf(t, t.p1).sessions).toBe(7);
+    expect(campaignOf(t).sessions).toBe(8);
   });
 });

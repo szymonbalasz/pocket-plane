@@ -302,7 +302,7 @@ describe("STATS formulas", () => {
         fightLabel: () => "Fight 1",
         unseen: new Set(unseen),
       }).map((a) => a.key);
-    const summary = { fromN: 1, toN: 9, from: "a", to: "b", fights: 1 };
+    const summary = { sessionId: "s1", played: true };
     for (const k of ["dealt", "healed", "taken", "rolled"] as const) {
       const out = keys([k]);
       expect(out).toEqual(AWARD_KEYS.filter((a) => AWARD_UNSEEN[a] !== k));

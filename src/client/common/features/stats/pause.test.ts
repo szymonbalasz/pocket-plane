@@ -15,7 +15,6 @@ const created = (id: string, kind: string, payload: unknown): EventFrame => ({
 const AWARDS = {
   sessionId: "s1",
   day: "2026-10-20",
-  label: "Session 1 · 20 Oct",
 };
 
 function setup() {
