@@ -50,12 +50,16 @@ const newestOf = (row: PartyItemRecord, qty: number): string[] | null => {
   return known && keepNewest(known, qty);
 };
 
-/** FR-TLINE-22: times of units new to `end`: now, or null where players can't see them yet. */
+/**
+ * FR-TLINE-22: times of units new to `end`: `at`, or null where players can't see them yet. `at` = the
+ * `createdAt` of the loot entry that brings them (SESS §8: a moved entry finds its item by it).
+ */
 export const timesOnArrival = (
   env: CommandEnv,
   end: HolderEnd,
   dmOnly: boolean,
-): string[] | null => (dmOnly || storesHiddenNow(env, end) ? null : [env.ctx.clock.iso()]);
+  at: string,
+): string[] | null => (dmOnly || storesHiddenNow(env, end) ? null : [at]);
 
 /**
  * FR-TLINE-22: the times units take along when they leave `row` for `end`. Out of a DM-only Stores,
@@ -68,10 +72,11 @@ export function timesLeaving(
   row: PartyItemRecord,
   qty: number,
   end: HolderEnd,
+  at: string,
   staysDmOnly = false,
 ): string[] | null {
   if (row.storesHidden || (row.dmOnly && !staysDmOnly))
-    return timesOnArrival(env, end, staysDmOnly);
+    return timesOnArrival(env, end, staysDmOnly, at);
   return newestOf(row, qty);
 }
 

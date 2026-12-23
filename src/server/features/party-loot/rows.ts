@@ -89,7 +89,13 @@ export interface NewEntry {
   qty?: number;
   /** FR-LOOT-36: adds / removes a DM-only Stores item. */
   itemHidden?: boolean;
+  /** From `nextEntryTime`, when the caller needs the time before the row; absent = that, now. */
+  createdAt?: string;
 }
+
+/** The `createdAt` the campaign's next entry gets (FR-LOOT-32), also its items' award time (SESS §8). */
+export const nextEntryTime = (env: CommandEnv, cid: string): string =>
+  nextCreatedAt(env.tx, lootEntry, cid, env.ctx.clock.iso());
 
 /**
  * Inserts one entry in the caller's transaction: `seq` by the DB (CON-20), `createdAt` strictly
@@ -118,7 +124,7 @@ export function insertLootEntry(env: CommandEnv, cid: string, e: NewEntry): Loot
       qty: e.qty ?? null,
       storesHidden: hiddenStrongholds(env.tx, stores).size > 0,
       itemHidden: e.itemHidden === true,
-      createdAt: nextCreatedAt(env.tx, lootEntry, cid, env.ctx.clock.iso()),
+      createdAt: e.createdAt ?? nextEntryTime(env, cid),
       editedAt: null,
     })
     .run();

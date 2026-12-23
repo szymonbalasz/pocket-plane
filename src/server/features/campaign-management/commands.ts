@@ -61,6 +61,8 @@ export const createCampaign = defineCommand({
         name,
         active: becomesActive,
         dmColor: DM_DEFAULT_COLOR,
+        // FR-SESS-19: no older recaps or play to make sessions from.
+        sessionsMadeAt: now,
         createdAt: now,
         updatedAt: now,
       })

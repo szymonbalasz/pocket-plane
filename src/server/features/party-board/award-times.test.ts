@@ -203,9 +203,11 @@ describe("FR-TLINE-22 awardedAt", () => {
     const rope = w.add("Rope", 1, keep);
     w.add("Orb", 1, keep, true);
     w.add("Crown", 1, vault);
-    const first = w.run("hold.delete", { strongholdId: keep.strongholdId }).at;
+    w.run("hold.delete", { strongholdId: keep.strongholdId });
     expect(w.times("Rope")).toEqual([rope]);
-    expect(w.times("Orb")).toEqual([first]);
+    // SESS §8: exactly its own entry's time, a millisecond after the rope's.
+    const entry = w.log().find((e) => e.text === "Orb") as LootEntryRecord;
+    expect(w.times("Orb")).toEqual([entry.createdAt]);
     const second = w.run("hold.delete", { strongholdId: vault.strongholdId }).at;
     expect(w.need("Crown")).toMatchObject({ awardedAt: [second], createdAt: second });
   });

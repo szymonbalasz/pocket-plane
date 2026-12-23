@@ -10,6 +10,11 @@ export const SESSION_DM_NOTE_TYPE = "session-dm-note";
 export const SESSIONS_INTENTS = {
   save: "sessions.save",
   saveDmNote: "sessions.saveDmNote",
+  relink: "sessions.relink",
+  setRecap: "sessions.setRecap",
+  days: "sessions.days",
+  merge: "sessions.merge",
+  delete: "sessions.delete",
 } as const;
 
 export const SESSION_NOT_FOUND = "Session not found";
@@ -92,3 +97,40 @@ export type SaveDmNoteInput = z.input<typeof SaveDmNoteIntent>;
 export interface SaveDmNoteResult {
   version: number;
 }
+
+const Target = Id.nullable();
+
+/**
+ * `sessions.relink` (FR-SESS-13): moves one loot entry, fight or day to a session; null = by date
+ * again (a day: no link, left set aside). Exactly one of `loot` / `fight` / `day`.
+ */
+export const RelinkSessionIntent = z.union([
+  z.strictObject({ loot: Id, sessionId: Target }),
+  z.strictObject({ fight: Id, sessionId: Target }),
+  z.strictObject({ day: Day, sessionId: Target }),
+]);
+export type RelinkSessionInput = z.input<typeof RelinkSessionIntent>;
+
+/** `sessions.setRecap` (FR-SESS-17): a Session note becomes the recap; null = Take off session. */
+export const SetSessionRecapIntent = z.strictObject({ id: Id, noteId: Id.nullable() });
+export type SetSessionRecapInput = z.input<typeof SetSessionRecapIntent>;
+
+/** `sessions.merge` (FR-SESS-11): `id` goes into `intoId` and is gone. */
+export const MergeSessionIntent = z.strictObject({ id: Id, intoId: Id });
+export type MergeSessionInput = z.input<typeof MergeSessionIntent>;
+
+/** `sessions.delete` (FR-SESS-12). */
+export const DeleteSessionIntent = z.strictObject({ id: Id });
+export type DeleteSessionInput = z.input<typeof DeleteSessionIntent>;
+
+/** `sessions.days`: the days with play that are in no session, newest first. */
+export const SessionDaysIntent = z.strictObject({});
+/** `players` = how many players have a public line that day; 0 = the DM only. */
+export const LooseDay = z.strictObject({ day: Day, lines: z.int(), players: z.int() });
+export type LooseDay = z.infer<typeof LooseDay>;
+export const SessionDaysResult = z.strictObject({
+  days: z.array(LooseDay),
+  /** The first-start upgrade of this campaign failed; it is tried again at the next start (FR-SESS-19). */
+  upgradeFailed: z.literal(true).optional(),
+});
+export type SessionDaysResult = z.infer<typeof SessionDaysResult>;
