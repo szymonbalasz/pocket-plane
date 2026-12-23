@@ -90,8 +90,15 @@ test("FR-SESS-20 FR-SESS-21 session pickers at the smallest width: one line what
   // A fight's label has its session's date in the tooltip.
   const detail = stats.getByTestId("stats-award-detail").first();
   await expect(detail).toContainText("SESS-SECRET-CELLAR · Session 1");
-  await detail.hover();
-  await expect(dm.getByRole("tooltip")).toContainText(/^Session 1 · \d/);
+  // Radix can close one that just opened, and a resting pointer never reopens it: hover again then.
+  await expect(async () => {
+    await dm.mouse.move(0, 0);
+    await detail.hover();
+    await expect(dm.locator('[data-testid="ui-tooltip"]:not([data-state="closed"])')).toContainText(
+      /^Session 1 · \d/,
+      { timeout: 2_000 },
+    );
+  }).toPass({ timeout: 10_000 });
   await dm.mouse.move(0, 0);
   await stats.getByTestId("stats-session-recap").click();
   const recap = shellWindow(dm, "recap.session");
