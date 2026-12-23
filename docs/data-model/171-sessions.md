@@ -22,6 +22,7 @@ From [sessions](../specs/sessions.md#8-data-model) ([ADR-0084](../architecture/a
 |---|---|---|---|
 | `day` | text `YYYY-MM-DD` | Never a session's own date | FR-SESS-11 |
 | `session_id` | text \| null | The session it is linked to; null = set aside, detection leaves it alone | FR-SESS-12 |
+| `known` | bool, default false | The own date of a session players could see, linked by a merge (kept by later ones): it counts for loot and is in players' records without a public line | FR-SESS-05 |
 
 | Table | New column | Rule | Source |
 |---|---|---|---|

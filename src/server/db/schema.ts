@@ -2291,6 +2291,8 @@ export const sessionDay = sqliteTable(
     day: text("day").notNull(),
     /** The session it is linked to; null = set aside (FR-SESS-12). */
     sessionId: text("session_id"),
+    /** It was the date of a session players saw (merged since), so it counts without a public line. */
+    known: integer("known", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.campaignId, t.day] })],
 );

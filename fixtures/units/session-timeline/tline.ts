@@ -17,6 +17,9 @@ export const TLINE = {
   ledger: "The burnt ledger",
   ledgerBody: "We broke into the Duke's office and found the ledger. Thorn kept watch.",
   firstJob: "The first job",
+  /** The stored sessions 14 and 1 days ago; the one 7 days ago is named as its recap, `ledger`. */
+  firstSession: "Session 1",
+  lastSession: "Session 3",
   potion: "Potion of healing",
   strongbox: "Duke's strongbox",
   /** The encounter's name: the DM's only, players read "Fight 1". */

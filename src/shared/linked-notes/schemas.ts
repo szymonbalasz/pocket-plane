@@ -25,6 +25,9 @@ export const NOTE_LIMIT_MESSAGE = "Note limit reached (1,000 notes)";
 export const NOTE_BIN_FULL = "The Recycle bin is full (1,000 notes). Restore some first.";
 /** FR-TLINE-13: only a Session note has a date. */
 export const NOTE_DATE_SESSION_ONLY = "Only Session notes have a date";
+/** FR-SESS-15, -16: a note that is a session's recap. */
+export const NOTE_IS_RECAP = "This note is a session's recap";
+export const DM_NAMES_SESSIONS = "The DM names sessions";
 /** FR-NOTES-03. */
 export const NOTE_BODY_TOO_BIG = "Note is full";
 

@@ -26,7 +26,7 @@ test("SESS §8 push adds the tables and columns to an old DB without touching a 
       .query<{ name: string }, []>(`PRAGMA table_info(${t})`)
       .all()
       .map((c) => c.name);
-  expect(columns("session_day")).toEqual(["campaign_id", "day", "session_id"]);
+  expect(columns("session_day")).toEqual(["campaign_id", "day", "session_id", "known"]);
   expect(columns("session")).toContain("dm_note_version");
   for (const t of ["loot_entry", "encounter"]) expect(columns(t)).toContain("session_id");
   expect((await pushSchema(db)).applied).toBe(0);
