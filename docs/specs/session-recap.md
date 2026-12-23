@@ -10,6 +10,8 @@ phase: post-mvp-9
 
 > Five-minute read. See [AGENTS.md](../../AGENTS.md). **Sprint 9, track SP** (DM [#338](../decisions-log.md), decided: a session recap, tier B, from the event log and stats). Promoted from the [campaign-manager](post-mvp/campaign-manager.md) stub's recap row. Shape decided at DM gate 1 ([#339](../decisions-log.md)): every bold pick in §15 (OQ-RECAP-01–15). Integrator seams S4, S6–S10, S14 applied (OQ-RECAP-08, -10, -14, -15 resolved); review-a rulings 4, 5, 16, 20 applied. Sessions stay derived ([ADR-0013](../architecture/adr/0013-session-journal-scope.md)'s decision unchanged; a note on its consequences, OQ-RECAP-13); numbers follow [stats](stats.md) ([ADR-0059](../architecture/adr/0059-stats-read-models.md), [ADR-0062](../architecture/adr/0062-stats-session-partials.md)).
 
+> **Amended 2026-12-23 ([#496](../decisions-log.md)):** sessions are now stored: a name and a date the DM manages. A recap is asked for by session, not by a game log line: [sessions](sessions.md#14-dependencies). [ADR-0013](../architecture/adr/0013-session-journal-scope.md) is superseded.
+
 ## 1. Summary
 
 - A **Recap** window: one session at a glance: fights with kills and downs, the party's tally, loot gained and spent, notable rolls (nat 20s / 1s) and the session awards.
