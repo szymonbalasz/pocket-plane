@@ -1,5 +1,6 @@
 // `plan_check` (FR-AGENT-19): a whole plan checked against one fresh read; writes nothing.
 // Generic checks here (known tool, its zod input); per-tool checks are each tool's `plan`.
+import { PlayerRecord } from "@shared/campaign-management/schemas";
 import {
   CREATURE_SHEET_TYPE,
   CreatureSheetRecord,
@@ -19,6 +20,7 @@ import {
 } from "@shared/entities/schemas";
 import type { SheetRowList } from "@shared/events/character-sheet";
 import { NOTE_TYPE, NoteRecord } from "@shared/linked-notes/schemas";
+import { HANDOUT_TYPE, HandoutRecord } from "@shared/party-board/schemas";
 import { LOOT_ENTRY_TYPE, LootEntryRecord } from "@shared/party-loot/schemas";
 import type { Issue } from "@shared/protocol/codes";
 import { SCENE_TYPE, SceneRecord } from "@shared/scenes-map/schemas";
@@ -53,6 +55,7 @@ export interface PlanResult {
 /** The one fresh read a plan is checked against. */
 export interface PlanWorld {
   campaign: { id: string; name: string };
+  players: PlayerRecord[];
   entities: EntityRecord[];
   sheets: CreatureSheetRecord[];
   presets: EffectPresetRecord[];
@@ -69,6 +72,8 @@ export interface PlanWorld {
   notes(): Promise<NoteRecord[]>;
   /** Every session, the DM's view (a lazy type: `sync.load`, cached). */
   sessions(): Promise<SessionView[]>;
+  /** Every handout, without its text (a lazy type: `sync.load`, cached). */
+  handouts(): Promise<HandoutRecord[]>;
   /** An imported definition by id (`sync.load`, cached); null = none. */
   imported(id: string): Promise<ImportedEntityRecord | null>;
 }
@@ -192,8 +197,10 @@ export function worldOf(s: WsSession): PlanWorld {
   let triggers: RuleTriggerRecord[] | undefined;
   let sessions: SessionView[] | undefined;
   let notes: NoteRecord[] | undefined;
+  let handouts: HandoutRecord[] | undefined;
   return {
     campaign: s.campaign,
+    players: s.records("player", PlayerRecord),
     entities: s.records(ENTITY_TYPE, EntityRecord),
     sheets: s.records(CREATURE_SHEET_TYPE, CreatureSheetRecord),
     presets: s.records(EFFECT_PRESET_TYPE, EffectPresetRecord),
@@ -212,6 +219,10 @@ export function worldOf(s: WsSession): PlanWorld {
     async sessions() {
       sessions ??= await s.load(SESSION_TYPE, SessionView);
       return sessions;
+    },
+    async handouts() {
+      handouts ??= await s.load(HANDOUT_TYPE, HandoutRecord);
+      return handouts;
     },
     async imported(id) {
       if (!cache.has(id)) {

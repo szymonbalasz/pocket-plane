@@ -218,6 +218,7 @@ describe("FR-AGENT-19 plan_check frame", () => {
   } as unknown as CreatureSheetRecord;
   const world: PlanWorld = {
     campaign: { id: "c1", name: "Fixture Campaign" },
+    players: [],
     entities: [elite],
     sheets: [sheet],
     presets: [],
@@ -228,6 +229,7 @@ describe("FR-AGENT-19 plan_check frame", () => {
     encounters: [],
     notes: async () => [],
     sessions: async () => [],
+    handouts: async () => [],
     imported: async (id) => (id === "imp-goblin" ? ({ id, name: "Goblin" } as never) : null),
   };
   // A stand-in write tool (slice 2's creature tools register the real ones).
@@ -358,6 +360,9 @@ describe("FR-AGENT-01 list-tools", () => {
       "creature_derive",
       "creature_edit",
       "creature_put_row",
+      "handout_create",
+      "handout_edit",
+      "handout_share",
       "homebrew_create",
       "homebrew_edit",
       "homebrew_share",
@@ -391,6 +396,11 @@ describe("FR-AGENT-01 list-tools", () => {
       "creature_get",
       "creature_put_row",
       "creatures_list",
+      "handout_create",
+      "handout_edit",
+      "handout_get",
+      "handout_share",
+      "handouts_list",
       "homebrew_create",
       "homebrew_edit",
       "homebrew_share",
@@ -479,6 +489,10 @@ describe("FR-AGENT-01 list-tools", () => {
     expect(props("session_delete")).toEqual(["id", "name"]);
     expect(props("session_relink")).toEqual(["day", "fight", "loot", "note", "sessionId"]);
     expect(props("session_write")).toEqual(["id", "mode", "part", "text", "version"]);
+    // FR-AGENT-50 – -54: `present` isn't offered.
+    expect(props("handout_create")).toEqual(["body", "imageAssetIds", "title"]);
+    expect(props("handout_edit")).toEqual(["body", "handoutId", "imageAssetIds", "title"]);
+    expect(props("handout_share")).toEqual(["handoutId", "sharedWith"]);
     expect(
       allTools()
         .filter((t) => t.write)

@@ -21,7 +21,7 @@ phase: post-mvp
 ## 2. Scope
 
 - **Read:** campaigns, players, characters, creatures (custom + SRD), compendium, the image library.
-- **Write:** custom creatures (create, derive, edit, NPC sheet rows and notes), homebrew (create, edit, share), character sheets (fields, rows), a character's effect presets and rule triggers, switching a preset on or off (§6 slice 6), images: a file on the DM's machine or SVG text, uploaded for an item, a portrait or a token (§6 slice 7).
+- **Write:** custom creatures (create, derive, edit, NPC sheet rows and notes), homebrew (create, edit, share), character sheets (fields, rows), a character's effect presets and rule triggers, switching a preset on or off (§6 slice 6), images: a file on the DM's machine or SVG text, uploaded for an item, a portrait or a token (§6 slice 7), handouts: create, edit, share (§6 slice 8, DM #498).
 - `plan_check`: validate a whole plan without writing.
 - Skill `.claude/skills/pocket-plane-content/`: variants recipe, plan check, mount.
 - `bun run mcp:call <tool> '<json>'`: one call over real stdio (walkthroughs, e2e).
@@ -40,6 +40,7 @@ phase: post-mvp
 - Delete, campaigns, players and links (incl. a character's owner), combat, maps, dice; player-side agents; live AI follow-along (tier F). `character_toggle_preset` is the sheet's switch, not a combat action.
 - Campaign-wide presets, monster-definition triggers, `force` / `overspend` on a toggle.
 - Images from a URL (nothing is fetched off the machine), image generation beyond SVG text, asset rename / delete / tag edits, sounds.
+- Deleting a handout or opening it on players' screens (`party.presentHandout`, `present` on a share): the DM does both in the DM client (#498).
 
 ## 5. User stories
 
@@ -122,6 +123,18 @@ phase: post-mvp
 | FR-AGENT-47 | The id goes where an image goes, through the existing tools: `homebrew_create` / `homebrew_edit` `imageAssetIds`, `creature_edit` / `character_edit` `portraitAssetId`; the server's `assets.require` checks it. **In a plan:** an upload runs before `plan_check` (later calls need its id, OQ-AGENT-13); its plan checker checks `path` / `svg` locally and sends nothing. |
 | FR-AGENT-48 | Upload timeout 60 s (sharp processing a large image), not FR-AGENT-06's 10 s; other failures as FR-AGENT-05 / -06 (write wording). 413 / 415 / 422 → `invalid` with the server's message. |
 
+**Handouts (slice 8)** (DM [#498](../decisions-log.md); records and rules: [party-board](party-board.md) FR-PARTY-01 – -07)
+
+| ID | Requirement |
+|---|---|
+| FR-AGENT-50 | `handouts_list {q?, cursor?}`: every handout of the campaign, unshared ones included, newest first, ≤ 50 per page, `q` on the title → the DM's header without `campaignId` / `seq`; no text. |
+| FR-AGENT-51 | `handout_get {handoutId}`: the same plus `body`. Unknown or another campaign's → `not_found`. |
+| FR-AGENT-52 | `handout_create {title, body?, imageAssetIds?}` → `party.createHandout`; **unshared**. Absent `body` = empty, `imageAssetIds` = none. An attachment's id (an item's image) is accepted, as in the editor. Titles may repeat, as in the DM client; `plan_check` says so in its `would` line. |
+| FR-AGENT-53 | `handout_edit {handoutId, title?, body?, imageAssetIds?}` (≥ 1): reads the handout, then `party.updateHandout` with only the given fields changed (FR-AGENT-17). |
+| FR-AGENT-54 | `handout_share {handoutId, sharedWith}` → `party.shareHandout`; `sharedWith` is the whole choice (`none` = unshare). Never sends `present`: the input refuses it. |
+
+`plan_check`: the handout and each player exist, the cap of 200 with planned ones, and who sees it after the plan's earlier shares. A planned handout has no id yet, so its share is a second plan.
+
 **Skill (slice 5)**: guidance, reviewed; §13 tests its example plan.
 
 | ID | Requirement |
@@ -183,6 +196,8 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 | `sessions_list`, `session_get` | [FR-SESS-24](sessions.md) | snapshot `session`; `sessions.days`, `recap.query`, `notes.open` / `notes.close` | DM view, incl. upcoming |
 | `session_save`, `session_merge`, `session_delete`, `session_relink` | [FR-SESS-25](sessions.md) | `sessions.save`, `merge`, `delete`, `relink`, `setRecap` | DM only |
 | `session_write` | [FR-SESS-26](sessions.md) | `notes.writeRecap`, `notes.open`, `push`, `close`; `sessions.saveDmNote` | recap: everyone; DM note: DM only |
+| `handouts_list`, `handout_get` | `{q?, cursor?}`, `{handoutId}` | `sync.load` `handout`, `handout-body` | DM view, incl. unshared |
+| `handout_create`, `handout_edit`, `handout_share` | `CreateHandoutIntent`, its fields all optional, `SharedWith` (`@shared/party-board/schemas`) | `party.createHandout`, `updateHandout`, `shareHandout` | only the players it is shared with (FR-PARTY-07) |
 
 **No route / intent for:** per-field `type` / `hpFormula` / `tokenShape` (→ `PUT`, OQ-AGENT-03); per-field homebrew edit or `If-Match` (→ GET + `PUT`, OQ-AGENT-04); validate-only (→ `plan_check`, OQ-AGENT-07); entity links (ADR-0011 open → notes text).
 
@@ -256,6 +271,8 @@ Isolated per worktree ([ADR-0008](../architecture/adr/0008-parallel-dev-isolatio
 **Character effects** (`src/mcp/effects.test.ts`, bundle `rule-triggers`; a new Barbarian 5 joins the started ambush): one plan before any ids exist; refused names and name clashes at run time and in `plan_check`; a replace keeps what it doesn't name. **Divine Fury:** Rage off → no part on the card; Rage on → a use spent, the radiant part "1d6+2" offered. **Enlarge:** spends its row, no uses left → `conflict`, `force` / `overspend` refused by the input. **Luckstone:** on through `char.rest` long. **Visibility:** the owner gets preset and trigger live, the other player neither, nor the note or row name. **Locked:** the owner's `mod.putPreset` → `forbidden`, the tools still work. **Skill plan:** `examples/toggle-and-trigger.json` → `ok`, no write.
 
 **Images** (`src/mcp/assets.test.ts`, bundle `agent-api`): a PNG file and an SVG text upload → `created`, again → `existing`, same id; `compendium-item` → an attachment (in no DM or player frame, not in `assets_list`), tag Items; `portrait` → listed, in `assets_list`, tag Portraits; `homebrew_create` with the id → the entry holds it, its `display` GET 200; bad extension, relative path, missing file, over 25 MB, SVG without `<svg` → `invalid`, nothing sent; a `.png` holding text → the server's 415 as `invalid`; an SVG with no size → 422 as `invalid`; `plan_check` on uploads leaves the event log unchanged. **Leak scan:** no player WS frame carries the attachment id.
+
+**Handouts** (`src/mcp/handouts.test.ts`, bundle `party-s5`): list, read, create with an attachment, edit one field at a time, share with one player and unshare; the other player's frames never carry its id, title, text or image; no `handout-present` row; `plan_check` writes nothing.
 
 Walkthrough ids come from `characters_list` / `creatures_list` / `compendium_search`.
 

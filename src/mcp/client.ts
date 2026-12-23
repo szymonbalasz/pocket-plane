@@ -69,6 +69,10 @@ export const ALLOWED_INTENTS = [
   "notes.open",
   "notes.push",
   "notes.close",
+  // FR-AGENT-50 – -54: handouts. No delete and no present.
+  "party.createHandout",
+  "party.updateHandout",
+  "party.shareHandout",
 ] as const;
 export type AllowedIntent = (typeof ALLOWED_INTENTS)[number];
 
