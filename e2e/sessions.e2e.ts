@@ -21,6 +21,14 @@ async function join(browser: Browser, who: "dm" | "Player 1") {
   await live(page);
   return { page, frames };
 }
+/** Nothing of the DM's reached the player: no frame, and nothing on the page. */
+async function expectNoSecret(page: Page, frames: string[]) {
+  expect(frames.length).toBeGreaterThan(5);
+  for (const secret of SECRETS) {
+    expect(frames.filter((f) => f.includes(secret))).toEqual([]);
+    expect(await page.content()).not.toContain(secret);
+  }
+}
 const live = (page: Page) =>
   expect(page.getByTestId("sync-connection-status")).toHaveAttribute("data-state", "live");
 
@@ -102,6 +110,15 @@ test("FR-SESS-08 FR-SESS-09 FR-SESS-16 FR-SESS-20 the DM sees what is coming, a 
   await potion.getByTestId("tline-label").click();
   await expect(openRow(p1Board)).toContainText("The cellar");
 
+  // The DM renames the upcoming one and writes in its note while the player looks.
+  const next = await open(dmBoard, "SESS-SECRET-NEXT");
+  await next.getByTestId("sess-set").click();
+  await dm.getByTestId("sess-set-dialog").getByTestId("sess-name").fill("SESS-SECRET-LATER");
+  await dm.getByTestId("sess-set-dialog").getByTestId("sess-save").click();
+  const later = rowOf(dmBoard, "SESS-SECRET-LATER");
+  await later.getByTestId("sess-dm-note-text").fill("SESS-SECRET-PLAN");
+  await expect(later.getByTestId("sess-dm-note-status")).toHaveText("Saved");
+
   // FR-SESS-08: nothing of it on the player's wire, before or after a reconnect.
   await p1.context().setOffline(true);
   await expect(p1.getByTestId("sync-connection-status")).not.toHaveAttribute("data-state", "live", {
@@ -110,11 +127,7 @@ test("FR-SESS-08 FR-SESS-09 FR-SESS-16 FR-SESS-20 the DM sees what is coming, a 
   await p1.context().setOffline(false);
   await live(p1);
   await expect(p1Board.getByTestId("tline-row")).toHaveCount(4);
-  expect(frames.length).toBeGreaterThan(5);
-  for (const secret of SECRETS) {
-    expect(frames.filter((f) => f.includes(secret))).toEqual([]);
-    expect(await p1.content()).not.toContain(secret);
-  }
+  await expectNoSecret(p1, frames);
 });
 
 test("FR-SESS-18 the DM note saves itself, survives a reload and warns when another page changed it", async ({
@@ -151,7 +164,7 @@ test("FR-SESS-11 FR-SESS-12 FR-SESS-13 FR-SESS-17 loot and a day move, a recap c
 }) => {
   test.setTimeout(90_000);
   const { page: dm } = await join(browser, "dm");
-  const { page: p1 } = await join(browser, "Player 1");
+  const { page: p1, frames } = await join(browser, "Player 1");
   const p1Board = await boardOn(p1, "loot");
   const dmBoard = await boardOn(dm, "loot");
   await expect(headings(p1Board).first()).toBeVisible();
@@ -236,20 +249,28 @@ test("FR-SESS-11 FR-SESS-12 FR-SESS-13 FR-SESS-17 loot and a day move, a recap c
   await dm.getByTestId("sess-delete-confirm").click();
   await expect(rowOf(p1Board, "Session 3")).toHaveCount(0);
   await expect(rowOf(p1Board, held)).toHaveCount(1);
+  // The fight's DM name, the DM's rolls and what is coming stayed the DM's through all of it.
+  await expectNoSecret(p1, frames);
 });
+
+/** Drags a window's corner until it is `width` wide, or as narrow as it goes. */
+async function narrow(win: Locator, width: number) {
+  const mouse = win.page().mouse;
+  const box = await win.boundingBox();
+  if (!box) throw new Error("no window");
+  await mouse.move(box.x + box.width - 2, box.y + box.height - 2);
+  await mouse.down();
+  await mouse.move(box.x + width, box.y + box.height - 2, { steps: 5 });
+  await mouse.up();
+  await expect.poll(async () => (await win.boundingBox())?.width).toBeLessThan(width + 20);
+}
 
 test("SESS §7 at the useful width a row's buttons sit beside or under its title, never over it, inside the window", async ({
   browser,
 }) => {
   const { page: dm } = await join(browser, "dm");
   const board = await boardOn(dm, "sessions");
-  const grip = await board.boundingBox();
-  if (!grip) throw new Error("no window");
-  await dm.mouse.move(grip.x + grip.width - 2, grip.y + grip.height - 2);
-  await dm.mouse.down();
-  await dm.mouse.move(grip.x + 440, grip.y + grip.height - 2, { steps: 5 });
-  await dm.mouse.up();
-  await expect.poll(async () => (await board.boundingBox())?.width).toBeLessThan(460);
+  await narrow(board, 440);
   const row = openRow(board);
   const more = row.getByTestId("sess-more");
   await expect(more).toBeInViewport({ ratio: 1 });
@@ -263,4 +284,31 @@ test("SESS §7 at the useful width a row's buttons sit beside or under its title
   const beside = box.x >= title.x + title.width - 1;
   const under = box.y >= title.y + title.height - 1;
   expect(beside || under).toBe(true);
+});
+
+test("FR-SESS-21 a long name stays on one line in the Stats picker at the smallest window width", async ({
+  browser,
+}) => {
+  const { page: dm } = await join(browser, "dm");
+  const board = await boardOn(dm, "sessions");
+  const played = board.locator('[data-testid="tline-row"]:not(:has([data-testid="sess-set"]))');
+  await played.first().getByTestId("tline-row-toggle").click();
+  const long = `The long night ${"under the old bridge ".repeat(4)}`.trim();
+  await openRow(board).getByTestId("sess-set").click();
+  await dm.getByTestId("sess-set-dialog").getByTestId("sess-name").fill(long);
+  await dm.getByTestId("sess-set-dialog").getByTestId("sess-save").click();
+  await expect(rowOf(board, long)).toBeVisible();
+  await board.getByTestId("ui-window-close").click();
+
+  const stats = await openWindow(dm, "stats.board");
+  await stats.locator('[data-testid="stats-tab"][data-value="session"]').click();
+  const picker = stats.getByTestId("stats-session-picker");
+  await picker.click();
+  await dm.getByTestId("stats-session-option").filter({ hasText: long }).click();
+  await expect(picker).toContainText(long);
+  await narrow(stats, 320);
+  const [box, win] = await Promise.all([picker.boundingBox(), stats.boundingBox()]);
+  if (!box || !win) throw new Error("not on the screen");
+  expect(box.height).toBeLessThanOrEqual(34);
+  expect(box.x + box.width).toBeLessThanOrEqual(win.x + win.width);
 });
