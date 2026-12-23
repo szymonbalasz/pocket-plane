@@ -59,3 +59,11 @@ export const SessionRelinked = defineEvent({
   logged: true,
   undoable: false,
 });
+
+/** The first-start upgrade made a campaign's sessions (FR-SESS-19): how many it has now. */
+export const SessionsMade = defineEvent({
+  type: "SessionsMade",
+  payload: z.strictObject({ sessions: z.int() }),
+  logged: true,
+  undoable: false,
+});

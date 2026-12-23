@@ -180,6 +180,7 @@ import tlineLastSession from "./session-timeline/tline-last-session";
 import tlineLedgerClose from "./session-timeline/tline-ledger-close";
 import tlineLedgerOpen from "./session-timeline/tline-ledger-open";
 import tlineLedgerSession from "./session-timeline/tline-ledger-session";
+import tlineOldShape from "./session-timeline/tline-old-shape";
 import tlinePrep from "./session-timeline/tline-prep";
 import sessNext from "./sessions/sess-next";
 import sessOne from "./sessions/sess-one";
@@ -460,6 +461,7 @@ export const units: readonly Fixture[] = [
   tlineFirstSession,
   tlineLedgerSession,
   tlineLastSession,
+  tlineOldShape,
   // Product updates (build/product-updates)
   updRunsOldest,
   updRunsOlder,
