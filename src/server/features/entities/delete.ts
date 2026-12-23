@@ -33,6 +33,7 @@ import { getSheet } from "../character-sheet/sheet-rows";
 import { toMacroRecord } from "../dice-extras/table-rows";
 import { readTrigger, triggerChange } from "../effect-modifiers/trigger-commands";
 import { dropTriggerStates } from "../effect-modifiers/trigger-state-writes";
+import { unlinkCreature } from "../strongholds/details";
 import { campaignOf, READ_ONLY_MESSAGE } from "./commands";
 import { getRow, toEntityRecord } from "./rows";
 
@@ -202,6 +203,8 @@ export const deleteEntity = defineCommand({
         ...macros.map((m) => ({ type: ROLL_MACRO_TYPE, id: m.id, before: m, after: null })),
       );
     }
+    // A stronghold's staff member stays, without the link (FR-HREP-02).
+    changes.push(...unlinkCreature(env, id));
     tx.delete(entity).where(eq(entity.id, id)).run();
     changes.push({ type: ENTITY_TYPE, id, before, after: null });
     env.emit({

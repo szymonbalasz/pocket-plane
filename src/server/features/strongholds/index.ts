@@ -12,14 +12,21 @@ import {
   saveStaff,
   updateStronghold,
 } from "./commands";
-import { saveFacilityByName, saveReminderByName, saveStaffByName } from "./fixture-commands";
-import { strongholdIndexType, strongholdType } from "./records";
+import {
+  saveFacilityByName,
+  saveFacilityDetailByName,
+  saveReminderByName,
+  saveStaffByName,
+  saveStaffDetailByName,
+} from "./fixture-commands";
+import { strongholdDetailType, strongholdIndexType, strongholdType } from "./records";
 
 export const strongholds: Feature = {
   name: "strongholds",
   register(r) {
     r.recordType(strongholdType);
     r.recordType(strongholdIndexType);
+    r.recordType(strongholdDetailType);
     r.command(createStronghold, { intent: true });
     r.command(updateStronghold, { intent: true });
     r.command(saveFacility, { intent: true });
@@ -31,6 +38,8 @@ export const strongholds: Feature = {
     // Internal: fixture loader only. No route, no WS intent.
     r.command(saveFacilityByName);
     r.command(saveStaffByName);
+    r.command(saveFacilityDetailByName);
+    r.command(saveStaffDetailByName);
     r.command(saveReminderByName);
   },
 };

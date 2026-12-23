@@ -3,6 +3,12 @@
 // stronghold (not even its index row); a shown one redacted inside (no DM-only rows / fields,
 // no flags, `seq` or `updatedAt`).
 import {
+  detailVisibility,
+  redactDetail,
+  STRONGHOLD_DETAIL_TYPE,
+  StrongholdDetailRecord,
+} from "@shared/strongholds/details";
+import {
   redactIndex,
   redactStronghold,
   STRONGHOLD_INDEX_TYPE,
@@ -12,6 +18,7 @@ import {
   strongholdVisibility,
 } from "@shared/strongholds/schemas";
 import { defineRecordType } from "../../ws/records";
+import { detailsByIds, listDetails } from "./details";
 import { listIndex, listStrongholds } from "./rows";
 
 export const strongholdType = defineRecordType<StrongholdRecord>({
@@ -36,4 +43,19 @@ export const strongholdIndexType = defineRecordType<StrongholdIndexRecord>({
   visibility: (r, v) => strongholdVisibility(r, v),
   redact: (r) => redactIndex(r),
   snapshot: ({ db }, v) => listIndex(db, v.campaignId),
+});
+
+/** FR-HREP-01, -02: room and staff details, lazy `"ids"` (an open stronghold loads its own). */
+export const strongholdDetailType = defineRecordType<StrongholdDetailRecord>({
+  type: STRONGHOLD_DETAIL_TYPE,
+  scope: "campaign",
+  lazy: "ids",
+  schema: StrongholdDetailRecord,
+  idOf: (r) => r.id,
+  campaignOf: (r) => r.campaignId,
+  visibility: (r, v) => detailVisibility(r, v),
+  redact: (r) => redactDetail(r),
+  // Unused for an `"ids"` type's loads (byIds answers them); kept total for the registry.
+  snapshot: ({ db }, v) => listDetails(db, v.campaignId),
+  byIds: ({ db }, _v, ids) => detailsByIds(db, ids),
 });

@@ -62,6 +62,7 @@ import {
 } from "@shared/scene-tools/schemas";
 import type { MapVariant, TokenTrail } from "@shared/scenes-map/schemas";
 import type { FxRecord } from "@shared/spell-fx/fx";
+import type { IncomeBonus } from "@shared/strongholds/details";
 import type { Facility, Staff } from "@shared/strongholds/schemas";
 import type { TokenForm } from "@shared/token-forms/schemas";
 import { MIRROR_MODES } from "@shared/token-mirrors/schemas";
@@ -2100,6 +2101,42 @@ export const stronghold = sqliteTable(
 );
 
 /**
+ * Details of a stronghold's facility or staff member (strongholds, record type `stronghold-detail`,
+ * HREP §8, data model §172): id = theirs, no row = the defaults. `hidden` and `bonus_hidden` are
+ * copies of the DM-only flags, rewritten by every HOLD command. New table only (#416).
+ */
+export const strongholdDetail = sqliteTable(
+  "stronghold_detail",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references((): AnySQLiteColumn => campaign.id),
+    strongholdId: text("stronghold_id")
+      .notNull()
+      .references((): AnySQLiteColumn => stronghold.id),
+    kind: text("kind", { enum: ["facility", "staff"] }).notNull(),
+    description: text("description").notNull(),
+    rules: text("rules").notNull(),
+    requirements: text("requirements").notNull(),
+    staffing: text("staffing").notNull(),
+    about: text("about").notNull(),
+    imageAssetId: text("image_asset_id"),
+    creatureId: text("creature_id"),
+    incomeTimes: integer("income_times").notNull(),
+    incomeDays: integer("income_days").notNull(),
+    bonus: text("bonus", { mode: "json" }).$type<IncomeBonus | null>(),
+    hidden: integer("hidden", { mode: "boolean" }).notNull(),
+    bonusHidden: integer("bonus_hidden", { mode: "boolean" }).notNull(),
+  },
+  (t) => [
+    index("stronghold_detail_stronghold").on(t.strongholdId),
+    index("stronghold_detail_image").on(t.imageAssetId),
+    index("stronghold_detail_creature").on(t.creatureId),
+  ],
+);
+
+/**
  * Note (linked-notes, record type `note`, NOTES §8.1, data model §154): one shared note of a
  * campaign. `deletedAt` set = in the Recycle bin (FR-NOTES-04). Live-title uniqueness on
  * `titleFold` (the shared matcher's `fold`) and both caps are kept by the commands (FR-NOTES-02,
@@ -2363,6 +2400,7 @@ export const schema = {
   rollRequest,
   reminder,
   stronghold,
+  strongholdDetail,
   overview,
   overviewItem,
   note,

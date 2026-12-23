@@ -1,13 +1,14 @@
 // Internal commands for the fixture loader only (no route, no WS intent; as dice-extras'
 // `setLookFor`). A fixture step can name records it created (`r.id`) but not the facilities inside
 // a stronghold (JSON leaves, FR-HOLD-01), so these take a facility **by name** and then run the
-// real command logic unchanged: `hold.saveFacility` (replaces), `hold.saveStaff` (works in),
-// `rem.save` (facility link). Unknown name → `not_found`.
+// real command logic unchanged: `hold.saveFacility` (replaces, details), `hold.saveStaff` (works
+// in, details), `rem.save` (facility link). Unknown name → `not_found`.
 import {
   type SaveReminderIntent,
   SaveReminderIntent as SaveReminderSchema,
 } from "@shared/reminders/schemas";
-import { FACILITY_GONE, FacilityInput, StaffInput } from "@shared/strongholds/schemas";
+import { FacilityDetailInput, StaffDetailInput } from "@shared/strongholds/details";
+import { FACILITY_GONE, FacilityInput, STAFF_GONE, StaffInput } from "@shared/strongholds/schemas";
 import { z } from "zod";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { invalid, notFound, zodIssues } from "../../commands/errors";
@@ -52,6 +53,40 @@ export const saveStaffByName = defineCommand({
     const facilityId =
       worksIn === undefined ? staff.facilityId : facilityIdByName(env, strongholdId, worksIn);
     return saveStaffIn(env, strongholdId, { ...staff, facilityId });
+  },
+});
+
+/** `hold.saveFacility` with only `detail` changed; `bonusFor` = the bonus's room by name. */
+export const saveFacilityDetailByName = defineCommand({
+  name: "hold.saveFacilityDetailByName",
+  input: z.strictObject({
+    strongholdId: Id,
+    room: z.string().min(1),
+    detail: FacilityDetailInput,
+    bonusFor: z.string().min(1).optional(),
+  }),
+  execute({ strongholdId, room, detail, bonusFor }, env) {
+    const id = facilityIdByName(env, strongholdId, room);
+    const hold = getStronghold(env.tx, campaignOf(env.actor), strongholdId);
+    const facility = hold?.facilities.find((f) => f.id === id);
+    if (!facility) throw notFound(FACILITY_GONE);
+    const bonus =
+      detail.bonus && bonusFor !== undefined
+        ? { ...detail.bonus, facilityId: facilityIdByName(env, strongholdId, bonusFor) }
+        : detail.bonus;
+    return saveFacilityIn(env, strongholdId, facility, { ...detail, bonus });
+  },
+});
+
+/** `hold.saveStaff` with only `detail` changed. */
+export const saveStaffDetailByName = defineCommand({
+  name: "hold.saveStaffDetailByName",
+  input: z.strictObject({ strongholdId: Id, member: z.string().min(1), detail: StaffDetailInput }),
+  execute({ strongholdId, member, detail }, env) {
+    const hold = getStronghold(env.tx, campaignOf(env.actor), strongholdId);
+    const staff = hold?.staff.find((m) => m.name === member);
+    if (!staff) throw notFound(STAFF_GONE);
+    return saveStaffIn(env, strongholdId, staff, detail);
   },
 });
 

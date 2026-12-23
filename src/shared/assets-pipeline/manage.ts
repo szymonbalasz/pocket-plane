@@ -36,6 +36,7 @@ export const ASSET_USE_KINDS = [
   "handout",
   "compendium entry",
   "map note", // FR-MAPN-14: a map note's `imageAssetIds`
+  "stronghold room", // FR-HREP-01: a room's picture
   "pause card",
   "alert sound", // #394: a sound picked for an alert (FR-ASSET-67)
 ] as const;

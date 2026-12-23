@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { CanonicalNotation } from "../reminders/schemas";
 import { cleanLine, cleanMultiline } from "../reminders/text";
+import { FacilityDetailInput, StaffDetailInput } from "./details";
 
 export const STRONGHOLD_TYPE = "stronghold";
 export const STRONGHOLD_INDEX_TYPE = "stronghold-index";
@@ -106,12 +107,20 @@ export const UpdateStrongholdIntent = z
 export type UpdateStrongholdIntent = z.input<typeof UpdateStrongholdIntent>;
 export type StrongholdPatch = Omit<z.output<typeof UpdateStrongholdIntent>, "strongholdId">;
 
-/** `hold.saveFacility` (FR-HOLD-13). */
-export const SaveFacilityIntent = z.strictObject({ strongholdId: Id, facility: FacilityInput });
+/** `hold.saveFacility` (FR-HOLD-13); `detail` absent = unchanged (FR-HREP-03). */
+export const SaveFacilityIntent = z.strictObject({
+  strongholdId: Id,
+  facility: FacilityInput,
+  detail: FacilityDetailInput.optional(),
+});
 export type SaveFacilityIntent = z.input<typeof SaveFacilityIntent>;
 
-/** `hold.saveStaff` (FR-HOLD-14). */
-export const SaveStaffIntent = z.strictObject({ strongholdId: Id, staff: StaffInput });
+/** `hold.saveStaff` (FR-HOLD-14); `detail` absent = unchanged (FR-HREP-03). */
+export const SaveStaffIntent = z.strictObject({
+  strongholdId: Id,
+  staff: StaffInput,
+  detail: StaffDetailInput.optional(),
+});
 export type SaveStaffIntent = z.input<typeof SaveStaffIntent>;
 
 /** `hold.moveRow` (FR-HOLD-15): index clamped by the command. */
