@@ -179,3 +179,28 @@ test("FR-HREP-03 FR-HOLD-34 typed text survives a dropped connection and a click
     await expect(form).toHaveCount(0, { timeout: 500 });
   }).toPass();
 });
+
+test("FR-HREP-01 FR-ASSET-48 a picture uploaded in the room editor is in the library, tagged Strongholds", async ({
+  browser,
+}) => {
+  const { page: dm, win } = await open(browser);
+  await room(win, "Map Room").getByTestId("hold-facility-menu").click();
+  await dm.getByTestId("hold-facility-edit").click();
+  const form = dm.getByTestId("hold-facility-form");
+  const attach = form.locator('[data-testid="asset-attach"][data-context="stronghold"]');
+  await attach.getByTestId("asset-attach-file-input").setInputFiles({
+    name: "Map Room.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#357"/></svg>',
+    ),
+  });
+  await expect(form.getByTestId("hold-facility-form-image-remove")).toBeVisible();
+  // Taken off again, it is still in the library under its tag.
+  await form.getByTestId("hold-facility-form-image-remove").click();
+  await attach.getByTestId("asset-attach-library").click();
+  const picker = dm.getByTestId("asset-picker");
+  await picker.locator('[data-testid="asset-picker-tag-chip"][data-tag="strongholds"]').click();
+  await expect(picker.getByTestId("asset-picker-item")).toHaveCount(1);
+  await expect(picker.getByTestId("asset-picker-item")).toContainText("Map Room");
+});

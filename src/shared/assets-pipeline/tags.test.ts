@@ -47,8 +47,16 @@ describe("image tags (FR-ASSET-39)", () => {
     });
   });
 
-  test("FR-ASSET-40 built-ins: six, chip order; fold identity; FR-ASSET-48 every context's tag", () => {
-    expect(IMAGE_TAGS).toEqual(["Tokens", "Portraits", "Maps", "Handouts", "Props", "Items"]);
+  test("FR-ASSET-40 built-ins: seven, chip order; fold identity; FR-ASSET-48 every context's tag", () => {
+    expect(IMAGE_TAGS).toEqual([
+      "Tokens",
+      "Portraits",
+      "Maps",
+      "Handouts",
+      "Props",
+      "Items",
+      "Strongholds",
+    ]);
     expect(["tokens", "MAPS", "Items", "items "].map(isBuiltInTag)).toEqual([
       true,
       true,
@@ -64,6 +72,7 @@ describe("image tags (FR-ASSET-39)", () => {
       ["handout", "Handouts"],
       ["compendium-item", "Items"],
       ["compendium", null],
+      ["stronghold", "Strongholds"],
     ]);
   });
 });

@@ -403,6 +403,8 @@ export function FacilityEditor(p: FacilityEditorProps) {
                 max={1}
                 count={texts.imageAssetId === null ? 0 : 1}
                 owner="hold-facility-form"
+                context="stronghold"
+                listed
                 disabled={!detail.draft}
                 pasteTarget={form}
                 dropTarget={form}

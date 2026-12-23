@@ -125,6 +125,7 @@ describe("tag editor helpers (FR-ASSET-47)", () => {
       "Handouts",
       "Props",
       "Items",
+      "Strongholds",
       "zz-lair-secret",
     ]);
   });

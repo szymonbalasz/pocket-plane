@@ -112,8 +112,8 @@ const assetUpload = defineTool({
     "Upload an image to the active campaign and get its asset id: `path` = an absolute path to " +
     "a .png / .jpg / .webp / .svg file on this machine (≤ 25 MB), or `svg` = SVG text you wrote " +
     '(give it width and height, and a `name`). `context`: "compendium-item" for an item\'s ' +
-    'image (an attachment, not in the library), "portrait", "token", "map", "prop", "handout". ' +
-    "Same image again → the same id. Put the id in homebrew imageAssetIds or a portraitAssetId.",
+    'image (an attachment, not in the library), "portrait", "token", "map", "prop", "handout", "stronghold" (a room\'s picture). ' +
+    "It sets the image's tag. Same image again → the same id, the tag added. Put the id in homebrew imageAssetIds, a portraitAssetId or a stronghold room's imageAssetId.",
   input: AssetUploadInput,
   write: true,
   async run({ caller }, input) {
@@ -160,7 +160,7 @@ const assetsList = defineTool({
   description:
     "List the active campaign's image library (id, name, tags, size), newest first. `q` " +
     "searches names and tags; `tag` keeps one tag (Tokens, Portraits, Maps, Handouts, Props, " +
-    "Items or a DM tag). Item attachments aren't listed. Pass `nextCursor` back as `cursor`.",
+    "Items, Strongholds or a DM tag). Item attachments aren't listed. Pass `nextCursor` back as `cursor`.",
   input: AssetsListInput,
   write: false,
   run: ({ caller }, input) =>
