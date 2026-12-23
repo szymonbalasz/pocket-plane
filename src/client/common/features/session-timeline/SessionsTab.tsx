@@ -195,9 +195,7 @@ export function TimelineList({
     thisYear: new Date().getFullYear(),
     view,
   };
-  const sessionRow = (row: SessionRow) => (
-    <SessionRowView key={row.key} row={row} open={row.key === opened} ctx={ctx} />
-  );
+  const rowOf = (row: SessionRow) => sessionRow(row, row.key === opened, ctx);
   const looseDays = dm?.days.result?.days.length ?? 0;
   const nothing = rows.upcoming.length + rows.played.length + rows.notes.length + looseDays === 0;
   return (
@@ -253,10 +251,10 @@ export function TimelineList({
           ...(rows.upcoming.length > 0
             ? [<Heading key="h-upcoming">Upcoming (DM only)</Heading>]
             : []),
-          ...rows.upcoming.map(sessionRow),
+          ...rows.upcoming.map(rowOf),
           // Players see played sessions only: no heading needed.
           ...(dm && rows.played.length > 0 ? [<Heading key="h-played">Played</Heading>] : []),
-          ...rows.played.map(sessionRow),
+          ...rows.played.map(rowOf),
           ...(rows.older > 0
             ? [
                 <Button
@@ -274,9 +272,7 @@ export function TimelineList({
           ...(rows.notes.length + looseDays > 0
             ? [<Heading key="h-none">No session</Heading>]
             : []),
-          ...rows.notes.map((r) => (
-            <NoteRowView key={r.key} note={r.note} open={r.key === opened} ctx={ctx} />
-          )),
+          ...rows.notes.map((r) => noteRow(r.note, r.key === opened, ctx)),
           ...(dm
             ? [
                 <DaysFold
@@ -324,7 +320,6 @@ function RowFrame({
   toggleTo,
   title,
   buttons,
-  under,
   ctx,
   children,
 }: {
@@ -337,8 +332,6 @@ function RowFrame({
   toggleTo: OpenRow;
   title: ReactNode;
   buttons: ReactNode;
-  /** Under the header: a refusal. */
-  under?: ReactNode;
   ctx: RowContext;
   /** Below the text while open. */
   children?: ReactNode;
@@ -406,7 +399,6 @@ function RowFrame({
             )}
           </div>
         </div>
-        {under}
         {open && note && <div ref={setBanner} />}
       </div>
       {open && note && (
@@ -434,14 +426,61 @@ function RowFrame({
 
 const Refused = ({ text }: { text: string | null }) =>
   text === null ? null : (
-    <p role="alert" className="px-3 pb-1 text-xs text-destructive">
+    <p role="alert" className="basis-full px-3 pb-1 text-xs text-destructive">
       {text}
     </p>
   );
 
-function SessionRowView({ row, open, ctx }: { row: SessionRow; open: boolean; ctx: RowContext }) {
+/**
+ * Both kinds of row are the same `RowFrame` with their own parts in it, so a note that becomes a
+ * session's recap keeps its open editor (one key, one component).
+ */
+function sessionRow(row: SessionRow, open: boolean, ctx: RowContext) {
   const { session, recap } = row;
-  const { isDm, live, thisYear } = ctx;
+  return (
+    <RowFrame
+      key={row.key}
+      id={session.id}
+      day={session.date}
+      note={recap}
+      open={open}
+      toggleTo={{ session: session.id }}
+      ctx={ctx}
+      title={
+        <>
+          <span className="truncate font-medium">{session.name}</span>
+          <span className="shrink-0 text-muted-foreground tabular-nums">
+            {dayText(session.date, ctx.thisYear)}
+          </span>
+          {!session.upcoming && !isLive(recap) && (
+            <span className="truncate text-muted-foreground">No recap yet</span>
+          )}
+        </>
+      }
+      buttons={<SessionButtons key={session.id} row={row} open={open} ctx={ctx} />}
+    >
+      <SessionBody key={session.id} session={session} ctx={ctx} />
+    </RowFrame>
+  );
+}
+
+/** A Session note without a session (FR-SESS-17). */
+const noteRow = (note: NoteRecord, open: boolean, ctx: RowContext) => (
+  <RowFrame
+    key={note.id}
+    id={note.id}
+    note={note}
+    open={open}
+    toggleTo={{ note: note.id }}
+    ctx={ctx}
+    title={<span className="truncate font-medium">{note.title}</span>}
+    buttons={<NoteButtons note={note} open={open} ctx={ctx} />}
+  />
+);
+
+function SessionButtons({ row, open, ctx }: { row: SessionRow; open: boolean; ctx: RowContext }) {
+  const { session, recap } = row;
+  const { isDm, live } = ctx;
   const write = useIntent();
   const change = useIntent();
   const [dialog, setDialog] = useState<"set" | "merge" | "delete" | null>(null);
@@ -453,120 +492,82 @@ function SessionRowView({ row, open, ctx }: { row: SessionRow; open: boolean; ct
   const hasRecap = (s: SessionView) =>
     ctx.notes.some((n) => n.id === s.recapNoteId && n.deletedAt === null);
   return (
-    <RowFrame
-      id={session.id}
-      day={session.date}
-      note={recap}
-      open={open}
-      toggleTo={{ session: session.id }}
-      ctx={ctx}
-      title={
-        <>
-          <span className="truncate font-medium">{session.name}</span>
-          <span className="shrink-0 text-muted-foreground tabular-nums">
-            {dayText(session.date, thisYear)}
-          </span>
-          {!upcoming && !isLive(recap) && (
-            <span className="truncate text-muted-foreground">No recap yet</span>
-          )}
-        </>
-      }
-      buttons={
-        <>
-          {isDm && (open || upcoming) && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7"
-              data-testid="sess-set"
-              disabled={!live}
-              onClick={() => setDialog("set")}
-            >
-              Set session
-            </Button>
-          )}
-          {isDm && open && (
-            <DropdownMenu>
-              <Tip content="More" off={!live}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-2"
-                    aria-label="More"
-                    data-testid="sess-more"
-                    disabled={!live}
-                  >
-                    <EllipsisIcon className="size-3.5" />
-                  </Button>
-                </DropdownMenuTrigger>
-              </Tip>
-              <DropdownMenuContent align="end">
-                {!upcoming && (
-                  <DropdownMenuItem data-testid="sess-merge" onSelect={() => setDialog("merge")}>
-                    Merge into…
-                  </DropdownMenuItem>
-                )}
-                {isLive(recap) && (
-                  <DropdownMenuItem
-                    data-testid="sess-take-off"
-                    onSelect={() => {
-                      const input: SetSessionRecapInput = { id: session.id, noteId: null };
-                      void change.send(SESSIONS_INTENTS.setRecap, input);
-                    }}
-                  >
-                    Take off session
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  variant="destructive"
-                  data-testid="sess-delete"
-                  onSelect={() => setDialog("delete")}
-                >
-                  Delete…
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          {canWrite(row, open, ctx.rows) && (
-            <Button
-              size="sm"
-              className="h-7"
-              data-testid="tline-write"
-              data-record-id={session.id}
-              disabled={!live || write.busy}
-              onClick={async () => {
-                const r = await write.send<WriteRecapResult>("notes.writeRecap", {
-                  sessionId: session.id,
-                });
-                if (r)
-                  timelineView.open(
-                    { session: session.id },
-                    { reveal: true, focus: r.result.noteId },
-                  );
-              }}
-            >
-              Write recap
-            </Button>
-          )}
-        </>
-      }
-      under={<Refused text={write.error ?? change.error} />}
-    >
-      {isDm && <DmNote sessionId={session.id} live={live} />}
-      {isDm && session.days.length > 1 && (
-        <LinkedDays session={session} live={live} thisYear={thisYear} />
+    <>
+      {isDm && (open || upcoming) && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7"
+          data-testid="sess-set"
+          disabled={!live}
+          onClick={() => setDialog("set")}
+        >
+          Set session
+        </Button>
       )}
-      {!upcoming && (
-        <SessionStats
-          session={session}
-          list={ctx.list}
-          inView={ctx.inView}
-          live={live}
-          open={ctx.view.stats}
-          onToggle={() => timelineView.toggleStats()}
-        />
+      {isDm && open && (
+        <DropdownMenu>
+          <Tip content="More" off={!live}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2"
+                aria-label="More"
+                data-testid="sess-more"
+                disabled={!live}
+              >
+                <EllipsisIcon className="size-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+          </Tip>
+          <DropdownMenuContent align="end">
+            {!upcoming && (
+              <DropdownMenuItem data-testid="sess-merge" onSelect={() => setDialog("merge")}>
+                Merge into…
+              </DropdownMenuItem>
+            )}
+            {isLive(recap) && (
+              <DropdownMenuItem
+                data-testid="sess-take-off"
+                onSelect={() => {
+                  const input: SetSessionRecapInput = { id: session.id, noteId: null };
+                  void change.send(SESSIONS_INTENTS.setRecap, input);
+                }}
+              >
+                Take off session
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              variant="destructive"
+              data-testid="sess-delete"
+              onSelect={() => setDialog("delete")}
+            >
+              Delete…
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
+      {canWrite(row, open, ctx.rows) && (
+        <Button
+          size="sm"
+          className="h-7"
+          data-testid="tline-write"
+          data-record-id={session.id}
+          data-day={session.date}
+          disabled={!live || write.busy}
+          onClick={async () => {
+            const r = await write.send<WriteRecapResult>("notes.writeRecap", {
+              sessionId: session.id,
+            });
+            if (r)
+              timelineView.open({ session: session.id }, { reveal: true, focus: r.result.noteId });
+          }}
+        >
+          Write recap
+        </Button>
+      )}
+      <Refused text={write.error ?? change.error} />
       {isDm && (
         <>
           <SessionDialog {...dialogProps("set")} session={session} sessions={ctx.sessions} />
@@ -584,7 +585,30 @@ function SessionRowView({ row, open, ctx }: { row: SessionRow; open: boolean; ct
           />
         </>
       )}
-    </RowFrame>
+    </>
+  );
+}
+
+/** Below the text of an open session: the DM's note and linked days, then the Stats. */
+function SessionBody({ session, ctx }: { session: SessionView; ctx: RowContext }) {
+  const { isDm, live } = ctx;
+  return (
+    <>
+      {isDm && <DmNote sessionId={session.id} live={live} />}
+      {isDm && session.days.length > 1 && (
+        <LinkedDays session={session} live={live} thisYear={ctx.thisYear} />
+      )}
+      {!session.upcoming && (
+        <SessionStats
+          session={session}
+          list={ctx.list}
+          inView={ctx.inView}
+          live={live}
+          open={ctx.view.stats}
+          onToggle={() => timelineView.toggleStats()}
+        />
+      )}
+    </>
   );
 }
 
@@ -635,8 +659,7 @@ function LinkedDays({
   );
 }
 
-/** A Session note without a session (FR-SESS-17). */
-function NoteRowView({ note, open, ctx }: { note: NoteRecord; open: boolean; ctx: RowContext }) {
+function NoteButtons({ note, open, ctx }: { note: NoteRecord; open: boolean; ctx: RowContext }) {
   const { isDm, live, notes } = ctx;
   const [renaming, setRenaming] = useState(false);
   const [setting, setSetting] = useState(false);
@@ -646,54 +669,44 @@ function NoteRowView({ note, open, ctx }: { note: NoteRecord; open: boolean; ctx
     [notes],
   );
   return (
-    <RowFrame
-      id={note.id}
-      note={note}
-      open={open}
-      toggleTo={{ note: note.id }}
-      ctx={ctx}
-      title={<span className="truncate font-medium">{note.title}</span>}
-      buttons={
-        <>
-          {open && (
-            <Tip content="Rename" off={!live}>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 px-2"
-                aria-label="Rename"
-                data-testid="tline-rename"
-                disabled={!live || binned}
-                onClick={() => setRenaming(true)}
-              >
-                <PencilIcon className="size-3.5" />
-              </Button>
-            </Tip>
-          )}
-          {isDm && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7"
-              data-testid="sess-set-note"
-              disabled={!live || binned}
-              onClick={() => setSetting(true)}
-            >
-              Set session
-            </Button>
-          )}
-          <TitleDialog open={renaming} onOpenChange={setRenaming} note={note} />
-          {isDm && (
-            <MoveDialog
-              open={setting}
-              onOpenChange={setSetting}
-              target={{ note: note.id }}
-              // Only a session that reads "No recap yet".
-              allowed={(s) => s.recapNoteId === null || !liveIds.has(s.recapNoteId)}
-            />
-          )}
-        </>
-      }
-    />
+    <>
+      {open && (
+        <Tip content="Rename" off={!live}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 px-2"
+            aria-label="Rename"
+            data-testid="tline-rename"
+            disabled={!live || binned}
+            onClick={() => setRenaming(true)}
+          >
+            <PencilIcon className="size-3.5" />
+          </Button>
+        </Tip>
+      )}
+      {isDm && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7"
+          data-testid="sess-set-note"
+          disabled={!live || binned}
+          onClick={() => setSetting(true)}
+        >
+          Set session
+        </Button>
+      )}
+      <TitleDialog open={renaming} onOpenChange={setRenaming} note={note} />
+      {isDm && (
+        <MoveDialog
+          open={setting}
+          onOpenChange={setSetting}
+          target={{ note: note.id }}
+          // Only a session that reads "No recap yet".
+          allowed={(s) => s.recapNoteId === null || !liveIds.has(s.recapNoteId)}
+        />
+      )}
+    </>
   );
 }
