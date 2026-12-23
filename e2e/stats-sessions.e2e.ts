@@ -63,6 +63,12 @@ test("FR-SESS-20 FR-SESS-21 session pickers at the smallest width: one line what
   // The Party table too: nothing scrolls sideways, no name is broken.
   expect((await pastTheEdge(stats)).scrolls).toEqual([]);
   expect(await brokenWords(stats.getByTestId("recap-party-row").first())).toEqual([]);
+  // The Campaign tab's table may scroll in its own box (FR-STATS-88), but breaks no name either.
+  await tab("campaign");
+  await expect(stats.getByTestId("stats-campaign-row").first()).toBeVisible();
+  expect(await brokenWords(stats.getByTestId("stats-campaign-party"))).toEqual([]);
+  await dm.screenshot({ path: test.info().outputPath("campaign-tab-320.png") });
+  await tab("session");
 
   await test.step("FR-SESS-21 the list: newest first, no upcoming session; a pick without play says so", async () => {
     await stats.getByTestId("stats-session-picker").click();

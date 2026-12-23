@@ -5,7 +5,7 @@
 // only what the ack holds (rows in server order, no client aggregation); the DM's extra fields are
 // in the DM schema only. Only the shown tab queries.
 import type { You } from "@shared/protocol/frames";
-import { DmRecapResult, PlayerRecapResult } from "@shared/session-recap/schemas";
+import { DmRecapResult, PlayerRecapResult, SECTION_TITLE } from "@shared/session-recap/schemas";
 import type { SessionView } from "@shared/sessions/schemas";
 import {
   AWARD_TITLE,
@@ -48,7 +48,7 @@ import { useSync } from "../../sync/store";
 import { type ColorPerson, useTextColorOf } from "../campaign-management/colors";
 import { type Recap, refreshes as recapRefreshes } from "../session-recap/logic";
 import { useRecapOpener } from "../session-recap/open";
-import { RecapSections } from "../session-recap/RecapWindow";
+import { RecapSections, SectionHeading } from "../session-recap/RecapWindow";
 import { useRecapQuery } from "../session-recap/use-recap";
 import { useSessions } from "../sessions/store";
 import { CampaignPanel } from "./Campaign";
@@ -452,24 +452,29 @@ export function SessionTab({
           ) : failed ? null : (
             <SkeletonRows />
           )}
-          {!s.played ? null : awards.length === 0 ? (
-            <Empty text="No awards this session" />
-          ) : (
-            <div
-              data-testid="stats-awards"
-              data-record-id={s.sessionId}
-              // FR-STATS-67 (amends FR-STATS-19): columns follow the window body's width (the board
-              // is the body less its 2 × 12 px padding): 3 ≥ 600 px, 2 ≥ 380 px, else 1.
-              className={cn(
-                "grid grid-cols-1 gap-1.5 @min-[356px]:grid-cols-2 @min-[576px]:grid-cols-3",
-                !live && "opacity-60",
+          {s.played ? (
+            <section className="flex flex-col gap-1">
+              <SectionHeading>{SECTION_TITLE.awards}</SectionHeading>
+              {awards.length === 0 ? (
+                <Empty text="No awards this session" />
+              ) : (
+                <div
+                  data-testid="stats-awards"
+                  data-record-id={s.sessionId}
+                  // FR-STATS-67 (amends FR-STATS-19): columns follow the window body's width (the
+                  // board is the body less its 2 × 12 px padding): 3 ≥ 600 px, 2 ≥ 380 px, else 1.
+                  className={cn(
+                    "grid grid-cols-1 gap-1.5 @min-[356px]:grid-cols-2 @min-[576px]:grid-cols-3",
+                    !live && "opacity-60",
+                  )}
+                >
+                  {awards.map((a) => (
+                    <AwardCard key={a.key} award={a} />
+                  ))}
+                </div>
               )}
-            >
-              {awards.map((a) => (
-                <AwardCard key={a.key} award={a} />
-              ))}
-            </div>
-          )}
+            </section>
+          ) : null}
         </>
       )}
     </div>

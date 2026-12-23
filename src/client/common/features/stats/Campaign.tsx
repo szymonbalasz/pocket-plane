@@ -136,8 +136,9 @@ function PartyTable({ rows }: { rows: CampaignStats["rows"] }) {
               <TableRow key={row.key} data-testid="stats-campaign-row" data-record-id={row.key}>
                 <TableCell
                   data-testid="stats-campaign-name"
-                  // FR-STATS-66: names whole (they wrap), never cut.
-                  className="wrap-anywhere px-1 py-1"
+                  // FR-STATS-66: names whole: they wrap between words, and the column is never
+                  // narrower than a word (`wrap-anywhere` let it shrink to "Thor / n").
+                  className="wrap-break-word px-1 py-1"
                 >
                   <Who name={row.name} playerId={row.playerId} />
                 </TableCell>
