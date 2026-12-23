@@ -123,7 +123,11 @@ function BuildForm({
             Paid from
           </Label>
           <Select value={source} onValueChange={(v) => setFrom(v as typeof from)}>
-            <SelectTrigger id={`${uid}-from`} data-testid="hold-build-from" className="h-9">
+            <SelectTrigger
+              id={`${uid}-from`}
+              data-testid="hold-build-from"
+              className="h-9 w-full min-w-0"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

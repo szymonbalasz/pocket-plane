@@ -230,6 +230,10 @@ test("FR-HREP-08 FR-HREP-10 FR-HREP-12 the DM upgrades a room from the Stores; t
   await dm.locator('[data-testid="hold-build-from-option"][data-value="stores"]').click();
   await expect(dialog.getByTestId("hold-build-gp")).toHaveValue("900");
   await expect(dialog.getByTestId("hold-build-below")).toContainText("−780 gp");
+  const [from, gp] = await Promise.all(
+    ["hold-build-from", "hold-build-gp"].map((id) => dialog.getByTestId(id).boundingBox()),
+  );
+  expect((from?.x ?? 0) + (from?.width ?? 0)).toBeLessThanOrEqual(gp?.x ?? 0);
   await dm.screenshot({ path: info.outputPath("dm-build.png"), animations: "disabled" });
   await dialog.getByTestId("hold-build-gp").fill("100");
   await expect(dialog.getByTestId("hold-build-below")).toHaveCount(0);
