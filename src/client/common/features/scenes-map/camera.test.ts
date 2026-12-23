@@ -32,6 +32,7 @@ import {
   revealRefit,
   type Timers,
   visibleArea,
+  wheelZooms,
   ZOOM_MAX,
 } from "./camera";
 import { labelMetrics } from "./label";
@@ -1403,5 +1404,19 @@ describe("FR-MAP-61 appearance refit", () => {
   test("FR-MAP-61 appearance refit: a moved camera never refits", () => {
     expect(cameraOn("moved", "appearance")).toEqual({ mode: "moved", fit: false });
     expect(cameraOn("fitted", "appearance")).toEqual({ mode: "fitted", fit: true });
+  });
+});
+
+describe("FR-MAP-12 wheel zoom", () => {
+  test("FR-MAP-12 an up or down wheel zooms, also with a little sideways noise", () => {
+    for (const deltaY of [-120, -1, 1, 120]) expect(wheelZooms({ deltaX: 0, deltaY })).toBe(true);
+    expect(wheelZooms({ deltaX: 3, deltaY: -40 })).toBe(true);
+  });
+
+  test("FR-MAP-12 a sideways wheel never zooms, either way, also with a little vertical noise", () => {
+    for (const deltaX of [-120, 120]) {
+      for (const deltaY of [-2, 0, 2]) expect(wheelZooms({ deltaX, deltaY })).toBe(false);
+    }
+    expect(wheelZooms({ deltaX: 0, deltaY: 0 })).toBe(false);
   });
 });

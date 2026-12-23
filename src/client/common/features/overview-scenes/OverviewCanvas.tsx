@@ -22,6 +22,7 @@ import {
   createSettledRefit,
   placerSettled,
   visibleArea,
+  wheelZooms,
   zoomAt,
 } from "../scenes-map/camera";
 import { CanvasContext, type CanvasContextValue } from "../scenes-map/canvas-context";
@@ -545,7 +546,9 @@ export function OverviewCanvas(props: OverviewCanvasProps) {
   };
 
   const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
+    // Sideways too: it would otherwise be the browser's back / forward swipe.
     e.evt.preventDefault();
+    if (!wheelZooms(e.evt)) return;
     const p = stageRef.current?.getPointerPosition();
     if (!p) return;
     setCam((c) => zoomAt(c, p, e.evt.deltaY));
