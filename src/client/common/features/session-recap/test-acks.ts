@@ -9,7 +9,7 @@ const awards = (): Award[] =>
           key,
           value: 30,
           winners: [{ characterId: "c-thorn", name: "Thorn", playerId: "p2" }],
-          detail: { from: "Thorn", to: "Skeleton", raw: 30, fight: "Old Crypt" },
+          detail: { from: "Thorn", to: "Skeleton", raw: 30, fight: "Old Crypt · Session 38" },
         }
       : { key, value: null, winners: [] },
   );
@@ -61,11 +61,10 @@ const party = [
 ];
 
 const header = {
-  fromN: 1,
-  toN: 46,
-  from: "2026-10-23T19:02:00.000Z",
-  to: "2026-10-23T23:41:00.000Z",
-  label: "Fri 23 Oct",
+  sessionId: "s38",
+  label: "Session 38 · 23 Oct",
+  played: true,
+  span: { from: "2026-10-23T19:02:00.000Z", to: "2026-10-23T23:41:00.000Z" },
 };
 
 export const DM_RECAP: DmRecap = {
@@ -73,7 +72,7 @@ export const DM_RECAP: DmRecap = {
   shared: {
     note: "Cleared the Bandit Camp; the map points north.",
     omit: ["rolls"],
-    at: header.to,
+    at: header.span.to,
   },
   fights: [
     {
@@ -115,7 +114,7 @@ export const PLAYER_RECAP: PlayerRecap = {
   fights: [
     {
       key: "e-camp",
-      label: "Fight 2 · Fri 23 Oct",
+      label: "Fight 2 · Session 38",
       status: "ended",
       rounds: 3,
       duration: 12 * 60_000,

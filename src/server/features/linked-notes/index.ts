@@ -1,10 +1,12 @@
 // linked-notes (NOTES): record type `note` (lazy, ADR-0045); the not-logged events `NoteChanged`,
 // `NoteEdited`, `NotesHereChanged`; the intents create / rename / delete / restore (N1),
-// setCategory (N8), setPlayedOn / writeRecap (TLINE) and open / push / close (N2, ADR-0078); the server signals `notes.updates` / `notes.here` /
+// setCategory (N8), writeRecap (FR-SESS-15) and open / push / close (N2, ADR-0078); the server signals `notes.updates` / `notes.here` /
 // `notes.closed` and the client signal `notes.cursor`. `notes.seedBody` is a fixtures command.
 import { CampaignActivated } from "@shared/events/campaign-management";
 import { NoteChanged, NoteEdited, NotesHereChanged } from "@shared/linked-notes/events";
 import type { Feature } from "../../services";
+import { sessionsOf } from "../sessions";
+import { linkRecap, recapSession, save, sessionOfNote } from "../sessions/commands";
 import { NotesRuntime, notesRuntimes } from "./collab";
 import { closeNote, openNote, pushNote } from "./collab-commands";
 import {
@@ -14,10 +16,9 @@ import {
   restoreNote,
   seedNoteBody,
   setNoteCategory,
-  setNotePlayedOn,
-  writeRecap,
 } from "./commands";
 import { rebuildLinks } from "./links";
+import { type RecapSessions, writeRecap } from "./recap";
 import { noteType } from "./records";
 import { searchCommitHook } from "./search";
 import {
@@ -39,12 +40,20 @@ export const linkedNotes: Feature = {
     r.event(NoteEdited);
     r.event(NotesHereChanged);
     r.command(createNote, { intent: true });
-    r.command(renameNote, { intent: true });
-    r.command(setNoteCategory, { intent: true });
+    // FR-SESS-15, -16: what a session is, and who may write its recap or name it, is the sessions
+    // feature's.
+    const { sources } = sessionsOf(r.services);
+    const recaps: RecapSessions = {
+      session: (env, id) => recapSession(sources, env, id),
+      link: (env, id, noteId) => linkRecap(sources, env, id, noteId),
+      ofNote: sessionOfNote,
+      rename: (env, id, name) => void save(sources, env, { id, name }),
+    };
+    r.command(renameNote(recaps), { intent: true });
+    r.command(setNoteCategory(recaps), { intent: true });
     r.command(deleteNote, { intent: true });
-    r.command(restoreNote, { intent: true });
-    r.command(setNotePlayedOn, { intent: true });
-    r.command(writeRecap, { intent: true });
+    r.command(restoreNote(recaps), { intent: true });
+    r.command(writeRecap(recaps), { intent: true });
     r.command(seedNoteBody);
     r.command(openNote(rt), { intent: true });
     r.command(pushNote(rt), { intent: true });

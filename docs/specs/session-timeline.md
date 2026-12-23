@@ -10,6 +10,8 @@ phase: post-mvp
 
 > Two features in one spec: the tab and loot by session. Asked for by the DM, 2026-12-22 ([#489](../decisions-log.md)): "a session timeline would be nice, with party facing recaps", stats beside them, "all this can be under party manager", and loot linked to "the session we're currently playing" instead of a clock time. The DM saw the tab's layout and left the open points to the orchestrator; every pick is in §15. Complete 2026-12-22 ([#491](../decisions-log.md)): the orchestrator's picks under #489, for the DM's review.
 
+> **Amended 2026-12-23 ([#496](../decisions-log.md)):** sessions are now stored: a name and a date the DM manages. [Sessions](sessions.md) replaces FR-TLINE-01 to -03, -06, -07 and -11 to -19, a note's own date (`playedOn`, `notes.setPlayedOn`) and the day grouping; [its §14](sessions.md#14-dependencies) lists what stays.
+
 ## 1. Summary
 
 - A **Sessions** tab in Party Manager: one row per day of play, newest first, with the party's own recap text and that session's stats.

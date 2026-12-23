@@ -6,9 +6,10 @@ import { COMBATANT_TYPE, ENCOUNTER_TYPE, HP_CHANGE_TYPE } from "@shared/combat-t
 import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
 import { ENTITY_TYPE } from "@shared/entities/schemas";
 import { TOKEN_TYPE } from "@shared/scenes-map/schemas";
+import { SESSION_TYPE } from "@shared/sessions/schemas";
 import type { RecordChange } from "../../events/types";
 import type { Feature, Services } from "../../services";
-import { statsMemory } from "../stats";
+import { sessionsOf } from "../sessions";
 import { recapCommands } from "./commands";
 import { RecapGate } from "./memo";
 
@@ -18,6 +19,8 @@ const FACT_TYPES: ReadonlySet<string> = new Set([
   COMBATANT_TYPE,
   ENCOUNTER_TYPE,
   ENTITY_TYPE,
+  // Sessions: names in labels, days, what was moved.
+  SESSION_TYPE,
   "campaign",
 ]);
 
@@ -55,15 +58,16 @@ export const sessionRecap: Feature = {
     const s = r.services;
     const gate = new RecapGate();
     memory.set(s, gate);
-    // Stats' session boundary cache (FR-RECAP-02: stats' sessions); stats registers first.
-    const { query, share } = recapCommands(() => statsMemory(s).cache, gate);
+    const { query, share } = recapCommands(() => sessionsOf(s).sources, gate);
     r.command(query, { intent: true });
     r.command(share, { intent: true });
     // FR-RECAP-29: before any listener (CON-23), so a client re-querying on the frame never gets
     // the old answer.
     r.afterCommit("recap-version", ({ event }) => {
       if (event.campaignId === null) return;
-      if (event.changes.some(touchesFacts)) gate.bump(event.campaignId);
+      // A fight moved to another session may change no record (`SessionRelinked`).
+      if (event.type.startsWith("Session") || event.changes.some(touchesFacts))
+        gate.bump(event.campaignId);
     });
   },
 };

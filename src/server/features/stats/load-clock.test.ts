@@ -5,13 +5,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { loadBundle } from "@fixtures/index";
 import type { Credential } from "@shared/protocol/frames";
-import { dayLabel } from "@shared/stats/rules";
-import {
-  DmLuckResult,
-  PlayerFightResult,
-  SessionsResult,
-  STATS_QUERY_INTENT,
-} from "@shared/stats/schemas";
+import { recordsOf } from "@shared/protocol/store";
+import { dayOf } from "@shared/session-timeline/days";
+import { SESSION_TYPE, type SessionView } from "@shared/sessions/schemas";
+import { DmLuckResult, PlayerFightResult, STATS_QUERY_INTENT } from "@shared/stats/schemas";
 import { FIXTURE_INSTANT } from "../../commands/context";
 import { closeDb } from "../../db/client";
 import { player } from "../../db/schema";
@@ -60,9 +57,9 @@ async function statsAfterLoad(now?: number) {
     .find((p) => p.name === "Player 1")?.linkToken as string;
   const dm = await h.live({ role: "dm", secret: TEST_SECRET } satisfies Credential);
   const p1 = await h.live({ role: "player", token } satisfies Credential);
-  const sessions = SessionsResult.parse(
-    await result(dm, STATS_QUERY_INTENT, { scope: "sessions" }),
-  );
+  dm.load(SESSION_TYPE);
+  await dm.next("ack", 3000);
+  const sessions = recordsOf<SessionView>(dm.store, SESSION_TYPE);
   const today = DmLuckResult.parse(await result(dm, STATS_QUERY_INTENT, { scope: "luck" })).luck;
   let campaign = DmLuckResult.parse(
     await result(dm, STATS_QUERY_INTENT, { scope: "luck", campaign: true }),
@@ -78,7 +75,7 @@ async function statsAfterLoad(now?: number) {
   ).fights;
   dm.close();
   p1.close();
-  return { sessions: sessions.sessions, today, campaign, fights };
+  return { sessions, today, campaign, fights };
 }
 
 describe("FR-FIX-29 session-sim-12 stats views", () => {
@@ -86,25 +83,22 @@ describe("FR-FIX-29 session-sim-12 stats views", () => {
     const now = Date.parse("2026-10-22T19:40:31Z");
     const anchored = await statsAfterLoad(now);
     const fixed = await statsAfterLoad();
-    const day = (iso: string) => iso.slice(0, 10);
 
     // One session (every fixture fact at one instant), dated the load day; 1 Jan without `now`.
     expect(anchored.sessions).toHaveLength(1);
     expect(fixed.sessions).toHaveLength(1);
-    expect(day(anchored.sessions[0]?.from ?? "")).toBe("2026-10-22");
-    expect(anchored.sessions[0]?.from).toBe("2026-10-22T19:40:00.000Z");
-    expect(fixed.sessions[0]?.from).toBe(FIXTURE_INSTANT);
+    for (const s of [anchored.sessions[0], fixed.sessions[0]]) expect(s?.play).toHaveLength(1);
+    expect(anchored.sessions[0]?.date).toBe(dayOf("2026-10-22T19:40:00.000Z"));
+    expect(fixed.sessions[0]?.date).toBe(dayOf(FIXTURE_INSTANT));
     // Luck "Today" (the newest session) holds the fixture's rolls (+ 0 live) in both.
     expect(anchored.today.rows).toEqual(fixed.today.rows);
     expect(anchored.today.rows.some((r) => r.rolls > 0)).toBe(true);
     // Campaign totals unchanged.
     expect(anchored.campaign.rows).toEqual(fixed.campaign.rows);
-    // Fixture fights read the load day ("Fight 3 · Thu 22 Oct"), never "Thu 1 Jan".
+    // Fixture fights name the fixture's stored session (FR-SESS-20).
     const labels = (f: typeof fixed.fights) => f.map((x) => x.label);
     expect(labels(anchored.fights).length).toBeGreaterThan(0);
-    for (const l of labels(anchored.fights)) {
-      expect(l).toContain(dayLabel("2026-10-22T19:40:00.000Z"));
-    }
-    for (const l of labels(fixed.fights)) expect(l).toContain(dayLabel(FIXTURE_INSTANT));
+    for (const l of [...labels(anchored.fights), ...labels(fixed.fights)])
+      expect(l).toMatch(/^Fight \d+ · Session 1$/);
   }, 60_000);
 });

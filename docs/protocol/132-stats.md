@@ -4,6 +4,8 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 132. Sprint 7: stats core — `stats.query`, Show awards, From on heals, overkill line callout (ST-core)
 
+> **Sessions are stored now** ([§224](224-sessions-in-stats-and-recap.md#224-sessions-in-stats-and-recap-buildsessions-stats)): a session is named by `sessionId`, not `n` / `fromN`; over the rate only a current answer is given.
+
 From [stats](../specs/stats.md#6-functional-requirements) FR-STATS-01–16, -20, -21, -23, -25, [combat-tracker](../specs/combat-tracker.md#65-sprint-7-stats-facts) FR-CBT-136–138, [dice-roll-log](../specs/dice-roll-log.md#6-functional-requirements) FR-DICE-72, -73 and [notifications](../specs/notifications.md#6-functional-requirements) FR-NOTE-48 (DM #311, #315; [ADR-0059](../architecture/adr/0059-stats-read-models.md)). **Built by `fix/st-core`** (server + shared + the DM dialog's From; the Stats window and toasts: ST2). Data side: [data model §103](../data-model/103-stats.md#103-sprint-7-stats-core-st-core).
 
 **Intents**

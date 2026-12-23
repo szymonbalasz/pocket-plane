@@ -7,7 +7,7 @@
 // window is open (the others `hidden`, as minimised windows, FR-SHELL-36), so its drafts survive a
 // tab switch; closing the window unmounts them all. FR-TLINE-04: each tab is told whether it is the
 // chosen one (`in-view.ts`).
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { TabStrip } from "../../components/ui/tab-strip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { useSync } from "../../sync/store";
@@ -16,6 +16,7 @@ import type { PartyTab } from "./logic";
 import { tabKeyOf } from "./open-tab";
 import { type PartyTabParts, partyTabs, shownTab, visibleTabIds } from "./party-tabs";
 import { partyMemory } from "./seen";
+import { useTabInView } from "./tab-in-view";
 
 /** FR-PARTY-11: the stored tab choice per browser, keyed like the layout (campaign + viewer). */
 function useTabMemory(): [PartyTab | null, (t: PartyTab) => void] {
@@ -60,12 +61,14 @@ export function PartyBoard({ parts }: { parts: PartyTabParts }) {
   const tab = shownTab(stored, visible);
   const visited = useVisited(tab);
   const tabs = partyTabs().filter((t) => visible.includes(t.id));
+  const list = useRef<HTMLDivElement>(null);
+  useTabInView(list, tab);
   return (
     // The window body's own padding frames it (FR-PARTY-63: every row fits the useful height).
     <div data-testid="party-board" className="flex h-full flex-col">
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-1.5">
         <TabStrip name="party-tabs" testId="party-tabs">
-          <TabsList className="w-max min-w-full justify-start">
+          <TabsList ref={list} className="w-max min-w-full justify-start">
             {tabs.map((t) => (
               <TabsTrigger
                 key={t.id}

@@ -3,6 +3,7 @@
 // characters, every optional section left out) through `recap.share`, and (b) the worst case:
 // every closed notification in the snapshot window a max share. No record type: a share is one
 // notification row inside the window, so it substitutes for another row (≤ 2 KB payload).
+
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { library } from "@fixtures/index";
 import { NOTIFICATION_WINDOW } from "@shared/notifications/schemas";
@@ -12,8 +13,9 @@ import {
   RECAP_SHARE_INTENT,
   SESSION_RECAP_KIND,
 } from "@shared/session-recap/schemas";
+import { type SaveSessionResult, SESSIONS_INTENTS } from "@shared/sessions/schemas";
 import { and, desc, eq, ne } from "drizzle-orm";
-import { campaign, notification } from "../../db/schema";
+import { campaign, notification, session } from "../../db/schema";
 import { SNAPSHOT_CEILING } from "../../ws/hub";
 import {
   buildRealisticHeavy,
@@ -22,7 +24,6 @@ import {
   type ViewerSize,
 } from "../../ws/testing/snapshot-size";
 import { loadInProcess } from "../fixtures-adapters/loader";
-import { statsMemory } from "../stats";
 
 /** One max share row's growth per viewer (RECAP §12: measured +1,026 B). */
 const ONE_SHARE_MAX = 1_100;
@@ -41,10 +42,15 @@ describe("RECAP §12 CON-44", () => {
     const db = b.s.db;
     const cid = db.select().from(campaign).where(eq(campaign.active, true)).get()?.id as string;
     const actor = { role: "dm" as const, playerId: null, campaignId: cid };
-    const fromN = statsMemory(b.s).cache.sessions(db, cid).at(-1)?.fromN as number;
+    const { sessionId } = b.s.commands.run(
+      SESSIONS_INTENTS.save,
+      // The longest name, on the evening the build made (detection).
+      { id: db.select().from(session).get()?.id, name: "S".repeat(100) },
+      { actor },
+    ) as SaveSessionResult;
     b.s.commands.run(
       RECAP_SHARE_INTENT,
-      { fromN, note: NOTE, omit: [...OMITTABLE_SECTIONS] },
+      { sessionId, note: NOTE, omit: [...OMITTABLE_SECTIONS] },
       { actor },
     );
     one = snapshotSizes(b.s);

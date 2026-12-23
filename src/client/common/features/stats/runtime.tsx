@@ -12,6 +12,7 @@
 // not replayed); the awards and fight-summary opens wait for resume (`pauseGate`). Neither opens over
 // a person who is typing: their Toast's Open does (`openShown`).
 import type { EventFrame } from "@shared/protocol/frames";
+import { noticeOf, type SessionRef } from "@shared/stats/session-ref";
 import { useEffect, useRef, useState } from "react";
 import { useEventFrame, useSync } from "../../sync/store";
 import { showCallout } from "../notifications/toasts";
@@ -85,7 +86,7 @@ export interface StatsFrameDeps {
   role: "dm" | "player";
   prefs: Pick<StatsPrefs, "feed" | "openSummary">;
   feed: Pick<Feed, "push">;
-  openAwards(fromN: number): void;
+  openAwards(session: SessionRef): void;
   openFight(encounterId: string): void;
   /** The DM's own End: the open waits for Initiative to minimise. */
   wait(encounterId: string): void;
@@ -103,7 +104,7 @@ export function onStatsFrame(frame: EventFrame, d: StatsFrameDeps): void {
   const awards = awardsOpenOf(frame);
   if (awards && firstOpen(awards.notificationId, d.seen)) {
     gate.deferUntilResume("stats.awards", () => {
-      openShown(() => d.openAwards(awards.fromN), d.typing);
+      openShown(() => d.openAwards({ notice: noticeOf(awards) }), d.typing);
     });
   }
   const summary = summaryOpenOf(frame);

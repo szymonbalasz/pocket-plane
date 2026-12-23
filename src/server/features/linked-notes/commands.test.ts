@@ -24,14 +24,15 @@ import type { Actor, DispatchedEvent } from "../../events/types";
 import type { Services } from "../../services";
 import { seedSyncProbe } from "../../testing/seed";
 import { createTestServices } from "../../testing/services";
-import {
-  createNote,
-  deleteNote,
-  renameNote,
-  restoreNote,
-  seedNoteBody,
-  setNoteCategory,
-} from "./commands";
+import * as defs from "./commands";
+import type { RecapSessions } from "./recap";
+
+const { createNote, deleteNote, seedNoteBody } = defs;
+// Only their names and types are used: the services run the ones the feature registered.
+const names = {} as RecapSessions;
+const renameNote = defs.renameNote(names);
+const restoreNote = defs.restoreNote(names);
+const setNoteCategory = defs.setNoteCategory(names);
 
 type Seed = ReturnType<typeof seedSyncProbe>;
 
@@ -113,7 +114,6 @@ describe("linked-notes commands (N1)", () => {
       updatedBy: { role: "player", playerId: t.p1.id },
       deletedAt: null,
       deletedBy: null,
-      playedOn: null,
     });
     expect(events.at(-1)?.event.changes[0]?.before).toBeNull();
     expect(events.at(-1)?.event.payload).toEqual({ noteId, change: "created" });
@@ -129,7 +129,7 @@ describe("linked-notes commands (N1)", () => {
 
     const restored = run(restoreNote, { noteId }, p1) as { title: string };
     expect(restored.title).toBe("Burnt ledger (copy)");
-    expect(lastAfter()).toMatchObject({ deletedAt: null, deletedBy: null, playedOn: null });
+    expect(lastAfter()).toMatchObject({ deletedAt: null, deletedBy: null });
     expect(events.map((e) => e.event.payload)).toEqual([
       { noteId, change: "created" },
       { noteId, change: "renamed" },

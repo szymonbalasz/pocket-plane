@@ -1,7 +1,8 @@
 // e2e-bundle: sessions
-// Party Manager's Sessions tab (session-timeline §13; FR-TLINE-05 – -14, -23): Write recap makes
-// one note that both clients type in, Stats show the day's numbers without the DM's names, a date
-// moves a note, typing left offline arrives. Rows, texts and visibility: bun test.
+// Party Manager's Sessions tab, its live editor (session-timeline §13, sessions §6.4; FR-TLINE-05,
+// -08 – -10, -23, FR-SESS-15, -17): Write recap makes one note that both clients type in, Stats show
+// the session's numbers without the DM's names, Set session moves a note up, typing left offline
+// arrives. Managing sessions: sessions.e2e.ts. Rows, texts and visibility: bun test.
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { docText, expandGroups } from "./support/notes";
@@ -29,50 +30,53 @@ async function openTab(page: Page): Promise<Locator> {
 const row = (tab: Locator, text: string) =>
   tab.getByTestId("tline-row").filter({ hasText: text }).first();
 const openRow = (tab: Locator) => tab.locator('[data-testid="tline-row"][data-state="open"]');
-/** The days on the screen, top to bottom; null = No date. */
+/** The sessions' dates on the screen, top to bottom; null = a note without a session. */
 const days = (tab: Locator) =>
   tab
     .getByTestId("tline-row")
     .evaluateAll((els) => els.map((e) => e.getAttribute("data-day") ?? null));
 const editor = (at: Locator) => at.locator(".cm-content");
 
-test("FR-TLINE-12 FR-TLINE-08 FR-TLINE-10 Write recap opens one note both type in; Stats show the day's numbers, never the DM's fight name to a player", async ({
+test("FR-SESS-15 FR-TLINE-08 FR-TLINE-10 Write recap opens one note both type in; Stats show the day's numbers, never the DM's fight name to a player", async ({
   browser,
 }) => {
   const { page: dm, tab: dmTab } = await sessions(browser, "dm");
   const { page: p1, tab: p1Tab } = await sessions(browser, "Player 1");
 
-  // The newest recap is open; the days without one read so; no row for the prep night.
+  // The newest recap is open; the sessions without one read so; no row for the prep night.
   for (const tab of [dmTab, p1Tab]) {
     await expect(openRow(tab)).toContainText("The burnt ledger");
     await expect(editor(openRow(tab))).toContainText("We broke into the Duke's office");
     await expect(tab.getByTestId("tline-row")).toHaveCount(4);
-    await expect(row(tab, "The first job").getByTestId("tline-set-date")).toBeVisible();
+    await expect(row(tab, "Session 3")).toContainText("No recap yet");
   }
+  // Only the DM gives an old note its session.
+  await expect(row(dmTab, "The first job").getByTestId("sess-set-note")).toBeVisible();
+  await expect(p1Tab.locator('[data-testid^="sess-"]')).toHaveCount(0);
   const [newest, ledgerDay, oldest] = (await days(p1Tab)) as string[];
   await expect(p1Tab.getByTestId("tline-write")).toHaveAttribute("data-day", newest as string);
 
-  // Stats: the ledger's session, per viewer.
-  await openRow(p1Tab).getByTestId("tline-stats").click();
+  // Stats: the ledger's session, per viewer; the closed line has the numbers already.
   await expect(openRow(p1Tab).getByTestId("tline-stats")).toContainText(
     "1 fight · 1 down · +420 gp",
   );
+  await openRow(p1Tab).getByTestId("tline-stats").click();
   await expect(openRow(p1Tab).getByTestId("recap-fight")).toHaveCount(1);
   await expect(openRow(p1Tab)).not.toContainText("TLINE-SECRET");
   await openRow(dmTab).getByTestId("tline-stats").click();
   await expect(openRow(dmTab).getByTestId("recap-fight")).toContainText("TLINE-SECRET-CELLAR");
 
-  // The DM presses Write recap: the cursor is in the text. Player 1 opens the same day's row.
+  // The DM presses Write recap: the cursor is in the text. Player 1 opens the same session's row.
   // (Both pressing at once is a command test: the button moves on as soon as the note arrives.)
   await dmTab.getByTestId("tline-write").click();
   await expect(editor(openRow(dmTab))).toBeFocused();
-  const theirs = p1Tab.locator(`[data-testid="tline-row"][data-day="${newest}"][data-record-id]`);
+  const theirs = p1Tab.locator(`[data-testid="tline-row"][data-day="${newest}"][data-note-id]`);
   await theirs.getByTestId("tline-row-toggle").click();
   for (const tab of [dmTab, p1Tab]) {
     await expect(openRow(tab)).toHaveAttribute("data-day", newest as string);
     await expect(openRow(tab).getByTestId("notes-here")).toHaveCount(2);
     await expect(tab.getByTestId("tline-row")).toHaveCount(4);
-    // The button moved to the next day without a recap.
+    // The button moved to the next session without a recap.
     await expect(tab.getByTestId("tline-write")).toHaveAttribute("data-day", oldest as string);
   }
   await dm.keyboard.type("We rode at dawn. ", { delay: 10 });
@@ -110,25 +114,40 @@ test("FR-TLINE-12 FR-TLINE-08 FR-TLINE-10 Write recap opens one note both type i
   expect(ledgerDay).not.toBe(newest);
 });
 
-test("FR-TLINE-08 FR-TLINE-13 FR-TLINE-14 Set date gives an old note its day for everyone; Clear takes it back to No date", async ({
+test("FR-SESS-17 FR-TLINE-08 Set session makes an old note a session's recap for everyone, its editor open all along; Take off session brings it back", async ({
   browser,
 }) => {
-  const { tab: dmTab } = await sessions(browser, "dm");
+  const { page: dm, tab: dmTab } = await sessions(browser, "dm");
   const { page: p1, tab: p1Tab } = await sessions(browser, "Player 1");
   const oldest = (await days(dmTab)).filter((d) => d !== null).at(-1) as string;
   await row(p1Tab, "The first job").getByTestId("tline-row-toggle").click();
   await expect(editor(openRow(p1Tab))).toBeVisible();
-  await openRow(p1Tab).getByTestId("tline-set-date").click();
-  await p1.locator(`[data-testid="tline-date-day"][data-day="${oldest}"]`).click();
-  await expect(p1.getByTestId("tline-date-input")).toHaveCount(0);
-  await expect(row(dmTab, "The first job")).toHaveAttribute("data-day", oldest);
-  // Its editor stayed open on the way up.
-  await expect(openRow(p1Tab)).toHaveAttribute("data-day", oldest);
-  await expect(editor(openRow(p1Tab))).toBeVisible();
+  // The same element on the way up: marked now, still marked there.
+  await editor(openRow(p1Tab)).evaluate((el) => el.setAttribute("data-e2e-mark", "same"));
 
-  await openRow(p1Tab).getByTestId("tline-set-date").click();
-  await p1.getByTestId("tline-date-clear").click();
-  await expect(row(dmTab, "The first job")).not.toHaveAttribute("data-day", /./);
+  await row(dmTab, "The first job").getByTestId("sess-set-note").click();
+  const dialog = dm.getByTestId("sess-move-dialog");
+  // Only sessions without a recap are offered.
+  await expect(dialog.getByText("The burnt ledger", { exact: true })).toHaveCount(0);
+  await dialog.getByText("Session 1", { exact: true }).click();
+  await dialog.getByTestId("sess-move-confirm").click();
+  await expect(openRow(p1Tab)).toHaveAttribute("data-day", oldest);
+  await expect(openRow(p1Tab).getByTestId("tline-row-toggle")).toContainText("Session 1");
+  await expect(editor(openRow(p1Tab))).toHaveAttribute("data-e2e-mark", "same");
+  // Its old title heads the text.
+  await expect.poll(() => docText(openRow(p1Tab))).toMatch(/^## The first job/);
+
+  const linked = dmTab.locator(`[data-testid="tline-row"][data-day="${oldest}"]`);
+  await linked.getByTestId("tline-row-toggle").click();
+  await linked.getByTestId("sess-more").click();
+  await dm.getByTestId("sess-take-off").click();
+  await expect(linked).toContainText("No recap yet");
+  await expect(openRow(p1Tab)).not.toHaveAttribute("data-day", /./);
+  // Without a session it is a note like any other: a player names it.
+  await openRow(p1Tab).getByTestId("tline-rename").click();
+  await p1.getByTestId("notes-title-input").fill("The first job");
+  await p1.getByTestId("notes-title-save").click();
+  await expect(row(dmTab, "The first job")).toBeVisible();
 });
 
 test("FR-TLINE-09 typing offline, then closing Party Manager: it reaches the others after the reconnect", async ({
@@ -158,18 +177,18 @@ test("FR-TLINE-09 typing offline, then closing Party Manager: it reaches the oth
   await expect(openRow(dmTab).getByTestId("notes-here")).toHaveCount(1);
 });
 
-test("FR-TLINE-12 FR-TLINE-08 an open day without a recap offers Write recap too; a long recap scrolls under its header, and the caret never hides behind it", async ({
+test("FR-SESS-15 FR-TLINE-08 an open session without a recap offers Write recap too; a long recap scrolls under its header, and the caret never hides behind it", async ({
   browser,
 }) => {
   const { page: p1, tab } = await sessions(browser, "Player 1");
-  const bare = tab.locator('[data-testid="tline-row"]:not([data-record-id])').last();
+  const bare = tab.locator('[data-testid="tline-row"]:not([data-note-id])').last();
   const day = (await bare.getAttribute("data-day")) as string;
   await bare.getByTestId("tline-row-toggle").click();
   await expect(bare.getByTestId("tline-write")).toHaveAttribute("data-day", day);
   await bare.getByTestId("tline-write").click();
   const row = openRow(tab);
-  await expect(row).toHaveAttribute("data-record-id", /./);
-  await expect(row.getByTestId("tline-row-toggle")).toContainText("Recap");
+  await expect(row).toHaveAttribute("data-note-id", /./);
+  await expect(row.getByTestId("tline-row-toggle")).not.toContainText("No recap yet");
   await expect(editor(row)).toBeFocused();
   await p1.keyboard.type(Array.from({ length: 40 }, (_x, i) => `line ${i + 1}`).join("\n"));
   await expect(row.getByTestId("notes-status")).toHaveText("Saved");
@@ -184,7 +203,7 @@ test("FR-TLINE-12 FR-TLINE-08 an open day without a recap offers Write recap too
   for (let i = 0; i < 25; i++) await p1.keyboard.press("ArrowUp");
   const caret = row.locator(".cm-line", { hasText: /^line 15$/ });
   const under = await row
-    .getByTestId("tline-set-date")
+    .getByTestId("tline-open-notes")
     .evaluate((el) => el.getBoundingClientRect().bottom);
   // (The editor scrolls in the frame after the key.)
   await expect.poll(() => top(caret)).toBeGreaterThanOrEqual(under - 1);

@@ -1,7 +1,6 @@
 // Linked notes (NOTES §6, §8, §9): record `note`, the intents (create / rename / setCategory /
 // delete / restore), limits and refusal texts. Every note is shared with the whole table of its campaign
 // (FR-NOTES-01): there is no visibility input. Bodies never travel in the record (§8.2).
-import { Day } from "@shared/session-timeline/days";
 import { z } from "zod";
 import { isNoteTitle, NOTE_TITLE_MAX } from "./titles";
 
@@ -23,8 +22,9 @@ export const NOTE_TITLE_CLASH = "A note with that title exists";
 export const NOTE_LIMIT_MESSAGE = "Note limit reached (1,000 notes)";
 /** FR-NOTES-06, the spec's wording. */
 export const NOTE_BIN_FULL = "The Recycle bin is full (1,000 notes). Restore some first.";
-/** FR-TLINE-13: only a Session note has a date. */
-export const NOTE_DATE_SESSION_ONLY = "Only Session notes have a date";
+/** FR-SESS-15, -16: a note that is a session's recap. */
+export const NOTE_IS_RECAP = "This note is a session's recap";
+export const DM_NAMES_SESSIONS = "The DM names sessions";
 /** FR-NOTES-03. */
 export const NOTE_BODY_TOO_BIG = "Note is full";
 
@@ -88,11 +88,6 @@ export const NoteRecord = z.strictObject({
   /** Set = in the Recycle bin (FR-NOTES-04). */
   deletedAt: z.string().nullable(),
   deletedBy: NoteActor.nullable(),
-  /**
-   * TLINE §8: the day this recap note is about, or null. Kept but meaningless while the category
-   * isn't Session (`recapDay`).
-   */
-  playedOn: Day.nullable(),
 });
 export type NoteRecord = z.infer<typeof NoteRecord>;
 
@@ -117,21 +112,13 @@ export const RenameNoteIntent = z.strictObject({ noteId: Id, title: NoteTitle })
 /** `notes.setCategory` (FR-NOTES-25, -30): a live note's category; binned → `not_found`. */
 export const SetNoteCategoryIntent = z.strictObject({ noteId: Id, category: NoteCategory });
 
-/** `notes.setPlayedOn` (FR-TLINE-13): a live Session note's date, or null to clear it. */
-export const SetNotePlayedOnIntent = z.strictObject({ noteId: Id, playedOn: Day.nullable() });
-
-/** `notes.writeRecap` (FR-TLINE-12, -15): the day's recap note, made if there is none. */
-export const WriteRecapIntent = z.strictObject({ playedOn: Day });
+/** `notes.writeRecap`: the recap note of a session (FR-SESS-15), made if there is none. */
+export const WriteRecapIntent = z.strictObject({ sessionId: Id });
 export interface WriteRecapResult {
   noteId: string;
-  /** False when the day had a recap note, or an undated Session note of that title took the date. */
+  /** False when the session had a live recap. */
   created: boolean;
 }
-
-/** The day a live note is a recap of (glossary: Recap note), else null. */
-export const recapDay = (
-  n: Pick<NoteRecord, "category" | "playedOn" | "deletedAt">,
-): string | null => (n.category === "session" && n.deletedAt === null ? n.playedOn : null);
 
 /** `notes.delete` (FR-NOTES-04, -06). */
 export const DeleteNoteIntent = z.strictObject({ noteId: Id });

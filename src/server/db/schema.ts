@@ -104,6 +104,11 @@ export const campaign = sqliteTable(
      * DM REST only: never on the `campaign` record (players get it in full) nor in an event payload.
      */
     referenceDir: text("reference_dir"),
+    /**
+     * FR-SESS-19: when this campaign's sessions were made from its recap notes and play days; null =
+     * not yet. Server only: never on the `campaign` record (players get it in full).
+     */
+    sessionsMadeAt: text("sessions_made_at"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
@@ -761,6 +766,8 @@ export const encounter = sqliteTable(
     folderId: text("folder_id"),
     /** Order among its siblings (FR-CBT-184): 0 = never arranged. */
     position: integer("position").notNull().default(0),
+    /** FR-SESS-13: the `session` the DM moved this fight to; null = by date. No FK, as `folder_id`. */
+    sessionId: text("session_id"),
   },
   (t) => [
     uniqueIndex("encounter_seq").on(t.seq),
@@ -1087,6 +1094,8 @@ export const lootEntry = sqliteTable(
      * (data model §167). Null = they couldn't, or it was never hidden.
      */
     seenBeforeHide: integer("seen_before_hide", { mode: "boolean" }),
+    /** FR-SESS-13: the `session` the DM moved this entry to; null = by date. No FK (added column). */
+    sessionId: text("session_id"),
     createdAt: text("created_at").notNull(),
     editedAt: text("edited_at"),
   },
@@ -2121,7 +2130,7 @@ export const note = sqliteTable(
     bodyFold: text("body_fold").notNull().default(""),
     bodyVersion: integer("body_version").notNull().default(0),
     version: integer("version").notNull().default(0),
-    /** FR-TLINE-13: `YYYY-MM-DD`, a recap note's date; ignored while the category isn't Session. */
+    /** `YYYY-MM-DD`, a recap note's date from before stored sessions: only the upgrade reads it (FR-SESS-19). */
     playedOn: text("played_on"),
   },
   (t) => [index("note_campaign_title").on(t.campaignId, t.titleFold)],
@@ -2240,6 +2249,54 @@ export const calendarEvent = sqliteTable(
   (t) => [index("calendar_event_campaign_day").on(t.campaignId, t.day)],
 );
 
+/**
+ * Session (sessions, record type `session`, lazy `"all"`, SESS §8, ADR-0084): a name and a date the
+ * DM manages. Its play, its loot and whether it is upcoming are derived, never stored. The DM note is
+ * its own DM-only record type (`session-dm-note`) and never on this one.
+ */
+export const session = sqliteTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references((): AnySQLiteColumn => campaign.id),
+    name: text("name").notNull(),
+    /** The name's key (`titleFold`): unique in the campaign ignoring case (FR-SESS-02). */
+    nameFold: text("name_fold").notNull(),
+    /** `YYYY-MM-DD`, server-local. */
+    date: text("date").notNull(),
+    /** A live or binned Session note (FR-SESS-15); null = no recap. */
+    recapNoteId: text("recap_note_id"),
+    /** FR-SESS-18: DM only. */
+    dmNote: text("dm_note").notNull().default(""),
+    dmNoteVersion: integer("dm_note_version").notNull().default(0),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("session_campaign_name").on(t.campaignId, t.nameFold),
+    uniqueIndex("session_campaign_date").on(t.campaignId, t.date),
+  ],
+);
+
+/** A day the DM linked to a session, or set aside so detection leaves it alone (SESS §8). */
+export const sessionDay = sqliteTable(
+  "session_day",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references((): AnySQLiteColumn => campaign.id),
+    /** `YYYY-MM-DD`; never a session's own date. */
+    day: text("day").notNull(),
+    /** The session it is linked to; null = set aside (FR-SESS-12). */
+    sessionId: text("session_id"),
+    /** It was the date of a session players saw (merged since), so it counts without a public line. */
+    known: integer("known", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.campaignId, t.day] })],
+);
+
 /** CON-20: `seq` for map notes. */
 export const mapNoteSeqNext = sql<number>`(select coalesce(max(${mapNote.seq}), 0) + 1 from ${mapNote})`;
 
@@ -2315,4 +2372,6 @@ export const schema = {
   productUpdateRun,
   calendar,
   calendarEvent,
+  session,
+  sessionDay,
 };

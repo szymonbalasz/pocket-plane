@@ -1,57 +1,24 @@
-// Recap notes (TLINE FR-TLINE-12, -13, -15) in-process: `notes.setPlayedOn` and `notes.writeRecap`
-// by the DM and players, title clashes, the bin, both caps, and nothing in any log.
+// Recap notes in-process: what `notes.writeRecap` makes when titles clash, the bin or the cap is in the
+// way, and what it refuses. Two callers, a rename and upcoming sessions: `sessions/sessions.test.ts`.
 import { beforeEach, describe, expect, test } from "bun:test";
-import { NoteChanged } from "@shared/linked-notes/events";
-import {
-  NOTE_DATE_SESSION_ONLY,
-  NOTE_LIMIT_MESSAGE,
-  NOTE_LIVE_MAX,
-  type NoteCategory,
-  type NoteRecord,
-  type WriteRecapResult,
-} from "@shared/linked-notes/schemas";
+import { NOTE_LIMIT_MESSAGE, NOTE_LIVE_MAX } from "@shared/linked-notes/schemas";
 import { eq } from "drizzle-orm";
-import { manualClock } from "../../commands/context";
 import type { CommandError } from "../../commands/errors";
-import { eventLog, gameLogEntry, note } from "../../db/schema";
-import type { Actor, DispatchedEvent } from "../../events/types";
-import type { Services } from "../../services";
-import { seedSyncProbe } from "../../testing/seed";
-import { createTestServices } from "../../testing/services";
+import { gameLogEntry, note } from "../../db/schema";
+import { sessionsSetup } from "../sessions/testing";
 import { NOTES_INTENTS as N } from "./commands";
 
-const DAY = "2026-12-12";
-const TITLE = "Session 12 Dec 2026";
-
-let s: Services;
-let clock: ReturnType<typeof manualClock>;
-let events: DispatchedEvent[];
-let dm: Actor;
-let p1: Actor;
-let other: Actor;
+const NAME = "Session 38";
+let t: ReturnType<typeof sessionsSetup>;
+let id: string;
 
 beforeEach(() => {
-  clock = manualClock(Date.parse("2026-12-13T10:00:00Z"));
-  s = createTestServices({ clock });
-  const t = seedSyncProbe(s);
-  events = [];
-  s.bus.subscribe("test.recap-notes", (e) => {
-    if (e.event.type === NoteChanged.type) events.push(e);
-  });
-  dm = { role: "dm", playerId: null, campaignId: t.campaignId };
-  p1 = { role: "player", playerId: t.p1.id, campaignId: t.campaignId };
-  other = { role: "dm", playerId: null, campaignId: t.secondCampaignId };
+  t = sessionsSetup("2026-12-12");
+  id = t.save({ name: NAME });
 });
 
-const run = <R>(name: string, input: unknown, actor: Actor = dm) =>
-  s.commands.run(name, input, { actor }) as R;
-const create = (title: string, category: NoteCategory = "session", actor: Actor = dm) =>
-  run<{ noteId: string }>(N.create, { title, category }, actor).noteId;
-const write = (playedOn = DAY, actor: Actor = dm) =>
-  run<WriteRecapResult>(N.writeRecap, { playedOn }, actor);
-const date = (noteId: string, playedOn: string | null, actor: Actor = dm) =>
-  run<void>(N.setPlayedOn, { noteId, playedOn }, actor);
-const code = (fn: () => unknown) => {
+const row = (noteId: string) => t.s.db.select().from(note).where(eq(note.id, noteId)).get();
+const refusal = (fn: () => unknown) => {
   try {
     fn();
   } catch (err) {
@@ -59,154 +26,66 @@ const code = (fn: () => unknown) => {
   }
   throw new Error("expected a refusal");
 };
-const row = (id: string) => s.db.select().from(note).where(eq(note.id, id)).get();
-const lastChange = () => {
-  const e = events.at(-1)?.event;
-  const c = e?.changes[0];
-  return {
-    change: (e?.payload as { change: string } | undefined)?.change,
-    before: c?.before as NoteRecord | null,
-    after: c?.after as NoteRecord,
-  };
-};
 
-describe("FR-TLINE-13 notes.setPlayedOn", () => {
-  test("FR-TLINE-13 anyone sets, changes and clears a Session note's date; it moves who and when", () => {
-    const id = create("The first job");
-    clock.advance(60_000);
-    date(id, DAY, p1);
-    const { change, before, after } = lastChange();
-    expect([change, before?.playedOn, after.playedOn]).toEqual(["dated", null, DAY]);
-    expect(after).toMatchObject({
-      updatedAt: clock.iso(),
-      updatedBy: { role: "player", playerId: p1.playerId },
+describe("FR-SESS-15 notes.writeRecap", () => {
+  test("a new Session note by whoever pressed, with no date of its own", () => {
+    const { noteId } = t.writeRecap(id, t.p1Actor);
+    expect(t.noteOf(noteId)).toMatchObject({
+      title: NAME,
+      category: "session",
+      createdBy: { role: "player", playerId: t.p1.id },
     });
-    date(id, "2026-12-05");
-    expect(row(id)?.playedOn).toBe("2026-12-05");
-    date(id, null, p1);
-    expect(row(id)?.playedOn).toBeNull();
+    expect(t.noteOf(noteId)).not.toHaveProperty("playedOn");
+    expect(row(noteId)?.playedOn).toBeNull();
   });
 
-  test("FR-TLINE-13 the same date acks without a write", () => {
-    const id = create("The first job");
-    date(id, DAY);
-    const seen = events.length;
-    const was = row(id);
-    clock.advance(60_000);
-    date(id, DAY, p1);
-    expect(events).toHaveLength(seen);
-    expect(row(id)).toEqual(was as NonNullable<typeof was>);
+  test("the title taken by any other note, a Session note too: (2), then (3); theirs stay as they are", () => {
+    const other = t.sessionNote(NAME.toUpperCase());
+    t.run(N.create, { title: `${NAME} (2)`, category: "other" });
+    const made = t.writeRecap(id);
+    expect([made.created, row(made.noteId)?.title]).toEqual([true, `${NAME} (3)`]);
+    expect(row(other)?.title).toBe(NAME.toUpperCase());
   });
 
-  test("FR-TLINE-13 another category, a binned note, another campaign's note and a date that isn't one are refused", () => {
-    const npc = create("Duke Varen", "npc");
-    expect(code(() => date(npc, DAY))).toEqual(["invalid", NOTE_DATE_SESSION_ONLY]);
-    const id = create("The first job");
-    expect(code(() => date(id, DAY, other))[0]).toBe("not_found");
-    expect(code(() => date(id, "2026-02-30"))[0]).toBe("invalid");
-    expect(code(() => run(N.setPlayedOn, { noteId: id }))[0]).toBe("invalid");
-    run(N.delete, { noteId: id });
-    expect(code(() => date(id, DAY))[0]).toBe("not_found");
+  test("a binned recap comes back beside the new one, as a note of its own", () => {
+    const first = t.writeRecap(id).noteId;
+    t.run(N.delete, { noteId: first });
+    const next = t.writeRecap(id).noteId;
+    t.run(N.restore, { noteId: first });
+    expect(row(first)).toMatchObject({ deletedAt: null, title: `${NAME} (restored)` });
+    expect(t.view(id).recapNoteId).toBe(next);
   });
 
-  test("FR-TLINE-13 the date is kept through another category and through the Recycle bin", () => {
-    const id = create("The first job");
-    date(id, DAY);
-    run(N.setCategory, { noteId: id, category: "quest" });
-    // Not a recap while it isn't a Session note: the day has none.
-    expect(write().noteId).not.toBe(id);
-    run(N.setCategory, { noteId: id, category: "session" });
-    run(N.delete, { noteId: id });
-    run(N.restore, { noteId: id });
-    expect(row(id)?.playedOn).toBe(DAY);
-  });
-});
-
-describe("FR-TLINE-12 FR-TLINE-15 notes.writeRecap", () => {
-  test("FR-TLINE-12 two callers land in one Session note with the default title", () => {
-    const first = write(DAY, p1);
-    expect(first.created).toBe(true);
-    expect(lastChange()).toMatchObject({
-      change: "created",
-      before: null,
-      after: { title: TITLE, category: "session", playedOn: DAY, createdBy: { role: "player" } },
-    });
-    const seen = events.length;
-    expect(write()).toEqual({ noteId: first.noteId, created: false });
-    expect(events).toHaveLength(seen);
-    expect(write("2026-12-05").noteId).not.toBe(first.noteId);
-    // Another campaign's day is its own.
-    expect(write(DAY, other).created).toBe(true);
-  });
-
-  test("FR-TLINE-15 several notes on that date → the oldest", () => {
-    const old = create("Zebra");
-    clock.advance(1000);
-    const young = create("Aardvark");
-    date(young, DAY);
-    date(old, DAY);
-    expect(write()).toEqual({ noteId: old, created: false });
-  });
-
-  test("FR-TLINE-15 the title taken: an undated Session note gets the date, any other note makes it (2), then (3)", () => {
-    const undated = create(TITLE.toUpperCase());
-    expect(write()).toEqual({ noteId: undated, created: false });
-    expect(lastChange()).toMatchObject({ change: "dated", after: { playedOn: DAY } });
-    // Now the title belongs to a note of another day, then "(2)" to another category.
-    date(undated, "2026-12-01");
-    const second = write();
-    expect(row(second.noteId)?.title).toBe(`${TITLE} (2)`);
-    run(N.setCategory, { noteId: second.noteId, category: "other" });
-    const third = write();
-    expect([third.created, row(third.noteId)?.title]).toEqual([true, `${TITLE} (3)`]);
-  });
-
-  test("FR-TLINE-15 a binned recap note doesn't count: its day gets a new one, and the bin's comes back with its date", () => {
-    const first = write().noteId;
-    run(N.delete, { noteId: first });
-    const next = write();
-    expect(next.created).toBe(true);
-    expect(next.noteId).not.toBe(first);
-    run(N.restore, { noteId: first });
-    expect(row(first)).toMatchObject({ playedOn: DAY, title: `${TITLE} (restored)` });
-  });
-
-  test("FR-TLINE-15 1,000 live notes: a new one is refused, an existing recap note still answers", () => {
-    const had = write().noteId;
+  test("1,000 live notes: a new one is refused and links nothing, a recap that exists still answers", () => {
+    const had = t.writeRecap(id).noteId;
+    const second = t.save({ name: "Session 39", date: "2026-12-05" });
     const base = row(had) as NonNullable<ReturnType<typeof row>>;
     const rows = Array.from({ length: NOTE_LIVE_MAX - 1 }, (_, i) => ({
       ...base,
       id: `fill-${i}`,
       title: `Fill ${i}`,
       titleFold: `fill ${i}`,
-      playedOn: null,
     }));
-    for (let i = 0; i < rows.length; i += 100) {
-      s.db
+    for (let i = 0; i < rows.length; i += 100)
+      t.s.db
         .insert(note)
         .values(rows.slice(i, i + 100))
         .run();
-    }
-    expect(code(() => write("2026-12-05"))).toEqual(["conflict", NOTE_LIMIT_MESSAGE]);
-    expect(write()).toEqual({ noteId: had, created: false });
+    expect(refusal(() => t.writeRecap(second))).toEqual(["conflict", NOTE_LIMIT_MESSAGE]);
+    expect(t.view(second).recapNoteId).toBeNull();
+    expect(t.writeRecap(id)).toEqual({ noteId: had, created: false });
   });
 
-  test("FR-TLINE-13 neither command adds a game log line or an event log row", () => {
-    const logs = () => [
-      s.db.select().from(eventLog).all().length,
-      s.db.select().from(gameLogEntry).all().length,
-    ];
-    const before = logs();
-    const { noteId } = write(DAY, p1);
-    date(noteId, "2026-12-05");
-    date(noteId, null);
-    expect(logs()).toEqual(before);
+  test("adds no game log line", () => {
+    const lines = () => t.s.db.select().from(gameLogEntry).all().length;
+    const before = lines();
+    t.writeRecap(id);
+    expect(lines()).toBe(before);
   });
 
-  test("FR-TLINE-12 input is a real day only", () => {
-    for (const playedOn of ["2026-02-30", "1999-12-31", "12 Dec 2026", null, undefined]) {
-      expect(code(() => run(N.writeRecap, { playedOn }))[0]).toBe("invalid");
-    }
-    expect(code(() => run(N.writeRecap, { playedOn: DAY, title: "x" }))[0]).toBe("invalid");
+  test("takes a session's ID and nothing else: a day, as before stored sessions, is refused", () => {
+    const old = { playedOn: "2026-12-12" };
+    for (const input of [old, { sessionId: id, ...old }, { sessionId: id, title: "x" }, {}])
+      expect(refusal(() => t.run(N.writeRecap, input))[0]).toBe("invalid");
   });
 });

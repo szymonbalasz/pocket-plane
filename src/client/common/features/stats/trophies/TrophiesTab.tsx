@@ -4,6 +4,7 @@
 // a `pending` answer. Lifetime is a label / value grid (2 columns, 1 under 360 px), then Records
 // with muted detail lines and the footnote. Renders only the ack (the server answers players for
 // their own characters only, FR-STATS-43).
+
 import { COMBATANT_TYPE } from "@shared/combat-tracker/schemas";
 import { ENTITY_TYPE } from "@shared/entities/schemas";
 import { type TrophiesResult, TrophiesResult as TrophiesSchema } from "@shared/stats/schemas";
@@ -11,6 +12,7 @@ import { useMemo } from "react";
 import { cn } from "../../../lib/utils";
 import { useSync } from "../../../sync/store";
 import type { SheetSection } from "../../character-sheet/sections";
+import { FightText } from "../FightText";
 import { useStatsQuery } from "../query";
 import type { QueryState } from "../refresh";
 import { Empty, LoadError, SkeletonRows } from "../states";
@@ -132,11 +134,8 @@ export function TrophiesView({
                       <dt className="text-muted-foreground">{r.label}</dt>
                       <dd className="tabular-nums">{value}</dd>
                       {detail ? (
-                        <dd
-                          data-testid="stats-trophy-detail"
-                          className="w-full wrap-anywhere text-xs text-muted-foreground"
-                        >
-                          {detail}
+                        <dd className="w-full wrap-anywhere text-xs text-muted-foreground">
+                          <FightText data-testid="stats-trophy-detail" text={detail} />
                         </dd>
                       ) : null}
                     </div>

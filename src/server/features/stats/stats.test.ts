@@ -13,7 +13,6 @@ import { GEM_ADJUST_INTENT, GEM_SPEND_INTENT } from "@shared/gems/schemas";
 import {
   ACK_MAX_BYTES,
   type DmFightRow,
-  SESSIONS_MAX,
   STATS_AWARDS_KIND,
   STATS_QUERY_INTENT,
   STATS_SHOW_AWARDS_INTENT,
@@ -247,14 +246,13 @@ describe("FR-STATS-13 sessions", () => {
   test("FR-STATS-13 retroactive session (injected clock): a 6 h gap splits facts written long before", () => {
     const t = statsSetup();
     t.hp("Goblin", "damage", 3, { from: "Thorn" });
-    t.clock.advance(7 * HOUR);
+    t.nextDay();
     t.hp("Goblin", "damage", 2, { from: "Mira" });
     const list = t.sessions().sessions;
     expect(list).toHaveLength(2);
-    // Newest first; the older session's awards still come from its own facts.
-    const [today, earlier] = list;
+    // The older session's awards still come from its own facts.
     expect(
-      awardOf(t.session(t.h.dm, earlier?.fromN).session?.awards ?? [], "most-dealt"),
+      awardOf(t.session(t.h.dm, t.sessionId).session?.awards ?? [], "most-dealt"),
     ).toMatchObject({
       value: 3,
       winners: [{ name: "Thorn" }],
@@ -263,7 +261,6 @@ describe("FR-STATS-13 sessions", () => {
       value: 2,
       winners: [{ name: "Mira" }],
     });
-    expect(today?.fights).toBe(1);
   });
 
   test("FR-STATS-13 facts stamped after their line (1 ms later, the real clock) stay in its session", () => {
@@ -274,7 +271,7 @@ describe("FR-STATS-13 sessions", () => {
       t.clock.advance(1);
       return iso();
     };
-    t.clock.advance(7 * HOUR);
+    const day2 = t.nextDay();
     const id = t.hp("Goblin 2", "damage", 40, { from: "Thorn" });
     const row = t.s.db.select().from(hpChange).where(eq(hpChange.id, id)).get();
     const line = t.s.db
@@ -284,29 +281,22 @@ describe("FR-STATS-13 sessions", () => {
       .get();
     expect((row?.at as string) > (line?.at as string)).toBe(true);
     for (const actor of [t.h.dm, t.p1]) {
-      const s = t.session(actor, line?.n).session;
-      expect(s?.fromN).toBe(line?.n);
+      const s = t.session(actor, day2).session;
       expect(awardOf(s?.awards ?? [], "biggest-hit")).toMatchObject({ value: 40 });
       expect(awardOf(s?.awards ?? [], "most-kills")).toMatchObject({ value: 1 });
-      expect(s?.fights).toBe(1);
-      // The list and the session ack count the same fights for the same viewer.
-      expect(t.sessions(actor).sessions[0]).toMatchObject({ fromN: line?.n, fights: 1 });
+      expect(t.sessions(actor).sessions[0]).toMatchObject({ fromN: line?.n });
     }
   });
 
-  test("FR-STATS-13 any n resolves: an n inside a session answers its key; players get the DM's key", () => {
+  test("FR-STATS-13 FR-SESS-21 no ID = the newest session with play, for DM and player alike; an unknown one → not_found", () => {
     const t = statsSetup();
     t.hp("Goblin", "damage", 3, { from: "Thorn" });
     t.hp("Goblin", "damage", 2, { from: "Mira" });
-    const { session } = t.session();
-    const key = session?.fromN as number;
-    const last = session?.toN as number;
-    expect(t.session(t.h.dm, last).session?.fromN).toBe(key);
-    expect(t.session(t.p1, key).session?.fromN).toBe(key);
-    // The ambush's first lines are the DM-only initiative rolls: players' times are clipped.
-    const p = t.sessions(t.p1).sessions[0];
-    expect(p?.fromN).toBe(key);
-    const err = t.err(() => t.session(t.p1, last + 50));
+    // A session of today without play yet: the default stays the one with play.
+    t.nextDay();
+    expect(t.session().session?.sessionId).toBe(t.sessionId);
+    expect(t.session(t.p1).session?.sessionId).toBe(t.sessionId);
+    const err = t.err(() => t.session(t.p1, "nope"));
     expect(err.code).toBe("not_found");
   });
 
@@ -331,11 +321,14 @@ describe("FR-STATS-15 fights", () => {
     const early = t.fight(t.p1);
     expect(early.fights).toEqual([{ key: t.enc.id, label: "This fight", status: "started" }]);
     expect(early.fight).toMatchObject({ key: t.enc.id, label: "This fight", status: "started" });
-    expect(t.fight().fight).toMatchObject({ key: t.enc.id, label: "Ambush at the Ford" });
+    expect(t.fight().fight).toMatchObject({
+      key: t.enc.id,
+      label: "Ambush at the Ford · Session 1",
+    });
     t.hp("Goblin", "damage", 3, { from: "Thorn" });
     const p = t.fight(t.p1);
     expect(p.fight).toMatchObject({ key: t.enc.id, status: "started" });
-    expect(p.fight?.label).toMatch(/^Fight 1 · (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ [A-Z][a-z]{2}$/);
+    expect(p.fight?.label).toBe("Fight 1 · Session 1");
     expect(JSON.stringify(p)).not.toContain("Ambush");
     expect(t.err(() => t.fight(t.p1, planned.id)).code).toBe("not_found");
     expect(t.err(() => t.fight(t.h.dm, planned.id)).code).toBe("not_found");
@@ -361,7 +354,7 @@ describe("FR-STATS-16 read path", () => {
     expect(JSON.stringify(t.s.db.select().from(hpChange).all())).toBe(digest);
   });
 
-  test("FR-STATS-16 rate limit coalesces, per viewer (FR-STATS-69: role + player, all their tabs): ≤ 4 computed answers a second; the excess gets the memo, else `conflict` (not coalesced)", () => {
+  test("FR-STATS-16 rate limit, per viewer (FR-STATS-69: role + player, all their tabs): ≤ 4 computed answers a second; the excess is a `conflict`, never an out-of-date answer", () => {
     const t = statsSetup();
     t.hp("Goblin", "damage", 3, { from: "Thorn" });
     const gate = t.memory().gate;
@@ -371,21 +364,21 @@ describe("FR-STATS-16 read path", () => {
     // Same input and version: free (memo).
     for (let i = 0; i < 10; i++) q();
     expect(gate.computed).toBe(before);
-    // Changes stale it: 4 more computations this second, then the excess is coalesced.
-    for (let i = 0; i < 6; i++) {
+    // Changes stale it: 3 more computations this second, then the excess is refused, though the last
+    // answer is still there; while nothing changes that one is current, and free.
+    for (let i = 0; i < 3; i++) {
       t.hp("Goblin 2", "damage", 1, { from: "Thorn" });
-      q();
+      expect(rowOf(q().fight.rows, "Thorn")?.dealt).toBe(4 + i);
     }
+    expect(rowOf(q().fight.rows, "Thorn")?.dealt).toBe(6);
+    for (let i = 0; i < 3; i++) t.hp("Goblin 2", "damage", 1, { from: "Thorn" });
+    expect(t.err(q).code).toBe("conflict");
     expect(gate.computed).toBe(before + 3);
-    const coalesced = q();
-    expect(rowOf(coalesced.fight.rows, "Thorn")?.dealt).toBe(6);
     expect(rowOf(first.fight.rows, "Thorn")?.dealt).toBe(3);
     // A new second: the next query computes the current numbers.
     t.clock.advance(1000);
     expect(rowOf(q().fight.rows, "Thorn")?.dealt).toBe(9);
     // An input with no answer yet while over the rate → conflict.
-    for (let i = 0; i < 4; i++) t.query({ scope: "sessions" }, t.p1);
-    t.hp("Goblin 2", "damage", 1, { from: "Thorn" });
     for (let i = 0; i < 4; i++) {
       t.hp("Goblin 2", "damage", 1, { from: "Mira" });
       t.query({ scope: "fight" }, t.p2);
@@ -395,17 +388,12 @@ describe("FR-STATS-16 read path", () => {
     expect(err.code).toBe("conflict");
   });
 
-  test("FR-STATS-25 limits: sessions ≤ 200 newest; the worst ack stays ≤ 64 KB", () => {
+  test("FR-STATS-25 limits: the worst ack stays ≤ 64 KB", () => {
     const t = statsSetup();
-    for (let i = 0; i < SESSIONS_MAX + 5; i++) {
+    for (let i = 0; i < 205; i++) {
       t.hp("Goblin", "damage", 1, { from: i % 2 ? "Thorn" : "Mira" });
       t.clock.advance(7 * HOUR);
     }
-    const list = t.sessions().sessions;
-    expect(list).toHaveLength(SESSIONS_MAX);
-    // Newest first: the oldest five (the start's session included) are cut.
-    expect((list[0]?.fromN as number) > (list[1]?.fromN as number)).toBe(true);
-    expect(JSON.stringify(list).length).toBeLessThan(ACK_MAX_BYTES);
     expect(JSON.stringify(t.fight()).length).toBeLessThan(ACK_MAX_BYTES);
     expect(JSON.stringify(t.session()).length).toBeLessThan(ACK_MAX_BYTES);
   });
@@ -415,34 +403,35 @@ describe("FR-STATS-20 show awards", () => {
   test("FR-STATS-20 show awards notifies all: one stats-awards info row, player-safe payload; players may not", () => {
     const t = statsSetup();
     t.hp("Goblin", "damage", 30, { from: "Thorn" });
-    const key = t.session().session?.fromN as number;
-    const r = t.run<{ notificationId: string }>(STATS_SHOW_AWARDS_INTENT, { fromN: key });
+    const { sessionId } = t;
+    const r = t.run<{ notificationId: string }>(STATS_SHOW_AWARDS_INTENT, { sessionId });
     const row = t.s.db
       .select()
       .from(notification)
       .where(eq(notification.id, r.notificationId))
       .get();
     expect(row).toMatchObject({ kind: STATS_AWARDS_KIND, audience: "all", state: "info" });
-    expect(row?.text).toMatch(/^Session awards: /);
+    expect(row?.text).toMatch(/^Session awards: Session 1 · /);
     const payload = StatsAwardsPayload.parse(row?.payload);
-    expect(payload.fromN).toBe(key);
-    expect(Object.keys(payload).sort()).toEqual(["from", "fromN", "label", "to", "toN"]);
-    expect(t.err(() => t.run(STATS_SHOW_AWARDS_INTENT, { fromN: key }, t.p1)).code).toBe(
+    expect(payload.sessionId).toBe(sessionId);
+    expect(Object.keys(payload).sort()).toEqual(["day", "sessionId"]);
+    expect(t.err(() => t.run(STATS_SHOW_AWARDS_INTENT, { sessionId }, t.p1)).code).toBe(
       "forbidden",
     );
-    expect(t.err(() => t.run(STATS_SHOW_AWARDS_INTENT, { fromN: key + 1 })).code).toBe("not_found");
+    expect(t.err(() => t.run(STATS_SHOW_AWARDS_INTENT, { sessionId: "nope" })).code).toBe(
+      "not_found",
+    );
   });
 
   test("FR-STATS-20 awards open for a player when the session starts hidden", () => {
     const t = statsSetup();
     // The session's first entries are the DM-only initiative rolls of the start.
     t.hp("Goblin", "damage", 9, { from: "Thorn" });
-    const dmKey = t.session().session?.fromN as number;
-    const first = t.s.db.select().from(gameLogEntry).where(eq(gameLogEntry.n, dmKey)).get();
+    const first = t.s.db.select().from(gameLogEntry).orderBy(gameLogEntry.n).limit(1).get();
     expect(first?.public).toBe(false);
-    t.run(STATS_SHOW_AWARDS_INTENT, { fromN: dmKey });
-    const p = t.session(t.p1, dmKey).session;
-    expect(p?.fromN).toBe(dmKey);
+    t.run(STATS_SHOW_AWARDS_INTENT, { sessionId: t.sessionId });
+    const p = t.session(t.p1, t.sessionId).session;
+    expect(p?.played).toBe(true);
     expect(awardOf(p?.awards ?? [], "biggest-hit")).toMatchObject({ value: 9 });
   });
 });
@@ -542,13 +531,7 @@ describe("STATS read helpers", () => {
   });
 
   test("FR-NOTE-48 awards notification: the kind's payload schema has no DM data", () => {
-    expect(Object.keys(StatsAwardsPayload.shape).sort()).toEqual([
-      "from",
-      "fromN",
-      "label",
-      "to",
-      "toN",
-    ]);
+    expect(Object.keys(StatsAwardsPayload.shape).sort()).toEqual(["day", "sessionId"]);
     expect(STATS_QUERY_INTENT).toBe("stats.query");
   });
 });

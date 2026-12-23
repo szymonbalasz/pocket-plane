@@ -58,7 +58,7 @@ import { putToHolder, timesLeaving } from "../party-board/holders";
 import { holderItems } from "../party-board/rows";
 import { potChange } from "../party-loot/commands";
 import { insertItemEntry } from "../party-loot/item-entries";
-import { insertLootEntry, partyPot, storesCoinOf } from "../party-loot/rows";
+import { insertLootEntry, nextEntryTime, partyPot, storesCoinOf } from "../party-loot/rows";
 import { nextCreatedAt } from "../reminders/created-at";
 import { deleteReminders, linkedReminders, refreshLinkHidden } from "../reminders/rows";
 import { campaignOf } from "../scenes-map/rows";
@@ -370,15 +370,16 @@ export const deleteStronghold = defineCommand({
     for (const item of holderItems(env.tx, cid, strongholdId)) {
       env.tx.delete(partyItem).where(eq(partyItem.id, item.id)).run();
       changes.push({ type: PARTY_ITEM_TYPE, id: item.id, before: item, after: null });
+      const at = nextEntryTime(env, cid);
       try {
-        const times = timesLeaving(env, item, item.qty, PARTY);
+        const times = timesLeaving(env, item, item.qty, PARTY, at);
         changes.push(putToHolder(env, cid, PARTY, item, times).change);
       } catch (err) {
         if (err instanceof CommandError && err.message === PARTY_FULL_MESSAGE)
           throw conflict(PARTY_FULL_ON_DELETE);
         throw err;
       }
-      const entry = insertItemEntry(env, cid, stores, PARTY, item.name, item.qty);
+      const entry = insertItemEntry(env, cid, stores, PARTY, item.name, item.qty, false, at);
       entryIds.push(entry.id);
       changes.push({ type: LOOT_ENTRY_TYPE, id: entry.id, before: null, after: entry });
     }

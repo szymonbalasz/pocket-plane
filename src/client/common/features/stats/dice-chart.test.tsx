@@ -1,6 +1,6 @@
 // FR-STATS-90: the d20 chart's numbers and its window body, both modes and every state.
 import { describe, expect, test } from "bun:test";
-import type { DmLuckResult, SessionsResult } from "@shared/stats/schemas";
+import type { DmLuckResult } from "@shared/stats/schemas";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DiceChartBody } from "./DiceChart";
 import {
@@ -135,7 +135,6 @@ const LUCK: DmLuckResult = {
     rows: [row("mira", "Mira", with_({ 20: 3, 1: 1 })), row("dm-dice", "DM dice", with_({ 7: 4 }))],
   },
 };
-const SESSIONS: SessionsResult = { sessions: [] };
 const ok = <R,>(result: R) => ({ status: "ok" as const, result });
 const html = (
   luck: { status: "ok" | "loading" | "error"; result: DmLuckResult | null },
@@ -144,7 +143,7 @@ const html = (
 ) =>
   renderToStaticMarkup(
     <DiceChartBody
-      list={ok(SESSIONS)}
+      sessions={[]}
       luck={luck}
       live={live}
       view={{ ...DEFAULT_CHART_VIEW, ...view }}

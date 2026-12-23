@@ -173,11 +173,21 @@ import recapShareNote from "./session-recap/recap-share-note";
 import tlineFirstClose from "./session-timeline/tline-first-close";
 import tlineFirstJob from "./session-timeline/tline-first-job";
 import tlineFirstOpen from "./session-timeline/tline-first-open";
+import tlineFirstSession from "./session-timeline/tline-first-session";
 import tlineLastClose from "./session-timeline/tline-last-close";
 import tlineLastOpen from "./session-timeline/tline-last-open";
+import tlineLastSession from "./session-timeline/tline-last-session";
 import tlineLedgerClose from "./session-timeline/tline-ledger-close";
+import tlineLedgerOld from "./session-timeline/tline-ledger-old";
 import tlineLedgerOpen from "./session-timeline/tline-ledger-open";
+import tlineLedgerSession from "./session-timeline/tline-ledger-session";
+import tlineOldShape from "./session-timeline/tline-old-shape";
 import tlinePrep from "./session-timeline/tline-prep";
+import sessNext from "./sessions/sess-next";
+import sessOne from "./sessions/sess-one";
+import sessPrep from "./sessions/sess-prep";
+import sessThree from "./sessions/sess-three";
+import sessTwo from "./sessions/sess-two";
 import settingsSecondGems from "./settings/settings-second-gems";
 import fireCard from "./spell-fx/fire-card";
 import moilRow from "./spell-fx/moil-row";
@@ -191,6 +201,7 @@ import sbLuckRolls from "./stats/sb-luck-rolls";
 import sbPastBandits from "./stats/sb-past-bandits";
 import stAmbushFacts from "./stats/st-ambush-facts";
 import stPastCrypt from "./stats/st-past-crypt";
+import stSession from "./stats/st-session";
 import holdGreystone from "./strongholds/hold-greystone";
 import holdGreystoneReminders from "./strongholds/hold-greystone-reminders";
 import holdGreystoneStores from "./strongholds/hold-greystone-stores";
@@ -319,6 +330,7 @@ export const units: readonly Fixture[] = [
   gemsRolls,
   // Sprint 7 track ST (fix/st-core): stats facts
   stPastCrypt,
+  stSession,
   stAmbushFacts,
   // Sprint 8 track SB (build/sb-core): tier-B stats facts
   sbFightFacts,
@@ -449,6 +461,11 @@ export const units: readonly Fixture[] = [
   tlineLastOpen,
   tlineLastClose,
   tlineFirstJob,
+  tlineFirstSession,
+  tlineLedgerSession,
+  tlineLedgerOld,
+  tlineLastSession,
+  tlineOldShape,
   // Product updates (build/product-updates)
   updRunsOldest,
   updRunsOlder,
@@ -464,4 +481,10 @@ export const units: readonly Fixture[] = [
   // In-game calendar (build/calendar)
   calSetUp,
   calEvents,
+  // Sessions (build/sessions)
+  sessOne,
+  sessTwo,
+  sessPrep,
+  sessThree,
+  sessNext,
 ];

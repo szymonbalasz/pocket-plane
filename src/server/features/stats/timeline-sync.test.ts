@@ -1,20 +1,20 @@
 // TLINE §13 leak check over real sockets on the `sessions` bundle (DM, player-1, player-2): raw
 // player frames and acks hold no row, time or day of the prep night and nothing of the hidden
-// stronghold's Crown; `table` times equal the player's own; a recap note's date and the two note
-// commands reach everyone. After a reconnect and a hard restart too.
+// stronghold's Crown; a recap reaches everyone. After a reconnect and a hard restart too.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { loadBundle } from "@fixtures/index";
 import { TLINE, TLINE_AGO } from "@fixtures/units/session-timeline/tline";
-import { NOTE_TYPE, type NoteRecord, type WriteRecapResult } from "@shared/linked-notes/schemas";
+import { NOTE_TYPE, type WriteRecapResult } from "@shared/linked-notes/schemas";
 import { PARTY_ITEM_TYPE } from "@shared/party-board/schemas";
 import type { Credential } from "@shared/protocol/frames";
+import { recordsOf } from "@shared/protocol/store";
 import {
   type DmRecapResult,
   type PlayerRecapResult,
   RECAP_QUERY_INTENT,
 } from "@shared/session-recap/schemas";
 import { dayOf } from "@shared/session-timeline/days";
-import { PlayerSessionsResult, SessionsResult, STATS_QUERY_INTENT } from "@shared/stats/schemas";
+import { SESSION_TYPE, type SessionView } from "@shared/sessions/schemas";
 import { FIXTURE_INSTANT, fixedClock } from "../../commands/context";
 import { closeDb, type Db } from "../../db/client";
 import { gameLogEntry, lootEntry, partyItem, player } from "../../db/schema";
@@ -112,15 +112,18 @@ function secrets(): string[] {
 }
 const leaks = (c: TestClient) => secrets().filter((x) => c.raw().includes(x));
 
-/** Everything the timeline asks for: the list, every session's recap, notes and party items. */
+/** Everything the timeline asks for: the sessions, every session's recap, notes and party items. */
 async function look(c: TestClient) {
   h.clock.advance(1_050);
-  const list = await result<SessionsResult>(c, STATS_QUERY_INTENT, { scope: "sessions" });
+  await lazy(c, SESSION_TYPE);
+  const list = recordsOf<SessionView>(c.store, SESSION_TYPE).sort((a, b) =>
+    a.date < b.date ? 1 : -1,
+  );
   const recaps = [];
-  for (const s of list.sessions) {
+  for (const s of list) {
     h.clock.advance(1_050);
     recaps.push(
-      await result<DmRecapResult | PlayerRecapResult>(c, RECAP_QUERY_INTENT, { n: s.fromN }),
+      await result<DmRecapResult | PlayerRecapResult>(c, RECAP_QUERY_INTENT, { sessionId: s.id }),
     );
   }
   await lazy(c, NOTE_TYPE);
@@ -129,12 +132,11 @@ async function look(c: TestClient) {
 }
 
 describe("the sessions bundle over real sockets", () => {
-  test("FR-TLINE-01 FR-TLINE-02 leak check: players get the three table sessions with their own times, never the prep night or the Crown", async () => {
+  test("FR-TLINE-01 FR-TLINE-02 leak check: players get the three sessions with their own lines, never the prep night or the Crown", async () => {
     const dm = await h.live(DM);
     const seen = await look(dm);
-    expect(SessionsResult.parse(seen.list).sessions.map((s) => s.table?.day ?? null)).toEqual([
+    expect(seen.list.map((s) => s.date)).toEqual([
       dayOf(ago(TLINE_AGO.last.open)),
-      null,
       dayOf(ago(TLINE_AGO.ledger.open)),
       dayOf(ago(TLINE_AGO.first.open)),
     ]);
@@ -144,11 +146,9 @@ describe("the sessions bundle over real sockets", () => {
     const check = async (cred: Credential) => {
       const c = await h.live(cred);
       const { list, recaps } = await look(c);
-      const rows = PlayerSessionsResult.parse(list).sessions;
-      expect(rows.map((s) => s.table)).toEqual(
-        seen.list.sessions.flatMap((s) => (s.table ? [s.table] : [])),
+      expect(list.map((s) => [s.id, s.play.length])).toEqual(
+        seen.list.map((s) => [s.id, s.play.length]),
       );
-      for (const s of rows) expect([s.from, s.to]).toEqual([s.table.from, s.table.to]);
       expect(leaks(c)).toEqual([]);
       c.close();
       return { list, recaps };
@@ -162,21 +162,28 @@ describe("the sessions bundle over real sockets", () => {
     dm.close();
   });
 
-  test("FR-TLINE-12 FR-TLINE-13 a recap note and its date reach everyone within a second; players' frames stay clean", async () => {
+  test("FR-SESS-15 a recap reaches everyone within a second, without a date; the old date intent is unknown", async () => {
     const [dm, p1, p2] = [await h.live(DM), await h.live(as(0)), await h.live(as(1))];
-    for (const c of [dm, p1, p2]) await lazy(c, NOTE_TYPE);
-    const day = dayOf(ago(TLINE_AGO.last.open));
-    const made = await result<WriteRecapResult>(p1, NOTES_INTENTS.writeRecap, { playedOn: day });
+    const all = [dm, p1, p2];
+    for (const c of all) for (const type of [NOTE_TYPE, SESSION_TYPE]) await lazy(c, type);
+    const last = (c: TestClient) =>
+      (Object.values(c.store.records[SESSION_TYPE] ?? {}) as SessionView[]).find(
+        (x) => x.name === TLINE.lastSession,
+      );
+    const sessionId = last(p1)?.id;
+    const made = await result<WriteRecapResult>(p1, NOTES_INTENTS.writeRecap, { sessionId });
     expect(made.created).toBe(true);
-    const playedOn = (c: TestClient) =>
-      (c.store.records[NOTE_TYPE]?.[made.noteId] as NoteRecord | undefined)?.playedOn;
-    await until(() => [dm, p1, p2].every((c) => playedOn(c) === day));
-    expect(await result<WriteRecapResult>(p2, NOTES_INTENTS.writeRecap, { playedOn: day })).toEqual(
-      { noteId: made.noteId, created: false },
-    );
-    await result(p2, NOTES_INTENTS.setPlayedOn, { noteId: made.noteId, playedOn: null });
-    await until(() => [dm, p1, p2].every((c) => playedOn(c) === null));
+    await until(() => all.every((c) => last(c)?.recapNoteId === made.noteId));
+    await until(() => all.every((c) => c.store.records[NOTE_TYPE]?.[made.noteId] !== undefined));
+    expect(await result<WriteRecapResult>(p2, NOTES_INTENTS.writeRecap, { sessionId })).toEqual({
+      noteId: made.noteId,
+      created: false,
+    });
+    // A page from before stored sessions.
+    const old = result(p2, "notes.setPlayedOn", { noteId: made.noteId, playedOn: null });
+    expect(await old.catch(String)).toContain("unknown_intent");
+    for (const c of all) expect(c.raw()).not.toContain("playedOn");
     for (const c of [p1, p2]) expect(leaks(c)).toEqual([]);
-    for (const c of [dm, p1, p2]) c.close();
+    for (const c of all) c.close();
   });
 });

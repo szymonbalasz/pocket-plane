@@ -15,7 +15,7 @@ import {
 } from "@shared/session-recap/schemas";
 import { eq } from "drizzle-orm";
 import { loadBundle } from "../../index";
-import { FIXTURE_SESSION_FROM_N, RECAP_SHARE_NOTE } from "./recap-share-note";
+import { RECAP_SHARE_NOTE } from "./recap-share-note";
 
 const cleanups: (() => void)[] = [];
 afterAll(() => {
@@ -54,7 +54,7 @@ describe("session-recap fixtures", () => {
     expect(t.r.manifest.fixtures.at(-1)).toBe("recap-loot-haul");
     const dm = t.recap<DmRecap>(t.dm);
     const p = t.recap<PlayerRecap>(t.p1);
-    expect(dm.fromN).toBe(FIXTURE_SESSION_FROM_N);
+    expect(dm.label).toStartWith("Session 1 · ");
     expect(dm.fights.map((f) => f.label)).toEqual([
       "Old Crypt",
       "Bandit Camp",

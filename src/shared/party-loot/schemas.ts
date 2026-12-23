@@ -149,6 +149,8 @@ const entryFields = {
   /** *(S9)* Strictly increasing per campaign for new entries: players' order, then id (FR-LOOT-32). */
   createdAt: z.string(),
   editedAt: z.string().nullable(),
+  /** FR-SESS-13: the session the DM moved it to; on the wire only when set (else by date). */
+  sessionId: z.string().optional(),
 };
 
 /**

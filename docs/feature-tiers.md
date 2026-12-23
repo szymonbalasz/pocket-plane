@@ -89,10 +89,10 @@ DM's ranking of features seen in Roll20, Foundry, Owlbear Rodeo etc. Source of t
 | Journal entries with DM-only / player-visible sections | B | [world-builder](specs/post-mvp/world-builder.md) | |
 | Map pins linked to notes/locations | B | [scene-tools](specs/scene-tools.md) | |
 | Shared party notes | B | [party-board](specs/post-mvp/party-board.md) | |
-| Session recap / journal | B | [session-recap](specs/session-recap.md) (recap, sprint 9); journal: [campaign-manager](specs/post-mvp/campaign-manager.md) | On-demand recap from the event log (#339); see [ADR-0013](architecture/adr/0013-session-journal-scope.md) |
+| Session recap / journal | B | [session-recap](specs/session-recap.md) (recap, sprint 9); journal: [campaign-manager](specs/post-mvp/campaign-manager.md) | On-demand recap from the event log (#339), by session (#496, [ADR-0084](architecture/adr/0084-stored-sessions.md)) |
 | Quest log with status | A, right after linked notes (#413) | [world-builder](specs/post-mvp/world-builder.md) | |
 | In-game calendar / time tracking | A, right after linked notes (#413) | [campaign-manager](specs/post-mvp/campaign-manager.md) | |
-| Session timeline | A, right after linked notes (#413) | [campaign-manager](specs/post-mvp/campaign-manager.md) | [ADR-0013](architecture/adr/0013-session-journal-scope.md) has no session entity: settle how they fit in the spec phase |
+| Session timeline | A, right after linked notes (#413) | [sessions](specs/sessions.md), [session-timeline](specs/session-timeline.md) | Built (#491, #496); sessions are stored: [ADR-0084](architecture/adr/0084-stored-sessions.md) |
 | Text chat | C–D | [dice-roll-log](specs/dice-roll-log.md) | Only as part of the game log (Roll20-style): text and pasted descriptions alongside rolls. No separate chat. Sending an entry or sheet row's text is built: [log-share](specs/log-share.md) (#415). |
 | Random tables | D | — | |
 
@@ -160,7 +160,7 @@ DM's ranking of features seen in Roll20, Foundry, Owlbear Rodeo etc. Source of t
 | Character builder (players create characters) and guided level-up; full editing of PCs and NPCs, players fill in their own sheets | B (#413; was A, #154) | [levelling](specs/post-mvp/levelling.md) | Manual sheet edits are fine. With 5etools imported, classes carry huge complexity: possibly the biggest update ever, not clearly worth it now |
 | Import existing characters | F (#413) | — | The MCP tools cover it fully |
 | Single executable | Deferred (#413) | [single-executable](specs/post-mvp/single-executable.md) | Nice, not needed now; revisit if other people start using it, since running it is developer-centric today |
-| Session tracking | F | [ADR-0013](architecture/adr/0013-session-journal-scope.md) | Encounters instead |
+| Session tracking | A (was F) | [sessions](specs/sessions.md) | Built (#496): a name and a date the DM manages; [ADR-0084](architecture/adr/0084-stored-sessions.md) |
 
 ## 8. DM feedback after the Combat build (#145)
 

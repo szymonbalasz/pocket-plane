@@ -4,9 +4,12 @@
 import { describe, expect, test } from "bun:test";
 import { LOG_KIND_ATTACK } from "@shared/combat-tracker/schemas";
 import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
+import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore } from "@shared/protocol/store";
 import type { TrophiesResult } from "@shared/stats/schemas";
+import { SyncContext, type SyncState } from "@ui/sync/store";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createStore } from "zustand";
 import { sectionsFor } from "../../character-sheet/sections";
 import { sheetSections } from "../../character-sheet/sheet-sections";
 import type { QueryStatus } from "../refresh";
@@ -36,13 +39,24 @@ const TROPHIES: TrophiesResult = {
   },
 };
 
+const sync = createStore<SyncState>()(
+  () =>
+    ({
+      state: "live",
+      store: emptyStore(),
+      lazy: lazyAfterSnapshot(1),
+      connection: { onEvent: () => () => {} },
+    }) as unknown as SyncState,
+);
 const html = (
   client: "dm" | "player",
   state: { status: QueryStatus; result: TrophiesResult | null },
   live = true,
 ) =>
   renderToStaticMarkup(
-    <TrophiesView client={client} characterId="mira" state={state} live={live} retry={() => {}} />,
+    <SyncContext.Provider value={sync}>
+      <TrophiesView client={client} characterId="mira" state={state} live={live} retry={() => {}} />
+    </SyncContext.Provider>,
   );
 const trophy = (h: string, key: string) =>
   new RegExp(`data-testid="stats-trophy" data-record-id="${key}" data-value="([^"]*)"`).exec(

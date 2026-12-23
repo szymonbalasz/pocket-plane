@@ -42,7 +42,7 @@ test("FR-RECAP-10 fits at 1280×720 and covers no open product window at 1600×9
 test("FR-RECAP-10 FR-RECAP-21 opens (DM): a feature open (share, history Open) and a user open (Stats, palette) open, restore or front recap.session on that session", () => {
   for (const by of ["feature", "user"] as const) {
     const calls = [{ kind: RECAP_WINDOW_KIND, by }];
-    const view = { fromN: 7 };
+    const view = { session: { sessionId: "s7" } };
     expect(openRecapRuns(dmWindows, YOU, by)).toEqual([
       { before: "closed", calls, state: "open", onTop: true, view },
       { before: "minimised", calls, state: "open", onTop: true, view },

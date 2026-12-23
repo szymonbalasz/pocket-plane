@@ -91,7 +91,7 @@ A note can have the same name as a token or creature; nothing ties them together
 |---|---|
 | FR-NOTES-22 | Search covers live notes' titles and bodies with the shared matcher: up to 50 results, each with its title and a snippet. |
 | FR-NOTES-23 | **A roll from a note is labelled "Note", never the note's title,** and follows normal roll visibility. |
-| FR-NOTES-24 | Notes add nothing to the event log, game log, session recap, stats, notifications or snapshots. Server log lines name notes by ID only. No MCP tool reads notes (OQ-07). New tables only (#416): a DB without them boots, and they start empty. **Amended 2026-12-22 ([#491](../decisions-log.md)):** the `note` table also gains a nullable column, `played_on` ([session-timeline](session-timeline.md#8-data-model)). |
+| FR-NOTES-24 | Notes add nothing to the event log, game log, session recap, stats, notifications or snapshots. Server log lines name notes by ID only. No MCP tool reads notes (OQ-07). **Amended (#496):** except recap notes ([FR-SESS-24, -26](sessions.md)). New tables only (#416): a DB without them boots, and they start empty. **Amended 2026-12-22 ([#491](../decisions-log.md)):** the `note` table also gains a nullable column, `played_on` ([session-timeline](session-timeline.md#8-data-model)). |
 
 **Categories, Recent and token notes** (#454)
 
@@ -136,7 +136,7 @@ Gilt & Stone kit and [visual-direction](../design/visual-direction.md) only.
 
 ## 8. Data model
 
-> **Amended 2026-12-22 ([#491](../decisions-log.md)):** `note` and its record gain `playedOn` (`YYYY-MM-DD` or null) ([session-timeline](session-timeline.md#8-data-model)).
+> **Amended 2026-12-22 ([#491](../decisions-log.md)):** `note` and its record gain `playedOn` (`YYYY-MM-DD` or null) ([session-timeline](session-timeline.md#8-data-model)). **Replaced 2026-12-23 (#496):** off the record; a recap belongs to a session ([sessions](sessions.md)).
 
 ### 8.1 Tables (new)
 
@@ -161,7 +161,7 @@ Everything about a note goes to the campaign's DM and players. Cursors and who-i
 
 ## 9. API & events
 
-> **Amended 2026-12-22 ([#491](../decisions-log.md)):** new `notes.writeRecap {playedOn}` and `notes.setPlayedOn {noteId, playedOn}`; `notes.close` gains `clientId?`; `NoteChanged` gains `dated` ([session-timeline](session-timeline.md#9-api--events)).
+> **Amended 2026-12-22 ([#491](../decisions-log.md)):** new `notes.writeRecap {playedOn}` and `notes.setPlayedOn {noteId, playedOn}`; `notes.close` gains `clientId?`; `NoteChanged` gains `dated` ([session-timeline](session-timeline.md#9-api--events)). **Replaced 2026-12-23 (#496):** `notes.writeRecap {sessionId}`; `notes.setPlayedOn` and `dated` are gone ([sessions](sessions.md)).
 
 **WS intents** (DM and player): commands per ADR-0016, none logged. A note that doesn't exist or belongs to another campaign gets `not_found`; opening or pushing to a binned note too.
 

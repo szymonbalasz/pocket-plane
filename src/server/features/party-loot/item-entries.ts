@@ -15,6 +15,16 @@ export function insertItemEntry(
   qty: number,
   /** *(S9)* FR-LOOT-36: the row adds / removes a DM-only Stores item (`world ↔ stores`). */
   itemHidden = false,
+  /** `nextEntryTime`, taken before the item's row was written with the same award time. */
+  createdAt?: string,
 ): LootEntryRecord {
-  return insertLootEntry(env, campaignId, { kind: "item", from, to, text: name, qty, itemHidden });
+  return insertLootEntry(env, campaignId, {
+    kind: "item",
+    from,
+    to,
+    text: name,
+    qty,
+    itemHidden,
+    createdAt,
+  });
 }

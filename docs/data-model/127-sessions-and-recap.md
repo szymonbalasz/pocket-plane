@@ -21,9 +21,9 @@ From [session-timeline](../specs/session-timeline.md#8-data-model) (#491). One *
 
 | Table | Column | Type | Rule | Source |
 |---|---|---|---|---|
-| `note` | `played_on` | text `YYYY-MM-DD` \| null | A real date, 2000–2099: the day a **recap note** is about. Set by `notes.writeRecap` and `notes.setPlayedOn`; kept through a category change (ignored until it is Session again) and the Recycle bin. Not unique: two notes may share a date | FR-TLINE-12, -13 |
+| `note` | `played_on` | text `YYYY-MM-DD` \| null | The day a **recap note** was about before stored sessions. **Nothing writes it any more** and it is on no record: the first-start upgrade reads it, once per campaign ([§171](171-sessions.md#171-sessions-buildsessions)). Null on every note made since | FR-SESS-19 |
 
-- **Visibility-relevant:** none; on the `note` record for the whole table.
-- **Derived (never stored):** table sessions and their days, loot ranges, a session's loot, labels, which note is a day's recap. Sessions stay derived ([ADR-0013](../architecture/adr/0013-session-journal-scope.md)).
+- **Visibility-relevant:** none; never sent.
+- **Derived (never stored):** a session's play and loot, labels. Sessions themselves are stored since [§171](171-sessions.md#171-sessions-buildsessions).
 - **Not stored:** the page's session list and the day a label opened (page memory).
-- **Snapshot size** (CON-44): 0 B (`note` is lazy); ≈ 25 B a loaded row.
+- **Snapshot size** (CON-44): 0 B.

@@ -1,9 +1,9 @@
-// Recap on read (FR-RECAP-01–18): one derived session, filtered per viewer before counting
+// Recap on read (FR-RECAP-01–18): one session, filtered per viewer before counting
 // (FR-RECAP-03), composed only from stats' compute helpers and formulas (FR-RECAP-04, FR-STATS-78)
-// plus the loot ledger in the session's loot range (FR-RECAP-14, FR-TLINE-16). Nothing is stored.
+// plus the session's loot (FR-RECAP-14, FR-SESS-05). Nothing is stored.
 //
 // Split for the memo (FR-RECAP-29): `recapBody` (fights, party, loot, rolls, awards) is memoised;
-// the header (the viewer's clipped span) and `shared` are read per query outside it.
+// the header (label, span) and `shared` are read per query outside it.
 import { labelAfterActor } from "@shared/dice-roll-log/actor-label";
 import {
   DmRecap,
@@ -17,11 +17,10 @@ import {
   type RecapPartyRow,
   type RecapShared,
   SESSION_RECAP_KIND,
-  SessionRecapPayload,
+  StoredRecapPayload,
 } from "@shared/session-recap/schemas";
-import { lootRanges } from "@shared/session-timeline/loot-ranges";
-import { tableSessions } from "@shared/session-timeline/table-sessions";
-import { dayLabel, type SessionBounds, type SessionSpan, sessionAwards } from "@shared/stats/rules";
+import { lootAnchors } from "@shared/sessions/rules";
+import { type SessionBounds, visibleSpan } from "@shared/stats/rules";
 import {
   addLuck,
   addTrophies,
@@ -32,54 +31,92 @@ import {
   type TrophyTally,
 } from "@shared/stats/rules-b";
 import { type Award, DM_DICE_KEY, type DmHighlights } from "@shared/stats/schemas";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import type { Tx } from "../../db/client";
+import { noticeOf, sessionLabel } from "@shared/stats/session-ref";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { gameLogEntry, notification, roll } from "../../db/schema";
-import { combatFacts, type FightRow, standingOf } from "../combat-tracker/stats-read";
+import { type CombatFact, type FightRow, standingOf } from "../combat-tracker/stats-read";
 import type { RollFact } from "../dice-roll-log/stats-read";
-import { lootRows } from "../party-loot/recap-read";
+import { type LootScope, lootRows } from "../party-loot/recap-read";
+import type { SessionPlay } from "../sessions/play";
 import {
+  awardsOf,
   characters,
   fightsFor,
-  luckRolls,
+  type PlayScope,
   type StatsRead,
+  scopeNumbers,
   seenFacts,
-  sessionFights,
-  sessionSeenFacts,
 } from "../stats/compute";
+import type { SessionsRead } from "../stats/sessions-read";
 
-type Read = Pick<Tx, "select" | "all">;
+// ---------- what a recap is of ----------
 
-// ---------- header and share (per query) ----------
-
-/** FR-RECAP-11: the viewer's clipped span and its date label. */
-export function recapHeader(hit: { s: SessionBounds; span: SessionSpan }) {
-  return {
-    fromN: hit.s.fromN,
-    toN: hit.s.toN,
-    from: hit.span.from,
-    to: hit.span.to,
-    label: dayLabel(hit.span.from),
+/** One recap's subject. */
+export interface RecapOf {
+  scope: PlayScope;
+  loot: LootScope;
+  session: SessionPlay;
+  header: {
+    sessionId: string;
+    label: string;
+    played: boolean;
+    span: { from: string; to: string } | null;
   };
 }
 
-/** FR-RECAP-22: the newest `session-recap` row of the session (one read on the campaign's rows). */
-export function sharedOf(db: Read, campaignId: string, fromN: number): RecapShared | null {
-  const row = db
+const spanOf = (r: StatsRead, stretches: readonly SessionBounds[]) => {
+  const only = stretches.length === 1 ? stretches[0] : undefined;
+  const span = only ? visibleSpan(only, r.viewer.role, r.viewer.features) : null;
+  return span ? { from: span.from, to: span.to } : null;
+};
+
+export const recapOfSession = (sessions: SessionsRead, s: SessionPlay): RecapOf => ({
+  scope: s,
+  loot: lootScope(sessions, s),
+  session: s,
+  header: {
+    sessionId: s.id,
+    label: sessionLabel(s, sessions.thisYear),
+    played: sessions.hasPlay(s),
+    span: spanOf(sessions.r, s.stretches),
+  },
+});
+
+/**
+ * FR-SESS-05: a session's loot, by the same rule the clients label loot with: from each of its days
+ * until the next session's, and the entries moved to it.
+ */
+function lootScope(sessions: SessionsRead, s: SessionPlay): LootScope {
+  const anchors = lootAnchors(sessions.records().map((x) => x.dm));
+  // biome-ignore lint/style/noRestrictedGlobals: a stored session's own midnight, not a clock read.
+  const iso = (ms: number) => new Date(ms).toISOString();
+  return {
+    sessionId: s.id,
+    ranges: anchors.flatMap((a, i) => {
+      if (a.session.id !== s.id) return [];
+      const next = anchors[i + 1];
+      return [{ fromAt: iso(a.at), toAt: next ? iso(next.at) : null }];
+    }),
+  };
+}
+
+// ---------- share (per query) ----------
+
+/** FR-RECAP-22: the session's newest share: the newest `session-recap` row that means it (SESS §9). */
+export function sharedOf(sessions: SessionsRead, s: SessionPlay): RecapShared | null {
+  const { db, campaignId } = sessions.r;
+  const rows = db
     .select({ payload: notification.payload, at: notification.createdAt })
     .from(notification)
-    .where(
-      and(
-        eq(notification.campaignId, campaignId),
-        eq(notification.kind, SESSION_RECAP_KIND),
-        sql`json_extract(${notification.payload}, '$.fromN') = ${fromN}`,
-      ),
-    )
+    .where(and(eq(notification.campaignId, campaignId), eq(notification.kind, SESSION_RECAP_KIND)))
     .orderBy(desc(notification.seq))
-    .limit(1)
-    .get();
-  const p = row ? SessionRecapPayload.safeParse(row.payload) : null;
-  return p?.success && row ? { note: p.data.note ?? null, omit: p.data.omit, at: row.at } : null;
+    .all();
+  for (const row of rows) {
+    const p = StoredRecapPayload.safeParse(row.payload);
+    if (!p.success || sessions.ofNotice(noticeOf(p.data))?.id !== s.id) continue;
+    return { note: p.data.note ?? null, omit: p.data.omit, at: row.at };
+  }
+  return null;
 }
 
 // ---------- body (memoised) ----------
@@ -96,11 +133,20 @@ export interface RecapBody {
 
 const more = (total: number, max: number) => (total > max ? { more: total - max } : {});
 
-/** FR-RECAP-12: one fight line from its Highlights (the whole fight, stats' fight scope). */
-function fightLine(r: StatsRead, f: FightRow, label: string, chars: ReturnType<typeof characters>) {
+/**
+ * FR-RECAP-12, FR-SESS-06: one fight line: kills, downs and MVP from the session's part of the fight
+ * (`part`: its counted facts, seen or not), rounds, duration and Still standing from the whole.
+ */
+function fightLine(
+  r: StatsRead,
+  f: FightRow,
+  part: readonly CombatFact[],
+  head: { label: string; continued: boolean },
+  chars: ReturnType<typeof characters>,
+) {
   // FR-STATS-03 + BL-111 / BL-121: the viewer's facts; players get no MVP while party damage is
   // unseen.
-  const seen = seenFacts(r.viewer, combatFacts(r.db, { encounterId: f.id }), chars);
+  const seen = seenFacts(r.viewer, part, chars);
   const h = fightHighlights({
     role: r.viewer.role,
     facts: seen.facts,
@@ -114,7 +160,8 @@ function fightLine(r: StatsRead, f: FightRow, label: string, chars: ReturnType<t
   }) as DmHighlights;
   return {
     key: f.id,
-    label,
+    label: head.label,
+    ...(head.continued ? { continued: true as const } : {}),
     status: f.status,
     rounds: f.round,
     duration: f.endedAt ? h.duration : null,
@@ -155,25 +202,9 @@ function partyRows(
 
 const COIN_KEYS = ["cp", "sp", "ep", "gp", "pp"] as const;
 
-/**
- * FR-RECAP-14, FR-TLINE-18: the session's loot range, over every table session (never a cut list);
- * null for a session of DM-only lines: no loot belongs to it.
- */
-export function lootRange(
-  sessions: readonly SessionBounds[],
-  s: SessionBounds,
-  features: readonly string[],
-): { fromAt: string; toAt: string } | null {
-  const hit = lootRanges(tableSessions(sessions, features)).find(
-    (x) => x.session.fromN === s.fromN,
-  );
-  return hit ? { fromAt: hit.fromAt, toAt: hit.toAt } : null;
-}
-
 /** FR-RECAP-14: ledger rows ≤ 60, then "+N more"; totals per coin and item name over all. */
-function lootOf(r: StatsRead, sessions: readonly SessionBounds[], s: SessionBounds): RecapLoot {
-  const range = lootRange(sessions, s, r.viewer.features);
-  const rows = range ? lootRows(r.db, r.campaignId, range.fromAt, range.toAt) : [];
+function lootOf(r: StatsRead, scope: LootScope): RecapLoot {
+  const rows = lootRows(r.db, r.campaignId, scope);
   const chars = characters(r.db, r.campaignId);
   const coins: RecapCoins = { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
   const items = new Map<string, { name: string; qty: number }>();
@@ -276,40 +307,41 @@ function notableRolls(
 }
 
 /** FR-RECAP-12–16: the memoised part of one session's recap for one viewer class. */
-export function recapBody(
-  r: StatsRead,
-  sessions: readonly SessionBounds[],
-  s: SessionBounds,
-): RecapBody {
+export function recapBody(sessions: SessionsRead, of: RecapOf): RecapBody {
+  const { r } = sessions;
   const chars = characters(r.db, r.campaignId);
-  const rolls = luckRolls(r, s.fromN, s.toN);
-  const { facts, unseen } = sessionSeenFacts(r, s, chars, rolls);
+  const x = scopeNumbers(r, of.scope, chars);
+  const { facts, rolls } = x;
   // FR-RECAP-25: one `fightsFor` per query (labels, the session's fights, the awards' details).
-  const fights = fightsFor(r);
-  const inSession = sessionFights(r, s, facts, fights);
+  const fights = fightsFor(r, sessions);
+  const here = new Set(facts.map((f) => f.encounterId));
+  const inSession = fights.listed.filter((f) => here.has(f.id));
+  const headOf = (f: FightRow) => ({
+    label: fights.name(f.id),
+    continued: sessions.placeOf(f).listedIn.indexOf(of.session.id) > 0,
+  });
   const trophies = new Map<string, TrophyTally>();
   addTrophies(trophies, facts, chars, r.viewer.role);
   const luck = new Map<string, LuckTally>();
   addLuck(luck, rolls, chars, r.viewer.role);
   return {
-    fights: inSession
-      .slice(0, RECAP_FIGHTS_MAX)
-      .map((f) => fightLine(r, f, fights.label.get(f.id) ?? "", chars)),
+    fights: inSession.slice(0, RECAP_FIGHTS_MAX).map((f) =>
+      fightLine(
+        r,
+        f,
+        x.all.filter((y) => y.encounterId === f.id),
+        headOf(f),
+        chars,
+      ),
+    ),
     ...(inSession.length > RECAP_FIGHTS_MAX
       ? { fightsMore: inSession.length - RECAP_FIGHTS_MAX }
       : {}),
     party: partyRows(trophies, luck, chars),
-    loot: lootOf(r, sessions, s),
+    loot: lootOf(r, of.loot),
     rolls: notableRolls(r, rolls, chars),
-    awards: sessionAwards({
-      role: r.viewer.role,
-      facts,
-      rolls,
-      characters: chars,
-      fightLabel: (id) => fights.label.get(id) ?? "",
-      // BL-111 / BL-121: players' cards leave out each award an unseen line could change.
-      unseen,
-    }),
+    // BL-111 / BL-121: players' cards leave out each award an unseen line could change.
+    awards: awardsOf(r, x, chars, fights.where),
   };
 }
 
@@ -319,7 +351,7 @@ export function recapBody(
  */
 export function recapFor(
   role: "dm" | "player",
-  header: ReturnType<typeof recapHeader>,
+  header: RecapOf["header"],
   body: RecapBody,
   shared: RecapShared | null,
 ): DmRecap | PlayerRecap {

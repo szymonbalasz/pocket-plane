@@ -18,7 +18,7 @@ One ADR per decision area. Accepted ADRs are binding; change them only via a sup
 | [0010](0010-compendium-design.md) | Compendium design | accepted (scope A via 0046, #207; re-import safety option i) |
 | [0011](0011-cross-references.md) | Cross-reference model | proposed |
 | [0012](0012-character-derived-values.md) | Character sheet: derived vs stored, homebrew overrides | accepted for MVP basics (stored), amended by 0032; full sheet decided by 0036 (C, derived with overrides) |
-| [0013](0013-session-journal-scope.md) | Session outcomes / journal: MVP or post-MVP | accepted — no session tracking (sprint-9 note: on-demand recap from the event log, #339) |
+| [0013](0013-session-journal-scope.md) | Session outcomes / journal: MVP or post-MVP | superseded by [0084](0084-stored-sessions.md) |
 | [0014](0014-mvp-scope.md) | MVP is a playable session simulation | accepted |
 | [0015](0015-source-adapters-fixtures.md) | Import pipeline and source adapters | accepted |
 | [0016](0016-domain-events-pending-actions.md) | Domain events and pending actions | accepted (core), refined by 0034, 0035, 0037, 0061; undo scope amended by 0039 |
@@ -88,6 +88,7 @@ One ADR per decision area. Accepted ADRs are binding; change them only via a sup
 | [0081](0081-token-forms.md) | Token forms: a derived `formImageAssetId` copy beside the token's own art; drawn art = form, else own; re-derived from active preset effects through `effectHooks` (DM, 2026-11-13) | accepted |
 | [0082](0082-player-switches.md) | Player switches: a scene's Fog / Tokens / Props / Structure switches hide a category from every player through server-written copies (`playersOff`, `doorsOff`) re-derived by `rederiveScene`, checked before owner exemptions (DM, 2026-12-05) | accepted |
 | [0083](0083-overhead-props.md) | Over-token props: a per-prop `overhead` flag drawn on a second props layer (`scn-props-over`, order 44) in the tokens' Konva layer; still a fog subject, art whole once received (DM, 2026-12-05) | accepted |
+| [0084](0084-stored-sessions.md) | Sessions are stored: a name and a date; play attaches by day, detection makes the row, the DM corrects it (DM, 2026-12-23) | accepted |
 | [0075](0075-overview-scenes.md) | Overview scenes: a second kind of scene on its own tables and canvas; the scene gate's resolver returns the shown overview; `sceneHooks` gains `deactivated` | accepted (#398; refines 0039, 0041) |
 
 ## Proposing a new ADR

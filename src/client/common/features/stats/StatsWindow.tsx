@@ -1,10 +1,12 @@
 // `stats.board` "Stats" body, both clients (FR-STATS-18, -19, -24; FR-SHELL-93): *(sprint 10 T3)*
 // Campaign first (FR-STATS-81–85: campaign-wide totals, records, awards won), Fight = a live
-// leaderboard over the fight picker, with Highlights above it (FR-STATS-36), Session = 9 award
-// cards over the session picker (DM: Show awards), Luck = the luck table (FR-STATS-41). Renders
+// leaderboard over the fight picker, with Highlights above it (FR-STATS-36), Session = the recap's
+// Fights, Party and Loot and the award cards under the session picker (DM: Show awards; FR-SESS-21–23), Luck = the luck table (FR-STATS-41). Renders
 // only what the ack holds (rows in server order, no client aggregation); the DM's extra fields are
 // in the DM schema only. Only the shown tab queries.
 import type { You } from "@shared/protocol/frames";
+import { DmRecapResult, PlayerRecapResult, SECTION_TITLE } from "@shared/session-recap/schemas";
+import type { SessionView } from "@shared/sessions/schemas";
 import {
   AWARD_TITLE,
   type Award,
@@ -16,12 +18,11 @@ import {
   PlayerFightResult as PlayerFightSchema,
   type SessionResult,
   SessionResult as SessionSchema,
-  type SessionsResult,
-  SessionsResult as SessionsSchema,
   STATS_SHOW_AWARDS_INTENT,
 } from "@shared/stats/schemas";
+import { refInput } from "@shared/stats/session-ref";
 import { EyeOffIcon } from "lucide-react";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button";
 import {
@@ -45,8 +46,13 @@ import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { cn } from "../../lib/utils";
 import { useSync } from "../../sync/store";
 import { type ColorPerson, useTextColorOf } from "../campaign-management/colors";
+import { type Recap, refreshes as recapRefreshes } from "../session-recap/logic";
 import { useRecapOpener } from "../session-recap/open";
+import { RecapSections, SectionHeading } from "../session-recap/RecapWindow";
+import { useRecapQuery } from "../session-recap/use-recap";
+import { useSessions } from "../sessions/store";
 import { CampaignPanel } from "./Campaign";
+import { FightText, fightTip } from "./FightText";
 import { Highlights } from "./Highlights";
 import { LuckPanel } from "./Luck";
 import {
@@ -57,11 +63,11 @@ import {
   refreshes,
   STATS_TABS,
   type StatsTab,
-  sessionLabel,
   winnerText,
 } from "./logic";
-import { useStatsQuery } from "./query";
+import { useDropMissing, useStatsQuery } from "./query";
 import type { QueryState } from "./refresh";
+import { SessionSelect, usePickableSessions } from "./SessionSelect";
 import { Empty, LoadError, SkeletonRows } from "./states";
 import { type StatsView, statsViews, viewKey } from "./view";
 
@@ -120,14 +126,6 @@ interface PanelProps {
   setView(patch: Partial<StatsView>): void;
 }
 
-/** `not_found` for a picked fight / session (gone or hidden): back to the default. */
-function useDropMissing<R>(state: QueryState<unknown, R>, picked: boolean, drop: () => void) {
-  const missing = state.status === "error" && state.error?.code === "not_found" && picked;
-  useEffect(() => {
-    if (missing) drop();
-  }, [missing, drop]);
-}
-
 // ---------- Fight (FR-STATS-15, -18) ----------
 
 function FightPanel({ role, view, setView }: PanelProps) {
@@ -173,6 +171,8 @@ export function FightView({
 }) {
   const r = state.result;
   const fight = r?.fight ?? null;
+  const { sessions } = useSessions();
+  const picked = r?.fights.find((f) => f.key === fight?.key)?.label;
   return (
     <div
       data-testid="stats-fight"
@@ -188,14 +188,24 @@ export function FightView({
           data-testid="stats-fight-picker"
           className="h-8 w-full min-w-0"
           aria-label="Fight"
+          title={
+            picked &&
+            [picked, fightTip(picked, sessions, new Date().getFullYear())]
+              .filter(Boolean)
+              .join("\n")
+          }
         >
-          <SelectValue placeholder="No fight" />
+          {/* A session's name can be long: one line, cut with "…". */}
+          <span className="min-w-0 truncate">
+            <SelectValue placeholder="No fight" />
+          </span>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="max-w-[min(24rem,calc(100vw-1rem))]">
           {(r?.fights ?? []).map((f) => (
             <SelectItem
               key={f.key}
               value={f.key}
+              className="wrap-anywhere"
               data-testid="stats-fight-option"
               data-record-id={f.key}
             >
@@ -302,118 +312,115 @@ function FightTable({ role, rows }: { role: Role; rows: readonly AnyRow[] }) {
   );
 }
 
-// ---------- Session (FR-STATS-12, -13, -19, -20) ----------
+// ---------- Session (FR-STATS-12, -20; FR-SESS-21–23) ----------
 
 function SessionPanel({ role, view, setView }: PanelProps) {
   const live = useSync((s) => s.state === "live");
   const connection = useSync((s) => s.connection);
-  const list = useStatsQuery<SessionsResult>({ scope: "sessions" }, SessionsSchema.parse, (f) =>
+  const sessions = usePickableSessions();
+  const ref = refInput(view.session);
+  const one = useStatsQuery<SessionResult>({ scope: "session", ...ref }, SessionSchema.parse, (f) =>
     refreshes(f, { tab: "session", pickedFight: null }),
   );
-  const one = useStatsQuery<SessionResult>(
-    view.sessionFromN !== null ? { scope: "session", n: view.sessionFromN } : { scope: "session" },
-    SessionSchema.parse,
-    (f) => refreshes(f, { tab: "session", pickedFight: null }),
+  // Fights, Party and Loot are the recap's, as in the Sessions tab, so both always agree.
+  const recap = useRecapQuery<{ recap: Recap | null }>(
+    ref,
+    role === "dm" ? DmRecapResult.parse : PlayerRecapResult.parse,
+    (f) => recapRefreshes(f, true),
   );
-  const drop = useCallback(() => setView({ sessionFromN: null }), [setView]);
-  useDropMissing(one.state, view.sessionFromN !== null, drop);
+  const drop = useCallback(() => setView({ session: null }), [setView]);
+  useDropMissing(one.state, view.session !== null, drop);
   // FR-STATS-79: set while the Recap window is registered here (its companion is mounted).
   const openRecap = useRecapOpener();
   const [sending, setSending] = useState(false);
-  const showAwards = (fromN: number) => {
+  const showAwards = (sessionId: string) => {
     setSending(true);
     connection
-      .sendIntent(STATS_SHOW_AWARDS_INTENT, { fromN })
+      .sendIntent(STATS_SHOW_AWARDS_INTENT, { sessionId })
       .catch((err: unknown) =>
         toast.error(`Couldn't show awards: ${(err as Error)?.message ?? "request failed"}`),
       )
       .finally(() => setSending(false));
   };
   return (
-    <SessionView
+    <SessionTab
       role={role}
-      list={list.state}
+      sessions={sessions}
       session={one.state}
+      recap={recap.state}
       live={live}
       sending={sending}
-      onPick={(fromN) => setView({ sessionFromN: fromN })}
+      onPick={(sessionId) => setView({ session: { sessionId } })}
       onShowAwards={showAwards}
-      onRecap={openRecap ? (fromN) => openRecap(fromN, "user") : undefined}
+      onRecap={openRecap ? (sessionId) => openRecap({ sessionId }, "user") : undefined}
       retry={() => {
-        list.retry();
         one.retry();
+        recap.retry();
       }}
     />
   );
 }
 
-export function SessionView({
+const TAB_SECTIONS = ["fights", "party", "loot"] as const;
+
+export function SessionTab({
   role,
-  list,
+  sessions,
   session,
+  recap,
   live,
   sending = false,
   onPick,
   onShowAwards,
   onRecap,
   retry,
-  now,
+  year,
 }: {
   role: Role;
-  list: Pick<QueryState<unknown, SessionsResult>, "status" | "result">;
+  sessions: readonly SessionView[];
   session: Pick<QueryState<unknown, SessionResult>, "status" | "result">;
+  recap: Pick<QueryState<unknown, { recap: Recap | null }>, "status" | "result">;
   live: boolean;
   sending?: boolean;
-  onPick(fromN: number): void;
-  onShowAwards(fromN: number): void;
+  onPick(sessionId: string): void;
+  onShowAwards(sessionId: string): void;
   /** FR-STATS-79: opens the Recap on the picked session; absent = no Recap window on this client. */
-  onRecap?(fromN: number): void;
+  onRecap?(sessionId: string): void;
   retry(): void;
-  /** "Today" in the picker (tests pin it). */
-  now?: Date;
+  /** This year (tests pin it). */
+  year?: number;
 }) {
   const s = session.result?.session ?? null;
-  const sessions = list.result?.sessions ?? [];
-  const failed = live && (list.status === "error" || session.status === "error");
+  const r = recap.result?.recap ?? null;
+  // The two answers arrive apart: a recap of the session picked before isn't this one's.
+  const sections = s && r?.sessionId === s.sessionId ? r : null;
+  const awards = s?.awards.filter((a) => a.value !== null) ?? [];
+  const failed = live && (session.status === "error" || recap.status === "error");
   return (
     <div
       data-testid="stats-session"
       data-state={live ? session.status : "offline"}
       className="flex min-h-0 flex-1 flex-col gap-2"
     >
-      <div className="flex items-center gap-2">
-        <Select
-          value={s ? String(s.fromN) : ""}
-          onValueChange={(v) => onPick(Number(v))}
+      {/* FR-SESS-21: the buttons wrap below the picker when the three don't fit on a line. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <SessionSelect
+          testId="stats-session-picker"
+          optionTestId="stats-session-option"
+          className="min-w-40 max-w-full flex-1 basis-40"
+          sessions={sessions}
+          value={s?.sessionId ?? ""}
           disabled={!live || sessions.length === 0}
-        >
-          <SelectTrigger
-            data-testid="stats-session-picker"
-            className="h-8 min-w-0 flex-1"
-            aria-label="Session"
-          >
-            <SelectValue placeholder="No session" />
-          </SelectTrigger>
-          <SelectContent>
-            {sessions.map((x) => (
-              <SelectItem
-                key={x.fromN}
-                value={String(x.fromN)}
-                data-testid="stats-session-option"
-                data-record-id={String(x.fromN)}
-              >
-                {sessionLabel(x, now)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          onPick={onPick}
+          year={year}
+        />
         {role === "dm" ? (
           <Button
             size="sm"
             className="h-8"
             data-testid="stats-show-awards"
             disabled={!live || !s || sending}
-            onClick={() => s && onShowAwards(s.fromN)}
+            onClick={() => s && onShowAwards(s.sessionId)}
           >
             Show awards
           </Button>
@@ -425,7 +432,7 @@ export function SessionView({
             className="h-8"
             data-testid="stats-session-recap"
             disabled={!s}
-            onClick={() => s && onRecap(s.fromN)}
+            onClick={() => s && onRecap(s.sessionId)}
           >
             Recap
           </Button>
@@ -439,20 +446,36 @@ export function SessionView({
       ) : !s ? (
         <Empty text="No sessions yet" />
       ) : (
-        <div
-          data-testid="stats-awards"
-          data-record-id={String(s.fromN)}
-          // FR-STATS-67 (amends FR-STATS-19): columns follow the window body's width (the board is
-          // the body less its 2 × 12 px padding): 3 ≥ 600 px, 2 ≥ 380 px, else 1.
-          className={cn(
-            "grid grid-cols-1 gap-1.5 @min-[356px]:grid-cols-2 @min-[576px]:grid-cols-3",
-            !live && "opacity-60",
+        <>
+          {sections ? (
+            <RecapSections role={role} recap={sections} muted={!live} only={TAB_SECTIONS} />
+          ) : failed ? null : (
+            <SkeletonRows />
           )}
-        >
-          {s.awards.map((a) => (
-            <AwardCard key={a.key} award={a} />
-          ))}
-        </div>
+          {s.played ? (
+            <section className="flex flex-col gap-1">
+              <SectionHeading>{SECTION_TITLE.awards}</SectionHeading>
+              {awards.length === 0 ? (
+                <Empty text="No awards this session" />
+              ) : (
+                <div
+                  data-testid="stats-awards"
+                  data-record-id={s.sessionId}
+                  // FR-STATS-67 (amends FR-STATS-19): columns follow the window body's width (the
+                  // board is the body less its 2 × 12 px padding): 3 ≥ 600 px, 2 ≥ 380 px, else 1.
+                  className={cn(
+                    "grid grid-cols-1 gap-1.5 @min-[356px]:grid-cols-2 @min-[576px]:grid-cols-3",
+                    !live && "opacity-60",
+                  )}
+                >
+                  {awards.map((a) => (
+                    <AwardCard key={a.key} award={a} />
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : null}
+        </>
       )}
     </div>
   );
@@ -493,9 +516,11 @@ function AwardCard({ award: a }: { award: Award }) {
         {a.more ? <span className="text-muted-foreground">+{a.more} more</span> : null}
       </span>
       {detail ? (
-        <span data-testid="stats-award-detail" className="text-muted-foreground">
-          {detail}
-        </span>
+        <FightText
+          data-testid="stats-award-detail"
+          className="text-muted-foreground"
+          text={detail}
+        />
       ) : null}
     </Card>
   );

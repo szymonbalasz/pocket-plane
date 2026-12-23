@@ -1,8 +1,5 @@
-// stats boundary schemas (STATS §9, ADR-0059): `stats.query` / `stats.showAwards` inputs, the
-// per-role results (FR-STATS-05: the player schemas have no field for a hidden number) and the
-// `stats-awards` notification payload (FR-NOTE-48). Nothing here is a record type.
-import { Day } from "@shared/session-timeline/days";
 import { z } from "zod";
+import { SessionNotice, sessionRefFields } from "./session-ref";
 
 export const STATS_QUERY_INTENT = "stats.query";
 export const STATS_SHOW_AWARDS_INTENT = "stats.showAwards";
@@ -15,13 +12,10 @@ export const SESSION_GAP_MS = 6 * 60 * 60 * 1000;
 /** FR-STATS-25 limits. */
 export const FIGHT_ROWS_MAX = 70;
 export const TIED_MAX = 8;
-/** FR-TLINE-02: the newest table sessions everyone gets, and the DM's newest DM-only ones. */
-export const SESSIONS_MAX = 200;
-export const DM_ONLY_SESSIONS_MAX = 100;
 export const ACK_MAX_BYTES = 64 * 1024;
 /** The fight picker's list (FR-STATS-18), newest first. */
 export const FIGHTS_MAX = 50;
-/** FR-STATS-16: computed answers per connection (actor) per second; the excess is coalesced. */
+/** FR-STATS-16: computed answers per connection (actor) per second; the excess is refused. */
 export const QUERIES_PER_SECOND = 4;
 
 /** FR-STATS-18: the special rows (DM only). */
@@ -60,7 +54,8 @@ export const AWARD_TITLE: Record<AwardKey, string> = {
 const Id = z.string().min(1).max(64);
 const Name = z.string().max(120);
 const Count = z.int().min(0);
-const Label = z.string().max(80);
+/** A fight label: its name (≤ 64) and a session's (≤ 100 characters, two UTF-16 units each). */
+const Label = z.string().max(280);
 const Iso = z.string().max(40);
 
 // ---------- inputs ----------
@@ -68,12 +63,12 @@ const Iso = z.string().max(40);
 /** FR-STATS-16, STATS §9: one read-only query per scope. */
 export const StatsQueryInput = z.discriminatedUnion("scope", [
   z.strictObject({ scope: z.literal("fight"), encounterId: Id.optional() }),
-  z.strictObject({ scope: z.literal("session"), n: z.int().min(1).optional() }),
-  z.strictObject({ scope: z.literal("sessions") }),
-  // Sprint 8 (FR-STATS-45): one session's luck (`n` inside it; absent = the newest) or the campaign's.
+  // FR-SESS-21: the newest session with play unless one is named.
+  z.strictObject({ scope: z.literal("session"), ...sessionRefFields }),
+  // Sprint 8 (FR-STATS-45): one session's luck (absent = the newest with play) or the campaign's.
   z.strictObject({
     scope: z.literal("luck"),
-    n: z.int().min(1).optional(),
+    sessionId: Id.optional(),
     campaign: z.literal(true).optional(),
   }),
   z.strictObject({ scope: z.literal("trophies"), characterId: Id }),
@@ -82,8 +77,8 @@ export const StatsQueryInput = z.discriminatedUnion("scope", [
 ]);
 export type StatsQueryInput = z.infer<typeof StatsQueryInput>;
 
-/** FR-STATS-20: `fromN` = a session key (the unclipped first `n`). */
-export const ShowAwardsInput = z.strictObject({ fromN: z.int().min(1) });
+/** FR-STATS-20. */
+export const ShowAwardsInput = z.strictObject({ sessionId: Id });
 export type ShowAwardsInput = z.infer<typeof ShowAwardsInput>;
 export const ShowAwardsResult = z.strictObject({ notificationId: Id });
 export type ShowAwardsResult = z.infer<typeof ShowAwardsResult>;
@@ -95,7 +90,8 @@ const FightStatus = z.enum(["started", "ended"]);
 /**
  * One picker entry. `key` = the encounter id: a player's list holds only fights with a public
  * fact, whose public lines already carry that id (FR-STATS-17's refresh filter needs it).
- * `label`: the DM's encounter name; a player's "Fight N · Tue 20 Oct" (OQ-STATS-19 A).
+ * `label`: the DM's encounter name; a player's "Fight N"; both with the session it began in,
+ * "Fight 2 · Session 37" (none: its date; FR-SESS-20).
  */
 export const FightSummary = z.strictObject({ key: Id, label: Label, status: FightStatus });
 export type FightSummary = z.infer<typeof FightSummary>;
@@ -257,19 +253,6 @@ export type DmFightResult = z.infer<typeof DmFightResult>;
 
 // ---------- sessions (FR-STATS-13, -19) ----------
 
-/**
- * A session for one viewer: `fromN` / `toN` the unclipped keys (same for every viewer); `from` /
- * `to` the viewer's first / last visible entry (players: public only); `fights` the viewer's.
- */
-export const SessionSummary = z.strictObject({
-  fromN: z.int().min(1),
-  toN: z.int().min(1),
-  from: Iso,
-  to: Iso,
-  fights: Count,
-});
-export type SessionSummary = z.infer<typeof SessionSummary>;
-
 /** A winner: a party character (companions roll into the current owner, `with` their names). */
 export const AwardWinner = z.strictObject({
   characterId: Id,
@@ -302,7 +285,10 @@ export type Award = z.infer<typeof Award>;
  * BL-111 / BL-121: a player's cards leave out each award an unseen line could change (FR-STATS-12),
  * the rest in card order; the DM's are always 9.
  */
-export const SessionAwards = SessionSummary.extend({
+export const SessionAwards = z.strictObject({
+  sessionId: Id,
+  /** False = nothing of its play is seen by this viewer (FR-SESS-23). */
+  played: z.boolean(),
   awards: z
     .array(Award)
     .max(AWARD_KEYS.length)
@@ -320,30 +306,6 @@ export type SessionAwards = z.infer<typeof SessionAwards>;
 /** `session` null = no session the viewer can list yet (FR-STATS-24). */
 export const SessionResult = z.strictObject({ session: SessionAwards.nullable() });
 export type SessionResult = z.infer<typeof SessionResult>;
-
-/**
- * FR-TLINE-02: a session as the players list it: `day` = the server's local date of `from`; the
- * times are the players' for the DM too.
- */
-export const SessionTable = z.strictObject({ day: Day, from: Iso, to: Iso });
-export type SessionTable = z.infer<typeof SessionTable>;
-
-/** Players only list table sessions, so theirs always has `table`. */
-export const PlayerSessionRow = SessionSummary.extend({ table: SessionTable });
-/** The DM's: `table` null = a session of DM-only lines. */
-export const DmSessionRow = SessionSummary.extend({ table: SessionTable.nullable() });
-export type SessionRow = z.infer<typeof DmSessionRow>;
-
-const sessionsResultOf = <R extends z.ZodType>(row: R, max: number) =>
-  z.strictObject({
-    sessions: z.array(row).max(max),
-    /** Older table sessions were cut: when the newest of those ended (FR-TLINE-16). */
-    olderTo: Iso.optional(),
-  });
-export const PlayerSessionsResult = sessionsResultOf(PlayerSessionRow, SESSIONS_MAX);
-/** The DM's; a player's answer parses with it too, so the shared windows use this one. */
-export const SessionsResult = sessionsResultOf(DmSessionRow, SESSIONS_MAX + DM_ONLY_SESSIONS_MAX);
-export type SessionsResult = z.infer<typeof SessionsResult>;
 
 // ---------- luck (sprint 8, FR-STATS-37–41) ----------
 
@@ -377,14 +339,14 @@ export const PlayerLuckRow = DmLuckRow.refine((r) => r.key !== DM_DICE_KEY, "DM-
 
 /**
  * `pending` (FR-STATS-46): campaign partials are still building; the client shows a skeleton and
- * re-queries in 1 s (`rows` empty). `fromN` = the session key (scope `session`); absent with no
+ * re-queries in 1 s (`rows` empty). `sessionId`: scope `session`; absent with no
  * session yet.
  */
 const luckResultOf = <R extends z.ZodType>(row: R) =>
   z.strictObject({
     luck: z.strictObject({
       scope: z.enum(["session", "campaign"]),
-      fromN: z.int().min(1).optional(),
+      sessionId: Id.optional(),
       pending: z.literal(true).optional(),
       rows: z.array(row).max(LUCK_ROWS_MAX),
     }),
@@ -472,8 +434,8 @@ export type CampaignRecordKey = (typeof CAMPAIGN_RECORD_KEYS)[number];
 
 /**
  * One record: who (a party character), `value` (Biggest overkill per role, FR-STATS-12: a player's
- * is the callout line's `raw`), the target of a hit, `fight` = the viewer's fight label with its
- * day (DM "Old Crypt · Tue 20 Oct"; players "Fight 1 · Tue 20 Oct"). Null = none yet.
+ * is the callout line's `raw`), the target of a hit, `fight` = the viewer's fight label with
+ * its session (DM "Old Crypt · Session 37"; players "Fight 1 · Session 37"). Null = none yet.
  */
 export const CampaignRecord = z
   .strictObject({
@@ -532,7 +494,6 @@ export type CampaignResult = z.infer<typeof CampaignResult>;
 export const PlayerStatsResult = z.union([
   PlayerFightResult,
   SessionResult,
-  PlayerSessionsResult,
   PlayerLuckResult,
   TrophiesResult,
   CampaignResult,
@@ -540,7 +501,6 @@ export const PlayerStatsResult = z.union([
 export const DmStatsResult = z.union([
   DmFightResult,
   SessionResult,
-  SessionsResult,
   DmLuckResult,
   TrophiesResult,
   CampaignResult,
@@ -550,15 +510,19 @@ export type DmStatsResult = z.infer<typeof DmStatsResult>;
 
 // ---------- notification (FR-NOTE-48) ----------
 
-/** Player-safe: the session key, the times players see, and a date label ("Tue 20 Oct"). */
-export const StatsAwardsPayload = z.strictObject({
+/** Player-safe: the session and its date (SESS §9); its name is in the row's text. */
+export const StatsAwardsPayload = SessionNotice.pick({ sessionId: true, day: true }).required();
+export type StatsAwardsPayload = z.infer<typeof StatsAwardsPayload>;
+/** What rows made before sessions were stored hold: a derived session's key, times and date label. */
+export const oldNoticeFields = {
   fromN: z.int().min(1),
   toN: z.int().min(1),
   from: Iso,
   to: Iso,
   label: z.string().min(1).max(40),
-});
-export type StatsAwardsPayload = z.infer<typeof StatsAwardsPayload>;
+};
+/** Any stored row's payload. */
+export const StoredAwardsPayload = z.union([StatsAwardsPayload, z.strictObject(oldNoticeFields)]);
 
 // ---------- fight summary notification (sprint 8, FR-NOTE-68) ----------
 

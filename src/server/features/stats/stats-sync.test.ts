@@ -12,7 +12,6 @@ import { recordsOf } from "@shared/protocol/store";
 import {
   PlayerFightResult,
   SessionResult,
-  SessionsResult,
   STATS_AWARDS_KIND,
   STATS_QUERY_INTENT,
   STATS_SHOW_AWARDS_INTENT,
@@ -129,9 +128,8 @@ async function playerAnswers(c: TestClient) {
       ),
     );
   }
-  const sessions = SessionsResult.parse(await result(c, STATS_QUERY_INTENT, { scope: "sessions" }));
   const session = SessionResult.parse(await result(c, STATS_QUERY_INTENT, { scope: "session" }));
-  return { fight, fights, sessions, session };
+  return { fight, fights, session };
 }
 
 /** Past the per-viewer rate window (FR-STATS-16, -69) between query rounds: the clock moves on. */
@@ -253,14 +251,12 @@ describe("stats over real sockets (stats)", () => {
     const dm = await h.live(DM);
     const p1 = await h.live(P1());
     const p2 = await h.live(P2());
-    const sessions = SessionsResult.parse(
-      await result(dm, STATS_QUERY_INTENT, { scope: "sessions" }),
-    );
-    const key = sessions.sessions.at(-1)?.fromN as number;
-    const r = (await result(dm, STATS_SHOW_AWARDS_INTENT, { fromN: key })) as {
+    const newest = SessionResult.parse(await result(dm, STATS_QUERY_INTENT, { scope: "session" }));
+    const sessionId = newest.session?.sessionId as string;
+    const r = (await result(dm, STATS_SHOW_AWARDS_INTENT, { sessionId })) as {
       notificationId: string;
     };
-    const rejected = await reply(p1, STATS_SHOW_AWARDS_INTENT, { fromN: key });
+    const rejected = await reply(p1, STATS_SHOW_AWARDS_INTENT, { sessionId });
     expect(rejected.type === "reject" && rejected.code).toBe("forbidden");
     for (const c of [dm, p1, p2]) {
       await until(() =>
@@ -272,14 +268,14 @@ describe("stats over real sockets (stats)", () => {
         (x) => x.id === r.notificationId,
       );
       expect(n).toMatchObject({ kind: STATS_AWARDS_KIND, state: "info" });
-      expect(n?.payload).toMatchObject({ fromN: key });
+      expect(n?.payload).toMatchObject({ sessionId });
       expect(leaksIn(JSON.stringify(n), LEAKS)).toEqual([]);
     }
-    // Players open the awards with the key they were sent.
+    // Players open the awards with the session they were sent.
     const opened = SessionResult.parse(
-      await result(p2, STATS_QUERY_INTENT, { scope: "session", n: key }),
+      await result(p2, STATS_QUERY_INTENT, { scope: "session", notice: { sessionId } }),
     );
-    expect(opened.session?.fromN).toBe(key);
+    expect(opened.session?.sessionId).toBe(sessionId);
     for (const c of [dm, p1, p2]) c.close();
   });
 });

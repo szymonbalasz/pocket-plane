@@ -7,9 +7,12 @@ import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
 import { NotificationCreated } from "@shared/events/notifications";
 import { LOOT_ENTRY_TYPE } from "@shared/party-loot/schemas";
 import type { EventFrame, You } from "@shared/protocol/frames";
+import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore } from "@shared/protocol/store";
 import { DmRecap, PlayerRecap, SESSION_RECAP_KIND } from "@shared/session-recap/schemas";
-import type { SessionsResult } from "@shared/stats/schemas";
+import { SessionRelinked } from "@shared/sessions/events";
+import { SESSION_TYPE, type SessionView } from "@shared/sessions/schemas";
+import type { SessionRef } from "@shared/stats/session-ref";
 import { TooltipProvider } from "@ui/components/ui/overlays";
 import { SyncContext, type SyncState } from "@ui/sync/store";
 import type { ReactNode } from "react";
@@ -19,8 +22,6 @@ import { createPauseGate } from "../pause/gate";
 import type { QueryStatus, Timers } from "../stats/refresh";
 import {
   CONFLICT_RETRY_MS,
-  listBehind,
-  pickerSessions,
   RECAP_REFRESH_MS,
   RECAP_WINDOW_KIND,
   type Recap,
@@ -31,7 +32,7 @@ import {
 import { sessionRecapView } from "./note-view";
 import { createRecapViews, openRecap } from "./open";
 import { createRecapQuery, type QueryState } from "./query";
-import { RecapBody } from "./RecapWindow";
+import { RecapBody, RecapSections } from "./RecapWindow";
 import { onRecapFrame } from "./runtime";
 import { EMPTY_DRAFT, ShareForm, shareInput } from "./ShareDialog";
 import { DM_RECAP, EMPTY_PLAYER_RECAP, PLAYER_RECAP } from "./test-acks";
@@ -50,7 +51,7 @@ function wrap(node: ReactNode) {
             player: { p1: { id: "p1", color: "#e11d48" }, p2: { id: "p2", color: "#2563eb" } },
           },
         },
-        lazy: { generation: 1 },
+        lazy: lazyAfterSnapshot(1),
         connection: { sendIntent: () => new Promise(() => {}), onEvent: () => () => {} },
       }) as unknown as SyncState,
   );
@@ -63,19 +64,27 @@ function wrap(node: ReactNode) {
   );
 }
 
-const LIST: SessionsResult = {
-  sessions: [{ fromN: 1, toN: 46, from: DM_RECAP.from, to: DM_RECAP.to, fights: 1, table: null }],
-};
+const LIST: SessionView[] = [
+  {
+    id: "s38",
+    name: "Session 38",
+    date: "2026-10-23",
+    recapNoteId: null,
+    days: [{ day: "2026-10-23", startsAt: "2026-10-23T00:00:00.000Z" }],
+    movedLoot: [],
+    play: [{ fromN: 1, toN: null }],
+  },
+];
 
 function body(
   role: "dm" | "player",
   recap: Recap | null | undefined,
-  o: { status?: QueryStatus; live?: boolean } = {},
+  o: { status?: QueryStatus; live?: boolean; sessions?: SessionView[] } = {},
 ) {
   return wrap(
     <RecapBody
       role={role}
-      list={{ status: "ok", result: LIST }}
+      sessions={o.sessions ?? LIST}
       recap={{
         status: o.status ?? "ok",
         result: recap === undefined ? null : { recap },
@@ -85,7 +94,7 @@ function body(
       onShare={() => {}}
       onCopy={() => {}}
       retry={() => {}}
-      now={new Date("2026-10-23T23:50:00Z")}
+      year={2026}
     />,
   );
 }
@@ -136,7 +145,7 @@ const frame = (changes: EventFrame["changes"], name = "X"): EventFrame =>
   ({ type: "event", seq: 1, cause: { name }, changes }) as unknown as EventFrame;
 
 describe("FR-RECAP-06 live refresh", () => {
-  test("FR-RECAP-06 newest only: a log or loot upsert re-queries the newest session, never an older one", () => {
+  test("FR-RECAP-06 a log upsert re-queries the newest session, never an older one; loot and sessions any", () => {
     const log = frame([{ type: GAME_LOG_ENTRY_TYPE, id: "e", op: "upsert", data: {} }]);
     const lootUp = frame([{ type: LOOT_ENTRY_TYPE, id: "l", op: "upsert", data: {} }]);
     const other = frame([{ type: "token", id: "t", op: "upsert", data: {} }]);
@@ -146,6 +155,11 @@ describe("FR-RECAP-06 live refresh", () => {
       false,
     ]);
     expect(refreshes(log, false)).toBe(false);
+    expect(refreshes(lootUp, false)).toBe(true);
+    const renamed = frame([{ type: SESSION_TYPE, id: "s", op: "upsert", data: {} }]);
+    expect(refreshes(renamed, false)).toBe(true);
+    // FR-SESS-13: a moved fight may change no record.
+    expect(refreshes(frame([], SessionRelinked.type), false)).toBe(true);
   });
 
   test("FR-DICE-102 a hide re-queries the newest session, though a player's frame holds only a delete", () => {
@@ -246,7 +260,7 @@ describe("FR-RECAP-17 states and sections", () => {
 describe("FR-RECAP-19 Copy as Markdown", () => {
   test("FR-RECAP-19 Markdown per role: heading, sections, note; no hidden name in the player's", () => {
     const dm = recapMarkdown(DM_RECAP, "dm");
-    expect(dm.startsWith("## Session recap · Fri 23 Oct\n")).toBe(true);
+    expect(dm.startsWith("## Session recap · Session 38 · 23 Oct\n")).toBe(true);
     expect(dm).toContain("> Cleared the Bandit Camp; the map points north.");
     for (const s of [
       "### Fights",
@@ -282,34 +296,35 @@ describe("FR-RECAP-21 share open", () => {
       ],
       NotificationCreated.type,
     );
-  const payload = { fromN: 7, toN: 9, from: "a", to: "b", label: "Fri 23 Oct", omit: [] };
+  const payload = { sessionId: "s7", day: "2026-10-23", omit: [] };
+  const ref = (sessionId: string) => ({ notice: { sessionId, day: "2026-10-23" } });
 
   test("FR-RECAP-21 opens by feature on players' clients, once; the DM only toasts", () => {
-    expect(shareOpenOf(created(payload))).toMatchObject({ fromN: 7, notificationId: "n1" });
-    const opened: number[] = [];
+    expect(shareOpenOf(created(payload))).toMatchObject({ sessionId: "s7", notificationId: "n1" });
+    const opened: SessionRef[] = [];
     const seen = new Set<string>();
     const gate = createPauseGate();
     onRecapFrame(created(payload), { role: "player", open: (n) => opened.push(n), seen, gate });
     onRecapFrame(created(payload), { role: "player", open: (n) => opened.push(n), seen, gate });
     onRecapFrame(created(payload, "n2"), { role: "dm", open: (n) => opened.push(n), gate });
-    expect(opened).toEqual([7]);
+    expect(opened).toEqual([ref("s7")]);
     // `openRecap` stores the session as the viewer's pick and opens `recap.session` by feature.
     const views = createRecapViews();
     const calls: unknown[] = [];
-    openRecap(7, {
+    openRecap(ref("s7"), {
       you: { campaignId: "c1", role: "player", playerId: "p1" },
       open: (...a) => calls.push(a),
       by: "feature",
       views,
     });
-    expect(views.get("c1.p1")).toEqual({ fromN: 7 });
+    expect(views.get("c1.p1")).toEqual({ session: ref("s7") });
     expect(calls).toEqual([[RECAP_WINDOW_KIND, "main", { by: "feature" }]]);
   });
 
   test("FR-RECAP-21 deferred while paused: the newest share opens at resume", () => {
     const gate = createPauseGate();
     gate.set(true);
-    const opened: number[] = [];
+    const opened: SessionRef[] = [];
     const seen = new Set<string>();
     onRecapFrame(created(payload, "a"), {
       role: "player",
@@ -317,7 +332,7 @@ describe("FR-RECAP-21 share open", () => {
       seen,
       gate,
     });
-    onRecapFrame(created({ ...payload, fromN: 8 }, "b"), {
+    onRecapFrame(created({ ...payload, sessionId: "s8" }, "b"), {
       role: "player",
       open: (n) => opened.push(n),
       seen,
@@ -325,20 +340,40 @@ describe("FR-RECAP-21 share open", () => {
     });
     expect(opened).toEqual([]);
     gate.set(false);
-    expect(opened).toEqual([8]);
+    expect(opened).toEqual([ref("s8")]);
+  });
+
+  test("FR-SESS-20 a share from before sessions were stored still opens: the server finds its session by its first line", () => {
+    const old = {
+      fromN: 7,
+      toN: 9,
+      from: "2026-10-23T19:02:00.000Z",
+      to: "2026-10-23T23:41:00.000Z",
+      label: "Fri 23 Oct",
+      omit: [],
+    };
+    const opened: SessionRef[] = [];
+    const gate = createPauseGate();
+    onRecapFrame(created(old, "old"), {
+      role: "player",
+      open: (n) => opened.push(n),
+      seen: new Set(),
+      gate,
+    });
+    expect(opened).toEqual([{ notice: { fromN: 7 } }]);
   });
 });
 
 describe("FR-RECAP-21 a share while the player is typing", () => {
   test("FR-RECAP-21 doesn't open the Recap over a player who is typing; its Toast has Open", () => {
-    const payload = { fromN: 7, toN: 9, from: "a", to: "b", label: "Fri 23 Oct", omit: [] };
+    const payload = { sessionId: "s7", day: "2026-10-23", omit: [] };
     const data = { id: "n9", kind: SESSION_RECAP_KIND, payload, text: "Session recap: Fri 23 Oct" };
     const share = frame(
       [{ type: "notification", id: "n9", op: "upsert", data }],
       NotificationCreated.type,
     );
     const run = (typing: boolean) => {
-      const opened: number[] = [];
+      const opened: SessionRef[] = [];
       onRecapFrame(share, {
         role: "player",
         open: (n) => opened.push(n),
@@ -349,16 +384,16 @@ describe("FR-RECAP-21 a share while the player is typing", () => {
       return opened;
     };
     expect(run(true)).toEqual([]);
-    expect(run(false)).toEqual([7]);
+    expect(run(false)).toEqual([{ notice: { sessionId: "s7", day: "2026-10-23" } }]);
     expect(sessionRecapView.render).toBeDefined();
   });
 });
 
 describe("FR-RECAP-24 share dialog", () => {
   test("FR-RECAP-24 share dialog: note with a 280 counter, one checkbox per optional section, Share off unless live", () => {
-    expect(shareInput(1, EMPTY_DRAFT)).toEqual({ fromN: 1, omit: [] });
-    expect(shareInput(1, { note: " Hi ", shown: ["party", "loot", "awards"] })).toEqual({
-      fromN: 1,
+    expect(shareInput("s1", EMPTY_DRAFT)).toEqual({ sessionId: "s1", omit: [] });
+    expect(shareInput("s1", { note: " Hi ", shown: ["party", "loot", "awards"] })).toEqual({
+      sessionId: "s1",
       note: " Hi ",
       omit: ["rolls"],
     });
@@ -386,36 +421,51 @@ describe("FR-RECAP-24 share dialog", () => {
   });
 });
 
-describe("RC5 session picker", () => {
-  const s1 = {
-    fromN: 1,
-    toN: 46,
-    from: "2026-01-01T00:00:00.000Z",
-    to: "2026-01-01T00:00:00.000Z",
-    fights: 3,
-  };
-  const s47 = {
-    ...DM_RECAP,
-    fromN: 47,
-    toN: 48,
-    from: "2026-10-23T13:40:00.000Z",
-    to: "2026-10-23T13:40:02.000Z",
-  };
+describe("FR-SESS-20 FR-SESS-23 a stored session's recap", () => {
+  test("FR-SESS-20 heading and copied text name the session; play on several evenings has no times", () => {
+    expect(body("dm", DM_RECAP)).toContain("Session 38 · 23 Oct");
+    const several = { ...DM_RECAP, span: null };
+    expect(recapMarkdown(several, "dm")).toContain("\n1 fight\n");
+    // While the records load, the picker reads what the answer says.
+    expect(body("dm", DM_RECAP, { sessions: [] })).toContain("Session 38 · 23 Oct");
+  });
 
-  test("FR-RECAP-11 RC5 repro: a new derived session starts while the Recap is open → the picker lists it at once, stats' list is asked again, a pick keeps its session id", () => {
-    // The open window's list still holds only session 1; the live re-query answered session 47.
-    expect(listBehind([s1], s47)).toBe(true);
-    expect(pickerSessions([s1], s47).map((s) => s.fromN)).toEqual([47, 1]);
-    const html = body("dm", s47);
-    expect(html).not.toContain("No session");
-    // The refreshed list covers it: nothing more to ask.
-    const fresh = [{ fromN: 47, toN: 48, from: s47.from, to: s47.to, fights: 1 }, s1];
-    expect(listBehind(fresh, s47)).toBe(false);
-    expect(pickerSessions(fresh, s47).map((s) => s.fromN)).toEqual([47, 1]);
-    // Picking "Thu 1 Jan" asks for session 1 by id (never "the newest"): its recap is covered.
-    expect(listBehind(fresh, { ...DM_RECAP, fromN: 1, toN: 46 })).toBe(false);
-    // The newest session grows (a line in it): the list's span is behind again.
-    expect(listBehind(fresh, { ...s47, toN: 50 })).toBe(true);
+  test("FR-SESS-23 without play: 'Nothing was rolled this session' and its loot, no Fights", () => {
+    const none = { ...EMPTY_PLAYER_RECAP, played: false, span: null, loot: PLAYER_RECAP.loot };
+    const html = body("player", none);
+    expect(html).toContain("Nothing was rolled this session");
+    expect(html).not.toContain("No fights this session");
+    expect(count(html, "recap-loot-row")).toBe(3);
+    const copied = recapMarkdown(none, "player");
+    expect(copied).toContain("Nothing was rolled this session");
+    expect(copied).toContain("### Loot");
+    expect(copied).not.toContain("### Fights");
+  });
+
+  test("FR-SESS-06 a fight that began in an earlier session is marked continued", () => {
+    const [fight] = PLAYER_RECAP.fights;
+    const r = { ...PLAYER_RECAP, fights: [{ ...fight!, continued: true as const }] };
+    expect(count(body("player", r), "recap-continued")).toBe(1);
+    expect(count(body("player", PLAYER_RECAP), "recap-continued")).toBe(0);
+    expect(recapMarkdown(r, "player")).toContain("**Fight 2 · Session 38 · continued**");
+  });
+
+  test("FR-SESS-13 FR-SESS-23 RecapSections: only the sections asked for; the caller's button on a fight, by encounter ID", () => {
+    const role = "dm" as const;
+    const html = wrap(
+      <RecapSections
+        role={role}
+        recap={DM_RECAP}
+        muted={false}
+        only={["fights", "loot"]}
+        fightAction={(f) => <button type="button">{`move ${f.key}`}</button>}
+      />,
+    );
+    expect(html).toContain("move e-camp");
+    expect(
+      [...html.matchAll(/data-testid="recap-section" data-record-id="(\w+)"/g)].map((m) => m[1]),
+    ).toEqual(["fights", "loot"]);
+    expect(html).not.toContain("Session 38 · 23 Oct");
   });
 
   test("RC5 note: a loot row with neither coins nor qty shows no empty amount", () => {

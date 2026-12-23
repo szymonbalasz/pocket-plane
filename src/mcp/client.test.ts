@@ -235,8 +235,8 @@ describe("FR-AGENT-10 FR-AGENT-11 server answers", () => {
 });
 
 describe("FR-AGENT-14 allow-list", () => {
-  test("FR-AGENT-14 only the §9 routes and intents; one delete (a creature); others aren't sent", async () => {
-    // FR-ENT-14 (DM 2026-12-19): `creature_delete` is the one delete.
+  test("FR-AGENT-14 only the §9 routes and intents; two deletes (a creature, a session); others aren't sent", async () => {
+    // FR-ENT-14 (DM 2026-12-19): `creature_delete` is the one delete route.
     expect(ALLOWED_ROUTES.filter((r) => r.startsWith("DELETE"))).toEqual([
       "DELETE /api/entities/:id",
     ]);
@@ -249,9 +249,22 @@ describe("FR-AGENT-14 allow-list", () => {
       "mod.putPreset",
       "mod.putTrigger",
       "mod.toggle",
+      "notes.close",
+      "notes.open",
+      "notes.push",
+      "notes.writeRecap",
+      "recap.query",
+      "sessions.days",
+      "sessions.delete",
+      "sessions.merge",
+      "sessions.relink",
+      "sessions.save",
+      "sessions.saveDmNote",
+      "sessions.setRecap",
       "sync.load",
     ]);
-    expect(ALLOWED_INTENTS.filter((i) => /delete/i.test(i))).toEqual([]);
+    // FR-SESS-25: `session_delete`, by ID and name.
+    expect(ALLOWED_INTENTS.filter((i) => /delete/i.test(i))).toEqual(["sessions.delete"]);
     const { caller, reaches, hits } = fake({
       ws: (ws, f) => {
         if (f.type === "hello") ws.send(JSON.stringify(snapshot));

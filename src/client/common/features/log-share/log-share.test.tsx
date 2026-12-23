@@ -5,6 +5,7 @@ import type { EntryResponse } from "@shared/compendium/rest";
 import { GAME_LOG_ENTRY_TYPE, type GameLogEntryView } from "@shared/dice-roll-log/schemas";
 import { FOLDED_TEXT } from "@shared/log-share/kind";
 import { LOG_KIND_SHARE, type SharePayload } from "@shared/log-share/schemas";
+import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore, type RecordStore } from "@shared/protocol/store";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -51,6 +52,7 @@ function render(el: ReactElement, entries: GameLogEntryView[] = [], state = "liv
         store,
         notLiveSince: null,
         everLive: true,
+        lazy: lazyAfterSnapshot(1),
         connection: { onEvent: () => () => {}, sendIntent: () => Promise.resolve({}) },
       }) as unknown as SyncState,
   );

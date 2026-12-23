@@ -21,6 +21,7 @@ import {
 import { cn } from "../../lib/utils";
 import { useSync } from "../../sync/store";
 import { type ColorPerson, useTextColorOf } from "../campaign-management/colors";
+import { FightText } from "./FightText";
 import {
   awardsWonText,
   CAMPAIGN_RECORD_TITLE,
@@ -135,8 +136,9 @@ function PartyTable({ rows }: { rows: CampaignStats["rows"] }) {
               <TableRow key={row.key} data-testid="stats-campaign-row" data-record-id={row.key}>
                 <TableCell
                   data-testid="stats-campaign-name"
-                  // FR-STATS-66: names whole (they wrap), never cut.
-                  className="wrap-anywhere px-1 py-1"
+                  // FR-STATS-66: names whole: they wrap between words, and the column is never
+                  // narrower than a word (`wrap-anywhere` let it shrink to "Thor / n").
+                  className="wrap-break-word px-1 py-1"
                 >
                   <Who name={row.name} playerId={row.playerId} />
                 </TableCell>
@@ -185,9 +187,11 @@ function Records({ role, records }: { role: Role; records: CampaignStats["record
                   <span data-testid="stats-campaign-record-who" data-record-id={r.characterId}>
                     <Who name={r.name} playerId={r.playerId} />
                   </span>{" "}
-                  <span data-testid="stats-campaign-record-where" className="text-muted-foreground">
-                    {recordWhereText(r)}
-                  </span>
+                  <FightText
+                    data-testid="stats-campaign-record-where"
+                    className="text-muted-foreground"
+                    text={recordWhereText(r)}
+                  />
                 </span>
               ) : null}
             </li>

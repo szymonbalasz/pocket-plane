@@ -24,7 +24,8 @@ import {
 } from "../../testing/harness";
 import { NOTIFICATION_TYPE } from "../notifications/helpers";
 
-const DAY = 24 * 3_600_000;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 let h: TestServer;
 let db: Db;
 let cleanup: () => void;
@@ -93,7 +94,10 @@ test("FR-UPD-09 FR-UPD-10 FR-UPD-11 the DM's list: newest first, the session 3 d
   ]);
   const anchor = Math.floor(loadedAt / 60_000) * 60_000;
   expect(Date.parse(r.lastSession?.to as string)).toBe(anchor - 3 * DAY);
-  expect(r.lastSession?.day).toBe(dayOf(r.lastSession?.from as string));
+  expect(r.lastSession).toMatchObject({
+    name: "Session 1",
+    date: dayOf(new Date(loadedAt - 3 * DAY - 2 * HOUR).toISOString()),
+  });
   for (const u of r.updates) expect(u.firstRunDay).toBe(dayOf(u.firstRunAt));
   const ids = (range: "session" | "month" | "all") =>
     rowsInRange(r.updates, range, r.lastSession, Date.now()).map((u) => u.id);

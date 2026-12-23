@@ -1,10 +1,12 @@
 // FR-DICE-99–102 over real sockets on the `dice-log` bundle: the roller and the others get `delete`
 // on a hide and `upsert` on a reveal, the DM keeps the line throughout, `hiddenFrom` never reaches
 // a player; a hide survives a reconnect and a restart; stats and the recap follow it at once.
+
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { loadBundle } from "@fixtures/index";
 import { GAME_LOG_ENTRY_TYPE, type GameLogEntryRecord } from "@shared/dice-roll-log/schemas";
+import { SESSIONS_INTENTS } from "@shared/sessions/schemas";
 import { DmLuckResult, PlayerLuckResult, STATS_QUERY_INTENT } from "@shared/stats/schemas";
 import { closeDb, type Db, openFileDb } from "../../db/client";
 import { entity, player } from "../../db/schema";
@@ -150,6 +152,9 @@ describe("FR-DICE-99 dice.setEntryHidden over WS", () => {
     const playerRolls = async () =>
       sum(PlayerLuckResult.parse(await ask(p1, { scope: "luck" })).luck.rows);
 
+    // Luck reads stored sessions: tonight's.
+    dm.intent(SESSIONS_INTENTS.save, { name: "Tonight" }, "tonight");
+    await dm.next("ack", 1000);
     const id = await rollAs(p1);
     await nextEvent(dm, "DiceRolled");
     const dmBefore = await dmRolls();

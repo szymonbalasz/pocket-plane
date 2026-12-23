@@ -40,6 +40,7 @@ import {
 import { getRow, toEntityRecord } from "../entities/rows";
 import { lastAward } from "../party-loot/award-read";
 import { insertItemEntry } from "../party-loot/item-entries";
+import { nextEntryTime } from "../party-loot/rows";
 import {
   requireStores,
   storesCoinChanges,
@@ -101,7 +102,7 @@ export const editItem = defineCommand({
         dmOnly: nextDmOnly,
         // FR-TLINE-22: in a DM-only Stores it isn't awarded yet; showing that awards it.
         awardedAt: revealed
-          ? timesOnArrival(env, end, false)
+          ? timesOnArrival(env, end, false, now)
           : known && keepNewest(known, input.qty),
         // Players receive both: neither may tell when the DM stashed it.
         ...(revealed ? { createdAt: now, seq: partyItemSeqNext } : {}),
@@ -219,6 +220,7 @@ export const moveItem = defineCommand({
     let item: { name: string; notes: string };
     let times: readonly string[] | null = [];
     let staysHidden = false;
+    const at = nextEntryTime(env, cid);
     const itemChanges: RecordChange[] = [];
     let fromSheet: { s: SheetItems; items: SheetItems["items"] } | null = null;
     if (from.kind !== "character") {
@@ -226,7 +228,7 @@ export const moveItem = defineCommand({
       item = { name: row.name, notes: row.notes };
       staysHidden = row.dmOnly === true && to.kind === "stores";
       // To a sheet they aren't kept (FR-TLINE-22).
-      if (to.kind !== "character") times = timesLeaving(env, row, qty, to, staysHidden);
+      if (to.kind !== "character") times = timesLeaving(env, row, qty, to, at, staysHidden);
       itemChanges.push(takeFromHolder(env, row, qty));
     } else {
       const s = sheetOf(from);
@@ -259,7 +261,7 @@ export const moveItem = defineCommand({
       const ch = writeSheetItems(env, side.s, side.items);
       if (ch) changes.push(ch);
     }
-    const entry = insertItemEntry(env, cid, from, to, item.name, qty, staysHidden);
+    const entry = insertItemEntry(env, cid, from, to, item.name, qty, staysHidden, at);
     changes.push({ type: LOOT_ENTRY_TYPE, id: entry.id, before: null, after: entry });
     changes.push(...storesCoinChanges(env, cid, stores));
     env.emit({

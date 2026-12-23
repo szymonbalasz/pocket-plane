@@ -302,7 +302,7 @@ describe("STATS formulas", () => {
         fightLabel: () => "Fight 1",
         unseen: new Set(unseen),
       }).map((a) => a.key);
-    const summary = { fromN: 1, toN: 9, from: "a", to: "b", fights: 1 };
+    const summary = { sessionId: "s1", played: true };
     for (const k of ["dealt", "healed", "taken", "rolled"] as const) {
       const out = keys([k]);
       expect(out).toEqual(AWARD_KEYS.filter((a) => AWARD_UNSEEN[a] !== k));
@@ -382,6 +382,31 @@ describe("STATS formulas", () => {
     expect(sessionOf(sessions, 2)).toBe(first);
     expect(sessionOf(sessions, 5)).toBe(second);
     expect(sessionOf(sessions, 9)).toBeUndefined();
+  });
+
+  test("FR-STATS-13 players' part of a session ends at the last line they see, too; DM-only and switched-off lines don't count", () => {
+    const at = (t: string) => `2026-12-${t}:00.000Z`;
+    const line = (n: number, t: string, pub: boolean, feature: string | null = null) => ({
+      n,
+      at: at(t),
+      public: pub,
+      feature,
+    });
+    const sessions: SessionBounds[] = [];
+    extendSessions(sessions, [
+      line(1, "12T17:00", false),
+      line(2, "12T18:00", true),
+      line(3, "12T19:00", true),
+      line(4, "12T20:00", false),
+      line(5, "12T21:00", true, "gems"),
+      // A prep night.
+      line(6, "15T20:00", false),
+    ]);
+    const player = (...features: string[]) =>
+      sessions.map((s) => visibleSpan(s, "player", features));
+    const evening = { fromN: 2, toN: 3, from: at("12T18:00"), to: at("12T19:00") };
+    expect(player()).toEqual([evening, null]);
+    expect(player("gems")).toEqual([{ ...evening, toN: 5, to: at("12T21:00") }, null]);
   });
 
   test("FR-STATS-21 threshold: overkill ≥ max(10, needed) at 0 HP; one below → none", () => {

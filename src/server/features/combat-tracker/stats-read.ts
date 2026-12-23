@@ -217,32 +217,6 @@ export function publicFactEncounters(db: Read, campaignId: string): Set<string> 
   return new Set(rows.map((r) => r.id));
 }
 
-export interface FactRef {
-  encounterId: string;
-  /** The line's `n` (sessions are `n` ranges, FR-STATS-13). */
-  n: number;
-  public: boolean;
-  entryKind: string;
-}
-
-/**
- * Every counted (non-undone) fact of a campaign, reduced to its encounter and line: the session
- * list's per-session fight counts (FR-STATS-13, -15) without loading the facts themselves.
- */
-export function factRefs(db: Read, campaignId: string): FactRef[] {
-  return db
-    .select({
-      encounterId: hpChange.encounterId,
-      n: gameLogEntry.n,
-      public: gameLogEntry.public,
-      entryKind: gameLogEntry.kind,
-    })
-    .from(hpChange)
-    .innerJoin(gameLogEntry, eq(gameLogEntry.id, hpChange.entryId))
-    .where(and(eq(hpChange.campaignId, campaignId), eq(hpChange.undone, false)))
-    .all();
-}
-
 /**
  * FR-CBT-153 / FR-STATS-33: one indexed existence query on `hp_change_encounter` at End: does the
  * encounter have a counted (non-undone) fact, and one whose line is public?

@@ -3,26 +3,20 @@
 // d20s, Avg, Nat 20, Nat 1. The DM's ack alone holds the `dm-dice` row (FR-STATS-47). A `pending`
 // campaign answer shows skeleton rows and is asked again in 1 s (`useStatsQuery`). Refreshes on
 // a live roll entry (FR-STATS-17). Beside the picker, the d20 chart's button (FR-STATS-90).
+
+import type { SessionView } from "@shared/sessions/schemas";
 import {
   DM_DICE_KEY,
   type DmLuckResult,
   DmLuckResult as DmLuckSchema,
   type PlayerLuckResult,
   PlayerLuckResult as PlayerLuckSchema,
-  type SessionsResult,
-  SessionsResult as SessionsSchema,
   type StatsQueryInput,
 } from "@shared/stats/schemas";
 import { ChartColumnIcon } from "lucide-react";
+import { useCallback } from "react";
 import { Button } from "../../components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Tooltip,
-} from "../../components/ui/overlays";
+import { SelectItem, Tooltip } from "../../components/ui/overlays";
 import {
   Table,
   TableBody,
@@ -35,9 +29,10 @@ import { cn } from "../../lib/utils";
 import { useSync } from "../../sync/store";
 import { useOpenWindow } from "../play-shell/ShellContext";
 import { setChartView } from "./dice-chart";
-import { avgText, refreshes, STATS_DICE_INSTANCE, STATS_DICE_KIND, sessionLabel } from "./logic";
-import { useStatsQuery } from "./query";
+import { avgText, refreshes, STATS_DICE_INSTANCE, STATS_DICE_KIND } from "./logic";
+import { useDropMissing, useStatsQuery } from "./query";
 import type { QueryState } from "./refresh";
+import { SessionSelect, usePickableSessions } from "./SessionSelect";
 import { Empty, LoadError, SkeletonRows } from "./states";
 import { type StatsView, viewKey } from "./view";
 
@@ -49,7 +44,7 @@ export const luckInput = (scope: StatsView["luckScope"]): StatsQueryInput =>
     ? { scope: "luck", campaign: true }
     : scope === null
       ? { scope: "luck" }
-      : { scope: "luck", n: scope };
+      : { scope: "luck", sessionId: scope };
 
 export function LuckPanel({
   role,
@@ -63,9 +58,7 @@ export function LuckPanel({
   const live = useSync((s) => s.state === "live");
   const you = useSync((s) => s.store.you);
   const openWindow = useOpenWindow();
-  const list = useStatsQuery<SessionsResult>({ scope: "sessions" }, SessionsSchema.parse, (f) =>
-    refreshes(f, { tab: "session", pickedFight: null }),
-  );
+  const sessions = usePickableSessions();
   const parse = role === "dm" ? DmLuckSchema.parse : PlayerLuckSchema.parse;
   const luck = useStatsQuery<LuckResult>(
     luckInput(view.luckScope),
@@ -73,27 +66,27 @@ export function LuckPanel({
     (f) => refreshes(f, { tab: "luck", pickedFight: null }),
     (r) => r.luck.pending === true,
   );
+  // A picked session that is gone (merged, deleted): back to the default.
+  const drop = useCallback(() => setView({ luckScope: null }), [setView]);
+  useDropMissing(luck.state, view.luckScope !== null && view.luckScope !== CAMPAIGN, drop);
   return (
     <LuckView
-      list={list.state}
+      sessions={sessions}
       luck={luck.state}
       live={live}
-      onPick={(v) => setView({ luckScope: v === CAMPAIGN ? CAMPAIGN : Number(v) })}
+      onPick={(luckScope) => setView({ luckScope })}
       onChart={() => {
         setChartView(you ? viewKey(you) : null, { scope: view.luckScope });
         openWindow(STATS_DICE_KIND, STATS_DICE_INSTANCE, { by: "user" });
       }}
-      retry={() => {
-        list.retry();
-        luck.retry();
-      }}
+      retry={luck.retry}
     />
   );
 }
 
 /** The value the scope picker shows for an answer. */
-export const luckScopeValue = (r: { scope: string; fromN?: number } | null) =>
-  r ? (r.scope === "campaign" ? CAMPAIGN : r.fromN ? String(r.fromN) : "") : "";
+export const luckScopeValue = (r: { scope: string; sessionId?: string } | null) =>
+  r ? (r.scope === "campaign" ? CAMPAIGN : (r.sessionId ?? "")) : "";
 
 /** One session or Campaign (FR-STATS-40): the Luck tab's picker, and the d20 chart's. */
 export function LuckScopeSelect({
@@ -103,70 +96,58 @@ export function LuckScopeSelect({
   sessions,
   live,
   onPick,
-  now,
+  year,
 }: {
   prefix: "stats-luck" | "stats-dice";
   className: string;
   value: string;
-  sessions: SessionsResult["sessions"];
+  sessions: readonly SessionView[];
   live: boolean;
   onPick(value: string): void;
-  now?: Date;
+  year?: number;
 }) {
   return (
-    <Select value={value} onValueChange={onPick} disabled={!live}>
-      <SelectTrigger
-        data-testid={`${prefix}-scope`}
-        className={cn("h-8", className)}
-        aria-label="Scope"
-      >
-        <SelectValue placeholder="Newest session" />
-      </SelectTrigger>
-      <SelectContent>
-        {sessions.map((x) => (
-          <SelectItem
-            key={x.fromN}
-            value={String(x.fromN)}
-            data-testid={`${prefix}-scope-option`}
-            data-record-id={String(x.fromN)}
-          >
-            {sessionLabel(x, now)}
-          </SelectItem>
-        ))}
-        <SelectItem
-          value={CAMPAIGN}
-          data-testid={`${prefix}-scope-option`}
-          data-record-id={CAMPAIGN}
-        >
-          Campaign
-        </SelectItem>
-      </SelectContent>
-    </Select>
+    <SessionSelect
+      testId={`${prefix}-scope`}
+      optionTestId={`${prefix}-scope-option`}
+      ariaLabel="Scope"
+      placeholder="Newest session"
+      className={className}
+      sessions={sessions}
+      value={value}
+      label={value === CAMPAIGN ? "Campaign" : undefined}
+      disabled={!live}
+      onPick={onPick}
+      year={year}
+    >
+      <SelectItem value={CAMPAIGN} data-testid={`${prefix}-scope-option`} data-record-id={CAMPAIGN}>
+        Campaign
+      </SelectItem>
+    </SessionSelect>
   );
 }
 
 export function LuckView({
-  list,
+  sessions,
   luck,
   live,
   onPick,
   onChart,
   retry,
-  now,
+  year,
 }: {
-  list: Pick<QueryState<unknown, SessionsResult>, "status" | "result">;
+  sessions: readonly SessionView[];
   luck: Pick<QueryState<unknown, LuckResult>, "status" | "result">;
   live: boolean;
   onPick(value: string): void;
   /** FR-STATS-90: opens the d20 chart on this scope. */
   onChart?(): void;
   retry(): void;
-  /** "Today" in the picker (tests pin it). */
-  now?: Date;
+  /** This year (tests pin it). */
+  year?: number;
 }) {
   const r = luck.result?.luck ?? null;
-  const sessions = list.result?.sessions ?? [];
-  const failed = live && (list.status === "error" || luck.status === "error");
+  const failed = live && luck.status === "error";
   return (
     <div
       data-testid="stats-luck"
@@ -181,7 +162,7 @@ export function LuckView({
           sessions={sessions}
           live={live}
           onPick={onPick}
-          now={now}
+          year={year}
         />
         {onChart ? (
           <Tooltip content="How often each d20 face came up">

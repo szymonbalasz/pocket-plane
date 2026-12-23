@@ -145,6 +145,8 @@ import sessionSim17 from "./session-sim-17";
 import sessionSim18 from "./session-sim-18";
 import sessions from "./sessions";
 import sessionsLootE2e from "./sessions-loot-e2e";
+import sessionsManaged from "./sessions-managed";
+import sessionsOldShape from "./sessions-old-shape";
 import settings from "./settings";
 import settingsE2e from "./settings-e2e";
 import sheetLinks from "./sheet-links";
@@ -166,6 +168,7 @@ import statsCampaignE2e from "./stats-campaign-e2e";
 import statsDiceE2e from "./stats-dice-e2e";
 import statsE2e from "./stats-e2e";
 import statsPast from "./stats-past";
+import statsSessionsE2e from "./stats-sessions-e2e";
 import statsWindowE2e from "./stats-window-e2e";
 import syncProbe from "./sync-probe";
 import t2AwardsE2e from "./t2-awards-e2e";
@@ -491,4 +494,8 @@ export const bundles: readonly Bundle[] = [
   // In-game calendar (build/calendar)
   calendar,
   calendarE2e,
+  // Sessions (build/sessions)
+  sessionsManaged,
+  statsSessionsE2e,
+  sessionsOldShape,
 ];
