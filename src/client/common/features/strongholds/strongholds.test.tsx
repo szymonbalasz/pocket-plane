@@ -404,7 +404,7 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
     expect(html).toContain("Replaces Old Bathhouse");
     expect(html).toContain("Replaced by Steam Rooms");
     expect(html).toContain(">Brenna<");
-    expect(html).toContain("Upkeep 8 gp · Wages 8 gp (incl. DM only)");
+    expect(html).toContain("Upkeep 8 gp a day · Wages 8 gp a day (incl. DM only)");
     expect(html).toContain('data-testid="hold-facility-add"');
     expect(html).toContain('data-testid="hold-facility-menu"');
   });
@@ -420,7 +420,7 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
       "steam",
     ]);
     expect(attrs(html, "hold-defenders", "data-value")).toEqual(["12"]);
-    expect(html).toContain("Upkeep 8 gp · Wages 3 gp");
+    expect(html).toContain("Upkeep 8 gp a day · Wages 3 gp a day");
     expect(html).toContain("Income 2d6");
     for (const forbidden of [
       "HOLD-SECRET",
@@ -474,7 +474,7 @@ describe("Pure rules (FR-HOLD-17, -19, -25, -26, -27, -29, -31, -32, -33)", () =
   test("FR-HOLD-25 figures, replaced by, staff per facility", () => {
     expect(figuresLine({ cost: 500, buildDays: 20, upkeep: null })).toBe("Cost 500 gp · 20 days");
     expect(figuresLine({ cost: 1000, buildDays: 1, upkeep: 5 })).toBe(
-      "Cost 1 000 gp · 1 day · Upkeep 5 gp",
+      "Cost 1 000 gp · 1 day · Upkeep 5 gp a day",
     );
     expect(figuresLine({ cost: null, buildDays: null, upkeep: null })).toBe("");
     expect(replacedBy(GREY.facilities).get("bath")).toBe("Steam Rooms");
@@ -482,14 +482,14 @@ describe("Pure rules (FR-HOLD-17, -19, -25, -26, -27, -29, -31, -32, -33)", () =
   });
 
   test("FR-HOLD-31 totals over the rows the viewer receives", () => {
-    expect(totalsLine(GREY)).toBe("Upkeep 8 gp · Wages 8 gp (incl. DM only)");
-    expect(totalsLine(redactStronghold(GREY))).toBe("Upkeep 8 gp · Wages 3 gp");
+    expect(totalsLine(GREY)).toBe("Upkeep 8 gp a day · Wages 8 gp a day (incl. DM only)");
+    expect(totalsLine(redactStronghold(GREY))).toBe("Upkeep 8 gp a day · Wages 3 gp a day");
     // H9: Tobin DM-only → players' wages 2 gp.
     const tobinHidden = {
       ...GREY,
       staff: GREY.staff.map((m) => (m.id === "tobin" ? { ...m, dmOnly: true } : m)),
     };
-    expect(totalsLine(redactStronghold(tobinHidden))).toBe("Upkeep 8 gp · Wages 2 gp");
+    expect(totalsLine(redactStronghold(tobinHidden))).toBe("Upkeep 8 gp a day · Wages 2 gp a day");
   });
 
   test("FR-HOLD-32 order suggestions: distinct, most used first, ≤ 20, no built-in list", () => {

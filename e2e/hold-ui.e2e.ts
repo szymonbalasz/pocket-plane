@@ -78,7 +78,7 @@ test("FR-HOLD-22 FR-HOLD-23 FR-HOLD-25 FR-PARTY-72 FR-SHELL-170 DM and player-1 
     "Brenna",
   );
   await expect(dmWin.getByTestId("hold-totals")).toHaveText(
-    "Upkeep 8 gp · Wages 8 gp (incl. DM only)",
+    "Upkeep 8 gp a day · Wages 8 gp a day (incl. DM only)",
   );
 
   // H2 / H4: player-1 sees Greystone only, five facilities, no secret.
@@ -88,7 +88,7 @@ test("FR-HOLD-22 FR-HOLD-23 FR-HOLD-25 FR-PARTY-72 FR-SHELL-170 DM and player-1 
   const pWin = shellWindow(p1, "hold.stronghold");
   await expect(pWin.getByTestId("hold-facility")).toHaveCount(5);
   await expect(pWin.getByTestId("hold-defenders")).toHaveAttribute("data-value", "12");
-  await expect(pWin.getByTestId("hold-totals")).toHaveText("Upkeep 8 gp · Wages 3 gp");
+  await expect(pWin.getByTestId("hold-totals")).toHaveText("Upkeep 8 gp a day · Wages 3 gp a day");
   await pWin.locator('[data-testid="hold-tab"][data-value="staff"]').click();
   await expect(pWin.getByTestId("hold-staff")).toHaveCount(2);
   expect(await p1.content()).not.toContain("HOLD-SECRET");

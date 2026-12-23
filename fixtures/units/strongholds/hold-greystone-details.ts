@@ -53,7 +53,10 @@ export default defineFixture({
       strongholdId: r.id("hold-greystone", STRONGHOLD_TYPE),
       room: "Map Room",
       bonusFor: GREYSTONE.vault,
-      detail: room({ bonus: { percent: 40, facilityId: null } }),
+      detail: room({
+        description: "Charts of the valley on every wall.",
+        bonus: { percent: 40, facilityId: null },
+      }),
     })),
     step(saveFacilityDetailByName, (r) => ({
       strongholdId: r.id("hold-greystone", STRONGHOLD_TYPE),

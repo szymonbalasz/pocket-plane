@@ -4,6 +4,7 @@
 // DM eye-off on DM-only rows. DM: Add facility, row menu Edit, Move up / down, Remove… (FR-HOLD-17's
 // confirm names the reminders it removes).
 import type { ReminderView } from "@shared/reminders/schemas";
+import { bonusSources, bonusSum } from "@shared/strongholds/details";
 import { HOLD_INTENTS } from "@shared/strongholds/schemas";
 import { EllipsisIcon, EyeOffIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
@@ -19,6 +20,8 @@ import { Tip } from "../../components/ui/tip";
 import { useSync } from "../../sync/store";
 import { toastIntentError } from "../combat-tracker/store";
 import { RollButton, useRollControl } from "../dice-roll-log/roll-control";
+import { RoomCard } from "./DetailCards";
+import { bonusLine, incomeLine, roomDetail } from "./detail-logic";
 import { ConfirmDialog } from "./dialogs";
 import { FacilityEditor } from "./FacilityEditor";
 import {
@@ -44,8 +47,17 @@ const STATE_CLASS: Record<FacilityView["state"], string> = {
   replaced: "border-border bg-transparent text-muted-foreground line-through",
 };
 
-/** FR-HOLD-33: "‹Facility› income", category `other`, no actor (rolls as "DM" / "Me"). */
-export function IncomeButton({ f }: { f: FacilityView & { incomeDice: string } }) {
+/**
+ * FR-HOLD-33: "‹Facility› income", category `other`, no actor (rolls as "DM" / "Me"). FR-HREP-04:
+ * it rolls only the dice; the label says what they are multiplied by.
+ */
+export function IncomeButton({
+  f,
+  times,
+}: {
+  f: FacilityView & { incomeDice: string };
+  times: number;
+}) {
   const live = useLive();
   const connection = useSync((s) => s.connection);
   const label = `${f.name} income`;
@@ -70,8 +82,22 @@ export function IncomeButton({ f }: { f: FacilityView & { incomeDice: string } }
       disabled={!live}
     >
       Income {f.incomeDice}
+      {times > 1 && ` × ${times} gp`}
     </RollButton>
   );
+}
+
+/** FR-HOLD-25, FR-HREP-04 – -06: the figures, the income, what the room gives others. */
+function roomLines(parts: HoldParts, f: FacilityView, names: Map<string, string>): string[] {
+  const { details, hold } = parts;
+  const d = roomDetail(details, f.id);
+  const own = bonusSum(bonusSources(hold.facilities, details.rows, f.id));
+  return [
+    figuresLine(f),
+    // While the details load, the multiplier and the days aren't known.
+    f.incomeDice !== null && details.state === "ready" ? incomeLine(f.incomeDice, d, own) : "",
+    bonusLine(d, f.state, names) ?? "",
+  ].filter((line) => line !== "");
 }
 
 function FacilityRow({
@@ -84,6 +110,7 @@ function FacilityRow({
   reminders,
   parts,
   onEdit,
+  onOpen,
   onMakeReminder,
 }: {
   f: FacilityView;
@@ -95,13 +122,16 @@ function FacilityRow({
   reminders: readonly ReminderView[];
   parts: HoldParts;
   onEdit(f: FacilityView): void;
+  /** Opens the room's card (FR-HREP-01). */
+  onOpen(f: FacilityView): void;
   onMakeReminder(p: ReminderPrefill): void;
 }) {
   const live = useLive();
   const move = useHoldIntent();
   const remove = useHoldIntent();
   const [removing, setRemoving] = useState(false);
-  const figures = figuresLine(f);
+  const detail = roomDetail(parts.details, f.id);
+  const figures = roomLines(parts, f, names);
   const replaces = f.replacesId !== null ? names.get(f.replacesId) : undefined;
   const dmOnly = isDmOnly(f);
   const moveTo = (to: number) =>
@@ -132,13 +162,27 @@ function FacilityRow({
             data-testid="hold-facility-name"
             className={`font-medium [overflow-wrap:anywhere] ${f.state === "replaced" ? "line-through" : ""}`}
           >
-            {f.name}
+            {detail ? (
+              <button
+                type="button"
+                data-testid="hold-facility-open"
+                data-record-id={f.id}
+                className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                onClick={() => onOpen(f)}
+              >
+                {f.name}
+              </button>
+            ) : (
+              f.name
+            )}
           </span>
           <Badge className={STATE_CLASS[f.state]} data-testid="hold-facility-state">
             {STATE_LABELS[f.state]}
           </Badge>
         </div>
-        {f.incomeDice !== null && <IncomeButton f={{ ...f, incomeDice: f.incomeDice }} />}
+        {f.incomeDice !== null && (
+          <IncomeButton f={{ ...f, incomeDice: f.incomeDice }} times={detail?.incomeTimes ?? 1} />
+        )}
         {parts.dm && (
           <DropdownMenu>
             <Tip content={`${f.name} menu`} off={!live}>
@@ -195,9 +239,12 @@ function FacilityRow({
           </DropdownMenu>
         )}
       </div>
-      {figures && (
-        <p className="text-xs text-muted-foreground" data-testid="hold-facility-figures">
-          {figures}
+      {figures.length > 0 && (
+        <p
+          className="text-xs [overflow-wrap:anywhere] text-muted-foreground"
+          data-testid="hold-facility-figures"
+        >
+          {figures.join(" · ")}
         </p>
       )}
       {f.order !== "" && (
@@ -274,9 +321,27 @@ export function FacilitiesTab({
   const replacers = replacedBy(facilities);
   const workers = staffByFacility(staff);
   const [editing, setEditing] = useState<{ facility: FacilityView | null } | null>(null);
+  const [cardId, setCardId] = useState<string | null>(null);
+  // Removed, hidden from this player, or its details emptied: back to the list by itself.
+  const card = facilities.find((f) => f.id === cardId);
+  const cardDetail = card && roomDetail(parts.details, card.id);
   return (
     <div className="flex flex-col gap-1.5">
-      {facilities.length === 0 ? (
+      {card && cardDetail ? (
+        <RoomCard
+          id={card.id}
+          name={card.name}
+          badge={<Badge className={STATE_CLASS[card.state]}>{STATE_LABELS[card.state]}</Badge>}
+          lines={[
+            ...roomLines(parts, card, names),
+            ...(workers.has(card.id) ? [`Staff: ${workers.get(card.id)?.join(", ")}`] : []),
+          ]}
+          effect={card.effect}
+          detail={cardDetail}
+          onBack={() => setCardId(null)}
+          onEdit={parts.dm ? () => setEditing({ facility: card }) : undefined}
+        />
+      ) : facilities.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="hold-facilities-empty">
           No facilities yet
         </p>
@@ -294,12 +359,13 @@ export function FacilitiesTab({
               reminders={reminders}
               parts={parts}
               onEdit={(facility) => setEditing({ facility })}
+              onOpen={(room) => setCardId(room.id)}
               onMakeReminder={onMakeReminder}
             />
           ))}
         </ul>
       )}
-      {parts.dm && (
+      {parts.dm && !(card && cardDetail) && (
         <Button
           size="sm"
           variant="outline"
@@ -320,6 +386,7 @@ export function FacilitiesTab({
           }
           facilities={facilities}
           suggestions={suggestions}
+          details={parts.details}
           open={editing !== null}
           onOpenChange={(o) => {
             if (!o) setEditing(null);

@@ -95,10 +95,20 @@ export type FacilityDetailView = FacilityDetail | PlayerFacilityDetail;
 export type StaffDetailView = StaffDetail | PlayerStaffDetail;
 export type StrongholdDetailView = FacilityDetailView | StaffDetailView;
 
-export const detailVisibility = (
-  r: { hidden: boolean },
+/**
+ * DM full; a player hidden with the stronghold or the row, and when nothing but a secret is left
+ * (a bonus for a DM-only room, a creature link): an empty record would tell there is one.
+ */
+export function detailVisibility(
+  r: StrongholdDetailRecord,
   v: { role: "dm" | "player" },
-): "full" | "redacted" | "hidden" => (v.role === "dm" ? "full" : r.hidden ? "hidden" : "redacted");
+): "full" | "redacted" | "hidden" {
+  if (v.role === "dm") return "full";
+  if (r.hidden) return "hidden";
+  const seen: Record<string, unknown> = { ...redactDetail(r) };
+  const none = r.kind === "staff" ? { about: NO_STAFF_DETAIL.about } : NO_FACILITY_DETAIL;
+  return Object.entries(none).some(([k, v]) => seen[k] !== v) ? "redacted" : "hidden";
+}
 
 /** A player's copy: no flags, no creature link, no bonus for a room they can't see. */
 export function redactDetail(r: StrongholdDetailRecord): PlayerDetailRecord {

@@ -82,7 +82,6 @@ describe("HREP §13 details", () => {
       [{ incomeTimes: 0 }, "invalid"],
       [{ rules: "x".repeat(2_001) }, "invalid"],
       [{ bonus: { percent: 201, facilityId: null } }, "invalid"],
-      [{ bonus: { percent: 10, facilityId: f } }, "invalid"],
       [{ bonus: { percent: 10, facilityId: "nope" } }, "not_found"],
       [{ imageAssetId: "nope" }, "not_found"],
     ];
@@ -122,9 +121,16 @@ describe("HREP §13 details", () => {
       { name: "Herb Beds", state: "built" },
       { bonus: { percent: 30, facilityId: vault } },
     );
+    // Only that bonus: no record at all (an empty one would tell there is a secret).
+    expect(loadIds(t, t.p1V, [vault, beds])).toEqual([]);
+    save(
+      { id: beds, name: "Herb Beds", state: "built" },
+      { staffing: "One gardener", bonus: { percent: 30, facilityId: vault } },
+    );
     expect(loadIds(t, t.p1V, [vault, beds])).toEqual([
       {
         ...NO_FACILITY_DETAIL,
+        staffing: "One gardener",
         id: beds,
         campaignId: t.campaignId,
         strongholdId: id,

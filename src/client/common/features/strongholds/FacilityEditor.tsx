@@ -3,7 +3,14 @@
 // with the live notation check; DM only Switch. Save disabled while invalid, unchanged, not `live`
 // or in flight; a reject shows inline, a lost intent the Toast (FR-HOLD-26). Live (FR-HOLD-34): the
 // facility removed while open → "This facility was removed", Save disabled; changed by another
-// tab → "Changed in another tab", the draft kept.
+// tab → "Changed in another tab", the draft kept. FR-HREP-01 – -05: the room card's texts and picture,
+// income × and days, the bonus; saved with the room, and only when they were loaded and changed.
+import {
+  ROOM_DESCRIPTION_MAX,
+  ROOM_REQUIREMENTS_MAX,
+  ROOM_RULES_MAX,
+  ROOM_STAFFING_MAX,
+} from "@shared/strongholds/details";
 import {
   FACILITY_EFFECT_MAX,
   FACILITY_ORDER_MAX,
@@ -12,7 +19,8 @@ import {
   HOLD_INTENTS,
   HOLD_NAME_MAX,
 } from "@shared/strongholds/schemas";
-import { useEffect, useId, useState } from "react";
+import { XIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/controls";
 import {
@@ -27,7 +35,18 @@ import {
   SelectValue,
 } from "../../components/ui/overlays";
 import { Input, Label } from "../../components/ui/primitives";
+import { Tip } from "../../components/ui/tip";
+import { AssetImg } from "../assets-pipeline/AssetImg";
+import { ImageAttach } from "../assets-pipeline/attach/ImageAttach";
 import { Textarea } from "../party-board/controls";
+import {
+  type HoldDetails,
+  type RoomDetailDraft,
+  roomDetail,
+  roomDetailDraft,
+  roomDetailErrors,
+  roomDetailPayload,
+} from "./detail-logic";
 import {
   CHANGED_ELSEWHERE,
   FACILITY_REMOVED,
@@ -41,8 +60,17 @@ import {
   sameDraft,
 } from "./logic";
 import { useHoldIntent, useLive } from "./send";
+import { useDetailDraft } from "./use-detail-draft";
 
 const NONE = "__none";
+
+/** The card's texts: field, label, bound, rows. */
+const CARD_TEXTS = [
+  ["description", "Card: what it looks like", ROOM_DESCRIPTION_MAX, 2],
+  ["rules", "Card: rules", ROOM_RULES_MAX, 5],
+  ["requirements", "Card: requirements", ROOM_REQUIREMENTS_MAX, 2],
+  ["staffing", "Card: staffing", ROOM_STAFFING_MAX, 2],
+] as const;
 
 export interface FacilityEditorProps {
   strongholdId: string;
@@ -52,6 +80,7 @@ export interface FacilityEditorProps {
   current: FacilityView | undefined;
   facilities: readonly FacilityView[];
   suggestions: readonly string[];
+  details: HoldDetails;
   open: boolean;
   onOpenChange(o: boolean): void;
 }
@@ -98,17 +127,32 @@ export function FacilityEditor(p: FacilityEditorProps) {
     }
   }, [p.open, p.editing?.id]);
   const id = p.editing?.id;
+  const known = p.editing === null || p.details.state === "ready";
+  const detail = useDetailDraft<RoomDetailDraft>({
+    open: p.open,
+    id,
+    known,
+    now: roomDetailDraft(id === undefined ? undefined : roomDetail(p.details, id)),
+  });
+  const texts = detail.draft ?? roomDetailDraft();
+  const detailErrors = detail.draft ? roomDetailErrors(detail.draft) : {};
+  const setText = <K extends keyof RoomDetailDraft>(k: K, v: RoomDetailDraft[K]) =>
+    detail.set({ [k]: v } as Pick<RoomDetailDraft, K>);
+  const form = useRef<HTMLFormElement>(null);
   const gone = p.editing !== null && p.current === undefined;
   const changed =
-    p.editing !== null && p.current !== undefined && !sameDraft(facilityDraft(p.current), base);
+    p.editing !== null &&
+    p.current !== undefined &&
+    (!sameDraft(facilityDraft(p.current), base) || detail.changedElsewhere);
   const errors = facilityErrors(draft, id);
-  const invalid = Object.keys(errors).length > 0;
+  const invalid = Object.keys(errors).length > 0 || Object.keys(detailErrors).length > 0;
   const set = <K extends keyof FacilityDraft>(k: K, v: FacilityDraft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
   const save = async () => {
     const r = await intent.send(HOLD_INTENTS.saveFacility, {
       strongholdId: p.strongholdId,
       facility: facilityPayload(draft, id),
+      ...(detail.draft && detail.dirty ? { detail: roomDetailPayload(detail.draft) } : {}),
     });
     if (r) p.onOpenChange(false);
   };
@@ -134,6 +178,7 @@ export function FacilityEditor(p: FacilityEditorProps) {
           </p>
         )}
         <form
+          ref={form}
           className="grid max-h-[60vh] grid-cols-2 gap-2 overflow-y-auto pr-1"
           onSubmit={(e) => {
             e.preventDefault();
@@ -186,7 +231,9 @@ export function FacilityEditor(p: FacilityEditorProps) {
           {(["cost", "buildDays", "upkeep"] as const).map((k) => (
             <Field
               key={k}
-              label={k === "cost" ? "Cost (gp)" : k === "buildDays" ? "Build days" : "Upkeep (gp)"}
+              label={
+                k === "cost" ? "Cost (gp)" : k === "buildDays" ? "Build days" : "Upkeep (gp a day)"
+              }
               id={f(k)}
               error={errors[k]}
             >
@@ -208,6 +255,53 @@ export function FacilityEditor(p: FacilityEditorProps) {
               onChange={(e) => set("incomeDice", e.target.value)}
             />
           </Field>
+          {(["incomeTimes", "incomeDays"] as const).map((k) => (
+            <Field
+              key={k}
+              label={k === "incomeTimes" ? "Income: dice × gp" : "Income: every … days"}
+              id={f(k)}
+              error={detailErrors[k]}
+            >
+              <Input
+                id={f(k)}
+                data-testid={tid(k)}
+                inputMode="numeric"
+                disabled={!detail.draft}
+                value={texts[k]}
+                onChange={(e) => setText(k, e.target.value)}
+              />
+            </Field>
+          ))}
+          <Field label="Gives income (+ %)" id={f("bonus")} error={detailErrors.bonus}>
+            <Input
+              id={f("bonus")}
+              data-testid={tid("bonusPercent")}
+              inputMode="numeric"
+              placeholder="none"
+              disabled={!detail.draft}
+              value={texts.bonusPercent}
+              onChange={(e) => setText("bonusPercent", e.target.value)}
+            />
+          </Field>
+          <Field label="… to" id={f("bonusFor")}>
+            <Select
+              value={texts.bonusFor ?? NONE}
+              disabled={!detail.draft || texts.bonusPercent.trim() === ""}
+              onValueChange={(v) => setText("bonusFor", v === NONE ? null : v)}
+            >
+              <SelectTrigger id={f("bonusFor")} data-testid={tid("bonusFor")} className="h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>Every room</SelectItem>
+                {others.map((o) => (
+                  <SelectItem key={o.id} value={o.id}>
+                    {o.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
           <div className="col-span-2">
             <Field label="Order" id={f("order")} error={errors.order}>
               <Input
@@ -226,7 +320,7 @@ export function FacilityEditor(p: FacilityEditorProps) {
             </Field>
           </div>
           <div className="col-span-2">
-            <Field label="Effect" id={f("effect")} error={errors.effect}>
+            <Field label="In short (in the list)" id={f("effect")} error={errors.effect}>
               <Textarea
                 id={f("effect")}
                 data-testid={tid("effect")}
@@ -239,6 +333,68 @@ export function FacilityEditor(p: FacilityEditorProps) {
                 {draft.effect.length} / {FACILITY_EFFECT_MAX}
               </span>
             </Field>
+          </div>
+          {!detail.draft && (
+            <p className="col-span-2 text-xs text-muted-foreground" data-testid={tid("loading")}>
+              {p.details.state === "error" ? (
+                <>
+                  Couldn't load the room's card.{" "}
+                  <button type="button" className="underline" onClick={p.details.retry}>
+                    Retry
+                  </button>
+                </>
+              ) : (
+                "Loading the room's card…"
+              )}
+            </p>
+          )}
+          {CARD_TEXTS.map(([k, label, max, rows]) => (
+            <div key={k} className="col-span-2">
+              <Field label={label} id={f(k)} error={detailErrors[k]}>
+                <Textarea
+                  id={f(k)}
+                  data-testid={tid(k)}
+                  rows={rows}
+                  disabled={!detail.draft}
+                  value={texts[k]}
+                  maxLength={max}
+                  onChange={(e) => setText(k, e.target.value)}
+                />
+              </Field>
+            </div>
+          ))}
+          <div className="col-span-2 flex flex-col gap-1.5" data-testid={tid("image")}>
+            <Label className="text-xs">Picture</Label>
+            {texts.imageAssetId !== null && (
+              <div className="relative self-start">
+                <AssetImg
+                  id={texts.imageAssetId}
+                  file="thumb"
+                  alt="Picture"
+                  className="size-16 rounded border"
+                />
+                <Tip content="Remove picture">
+                  <button
+                    type="button"
+                    data-testid={tid("image-remove")}
+                    aria-label="Remove picture"
+                    onClick={() => setText("imageAssetId", null)}
+                    className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full border bg-background text-muted-foreground hover:text-foreground"
+                  >
+                    <XIcon className="size-3" />
+                  </button>
+                </Tip>
+              </div>
+            )}
+            <ImageAttach
+              max={1}
+              count={texts.imageAssetId === null ? 0 : 1}
+              owner="hold-facility-form"
+              disabled={!detail.draft}
+              pasteTarget={form}
+              dropTarget={form}
+              onAdd={(image) => setText("imageAssetId", image)}
+            />
           </div>
           <div className="col-span-2 flex items-center gap-2">
             <Switch
@@ -272,7 +428,7 @@ export function FacilityEditor(p: FacilityEditorProps) {
                 intent.busy ||
                 invalid ||
                 gone ||
-                (p.editing !== null && sameDraft(draft, base))
+                (p.editing !== null && sameDraft(draft, base) && !detail.dirty)
               }
             >
               Save

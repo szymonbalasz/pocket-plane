@@ -13,7 +13,7 @@ import {
 import { FACILITY_GONE, type StrongholdRecord } from "@shared/strongholds/schemas";
 import { and, eq, inArray } from "drizzle-orm";
 import type { CommandEnv } from "../../commands/commands";
-import { invalid, notFound } from "../../commands/errors";
+import { notFound } from "../../commands/errors";
 import type { Db, Tx } from "../../db/client";
 import { entity, strongholdDetail } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
@@ -131,7 +131,6 @@ export function saveFacilityDetail(
 ): RecordChange[] {
   if (input.imageAssetId !== null) requireAsset(env, input.imageAssetId);
   const target = input.bonus?.facilityId ?? null;
-  if (target === id) throw invalid("A room can't have a bonus for itself alone");
   if (target !== null && !hold.facilities.some((f) => f.id === target))
     throw notFound(FACILITY_GONE);
   const { description, rules, requirements, staffing } = input;

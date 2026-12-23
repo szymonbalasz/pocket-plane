@@ -72,12 +72,12 @@ export function stateSummary(facilities: readonly { state: FacilityState }[]): s
 
 const thousands = (n: number) => n.toLocaleString("en-US").replace(/,/g, " ");
 
-/** FR-HOLD-25: "Cost 500 gp · 20 days · Upkeep 5 gp", empty parts left out. */
+/** FR-HOLD-25, FR-HREP-07: "Cost 500 gp · 20 days · Upkeep 5 gp a day", empty parts left out. */
 export function figuresLine(f: Pick<FacilityView, "cost" | "buildDays" | "upkeep">): string {
   const parts: string[] = [];
   if (f.cost !== null) parts.push(`Cost ${thousands(f.cost)} gp`);
   if (f.buildDays !== null) parts.push(`${f.buildDays} ${f.buildDays === 1 ? "day" : "days"}`);
-  if (f.upkeep !== null) parts.push(`Upkeep ${thousands(f.upkeep)} gp`);
+  if (f.upkeep !== null) parts.push(`Upkeep ${thousands(f.upkeep)} gp a day`);
   return parts.join(" · ");
 }
 
@@ -101,7 +101,7 @@ export function staffByFacility(staff: readonly StaffView[]): Map<string, string
 }
 
 /**
- * FR-HOLD-31: "Upkeep 15 gp · Wages 6 gp" over the rows the viewer receives; the DM's line adds
+ * FR-HOLD-31, FR-HREP-07: "Upkeep 15 gp a day · Wages 6 gp a day" over the rows the viewer receives; the DM's line adds
  * "(incl. DM only)" when a DM-only row adds to either sum.
  */
 export function totalsLine(r: Pick<StrongholdView, "facilities" | "staff">): string {
@@ -110,7 +110,7 @@ export function totalsLine(r: Pick<StrongholdView, "facilities" | "staff">): str
   const hidden =
     r.facilities.some((f) => isDmOnly(f) && (f.upkeep ?? 0) > 0) ||
     r.staff.some((m) => isDmOnly(m) && (m.wage ?? 0) > 0);
-  const line = `Upkeep ${thousands(upkeep)} gp · Wages ${thousands(wages)} gp`;
+  const line = `Upkeep ${thousands(upkeep)} gp a day · Wages ${thousands(wages)} gp a day`;
   return hidden ? `${line} (incl. DM only)` : line;
 }
 
@@ -250,6 +250,16 @@ export function facilityPayload(d: FacilityDraft, id?: string) {
 }
 
 export type FieldErrors = Partial<Record<string, string>>;
+
+/** Field → its first message; `{}` = valid. */
+export function fieldErrorsOf(r: {
+  success: boolean;
+  error?: { issues: readonly { path: readonly PropertyKey[]; message: string }[] };
+}): FieldErrors {
+  const out: FieldErrors = {};
+  for (const i of r.error?.issues ?? []) out[String(i.path[0] ?? "form")] ??= i.message;
+  return out;
+}
 
 /** FR-HOLD-04 mirrored: field → first message; `{}` = valid. */
 export function facilityErrors(d: FacilityDraft, id?: string): FieldErrors {

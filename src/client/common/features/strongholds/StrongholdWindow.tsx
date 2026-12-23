@@ -8,6 +8,12 @@
 // (FR-HOLD-31); a hidden tab knows it is out of view (FR-TLINE-04). Disconnected → last view, every action disabled (FR-HOLD-34).
 import { REMINDER_TYPE, type ReminderView } from "@shared/reminders/schemas";
 import {
+  bonusSources,
+  bonusSum,
+  STRONGHOLD_DETAIL_TYPE,
+  type StrongholdDetailView,
+} from "@shared/strongholds/details";
+import {
   DEFENDERS_MAX,
   HOLD_INTENTS,
   STRONGHOLD_INDEX_TYPE,
@@ -36,6 +42,7 @@ import { TabChosen } from "../party-board/in-view";
 import { useOpenPartyTab } from "../party-board/open-tab";
 import type { WindowProps } from "../play-shell/registry";
 import type { ReminderDraft } from "../reminders/logic";
+import { type HoldDetails, moraleTip } from "./detail-logic";
 import { DeleteDialog, RenameDialog } from "./dialogs";
 import { FacilitiesTab } from "./FacilitiesTab";
 import { HoldReminderEditor, HoldReminders, prefillDraft } from "./HoldReminders";
@@ -58,6 +65,22 @@ import { useHoldIntent, useLive } from "./send";
 export interface HoldParts {
   hold: StrongholdView;
   dm: boolean;
+  /** FR-HREP-01, -02: the rooms' and staff's details, loaded with the window. */
+  details: HoldDetails;
+}
+
+/** FR-HREP-06: what the rooms add to every room's income; the same number for everyone. */
+function MoraleChip({ parts }: { parts: HoldParts }) {
+  const from = bonusSources(parts.hold.facilities, parts.details.rows, null);
+  const sum = bonusSum(from);
+  if (sum === 0) return null;
+  return (
+    <Tooltip content={moraleTip(from)}>
+      <Badge variant="outline" className="shrink-0" data-testid="hold-morale" data-value={sum}>
+        Morale +{sum} %
+      </Badge>
+    </Tooltip>
+  );
 }
 
 function DefendersChip({ parts }: { parts: HoldParts }) {
@@ -240,14 +263,20 @@ function useVisited(tab: HoldTab): ReadonlySet<HoldTab> {
 }
 
 function Loaded({
-  parts,
+  parts: given,
   all,
   reminders,
 }: {
-  parts: HoldParts;
+  parts: Omit<HoldParts, "details">;
   all: readonly StrongholdView[];
   reminders: readonly ReminderView[];
 }) {
+  // A room or staff member added later joins the ids; no row = no details.
+  const details = useLazyRecords<StrongholdDetailView>(
+    STRONGHOLD_DETAIL_TYPE,
+    [...given.hold.facilities, ...given.hold.staff].map((r) => r.id),
+  );
+  const parts: HoldParts = { ...given, details };
   const sel = useHoldSelection();
   const openTab = useOpenPartyTab();
   const tabs = visibleTabs({ role: parts.dm ? "dm" : "player" }, parts.hold);
@@ -286,6 +315,7 @@ function Loaded({
           {parts.hold.name}
         </h3>
         <DefendersChip parts={parts} />
+        <MoraleChip parts={parts} />
         {parts.dm && <DmHeader hold={parts.hold as StrongholdRecord} />}
         {/* An icon keeps the header on one line at the useful width (FR-SHELL-171). */}
         <Tooltip content="All strongholds">
