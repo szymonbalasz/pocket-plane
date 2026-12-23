@@ -293,17 +293,31 @@ test("SESS §7 at the useful width a row's buttons sit beside or under its title
   const beside = box.x >= title.x + title.width - 1;
   const under = box.y >= title.y + title.height - 1;
   expect(beside || under).toBe(true);
-  // The strip scrolls at this width: the open tab stays in sight (FR-PARTY-46).
-  const inStrip = async () => {
-    const [strip, tab] = await Promise.all([
-      board.getByTestId("party-tabs").boundingBox(),
+});
+
+test("FR-PARTY-46 on a page 440 px wide the open tab stays in sight in Party Manager's strip, clear of its faded ends", async ({
+  browser,
+}) => {
+  const { page: dm } = await join(browser, "dm");
+  const board = await boardOn(dm, "sessions");
+  const strip = board.getByTestId("party-tabs");
+  const clear = async () => {
+    const [box, tab] = await Promise.all([
+      strip.boundingBox(),
       board.locator('[data-testid="party-tab"][data-value="sessions"]').boundingBox(),
     ]);
-    if (!strip || !tab) throw new Error("no tab strip");
-    return tab.x >= strip.x && tab.x + tab.width <= strip.x + strip.width;
+    if (!box || !tab) throw new Error("no tab strip");
+    return tab.x >= box.x + 27 && tab.x + tab.width <= box.x + box.width - 27;
   };
-  await expect(board.getByTestId("party-tabs-prev")).toBeVisible();
-  await expect.poll(inStrip).toBe(true);
+  await dm.setViewportSize({ width: 440, height: 900 });
+  await expect.poll(async () => (await board.boundingBox())?.width).toBeLessThan(440);
+  await expect.poll(clear).toBe(true);
+  // Scrolled away by hand, it stays where the DM put it.
+  await strip.evaluate((el) => {
+    el.scrollLeft = 0;
+  });
+  await dm.waitForTimeout(300);
+  expect(await strip.evaluate((el) => el.scrollLeft)).toBe(0);
 });
 
 test("FR-SESS-21 a long name stays on one line in the Stats picker at the smallest window width", async ({
