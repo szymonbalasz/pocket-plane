@@ -62,6 +62,7 @@ import {
 import {
   type ClipboardEvent,
   type ComponentProps,
+  Fragment,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useId,
@@ -107,7 +108,10 @@ import { useLanded, useLandingFade } from "../dice-extras/landing";
 import { stageTray, type TrayRequest } from "../dice-extras/store";
 import { DICEX_REQUESTS_KIND } from "../dice-extras/window-kind";
 import { useOpenWindow } from "../play-shell/ShellContext";
+import { SessionLabelText } from "../sessions/SessionLabelText";
+import { useSessions } from "../sessions/store";
 import { openRollDetails } from "./details";
+import { type LogDivider, logDividers } from "./dividers";
 import { EntryActions } from "./entry-action-button";
 import { type EntryAction, entryActions } from "./entry-actions";
 import { EntryMenuItems, sendEntryHidden } from "./entry-menu";
@@ -743,6 +747,23 @@ function RevealGuardDialog({ entryId, onClose }: { entryId: string | null; onClo
   );
 }
 
+/** FR-SESS-20: "Session 38 · 6 Dec" above its first line; a stretch in no session: the date alone. */
+function SessionDivider({ label }: { label: LogDivider }) {
+  return (
+    <li
+      data-testid="sess-log-divider"
+      data-record-id={label.sessionId ?? undefined}
+      // Not part of a copy (FR-KIT-46): only the lines are.
+      className="flex items-center gap-2 py-1 text-xs text-muted-foreground select-none before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+    >
+      <span className="min-w-0 text-center">
+        <SessionLabelText label={label} tip={null} />
+        {label.date !== null && ` · ${label.date}`}
+      </span>
+    </li>
+  );
+}
+
 /**
  * FR-DICE-21: oldest at the top; sticks to the bottom unless scrolled up, then "N new". The
  * roll bar's height changes (Options row, Physical strip; FR-DICE-30) and the rows' own (a theme
@@ -771,6 +792,12 @@ function EntryList({
   const portraits = useMemo(
     () => actorPortraits({ entities, combatants, tokens }),
     [entities, combatants, tokens],
+  );
+  const { status, ofLine } = useSessions();
+  // Null until the sessions are here: no date first that turns into a name.
+  const dividers = useMemo(
+    () => (status === "ready" ? logDividers(entries, ofLine, new Date().getFullYear()) : null),
+    [status, ofLine, entries],
   );
   const focusedId = useLogFocus((s) => s.entryId);
   const focusSeq = useLogFocus((s) => s.seq);
@@ -885,19 +912,24 @@ function EntryList({
         onCopy={copyLines}
       >
         <ul ref={listRef} className="@container/log flex flex-col">
-          {entries.map((e) => (
-            <Entry
-              key={e.id}
-              e={e}
-              isDm={isDm}
-              color={rollerColorKey(keyOf, e)}
-              portrait={portraits.get(e.actorName.toLowerCase()) ?? null}
-              focused={focusedId === e.id}
-              actions={actions}
-              onGuarded={setGuarded}
-              openCreature={openCreature}
-            />
-          ))}
+          {entries.map((e) => {
+            const divider = dividers?.get(e.id);
+            return (
+              <Fragment key={e.id}>
+                {divider && <SessionDivider label={divider} />}
+                <Entry
+                  e={e}
+                  isDm={isDm}
+                  color={rollerColorKey(keyOf, e)}
+                  portrait={portraits.get(e.actorName.toLowerCase()) ?? null}
+                  focused={focusedId === e.id}
+                  actions={actions}
+                  onGuarded={setGuarded}
+                  openCreature={openCreature}
+                />
+              </Fragment>
+            );
+          })}
         </ul>
       </div>
       {unseen > 0 && (
