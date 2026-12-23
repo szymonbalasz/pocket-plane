@@ -1,7 +1,7 @@
 // e2e-bundle: sessions-loot-e2e
 // Loot by session (session-timeline §13, sessions §6.1; FR-TLINE-04, -20 – -22, FR-SESS-05, -20):
 // Loot's headings and Inventory's labels name the session, its date in the tooltip; new loot belongs
-// to the latest session until there is one today, for everyone. An item out of a DM-only Stores reads
+// to the latest session until two players rolled today, for everyone. An item out of a DM-only Stores reads
 // the session players got it in. Moving loot: sessions.e2e.ts. Rules and leaks: bun test.
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
@@ -15,7 +15,7 @@ const TODAY = "Session 4";
 const isSessionsLoad = (frame: string) =>
   frame.includes('"sync.load"') && frame.includes('"type":"session"');
 
-async function join(browser: Browser, who: "dm" | "Player 1"): Promise<Page> {
+async function join(browser: Browser, who: "dm" | "Player 1" | "Player 2"): Promise<Page> {
   const { secret, link } = e2eEnv();
   const page = await rolePage(browser);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -63,7 +63,13 @@ async function strongholdOnly(browser: Browser) {
   const tab = (id: string) => hold.locator(`[data-testid="hold-tab"][data-value="${id}"]`).click();
   return { hold, tab, asked: () => asked };
 }
-test("FR-SESS-05 FR-SESS-20 FR-TLINE-20 FR-TLINE-21 FR-TLINE-04 Loot and Inventory name the sessions; new loot is the latest session's, then today's once there is one; the sessions load once per page", async ({
+async function publicRoll(page: Page) {
+  const log = await openWindow(page, "dice.log");
+  await log.getByTestId("dice-roll-expression").fill("1d20");
+  await log.getByTestId("dice-roll-expression").press("Enter");
+}
+
+test("FR-SESS-05 FR-SESS-07 FR-SESS-20 FR-TLINE-20 FR-TLINE-21 FR-TLINE-04 Loot and Inventory name the sessions; new loot is the latest session's, then today's once two players rolled; the sessions load once per page", async ({
   browser,
 }) => {
   test.setTimeout(90_000);
@@ -115,13 +121,12 @@ test("FR-SESS-05 FR-SESS-20 FR-TLINE-20 FR-TLINE-21 FR-TLINE-04 Loot and Invento
   const editing = dmBoard.locator('[data-testid="loot-entry"][data-editing="true"]');
   await editing.getByTestId("loot-add-text").fill("Pouch of the Duke");
 
-  // A session today: the loot of today moves to it for everyone; the half-typed edit stays.
-  await boardOn(dm, "sessions");
-  await dmBoard.getByTestId("sess-new").click();
-  await dm.getByTestId("sess-save").click();
-  await expect(dm.getByTestId("sess-new-dialog")).toHaveCount(0);
-  await boardOn(dm, "loot");
-  await expect(headings(dmBoard)).toHaveText([TODAY, LEDGER, "Session 1"]);
+  // Two players roll (one alone isn't a session, FR-SESS-07): today's session, its loot moves to it
+  // for everyone; the half-typed edit stays.
+  const p2 = await join(browser, "Player 2");
+  await publicRoll(p1);
+  await publicRoll(p2);
+  await expect(headings(dmBoard)).toHaveText([TODAY, LEDGER, "Session 1"], { timeout: 5_000 });
   await expect(editing.getByTestId("loot-add-text")).toHaveValue("Pouch of the Duke");
   const today = (await headings(dmBoard).first().getAttribute("data-record-id")) as string;
   expect([ledger, first]).not.toContain(today);
