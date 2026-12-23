@@ -21,8 +21,8 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: �
 |---|---|---|
 | **Campaign** | Top-level scope. Every record belongs to exactly one campaign, except imported definitions, which are global ([ADR-0018](architecture/adr/0018-global-imported-content.md)). | Session |
 | **Active campaign** | The one campaign the server serves to players; the DM switches it. | — |
-| **Session** | One sitting of play (an evening). **Not stored** by the app ([ADR-0013](architecture/adr/0013-session-journal-scope.md)); stats derive it from the log: a gap of ≥ 6 h starts a new one ([stats](specs/stats.md), #315). | Campaign; WS connection; encounter |
-| **Table session** | A session as the players see it: from its first to its last game log line players can see. A night of DM-only lines isn't one. Days, recaps and loot go by it, for the DM too ([session-timeline](specs/session-timeline.md)). | Session |
+| **Session** | One evening of play: a name ("Session 38") and a date, one per date, managed by the DM ([sessions](specs/sessions.md), [ADR-0084](architecture/adr/0084-stored-sessions.md)). **Upcoming session**: dated ahead and not played yet; DM only. | Campaign; WS connection; encounter |
+| **Stretch** | Game log lines without a gap of 6 h; what a session's play is made of ([sessions](specs/sessions.md) FR-SESS-03). | Session |
 | **Entity** | A world record: NPC, monster, item, location, faction, quest, character. Campaign-owned, except imported definitions (global, [ADR-0018](architecture/adr/0018-global-imported-content.md)). Content model: [ADR-0009](architecture/adr/0009-entity-content-model.md). | Compendium entry |
 | **Entity kind** | The type of an entity (npc, monster, item, location, faction, quest, character). MVP uses only **character** and **monster** ([ADR-0014](architecture/adr/0014-mvp-scope.md)). | — |
 | **Creature definition** | What a creature *is*: stat block, actions. Imported (read-only) or custom (editable). Same shape for all sources ([ADR-0009](architecture/adr/0009-entity-content-model.md)). | Instance |
@@ -263,7 +263,7 @@ Canonical terms. Use these exactly. To add or change a term, raise `Glossary: �
 | **Share / Unshare** | Making a handout visible to players or withdrawing it; "reveal" stays fog's word. Images a player already saw stay valid capabilities ([ADR-0023](architecture/adr/0023-asset-access-by-capability-id.md)). | Reveal (fog) |
 | **Note** | A shared page of text in the Notes window, written and co-edited live by everyone at the table, the DM included; nothing in notes is private ([linked-notes](specs/linked-notes.md)). Not a handout, and not session-recap's "share note". | Handout |
 | **Note category** | One of Session, NPC, Quest, Location, Item, Faction, Player, Other; every note has one, and the Notes list groups by it ([linked-notes](specs/linked-notes.md) FR-NOTES-25). Not a roll category. | Tag, folder |
-| **Recap note** | A Session note with the date it was played: the table's own recap of that day, shown in the Party Manager's Sessions tab and in Notes ([session-timeline](specs/session-timeline.md)). | Session recap (computed) |
+| **Recap note** | The Session note that is a session's recap; its title is the session's name ([sessions](specs/sessions.md)). | Session recap (computed) |
 | **Calendar** | A campaign's in-game months, weekdays, year suffix and today's date, shown in the Calendar window; an optional feature, off by default ([calendar](specs/calendar.md)). | Table session (real dates) |
 | **Calendar event** | A title on an in-game day, once or every year, DM only until the DM shows it to players ([calendar](specs/calendar.md)). Never just "event". | Domain event, WS event |
 | **In-game date** | The calendar's today: one date for the whole table, moved only by the DM ([calendar](specs/calendar.md)). | — |

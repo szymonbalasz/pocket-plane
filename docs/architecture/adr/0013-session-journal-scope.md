@@ -1,6 +1,6 @@
 # 0013 — Session outcomes / journal: MVP or post-MVP
 
-- Status: accepted (2026-10-11) — option A, and no session tracking planned
+- Status: **superseded by [ADR-0084](0084-stored-sessions.md)** (2026-12-23); was accepted (2026-10-11): option A, and no session tracking planned
 - Date: 2026-10-10
 - Affects: campaign-management, dice-roll-log, combat-tracker, post-mvp/campaign-manager
 - MVP: not blocking ([ADR-0014](0014-mvp-scope.md)). Option A (post-MVP) is consistent with the MVP definition.

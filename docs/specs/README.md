@@ -203,7 +203,8 @@ DM picks #351 (ADR-0069), #355–#356 (Gilt & Stone default, Simple Dark; kit pa
 
 | Spec | Prefix | Status | Owner |
 |---|---|---|---|
-| [Session timeline](session-timeline.md) | TLINE | complete (#491) | spec-session-timeline |
+| [Session timeline](session-timeline.md) | TLINE | complete (#491); partly replaced by SESS | spec-session-timeline |
+| [Sessions](sessions.md) (named by the DM, merged and corrected, MCP) | SESS | complete (#496) | spec-sessions |
 
 ## In-game calendar (2026-12-22)
 

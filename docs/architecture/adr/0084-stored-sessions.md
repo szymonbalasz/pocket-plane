@@ -1,9 +1,9 @@
-# Proposed — Sessions are stored: a name and a date
+# 0084 — Sessions are stored: a name and a date
 
-- Status: proposed
+- Status: accepted (DM, 2026-12-23; [#496](../../decisions-log.md))
 - Date: 2026-12-23
 - Supersedes: [ADR-0013](0013-session-journal-scope.md) ("No session tracking. No session entity, no session tags")
-- Consistent with: [ADR-0016](0016-domain-events-pending-actions.md) (detection is a listener), [ADR-0045](0045-lazy-record-types.md) (lazy records), [ADR-0062](0062-stats-session-partials.md) (partials stay per stretch), [ADR-0072](0072-agent-mcp-server.md) (MCP uses the client's intents)
+- Consistent with: [ADR-0016](0016-domain-events-pending-actions.md) (detection is a listener), [ADR-0045](0045-lazy-record-types.md) (lazy records), [ADR-0062](0062-stats-session-partials.md) (partials stay per stretch; award winners get a memo per session), [ADR-0072](0072-agent-mcp-server.md) (MCP uses the client's intents)
 - Affects: [sessions](../../specs/sessions.md), [session-timeline](../../specs/session-timeline.md), [stats](../../specs/stats.md), [session-recap](../../specs/session-recap.md)
 
 ## Context
