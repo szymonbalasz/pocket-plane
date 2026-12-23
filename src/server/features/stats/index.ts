@@ -6,7 +6,6 @@
 import { COMBATANT_TYPE, ENCOUNTER_TYPE, HP_CHANGE_TYPE } from "@shared/combat-tracker/schemas";
 import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
 import { ENTITY_TYPE } from "@shared/entities/schemas";
-import { LogEntryHiddenSet } from "@shared/events/dice-roll-log";
 import { TOKEN_TYPE } from "@shared/scenes-map/schemas";
 import { dayOf } from "@shared/session-timeline/days";
 import { SESSION_TYPE } from "@shared/sessions/schemas";
@@ -15,7 +14,7 @@ import type { Feature, Services } from "../../services";
 import { activeCampaign } from "../campaign-management/commands";
 import { campaignFeatures } from "../campaign-management/features";
 import { sessionsOf } from "../sessions";
-import { QueryGate, SessionCache } from "./cache";
+import { publicMoved, QueryGate, SessionCache } from "./cache";
 import { statsCommands } from "./commands";
 import { characters, type StatsRead } from "./compute";
 import { Partials } from "./partials";
@@ -91,8 +90,8 @@ export const stats: Feature = {
     // FR-STATS-46: the same listener drops the touched sessions' partials (ADR-0062 §2).
     r.afterCommit("stats-version", ({ event }) => {
       if (event.campaignId === null) return;
-      // FR-DICE-102: the session spans keep each line's `public`, which a hide or reveal changes.
-      if (event.type === LogEntryHiddenSet.type) cache.drop(event.campaignId);
+      // The session spans keep each line's `public`.
+      if (publicMoved(event.changes)) cache.drop(event.campaignId);
       // A fight moved to another session changes no `session` record of its own.
       if (event.type.startsWith("Session")) gate.bump(event.campaignId);
       if (!event.changes.some((c) => FACT_TYPES.has(c.type) || tokenOwnerChanged(c))) return;

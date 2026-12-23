@@ -4,7 +4,6 @@
 
 import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
 import { CampaignActivated } from "@shared/events/campaign-management";
-import { LogEntryHiddenSet } from "@shared/events/dice-roll-log";
 import { LOOT_ENTRY_TYPE } from "@shared/party-loot/schemas";
 import { dayOf } from "@shared/session-timeline/days";
 import { SESSION_TYPE, type SessionRecord } from "@shared/sessions/schemas";
@@ -14,6 +13,7 @@ import type { DispatchedEvent, RecordChange } from "../../events/types";
 import type { Services } from "../../services";
 import { campaignFeatures } from "../campaign-management/features";
 import { statsMemory } from "../stats";
+import { publicMoved } from "../stats/cache";
 import { buildSessions, type Read, type SessionSources } from "./build";
 import { REFRESH_SESSIONS } from "./commands";
 import { DETECT_SESSION, undetectedDay } from "./detect";
@@ -25,7 +25,7 @@ export class SessionsRuntime {
   private newest = new Map<string, string>();
   /** The date `known` was worked out for (SESS §9 Midnight). */
   private today: string;
-  /** FR-SESS-19: campaigns whose upgrade failed at this start. */
+  /** FR-SESS-19: campaigns whose upgrade failed at this start: no detection there until one works. */
   failed: ReadonlySet<string> = new Set();
   /** FR-SESS-07: only a server that runs detects; a fixture load makes its sessions itself. */
   private detecting = false;
@@ -101,16 +101,14 @@ export class SessionsRuntime {
     if (cid === null) return;
     const line = event.changes.some((c) => c.type === GAME_LOG_ENTRY_TYPE);
     if (!this.known.has(cid)) this.warm(cid);
-    else if (
-      (line && this.stretchMoved(cid)) ||
-      event.type === LogEntryHiddenSet.type ||
-      moves(event.changes)
-    )
+    else if ((line && this.stretchMoved(cid)) || publicMoved(event.changes) || moves(event.changes))
       this.refresh(cid);
     if (line && this.detecting) this.detect(cid);
   }
 
   private detect(campaignId: string): void {
+    // Its upgrade is still to come, and names the day's session after its recap (FR-SESS-19).
+    if (this.failed.has(campaignId)) return;
     if (undetectedDay(this.sources, this.s.db, campaignId) === null) return;
     const actor = { role: "system" as const, playerId: null, campaignId };
     this.s.commands.run(DETECT_SESSION, {}, { actor });

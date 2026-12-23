@@ -66,7 +66,8 @@ export const writeRecap = (sessions: RecapSessions) =>
 /**
  * FR-SESS-16: the recap's title follows its session's name, in the bin too, and links to it follow.
  * Another live note with that title → "Session 38 (2)". A binned recap whose old title a live note
- * holds leaves the links alone: they lead to that one.
+ * holds leaves the links alone: they lead to that one. The server's own rename (the upgrade) keeps
+ * "who · when", as its text edits do.
  */
 export function renameRecapNote(env: CommandEnv, cid: string, noteId: string, name: string): void {
   const before = getNoteRow(env.tx, cid, noteId);
@@ -75,15 +76,14 @@ export function renameRecapNote(env: CommandEnv, cid: string, noteId: string, na
   if (title === before.title) return;
   const linksAreIts = liveNoteByFold(env.tx, cid, before.titleFold, noteId) === undefined;
   const by = byOf(env);
+  const who = {
+    updatedAt: env.ctx.clock.iso(),
+    updatedByRole: by.role,
+    updatedByPlayerId: by.playerId,
+  };
   env.tx
     .update(note)
-    .set({
-      title,
-      titleFold: titleFold(title),
-      updatedAt: env.ctx.clock.iso(),
-      updatedByRole: by.role,
-      updatedByPlayerId: by.playerId,
-    })
+    .set({ title, titleFold: titleFold(title), ...(env.actor.role === "system" ? {} : who) })
     .where(eq(note.id, noteId))
     .run();
   emitChanged(env, cid, "renamed", before, noteId);

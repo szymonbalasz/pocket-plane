@@ -11,6 +11,8 @@ import { DICEX_REQUEST_INTENTS as I, type RollRequestRecord } from "@shared/dice
 import { lineText } from "@shared/dice-roll-log/kind-types";
 import { formatEntry } from "@shared/dice-roll-log/line";
 import type { GameLogEntryRecord } from "@shared/dice-roll-log/schemas";
+import { dayOf } from "@shared/session-timeline/days";
+import { SESSIONS_INTENTS, type SessionView } from "@shared/sessions/schemas";
 import type { ApplyOutcomeResult, RequestOutcome } from "@shared/traps/outcome";
 import { LOG_KIND_OUTCOME } from "@shared/traps/outcome-kind";
 import { and, asc, eq, isNull } from "drizzle-orm";
@@ -32,6 +34,8 @@ import type { Actor, DispatchedEvent } from "../../events/types";
 import { silentLogger } from "../../log";
 import { createServices } from "../../services";
 import { createTestServices } from "../../testing/services";
+import { statsMemory } from "../stats";
+import { SessionCache } from "../stats/cache";
 import {
   ALREADY_APPLIED,
   NEEDS_DAMAGE_TOTAL,
@@ -449,6 +453,40 @@ describe("FR-TRAP-08 apply (bundle traps)", () => {
     expect([entry?.public, entry?.audiencePlayerId]).toEqual([true, null]);
     const event = b.events.find((e) => e.event.type === "RequestOutcomeApplied");
     expect(event?.event.changes.some((c) => c.id === roll.entryId)).toBe(true);
+  });
+
+  test("FR-SESS-04 a damage roll revealed by applying begins the players' play, as a fresh read of the log has it", () => {
+    const roll = run<{ entryId: string }>("dice.roll", {
+      expression: "2d10",
+      public: false,
+      manual: { diceTotal: 14 },
+    });
+    const line = b.db.select().from(gameLogEntry).where(eq(gameLogEntry.id, roll.entryId)).get();
+    const { n, at } = line as typeof gameLogEntry.$inferSelect;
+    const { sessionId } = run<{ sessionId: string }>(SESSIONS_INTENTS.save, { date: dayOf(at) });
+    const id = plateClosed();
+    const viewer = {
+      role: "player" as const,
+      playerId: playerId("Player 1"),
+      campaignId: cid(),
+      connId: "c1",
+    };
+    const from = b.events.length;
+    /** The start of the session's play as players were last told. */
+    const told = () =>
+      b.events
+        .slice(from)
+        .flatMap((e) => b.s.records.filterChanges(e.event.changes, viewer).changes)
+        .flatMap((c) => (c.op === "upsert" && c.id === sessionId ? [c.data as SessionView] : []))
+        .at(-1)?.play;
+    apply({
+      requestId: id,
+      damageEntryId: roll.entryId,
+      rows: [row("Mira", "half", "normal"), row("Brakka", "full", "normal")],
+    });
+    const read = (c: SessionCache) => [c.sessions(b.db, cid()), [...c.players(b.db, cid())]];
+    expect(read(statsMemory(b.s).cache)).toEqual(read(new SessionCache()));
+    expect(told()).toEqual([{ fromN: n, toN: null }]);
   });
 
   test("FR-TRAP-09 defense label: Half (Fire Ward) on the line; a secret effect's label for the DM only", () => {

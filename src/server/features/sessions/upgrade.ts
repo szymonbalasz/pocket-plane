@@ -13,6 +13,7 @@ import { campaign, note, session, sessionDay } from "../../db/schema";
 import type { Services } from "../../services";
 import { rebuildLinks } from "../linked-notes/links";
 import { adoptRecapNote, renameRecapNote } from "../linked-notes/recap";
+import { getNoteRow, type NoteRow } from "../linked-notes/rows";
 import { campaignOf } from "../scenes-map/rows";
 import { dayStretches, type SessionSources, sessionRows } from "./build";
 import { changing } from "./commands";
@@ -71,19 +72,26 @@ function makeSessions(src: SessionSources, env: CommandEnv, cid: string): void {
       .all()
       .map((d) => d.day),
   );
+  const byHand = sessionRows(env.tx, cid);
+  const recaps = new Map<string, NoteRow>();
   for (const n of datedNotes(env, cid)) {
     const day = n.playedOn as string;
-    const rows = sessionRows(env.tx, cid);
-    if (kept.has(day) || rows.some((s) => s.recapNoteId === n.id)) continue;
-    const own = rows.find((s) => s.date === day);
+    if (recaps.has(day) || kept.has(day) || byHand.some((s) => s.recapNoteId === n.id)) continue;
+    recaps.set(day, n);
+  }
+  // Those with the default title last: the date it becomes must not take another recap's own title.
+  const isDefault = (day: string, n: NoteRow) => n.titleFold === titleFold(recapTitle(day));
+  const order = [...recaps].sort((a, b) => Number(isDefault(...a)) - Number(isDefault(...b)));
+  for (const [day, n] of order) {
+    const own = byHand.find((s) => s.date === day);
     if (own) {
       if (own.recapNoteId !== null) continue;
       env.tx.update(session).set({ recapNoteId: n.id }).where(eq(session.id, own.id)).run();
-      adoptRecapNote(env, cid, n, own.name);
+      // Read again: a recap renamed a moment ago may have rewritten a link in this one's text.
+      adoptRecapNote(env, cid, getNoteRow(env.tx, cid, n.id) as NoteRow, own.name);
       continue;
     }
-    const title = n.titleFold === titleFold(recapTitle(day)) ? dayWithYear(day) : n.title;
-    const name = freeName(title, taken);
+    const name = freeName(isDefault(day, n) ? dayWithYear(day) : n.title, taken);
     insertSession(env, cid, { name, date: day, recapNoteId: n.id });
     renameRecapNote(env, cid, n.id, name);
   }

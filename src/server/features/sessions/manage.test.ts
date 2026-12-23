@@ -11,7 +11,7 @@ import { readEventLog } from "../../events/log";
 import type { Viewer } from "../../ws/records";
 import { NOTES_INTENTS } from "../linked-notes/commands";
 import { startOfDay } from "./build";
-import { sessionPlay } from "./play";
+import { plays } from "./play";
 import { sessionsSetup } from "./testing";
 
 const refusal = (f: () => unknown) => {
@@ -112,11 +112,12 @@ describe("FR-SESS-13 relink", () => {
     const id = t.fight();
     t.relink({ fight: id, sessionId: t.one });
     const play = (s: string) =>
-      sessionPlay(
-        t.sources,
-        { db: t.s.db, campaignId: t.campaignId, role: "player", today: "2026-12-10" },
-        s,
-      );
+      plays(t.sources, {
+        db: t.s.db,
+        campaignId: t.campaignId,
+        role: "player",
+        today: "2026-12-10",
+      }).find((x) => x.id === s);
     expect([...(play(t.one)?.fightsIn ?? [])]).toEqual([id]);
     expect([...(play(t.two)?.fightsOut ?? [])]).toEqual([id]);
     t.relink({ fight: id, sessionId: null });

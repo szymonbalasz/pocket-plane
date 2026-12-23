@@ -102,7 +102,14 @@ export function save(
   const nameFold = titleFold(name);
   if (rows.some((r) => r.nameFold === nameFold && r.id !== was?.id))
     throw conflict(SESSION_NAME_CLASH);
-  if (was && was.name === name && was.date === date) return { sessionId: was.id };
+  // FR-SESS-16: the recap's title is the session's name; one stuck at "… (2)" gets it once it is free.
+  const retitle = () => {
+    if (was?.recapNoteId) renameRecapNote(env, cid, was.recapNoteId, name);
+  };
+  if (was && was.name === name && was.date === date) {
+    retitle();
+    return { sessionId: was.id };
+  }
 
   const updatedAt = env.ctx.clock.iso();
   const { sessionId } = changing(src, env, cid, SessionSaved.type, () => {
@@ -130,8 +137,7 @@ export function save(
       .run();
     return { payload: { sessionId: was.id, created: false } };
   });
-  // FR-SESS-16: the recap's title is the session's name.
-  if (was?.recapNoteId && was.name !== name) renameRecapNote(env, cid, was.recapNoteId, name);
+  retitle();
   return { sessionId };
 }
 

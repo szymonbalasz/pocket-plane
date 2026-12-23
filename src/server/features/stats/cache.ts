@@ -1,14 +1,16 @@
 // Stats server memory (ADR-0059 §4): the session boundary cache (FR-STATS-14: append-only, extended
-// from the last `n`, warmed at server start; a hide or reveal drops it) and the query gate (FR-STATS-16: ≤ 4 computed answers
+// from the last `n`, warmed at server start; a line that turns public or hidden drops it) and the query gate (FR-STATS-16: ≤ 4 computed answers
 // per connection per second; the excess is refused). Never persisted.
 
 import { getLogKind } from "@shared/dice-roll-log/kinds";
+import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
 import { extendSessions, type SessionBounds, sessionOf } from "@shared/stats/rules";
 import { QUERIES_PER_SECOND } from "@shared/stats/schemas";
 import { and, asc, eq, gt, isNotNull } from "drizzle-orm";
 import { conflict } from "../../commands/errors";
 import type { Tx } from "../../db/client";
 import { gameLogEntry } from "../../db/schema";
+import type { RecordChange } from "../../events/types";
 import { logTimeline } from "../dice-roll-log/stats-read";
 
 type Read = Pick<Tx, "select" | "all">;
@@ -59,6 +61,17 @@ function addPlayers(db: Read, campaignId: string, afterN: number, c: Cached): vo
     else if (had.ids.length < 2 && !had.ids.includes(l.playerId)) had.ids.push(l.playerId);
   }
 }
+
+/**
+ * A stored line became public or stopped being it: hidden or shown (FR-DICE-102), or a damage roll
+ * revealed by applying a request (FR-TRAP-09). What was kept from the log is out of date then.
+ */
+export const publicMoved = (changes: readonly RecordChange[]): boolean =>
+  changes.some((c) => {
+    if (c.type !== GAME_LOG_ENTRY_TYPE || c.before === null || c.after === null) return false;
+    const shown = (x: unknown) => (x as { public: boolean }).public;
+    return shown(c.before) !== shown(c.after);
+  });
 
 /** FR-STATS-14: per campaign, the derived sessions and the last `n` they cover. */
 export class SessionCache {

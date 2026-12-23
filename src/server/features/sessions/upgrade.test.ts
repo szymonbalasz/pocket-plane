@@ -152,6 +152,85 @@ describe("FR-SESS-19 the upgrade", () => {
     expect(t.run<object>(SESSIONS_INTENTS.days, {})).toEqual({ days: [] });
   });
 
+  test("after a failed upgrade play makes no session, so the retry names it after its recap", () => {
+    const t = old();
+    t.dated("Session 1 Nov 2026", "2026-11-01");
+    t.to("2026-11-08");
+    const heist = t.dated("The heist", "2026-11-08", "After [[Session 1 Nov 2026]] we got in.");
+    t.s.db.update(note).set({ version: 9 }).where(eq(note.id, heist)).run();
+    t.rt.failed = t.upgrade();
+    expect(t.rt.failed.size).toBe(1);
+    // The server runs on: detection at its start, then on every line.
+    t.roll(t.p1Actor);
+    t.roll(t.p2Actor);
+    t.rt.start(t.campaignId);
+    t.roll(t.p1Actor);
+    expect(t.all()).toEqual([]);
+
+    t.s.db.update(note).set({ version: 1 }).where(eq(note.id, heist)).run();
+    t.rt.failed = t.upgrade();
+    expect(t.rt.failed.size).toBe(0);
+    expect(brief(t).map(([date, name]) => [date, name])).toEqual([
+      ["2026-11-01", "1 Nov 2026"],
+      ["2026-11-08", "The heist"],
+    ]);
+    expect(t.bodyOf(heist)).toBe("After [[1 Nov 2026]] we got in.");
+    // Done: play makes sessions again.
+    t.to("2026-11-15");
+    t.roll(t.p1Actor);
+    t.roll(t.p2Actor);
+    expect(t.all()).toHaveLength(3);
+  });
+
+  test("a recap whose links were rewritten a moment ago still goes to a session made by hand", () => {
+    const t = old();
+    t.save({ name: "The cellar", date: "2026-11-20" });
+    const mine = t.save({ name: "Mine", date: "2026-11-08" });
+    // Becomes "The cellar (2)", so the link in the other recap follows first.
+    t.dated("The cellar", "2026-11-01");
+    const heist = t.dated("The heist", "2026-11-08", "After [[The cellar]] we got in.");
+    expect(t.upgrade().size).toBe(0);
+    expect(t.view(mine).recapNoteId).toBe(heist);
+    expect(t.bodyOf(heist)).toBe("## The heist\n\nAfter [[The cellar (2)]] we got in.");
+  });
+
+  test("a renamed recap keeps who changed it last, and when", () => {
+    const t = old();
+    t.to("2026-11-08");
+    const recap = t.dated("Session 8 Nov 2026", "2026-11-08", "Text.");
+    t.run(NOTES_INTENTS.rename, { noteId: recap, title: "Session 8 nov 2026" }, t.p1Actor);
+    const was = t.noteOf(recap);
+    t.to("2026-12-06");
+    t.upgrade();
+    expect(was.updatedBy).toEqual({ role: "player", playerId: t.p1.id });
+    expect(t.noteOf(recap)).toEqual({ ...was, title: "8 Nov 2026" });
+  });
+
+  test("a default title turned into its date never takes the title of another recap", () => {
+    const t = old();
+    const converted = t.dated("Session 4 Nov 2026", "2026-11-04");
+    const own = t.dated("4 Nov 2026", "2026-11-05");
+    const links = t.sessionNote("Links", "[[4 Nov 2026]] [[Session 4 Nov 2026]]");
+    t.upgrade();
+    expect(brief(t)).toEqual([
+      ["2026-11-04", "4 Nov 2026 (2)", converted],
+      ["2026-11-05", "4 Nov 2026", own],
+    ]);
+    expect([t.noteOf(converted).title, t.noteOf(own).title]).toEqual([
+      "4 Nov 2026 (2)",
+      "4 Nov 2026",
+    ]);
+    expect(t.bodyOf(links)).toBe("[[4 Nov 2026]] [[4 Nov 2026 (2)]]");
+  });
+
+  test("several notes on one date: the first by title still wins when it has the default title", () => {
+    const t = old();
+    t.dated("The heist", "2026-11-08");
+    const first = t.dated("Session 8 Nov 2026", "2026-11-08");
+    t.upgrade();
+    expect(brief(t)).toEqual([["2026-11-08", "8 Nov 2026", first]]);
+  });
+
   test("a new campaign is done from the start: a session deleted there doesn't come back", () => {
     const t = sessionsSetup("2026-12-06");
     t.roll(t.p1Actor);

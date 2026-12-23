@@ -3,13 +3,14 @@
 import { describe, expect, test } from "bun:test";
 import { SESSION_DM_NOTE_TYPE, SESSIONS_INTENTS } from "@shared/sessions/schemas";
 import { eq } from "drizzle-orm";
-import { lootEntry, sessionDay } from "../../db/schema";
+import { encounter, lootEntry, sessionDay } from "../../db/schema";
 import { readEventLog } from "../../events/log";
 import { SET_FEATURE_INTENT } from "../campaign-management/features";
 import { NOTES_INTENTS } from "../linked-notes/commands";
+import { SessionsRead } from "../stats/sessions-read";
 import { codeOf, errorOf } from "../strongholds/testing";
 import { startOfDay } from "./build";
-import { sessionPlay, sessionPlayAt } from "./play";
+import { plays } from "./play";
 import { HOUR, sessionsSetup } from "./testing";
 
 describe("FR-SESS-01 FR-SESS-02 FR-SESS-09 a new session", () => {
@@ -238,6 +239,26 @@ describe("FR-SESS-15 FR-SESS-16 the recap", () => {
   });
 });
 
+test('FR-SESS-16 a recap stuck at "(2)" takes the session\'s name once that title is free', () => {
+  const t = sessionsSetup("2026-12-06");
+  const { noteId: other } = t.run<{ noteId: string }>(NOTES_INTENTS.create, {
+    title: "Session 38",
+    category: "other",
+  });
+  const id = t.save({ name: "Session 38" });
+  const { noteId } = t.writeRecap(id);
+  const rename = () => t.run(NOTES_INTENTS.rename, { noteId, title: "Session 38" });
+  // Still taken: nothing changes, nothing is written.
+  const n = t.events.length;
+  rename();
+  expect(t.noteOf(noteId).title).toBe("Session 38 (2)");
+  expect(t.events).toHaveLength(n);
+  t.run(NOTES_INTENTS.delete, { noteId: other });
+  rename();
+  expect(t.noteOf(noteId).title).toBe("Session 38");
+  expect(t.view(id).name).toBe("Session 38");
+});
+
 test("FR-SESS-18 the DM note: a version each save, an older one refused; never logged, never a player's", () => {
   const t = sessionsSetup("2026-12-06");
   const id = t.save();
@@ -283,27 +304,55 @@ describe("SESS §6.1 the read seam", () => {
     today,
   });
 
-  test("a session's stretches by ID, the newest with play, and the one holding a line", () => {
+  test("each session's stretches, oldest first; an upcoming one only for the DM", () => {
     const t = sessionsSetup("2026-12-06");
     t.roll(t.p1Actor);
-    const one = t.save({ name: "Session 1" });
+    t.save({ name: "Session 1" });
     t.to("2026-12-13");
     t.roll(t.p1Actor);
-    const two = t.save({ name: "Session 2" });
+    t.save({ name: "Session 2" });
     t.to("2026-12-14");
-    const three = t.save({ name: "Session 3" });
-    const next = t.save({ name: "Next", date: "2026-12-20" });
-    const dm = reader(t, "dm", "2026-12-14");
-    const p = reader(t, "player", "2026-12-14");
-    expect(sessionPlay(t.sources, p, one)?.stretches.map((b) => [b.fromN, b.toN])).toEqual([
-      [1, 1],
-    ]);
-    expect(sessionPlay(t.sources, p)?.id).toBe(two);
-    expect(sessionPlay(t.sources, p, three)?.stretches).toEqual([]);
-    expect(sessionPlayAt(t.sources, p, 1)?.id).toBe(one);
-    expect(sessionPlayAt(t.sources, p, 99)).toBeNull();
-    expect(sessionPlay(t.sources, dm, next)?.name).toBe("Next");
-    const refused = [next, "nope"].map((id) => errorOf(() => sessionPlay(t.sources, p, id)));
-    expect(refused[0]).toEqual(refused[1]);
+    t.save({ name: "Session 3" });
+    t.save({ name: "Next", date: "2026-12-20" });
+    const seen = (role: "dm" | "player") =>
+      plays(t.sources, reader(t, role, "2026-12-14")).map((s) => [
+        s.name,
+        s.stretches.map((b) => [b.fromN, b.toN]),
+      ]);
+    const past = [
+      ["Session 1", [[1, 1]]],
+      ["Session 2", [[2, 2]]],
+      ["Session 3", []],
+    ];
+    expect(seen("player")).toEqual(past);
+    expect(seen("dm")).toEqual([...past, ["Next", []]]);
+  });
+
+  test("FR-SESS-06 the newest session with play is never one whose only play is a moved fight the player sees nothing of", () => {
+    const t = sessionsSetup("2026-12-01");
+    t.roll(t.p1Actor);
+    t.save({ name: "Played" });
+    t.to("2026-12-08");
+    const talk = t.save({ name: "Talk only" });
+    const at = t.clock.iso();
+    t.s.db
+      .insert(encounter)
+      .values({
+        id: "f",
+        campaignId: t.campaignId,
+        seq: 1,
+        name: "A DM's test",
+        status: "ended",
+        createdAt: at,
+        updatedAt: at,
+      })
+      .run();
+    t.relink({ fight: "f", sessionId: talk });
+    const newest = (role: "dm" | "player") => {
+      const viewer = { role, features: t.sources.features(t.campaignId) };
+      const r = { db: t.s.db, viewer, campaignId: t.campaignId };
+      return new SessionsRead(t.sources, r, "2026-12-08").newest()?.name;
+    };
+    expect([newest("dm"), newest("player")]).toEqual(["Talk only", "Played"]);
   });
 });

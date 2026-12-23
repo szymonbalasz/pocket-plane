@@ -3,9 +3,7 @@
 // but types.
 
 import { stretchesOf } from "@shared/sessions/rules";
-import { SESSION_NOT_FOUND } from "@shared/sessions/schemas";
 import { type SessionBounds, type StatsRole, visibleSpan } from "@shared/stats/rules";
-import { notFound } from "../../commands/errors";
 import { buildSessions, dayStretches, movedFights, type Read, type SessionSources } from "./build";
 
 export interface SessionPlay {
@@ -46,24 +44,3 @@ export function plays(src: SessionSources, r: PlayReader): SessionPlay[] {
       fightsOut: new Set(moved.flatMap(([fight, to]) => (to === s.id ? [] : [fight]))),
     }));
 }
-
-/**
- * One session's play as the viewer may read it; no `sessionId` = the newest one with play they see,
- * or null. Unknown, or upcoming for a player: the same `not_found`.
- */
-export function sessionPlay(
-  src: SessionSources,
-  r: PlayReader,
-  sessionId?: string,
-): SessionPlay | null {
-  const all = plays(src, r);
-  if (sessionId === undefined)
-    return all.findLast((s) => s.stretches.length > 0 || s.fightsIn.size > 0) ?? null;
-  const hit = all.find((s) => s.id === sessionId);
-  if (!hit) throw notFound(SESSION_NOT_FOUND);
-  return hit;
-}
-
-/** The session whose play holds log line `n`, for old notifications that name a `fromN`; else null. */
-export const sessionPlayAt = (src: SessionSources, r: PlayReader, n: number): SessionPlay | null =>
-  plays(src, r).find((s) => s.stretches.some((b) => b.fromN <= n && n <= b.toN)) ?? null;

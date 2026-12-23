@@ -18,7 +18,7 @@ From [sessions](../specs/sessions.md) §6, §8, §9 ([ADR-0084](../architecture/
 
 | Intent | Who | Payload → result | Rule | FR |
 |---|---|---|---|---|
-| `sessions.save` | DM | `{id?, name?, date?}` → `{sessionId}` | No `id` = new: suggested name, today. Date held by another session → `conflict` "Session 38 is already on 6 Dec"; name (ignoring case) → `conflict` "A session with that name exists". The date is taken from the session it was linked to, or from the set-aside days. An old date with a line players can see becomes a linked day. A recap note is renamed along, its links too. Same values → ack | FR-SESS-01, -02, -09, -10, -16 |
+| `sessions.save` | DM | `{id?, name?, date?}` → `{sessionId}` | No `id` = new: suggested name, today. Date held by another session → `conflict` "Session 38 is already on 6 Dec"; name (ignoring case) → `conflict` "A session with that name exists". The date is taken from the session it was linked to, or from the set-aside days. An old date with a line players can see becomes a linked day. A recap note is renamed along, its links too. Same values → ack, and a recap stuck at "… (2)" gets the name if it is free by now | FR-SESS-01, -02, -09, -10, -16 |
 | `sessions.saveDmNote` | DM | `{id, version, text}` → `{version}` | ≤ 32 KiB of UTF-8, else `invalid`; another version → `conflict` "This note was changed somewhere else"; the same text → ack | FR-SESS-18 |
 | `sessions.relink` | DM | Exactly one of `{loot: entryId}`, `{fight: encounterId}`, `{day}`, with `sessionId \| null` → ack | Null = by date; a day: unlinked, set aside. Upcoming target, loot players can't see (undoing is allowed), a planned fight, a day without lines → `invalid`; a session's own date → `conflict` "Session 1 is already on 1 Dec". Already there → ack | FR-SESS-13 |
 | `sessions.setRecap` | DM | `{id, noteId \| null}` → ack | A live Session note becomes the recap: the session's name, links follow, its old title a heading at the top unless it is only a date. The session has a live recap, the note is another's, or over 32 KiB → `conflict`. Null = Take off session | FR-SESS-17 |
@@ -38,15 +38,15 @@ No event of these sends a player a frame that changes nothing for them (`quietWh
 | `SessionDeleted {sessionId}` | Yes | `session`, `loot-entry`, `session-dm-note` |
 | `SessionRelinked {what: "loot" \| "fight" \| "day", id, sessionId \| null}` | Yes | `session` records that differ, `loot-entry`. A moved fight always carries both sessions' records, unchanged or not: identical upserts are dropped, but everyone gets a frame with this cause, on which open stats and recaps re-ask |
 | `SessionsMade {sessions}` | Yes | The first-start upgrade: every `session` of the campaign |
-| `SessionsRefreshed {sessionIds}` | No (nothing stored changed) | `session` records whose derived part moved on: a stretch began or got its first public line, a line was hidden or shown, loot changed or was hidden with its stronghold, a feature was switched. Sent by the server-only command `sessions.refresh`; a line that leaves the newest stretch's days alone costs no build |
+| `SessionsRefreshed {sessionIds}` | No (nothing stored changed) | `session` records whose derived part moved on: a stretch began or got its first public line, a stored line turned hidden or public, loot changed or was hidden with its stronghold, a feature was switched. Sent by the server-only command `sessions.refresh`; a line that leaves the newest stretch's days alone costs no build |
 
 **On its own** (server only; no role may call these commands)
 
 | What | When | How | FR |
 |---|---|---|---|
-| Detection, `sessions.detect` | After each log line, by a listener, once two players have a public line in the newest stretch and its play day has no session, link or set-aside | The earliest upcoming session takes the day, else a new one (`SessionSaved`). A failure never loses the line; at server start it runs once for the newest stretch. A fixture load doesn't detect: its units save their sessions | FR-SESS-07 |
+| Detection, `sessions.detect` | After each log line, by a listener, once two players have a public line in the newest stretch and its play day has no session, link or set-aside | The earliest upcoming session takes the day, else a new one (`SessionSaved`). A failure never loses the line; at server start it runs once for the newest stretch. A fixture load doesn't detect: its units save their sessions. Nor does a campaign whose upgrade failed at this start | FR-SESS-07 |
 | Midnight | Every minute (`r.everyMinute`, on the hub's timers), when the date isn't the last one handled, a clock set back too | `sessions.refresh`: `SessionsRefreshed` with `before` = what clients hold. A session saved between midnight and the job doesn't hide the others' change | FR-SESS-08 |
-| Upgrade, `sessions.make` | Start hook `sessions.upgrade`, before `stats-sessions` (`r.onStart(…, {before})`), for each campaign with `sessions_made_at` null | One transaction per campaign. Failed → rolled back, logged, the server starts, `sessions.days` says `upgradeFailed`. A session the DM made by hand since stays, and takes a dated note of its date if it has no recap | FR-SESS-19 |
+| Upgrade, `sessions.make` | Start hook `sessions.upgrade`, before `stats-sessions` (`r.onStart(…, {before})`), for each campaign with `sessions_made_at` null | One transaction per campaign. Failed → rolled back, logged, the server starts, `sessions.days` says `upgradeFailed`. A session the DM made by hand since stays, and takes a dated note of its date if it has no recap. Recaps with a title of their own go before those with the default one; a renamed recap keeps its "who · when" | FR-SESS-19 |
 
 **Pure rules** (`src/shared/sessions/`)
 
@@ -59,8 +59,7 @@ No event of these sends a player a frame that changes nothing for them (`quietWh
 
 | Seam | Does |
 |---|---|
-| `sessionPlay(sources, {db, campaignId, role, today}, sessionId?)` (`server/features/sessions/play.ts`) | `{id, name, date, stretches: SessionBounds[], fightsIn, fightsOut}`: the stretches the viewer has a line in, and the fights moved in and out by hand. No ID = the newest session with play they see, or null. Unknown, or upcoming for a player → the same `not_found` |
-| `sessionPlayAt(sources, reader, n)` | The session holding log line `n` (old notifications' `fromN`), or null |
+| `plays(sources, {db, campaignId, role, today})` (`server/features/sessions/play.ts`) | Every session's play as the viewer may read it, oldest first: `{id, name, date, stretches: SessionBounds[], fightsIn, fightsOut}`, the stretches the viewer has a line in and the fights moved in and out by hand. No upcoming session for a player. Which one is the newest with play, or holds a line, is stats' `SessionsRead` |
 | `sessionsOf(services).sources` (`server/features/sessions`) | `sources` for both |
 | `useSessions()` (`@ui/features/sessions/store`) | `{status, sessions (newest first), byId, ofLoot(entry), ofAward(at), ofLine(n), retry}`; null = "Earlier" / in no session. Show no names until `status` is `ready` |
 | `openSession(id)` / `useOpenSession()` (`@ui/features/sessions/open`) | Stores `openTarget {key, sessionId, ask}` and opens Party Manager on the Sessions tab, which reads it |
