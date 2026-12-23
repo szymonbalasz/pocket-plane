@@ -173,10 +173,13 @@ import recapShareNote from "./session-recap/recap-share-note";
 import tlineFirstClose from "./session-timeline/tline-first-close";
 import tlineFirstJob from "./session-timeline/tline-first-job";
 import tlineFirstOpen from "./session-timeline/tline-first-open";
+import tlineFirstSession from "./session-timeline/tline-first-session";
 import tlineLastClose from "./session-timeline/tline-last-close";
 import tlineLastOpen from "./session-timeline/tline-last-open";
+import tlineLastSession from "./session-timeline/tline-last-session";
 import tlineLedgerClose from "./session-timeline/tline-ledger-close";
 import tlineLedgerOpen from "./session-timeline/tline-ledger-open";
+import tlineLedgerSession from "./session-timeline/tline-ledger-session";
 import tlinePrep from "./session-timeline/tline-prep";
 import sessNext from "./sessions/sess-next";
 import sessOne from "./sessions/sess-one";
@@ -454,6 +457,9 @@ export const units: readonly Fixture[] = [
   tlineLastOpen,
   tlineLastClose,
   tlineFirstJob,
+  tlineFirstSession,
+  tlineLedgerSession,
+  tlineLastSession,
   // Product updates (build/product-updates)
   updRunsOldest,
   updRunsOlder,
