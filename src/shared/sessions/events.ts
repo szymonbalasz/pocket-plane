@@ -31,3 +31,31 @@ export const SessionsRefreshed = defineEvent({
   logged: false,
   undoable: false,
 });
+
+/** `sessions.merge`: `sessionId` is gone, all of it is `intoId`'s. */
+export const SessionMerged = defineEvent({
+  type: "SessionMerged",
+  payload: z.strictObject({ sessionId: Id, intoId: Id }),
+  logged: true,
+  undoable: false,
+});
+
+/** `sessions.delete`. */
+export const SessionDeleted = defineEvent({
+  type: "SessionDeleted",
+  payload: z.strictObject({ sessionId: Id }),
+  logged: true,
+  undoable: false,
+});
+
+/** `sessions.relink`: `id` = the loot entry, the fight, or the day itself; `sessionId` null = by date. */
+export const SessionRelinked = defineEvent({
+  type: "SessionRelinked",
+  payload: z.strictObject({
+    what: z.enum(["loot", "fight", "day"]),
+    id: Id,
+    sessionId: Id.nullable(),
+  }),
+  logged: true,
+  undoable: false,
+});

@@ -24,14 +24,15 @@ import type { Actor, DispatchedEvent } from "../../events/types";
 import type { Services } from "../../services";
 import { seedSyncProbe } from "../../testing/seed";
 import { createTestServices } from "../../testing/services";
-import {
-  createNote,
-  deleteNote,
-  renameNote,
-  restoreNote,
-  seedNoteBody,
-  setNoteCategory,
-} from "./commands";
+import * as defs from "./commands";
+import type { RecapSessions } from "./recap";
+
+const { createNote, deleteNote, seedNoteBody } = defs;
+// Only their names and types are used: the services run the ones the feature registered.
+const names = {} as RecapSessions;
+const renameNote = defs.renameNote(names);
+const restoreNote = defs.restoreNote(names);
+const setNoteCategory = defs.setNoteCategory(names);
 
 type Seed = ReturnType<typeof seedSyncProbe>;
 

@@ -1,6 +1,6 @@
 // The pure rules of sessions (SESS §6.1): names, play days, what belongs to a session.
 import { describe, expect, test } from "bun:test";
-import { freeName, incremented, suggestedName } from "./names";
+import { freeName, incremented, isOnlyDate, suggestedName } from "./names";
 import {
   isUpcoming,
   lootAnchors,
@@ -9,6 +9,7 @@ import {
   sessionOfTime,
   stretchesOf,
 } from "./rules";
+import { addition, headingAbove } from "./texts";
 
 const on = (name: string, date = "2026-12-06") => ({ name, date });
 
@@ -128,4 +129,19 @@ test("FR-SESS-08 upcoming: after today, and nothing on it", () => {
   expect(isUpcoming({ ...s, today: "2027-01-10" })).toBe(false);
   for (const k of ["publicLine", "recap", "moved"] as const)
     expect(isUpcoming({ ...s, [k]: true })).toBe(false);
+});
+
+test("FR-SESS-17 titles that only say a day aren't kept as a heading", () => {
+  for (const t of ["12 Dec 2026", "Session 12 Dec 2026", "2026-12-12", "12 Dec 2026 (2)", "6 Dec"])
+    expect([t, isOnlyDate(t)]).toEqual([t, true]);
+  for (const t of ["Session 12", "The 12 Dec job", "12 Dec 2026: the heist", "Marching", "6"])
+    expect([t, isOnlyDate(t)]).toEqual([t, false]);
+});
+
+test("FR-SESS-11 a text is added below a heading, with one blank line between; nothing to add → nothing", () => {
+  expect(addition("One", "Session 2", "Two")).toBe("\n\n## Session 2\n\nTwo");
+  expect(addition("One\n", "Session 2", "Two")).toBe("\n## Session 2\n\nTwo");
+  expect(addition("", "Session 2", "Two")).toBe("## Session 2\n\nTwo");
+  expect(addition("One", "Session 2", " \n")).toBe("");
+  expect(headingAbove("Old", "Text")).toBe("## Old\n\n");
 });

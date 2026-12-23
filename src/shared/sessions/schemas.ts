@@ -27,6 +27,17 @@ export const DM_NOTE_TOO_BIG = "The DM note is full";
 export const dateTaken = (name: string, day: string) => `${name} is already on ${day}`;
 /** §9: to the DM only; a player gets `SESSION_NOT_FOUND`. */
 export const notPlayedYet = (name: string) => `${name} hasn't been played yet`;
+/** Refusals the spec gives no wording for (FR-SESS-11, -13, -17). */
+export const MERGE_INTO_ITSELF = "Pick another session";
+export const RECAPS_TOO_BIG = "The two recaps together are too long (32 KiB)";
+export const DM_NOTES_TOO_BIG = "The two DM notes together are too long (32 KiB)";
+export const RECAP_TOO_BIG = "The note is too full to keep its title as a heading";
+export const hasRecap = (name: string) => `${name} already has a recap`;
+export const NOT_A_SESSION_NOTE = "Only a Session note can be a recap";
+export const NOTE_IS_OTHERS_RECAP = "That note is another session's recap";
+export const HIDDEN_LOOT = "Players can't see this loot";
+export const FIGHT_NOT_STARTED = "That fight hasn't started";
+export const NO_PLAY_THAT_DAY = "Nothing was rolled that day";
 
 const Id = z.string().min(1).max(64);
 

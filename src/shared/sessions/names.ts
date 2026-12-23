@@ -51,3 +51,12 @@ export function suggestedName(
     ? next
     : freeName(dayWithYear(date), taken);
 }
+
+/** A title that says nothing but a day: "12 Dec 2026", "2026-12-12", the old default "Session 12 Dec 2026". */
+const ONLY_DATE = new RegExp(
+  `^(?:session\\s+)?(?:\\d{1,2}\\.?\\s+${MONTH}\\.?(?:,?\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2})(?:\\s+\\(\\d+\\))?$`,
+  "i",
+);
+
+/** FR-SESS-17: such a title isn't worth keeping as a heading. */
+export const isOnlyDate = (title: string): boolean => ONLY_DATE.test(title.trim());

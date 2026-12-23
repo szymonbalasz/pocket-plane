@@ -10,6 +10,7 @@ import {
   SESSION_DM_NOTE_TYPE,
   SESSION_TYPE,
   SESSIONS_INTENTS,
+  type SessionDaysResult,
   type SessionView,
 } from "@shared/sessions/schemas";
 import { closeDb, type Db } from "../../db/client";
@@ -111,13 +112,28 @@ test("FR-SESS-08 FR-SESS-18 the upcoming session and its note never reach a play
   await ok(dm, SESSIONS_INTENTS.save, { id, name: "SESS-SECRET-RENAMED" });
   await ok(dm, SESSIONS_INTENTS.saveDmNote, { id, version: 1, text: "SESS-SECRET-MORE" });
   await ok(dm, SESSIONS_INTENTS.save, { id, name: SESS.next });
-  const refusal = async (sessionId: string) => {
-    const f = await reply(p1, p1.intent(NOTES_INTENTS.writeRecap, { sessionId }));
-    return f.type === "reject" ? { code: f.code, message: f.message } : null;
-  };
-  const [upcoming, unknown] = [await refusal(id), await refusal("nope")];
-  expect(upcoming).not.toBeNull();
-  expect(upcoming).toEqual(unknown);
+  // SESS §9: whatever a player asks about it, the answer is an unknown session's.
+  const other = named(p1, SESS.one).id;
+  const asks: [string, (id: string) => Record<string, unknown>][] = [
+    [NOTES_INTENTS.writeRecap, (sessionId) => ({ sessionId })],
+    [SESSIONS_INTENTS.save, (x) => ({ id: x, name: "Mine" })],
+    [SESSIONS_INTENTS.saveDmNote, (x) => ({ id: x, version: 0, text: "" })],
+    [SESSIONS_INTENTS.relink, (sessionId) => ({ day: "2026-01-01", sessionId })],
+    [SESSIONS_INTENTS.setRecap, (x) => ({ id: x, noteId: null })],
+    [SESSIONS_INTENTS.merge, (x) => ({ id: x, intoId: other })],
+    [SESSIONS_INTENTS.merge, (x) => ({ id: other, intoId: x })],
+    [SESSIONS_INTENTS.delete, (x) => ({ id: x })],
+    [SESSIONS_INTENTS.days, () => ({})],
+  ];
+  for (const [name, payload] of asks) {
+    const refusal = async (x: string) => {
+      const f = await reply(p1, p1.intent(name, payload(x)));
+      return f.type === "reject" ? { code: f.code, message: f.message } : null;
+    };
+    const [upcoming, unknown] = [await refusal(id), await refusal("nope")];
+    expect([name, upcoming]).not.toEqual([name, null]);
+    expect([name, upcoming]).toEqual([name, unknown]);
+  }
   expectClean(p1);
 });
 
@@ -131,4 +147,41 @@ test("FR-SESS-14 a rename reaches players, live and after a reconnect", async ()
   await reply(again, again.load(SESSION_TYPE));
   expect(list(again)).toEqual(list(p1));
   for (const c of [p1, again]) expectClean(c);
+});
+
+test("SESS §13 a merge, a session moved to the future and a delete leave nothing of it with a player", async () => {
+  const again = await h.live(as("Player 2"));
+  await reply(again, again.load(SESSION_TYPE));
+  const [one, two] = [named(dm, SESS.one).id, named(dm, SESS.two).id];
+  const { days } = await ok<SessionDaysResult>(dm, SESSIONS_INTENTS.days, {});
+  const prep = days.find((d) => d.players === 0);
+  expect(prep?.lines).toBeGreaterThan(0);
+  // A linked day of the DM's rolls: the DM's record has it, no player's frame does.
+  await ok(dm, SESSIONS_INTENTS.relink, { day: prep?.day, sessionId: two });
+  await until(() => list(dm).some((s) => s.days.some((d) => d.day === prep?.day)));
+  await ok(dm, SESSIONS_INTENTS.merge, { id: one, intoId: two });
+  await until(() => !list(p1).some((s) => s.id === one));
+  expect(list(p1).find((s) => s.id === two)?.play).toHaveLength(2);
+  for (const c of [p1, again]) {
+    expect(JSON.stringify(list(c))).not.toContain(prep?.day as string);
+    expectClean(c);
+  }
+
+  const { sessionId } = await ok<{ sessionId: string }>(dm, SESSIONS_INTENTS.save, {
+    name: "Shown at first",
+    date: "2026-02-20",
+  });
+  await until(() => list(again).some((s) => s.id === sessionId));
+  await ok(dm, SESSIONS_INTENTS.save, {
+    id: sessionId,
+    name: "SESS-SECRET-LATER",
+    date: "2099-02-01",
+  });
+  await until(() => !list(again).some((s) => s.id === sessionId));
+  await ok(dm, SESSIONS_INTENTS.delete, { id: sessionId });
+  await ok(p1, ROLL, { expression: "1d20", category: "other", manual: { diceTotal: 9 } });
+  for (const c of [p1, again]) {
+    expect(c.raw()).not.toContain("2099-02-01");
+    expectClean(c);
+  }
 });

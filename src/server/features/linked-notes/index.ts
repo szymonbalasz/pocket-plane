@@ -6,7 +6,7 @@ import { CampaignActivated } from "@shared/events/campaign-management";
 import { NoteChanged, NoteEdited, NotesHereChanged } from "@shared/linked-notes/events";
 import type { Feature } from "../../services";
 import { sessionsOf } from "../sessions";
-import { linkRecap, recapSession } from "../sessions/commands";
+import { linkRecap, recapSession, save, sessionOfNote } from "../sessions/commands";
 import { NotesRuntime, notesRuntimes } from "./collab";
 import { closeNote, openNote, pushNote } from "./collab-commands";
 import {
@@ -19,7 +19,7 @@ import {
   setNotePlayedOn,
 } from "./commands";
 import { rebuildLinks } from "./links";
-import { writeRecap } from "./recap";
+import { type RecapSessions, writeRecap } from "./recap";
 import { noteType } from "./records";
 import { searchCommitHook } from "./search";
 import {
@@ -41,20 +41,21 @@ export const linkedNotes: Feature = {
     r.event(NoteEdited);
     r.event(NotesHereChanged);
     r.command(createNote, { intent: true });
-    r.command(renameNote, { intent: true });
-    r.command(setNoteCategory, { intent: true });
-    r.command(deleteNote, { intent: true });
-    r.command(restoreNote, { intent: true });
-    r.command(setNotePlayedOn, { intent: true });
-    // FR-SESS-15: what a session is, and who may write its recap, is the sessions feature's.
+    // FR-SESS-15, -16: what a session is, and who may write its recap or name it, is the sessions
+    // feature's.
     const { sources } = sessionsOf(r.services);
-    r.command(
-      writeRecap({
-        session: (env, id) => recapSession(sources, env, id),
-        link: (env, id, noteId) => linkRecap(sources, env, id, noteId),
-      }),
-      { intent: true },
-    );
+    const recaps: RecapSessions = {
+      session: (env, id) => recapSession(sources, env, id),
+      link: (env, id, noteId) => linkRecap(sources, env, id, noteId),
+      ofNote: sessionOfNote,
+      rename: (env, id, name) => void save(sources, env, { id, name }),
+    };
+    r.command(renameNote(recaps), { intent: true });
+    r.command(setNoteCategory(recaps), { intent: true });
+    r.command(deleteNote, { intent: true });
+    r.command(restoreNote(recaps), { intent: true });
+    r.command(setNotePlayedOn, { intent: true });
+    r.command(writeRecap(recaps), { intent: true });
     r.command(seedNoteBody);
     r.command(openNote(rt), { intent: true });
     r.command(pushNote(rt), { intent: true });
