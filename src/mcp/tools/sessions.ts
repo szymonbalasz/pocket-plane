@@ -7,18 +7,22 @@ import {
   NOTE_BODY_TOO_BIG,
   NOTE_TYPE,
   NoteRecord,
+  NoteTitle,
 } from "@shared/linked-notes/schemas";
 import { titleFold } from "@shared/linked-notes/titles";
-import { dayOf, dayText } from "@shared/session-timeline/days";
+import { lootEntryVisibility } from "@shared/party-loot/visibility";
+import { Day, dayOf, dayText } from "@shared/session-timeline/days";
 import { suggestedName } from "@shared/sessions/names";
 import {
   dateTaken,
   notPlayedYet,
+  type RelinkSessionInput,
   SaveSessionIntent,
   SESSION_DM_NOTE_TYPE,
   SESSION_NAME_CLASH,
   SESSION_TYPE,
   SESSIONS_INTENTS,
+  SessionDaysResult,
   SessionDmNoteView,
   SessionView,
 } from "@shared/sessions/schemas";
@@ -26,7 +30,7 @@ import { z } from "zod";
 import type { WsSession } from "../client";
 import { AgentError } from "../errors";
 import type { PlanContext } from "../plan";
-import { ListInput, page } from "./read";
+import { LIST_PAGE, ListInput, page } from "./read";
 import { defineTool, registerTools } from "./registry";
 
 const RecordId = z.string().min(1).max(64);
@@ -132,7 +136,9 @@ const sessionsList = defineTool({
     "tell players about those): {id, name, date, linkedDays, upcoming, recapNoteId}. `linkedDays` " +
     "are other days whose play belongs to it; `recapNoteId` null = no recap yet. `q` filters by " +
     "name; pass `nextCursor` back as `cursor` for the next 50. The first page also has " +
-    "`notesWithoutSession`: Session notes that are no session's recap.",
+    "`notesWithoutSession` (Session notes that are no session's recap) and `daysWithoutSession` " +
+    "(the newest 50 days with play in no session: {day, lines, players}; players 0 = only the DM " +
+    "rolled). `upgradeFailed: true`: older sessions weren't made at the server's start; tell the DM.",
   input: ListInput,
   write: false,
   run: ({ caller }, input) =>
@@ -143,12 +149,17 @@ const sessionsList = defineTool({
       const listed = { sessions: items.map((x) => summary(x, notes)), nextCursor };
       if (input.cursor !== undefined) return { campaign: s.campaign, ...listed };
       const recaps = new Set(sessions.map((x) => x.recapNoteId));
+      const loose = SessionDaysResult.safeParse(await s.intent(SESSIONS_INTENTS.days, {}));
+      if (!loose.success) throw new AgentError("internal", "Unexpected sessions.days answer.");
+      const { days, upgradeFailed } = loose.data;
       return {
         campaign: s.campaign,
         ...listed,
         notesWithoutSession: notes
           .filter((n) => n.category === "session" && isLive(n) && !recaps.has(n.id))
           .map((n) => ({ id: n.id, title: n.title, updatedAt: n.updatedAt })),
+        daysWithoutSession: days.slice(0, LIST_PAGE),
+        ...(upgradeFailed ? { upgradeFailed } : {}),
       };
     }),
 });
@@ -184,19 +195,19 @@ interface PlannedSession {
   id?: string;
   name: string;
   date: string;
+  linkedDays: string[];
   upcoming: boolean;
+  /** Null when it is binned, too. */
+  recapNoteId: string | null;
 }
 
 async function planSessions(ctx: PlanContext) {
   const history = ctx.planned<PlannedSession[]>("sessions");
-  const now =
-    history.at(-1) ??
-    (await ctx.world.sessions()).map(({ id, name, date, upcoming }) => ({
-      id,
-      name,
-      date,
-      upcoming: upcoming === true,
-    }));
+  const read = async () => {
+    const notes = await ctx.world.notes();
+    return (await ctx.world.sessions()).map((s) => summary(s, notes));
+  };
+  const now: PlannedSession[] = history.at(-1) ?? (await read());
   return {
     now,
     /** The session, or null with an issue at `path`. */
@@ -229,9 +240,7 @@ const sessionSave = defineTool({
         .object({ sessionId: z.string() })
         .safeParse(await s.intent(SESSIONS_INTENTS.save, input));
       if (!r.success) throw new AgentError("internal", "Unexpected sessions.save answer.");
-      const session = await sessionOf(s, r.data.sessionId);
-      const recapNoteId = await recapNoteOf(s, session);
-      return { campaign: s.campaign, session: { ...summary(session, []), recapNoteId } };
+      return { campaign: s.campaign, session: await summaryOf(s, r.data.sessionId) };
     }),
   async plan(ctx, input) {
     const { now, find, plan } = await planSessions(ctx);
@@ -248,13 +257,198 @@ const sessionSave = defineTool({
     }
     // One that players see may stay visible after a move to the future: only the server knows.
     const upcoming = date > today && (was?.upcoming ?? true);
-    plan([...others, { id: was?.id, name, date, upcoming }]);
+    const recapNoteId = was?.recapNoteId ?? null;
+    // The date is taken from whichever session it was linked to.
+    const rest = others.map((x) => ({ ...x, linkedDays: x.linkedDays.filter((d) => d !== date) }));
+    const linkedDays = (was?.linkedDays ?? []).filter((d) => d !== date);
+    plan([...rest, { id: was?.id, name, date, linkedDays, upcoming, recapNoteId }]);
     if (!was) return `session_save: new session "${name}" on ${date}`;
     const changes = [
       ...(name === was.name ? [] : [`renamed "${name}"`]),
       ...(date === was.date ? [] : [`${was.date} → ${date}`]),
     ];
     return `session_save: ${was.name}: ${changes.join(", ") || "no change"}`;
+  },
+});
+
+/** `name` must match, so a wrong ID can't remove another session (as `creature_delete`). */
+const wrongName = (id: string, actual: string, named: string) =>
+  `${id} is "${actual}", not "${named}": nothing changed`;
+
+async function namedSession(s: WsSession, id: string, name: string): Promise<SessionView> {
+  const session = await sessionOf(s, id);
+  if (session.name !== name) throw new AgentError("invalid", wrongName(id, session.name, name));
+  return session;
+}
+
+const summaryOf = async (s: WsSession, id: string) => {
+  const session = await sessionOf(s, id);
+  return { ...summary(session, []), recapNoteId: await recapNoteOf(s, session) };
+};
+
+export const MERGE_SELF = "A session can't be merged into itself";
+
+const sessionMerge = defineTool({
+  name: "session_merge",
+  description:
+    "Merge session `id` into `intoId`: its days, moved loot and fights, recap and DM note go to the " +
+    "target, and it is gone. Pass its exact `name` too. Both texts are joined under a heading with " +
+    "its name; two recaps become one note and the merged one goes to the Recycle bin. No undo: a " +
+    "new session on that date later brings back the day's play and loot by date, not the texts, " +
+    "the name or what was moved by hand. Not for upcoming sessions. Returns the target.",
+  input: z.strictObject({ id: RecordId, name: NoteTitle, intoId: RecordId }),
+  write: true,
+  run: ({ caller }, { id, name, intoId }) =>
+    caller.ws({ write: true }, async (s) => {
+      await namedSession(s, id, name);
+      await s.intent(SESSIONS_INTENTS.merge, { id, intoId });
+      return { campaign: s.campaign, merged: { id, name }, session: await summaryOf(s, intoId) };
+    }),
+  async plan(ctx, { id, name, intoId }) {
+    const { now, find, plan } = await planSessions(ctx);
+    const from = find(id, "id");
+    const into = find(intoId, "intoId");
+    if (!from || !into) return "session_merge: nothing (no such session)";
+    if (from.name !== name) ctx.issue(["name"], wrongName(id, from.name, name));
+    if (from === into) {
+      ctx.issue(["intoId"], MERGE_SELF);
+      return "session_merge: nothing (the same session)";
+    }
+    if (from.upcoming) ctx.issue(["id"], notPlayedYet(from.name));
+    if (into.upcoming) ctx.issue(["intoId"], notPlayedYet(into.name));
+    const joined = {
+      ...into,
+      linkedDays: [...into.linkedDays, from.date, ...from.linkedDays],
+      recapNoteId: into.recapNoteId ?? from.recapNoteId,
+    };
+    plan([...now.filter((x) => x !== from && x !== into), joined]);
+    return `session_merge: ${from.name} (${from.date}) into ${into.name} (${into.date})`;
+  },
+});
+
+const sessionDelete = defineTool({
+  name: "session_delete",
+  description:
+    "Delete a session, only when the DM asks for it by name; pass its exact `name` too. No undo: " +
+    "its DM note is gone for good. No roll, fight or loot is deleted: its days are set aside (the " +
+    "app won't make a session there again by itself), its loot counts for the session before, what " +
+    "was moved to it by hand goes back by date, and its recap stays as a Session note without a " +
+    "session. To join it with another session use session_merge.",
+  input: z.strictObject({ id: RecordId, name: NoteTitle }),
+  write: true,
+  run: ({ caller }, { id, name }) =>
+    caller.ws({ write: true }, async (s) => {
+      await namedSession(s, id, name);
+      await s.intent(SESSIONS_INTENTS.delete, { id });
+      return { campaign: s.campaign, deleted: { id, name } };
+    }),
+  async plan(ctx, { id, name }) {
+    const { now, find, plan } = await planSessions(ctx);
+    const gone = find(id, "id");
+    if (!gone) return "session_delete: nothing (no such session)";
+    if (gone.name !== name) ctx.issue(["name"], wrongName(id, gone.name, name));
+    plan(now.filter((x) => x !== gone));
+    return `session_delete: ${gone.name} (${gone.date}), its DM note is lost`;
+  },
+});
+
+const MOVABLE = ["loot", "fight", "day", "note"] as const;
+
+export const RelinkInput = z
+  .strictObject({
+    loot: RecordId.optional(),
+    fight: RecordId.optional(),
+    day: Day.optional(),
+    note: RecordId.optional(),
+    sessionId: RecordId.nullable(),
+  })
+  .refine((v) => MOVABLE.filter((k) => v[k] !== undefined).length === 1, {
+    message: "Give exactly one of loot, fight, day or note",
+  });
+type RelinkInput = z.output<typeof RelinkInput>;
+
+/** What is moved: the input's one key and its value. */
+function movedOf(input: RelinkInput): { what: (typeof MOVABLE)[number]; id: string } {
+  const what = MOVABLE.find((k) => input[k] !== undefined) ?? "loot";
+  return { what, id: input[what] ?? "" };
+}
+
+const NO_NOTE = (id: string) => `No Session note ${id}: find ids with sessions_list`;
+const isRecapNote = (n: NoteRecord) => n.category === "session" && isLive(n);
+
+async function relinkNote(s: WsSession, noteId: string, sessionId: string | null) {
+  if (sessionId !== null) {
+    await s.intent(SESSIONS_INTENTS.setRecap, { id: sessionId, noteId });
+    return;
+  }
+  const holder = (await s.load(SESSION_TYPE, SessionView)).find((x) => x.recapNoteId === noteId);
+  if (holder) {
+    await s.intent(SESSIONS_INTENTS.setRecap, { id: holder.id, noteId: null });
+    return;
+  }
+  const [note] = await s.load(NOTE_TYPE, NoteRecord, [noteId]);
+  if (!note) throw new AgentError("not_found", NO_NOTE(noteId));
+}
+
+const sessionRelink = defineTool({
+  name: "session_relink",
+  description:
+    "Move one thing to another session: exactly one of `loot` or `fight` (ids from session_get), " +
+    "`day` (YYYY-MM-DD, one of `daysWithoutSession`) or `note` (a Session note's id). `sessionId` " +
+    "null undoes it: loot and fights go by date again, a day is left in no session, a recap goes " +
+    "back to the notes without a session. A fight takes its rolls and facts along. Only loot " +
+    "players can see can be moved, and nothing to an upcoming session. A note becomes the recap of a session that " +
+    "has none: it takes the session's name, and its old title becomes a heading in the text.",
+  input: RelinkInput,
+  write: true,
+  run: ({ caller }, input) =>
+    caller.ws({ write: true }, async (s) => {
+      const { sessionId } = input;
+      const { what, id } = movedOf(input);
+      if (what === "note") await relinkNote(s, id, sessionId);
+      else {
+        await s.intent(SESSIONS_INTENTS.relink, { [what]: id, sessionId } as RelinkSessionInput);
+      }
+      const session = sessionId === null ? null : await summaryOf(s, sessionId);
+      return { campaign: s.campaign, moved: { [what]: id }, session };
+    }),
+  async plan(ctx, input) {
+    const { now, find, plan } = await planSessions(ctx);
+    const { what, id } = movedOf(input);
+    const target = input.sessionId === null ? null : find(input.sessionId, "sessionId");
+    if (input.sessionId !== null && !target) return "session_relink: nothing (no such session)";
+    if (target?.upcoming) ctx.issue(["sessionId"], notPlayedYet(target.name));
+    let label = `${what} ${id}`;
+    const edit = (change: (x: PlannedSession) => Partial<PlannedSession>) =>
+      plan(now.map((x) => ({ ...x, ...change(x) })));
+    if (what === "loot") {
+      // Older entries aren't in this read: the server checks those.
+      const entry = ctx.world.loot.find((x) => x.id === id);
+      if (entry && lootEntryVisibility(entry, { role: "player" }) === "hidden") {
+        ctx.issue(["loot"], "Players can't see this loot: it can't be moved");
+      }
+      if (entry) label = `loot "${entry.text}"`;
+    } else if (what === "day") {
+      const own = now.find((x) => x.date === id);
+      if (own) ctx.issue(["day"], `${id} is ${own.name}'s own date`);
+      edit((x) => {
+        const linkedDays = x.linkedDays.filter((d) => d !== id);
+        return { linkedDays: x === target ? [...linkedDays, id] : linkedDays };
+      });
+    } else if (what === "note") {
+      const note = (await ctx.world.notes()).find((n) => n.id === id);
+      if (!note || (target && !isRecapNote(note))) ctx.issue(["note"], NO_NOTE(id));
+      if (target?.recapNoteId && target.recapNoteId !== id) {
+        ctx.issue(["sessionId"], `${target.name} has a recap already`);
+      }
+      if (note) label = `note "${note.title}"`;
+      edit((x) => {
+        if (x === target) return { recapNoteId: id };
+        return x.recapNoteId === id ? { recapNoteId: null } : {};
+      });
+    }
+    const undone = { loot: "by date", fight: "by date", day: "no session", note: "no session" };
+    return `session_relink: ${label} → ${target ? target.name : undone[what]}`;
   },
 });
 
@@ -388,4 +582,12 @@ const sessionWrite = defineTool({
   },
 });
 
-registerTools(sessionsList, sessionGet, sessionSave, sessionWrite);
+registerTools(
+  sessionsList,
+  sessionGet,
+  sessionSave,
+  sessionMerge,
+  sessionDelete,
+  sessionRelink,
+  sessionWrite,
+);

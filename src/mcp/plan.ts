@@ -17,6 +17,8 @@ import {
   ImportedEntityRecord,
 } from "@shared/entities/schemas";
 import type { SheetRowList } from "@shared/events/character-sheet";
+import { NOTE_TYPE, NoteRecord } from "@shared/linked-notes/schemas";
+import { LOOT_ENTRY_TYPE, LootEntryRecord } from "@shared/party-loot/schemas";
 import type { Issue } from "@shared/protocol/codes";
 import { SCENE_TYPE, SceneRecord } from "@shared/scenes-map/schemas";
 import { SESSION_TYPE, SessionView } from "@shared/sessions/schemas";
@@ -58,6 +60,10 @@ export interface PlanWorld {
   scenes: SceneRecord[];
   /** Every `rule-trigger` of the campaign (a lazy type: `sync.load`, cached). */
   triggers(): Promise<RuleTriggerRecord[]>;
+  /** The newest ledger rows (the snapshot's window, not all of them). */
+  loot: LootEntryRecord[];
+  /** Every note, without its text (a lazy type: `sync.load`, cached). */
+  notes(): Promise<NoteRecord[]>;
   /** Every session, the DM's view (a lazy type: `sync.load`, cached). */
   sessions(): Promise<SessionView[]>;
   /** An imported definition by id (`sync.load`, cached); null = none. */
@@ -182,6 +188,7 @@ export function worldOf(s: WsSession): PlanWorld {
   const cache = new Map<string, ImportedEntityRecord | null>();
   let triggers: RuleTriggerRecord[] | undefined;
   let sessions: SessionView[] | undefined;
+  let notes: NoteRecord[] | undefined;
   return {
     campaign: s.campaign,
     entities: s.records(ENTITY_TYPE, EntityRecord),
@@ -192,6 +199,11 @@ export function worldOf(s: WsSession): PlanWorld {
     async triggers() {
       triggers ??= await s.load(RULE_TRIGGER_TYPE, RuleTriggerRecord);
       return triggers;
+    },
+    loot: s.records(LOOT_ENTRY_TYPE, LootEntryRecord),
+    async notes() {
+      notes ??= await s.load(NOTE_TYPE, NoteRecord);
+      return notes;
     },
     async sessions() {
       sessions ??= await s.load(SESSION_TYPE, SessionView);

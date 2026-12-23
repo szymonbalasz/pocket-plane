@@ -10,7 +10,7 @@ import { SESS } from "@fixtures/units/sessions/sess";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { closeDb, type Db, openFileDb } from "@server/db/client";
-import { eventLog, note, player, session } from "@server/db/schema";
+import { encounter, eventLog, lootEntry, note, player, session } from "@server/db/schema";
 import { Peer } from "@server/features/linked-notes/testing";
 import { startTestServer, type TestClient, type TestServer } from "@server/testing/harness";
 import { TEST_SECRET } from "@server/testing/services";
@@ -390,7 +390,165 @@ describe("FR-SESS-26 session_write", () => {
   });
 });
 
+describe("FR-SESS-25 merge, delete, relink", () => {
+  const list = () => ok("sessions_list");
+  const looseDays = async () =>
+    (await list()).daysWithoutSession.map((d: { day: string }) => d.day);
+
+  test("FR-SESS-24 FR-SESS-25 a day in no session is listed, moved to a session and back", async () => {
+    const [day] = await looseDays();
+    expect((await list()).daysWithoutSession).toEqual([
+      { day, lines: expect.any(Number), players: 0 },
+    ]);
+    const three = idOf(SESS.three);
+    const moved = await ok("session_relink", { day, sessionId: three });
+    expect(moved).toMatchObject({ moved: { day }, session: { id: three, linkedDays: [day] } });
+    expect(await looseDays()).toEqual([]);
+    const undone = await ok("session_relink", { day, sessionId: null });
+    expect(undone).toMatchObject({ moved: { day }, session: null });
+    expect(await looseDays()).toEqual([day]);
+  });
+
+  test("FR-SESS-25 loot and a fight move by ID and go back by date; upcoming, two things, none → refused", async () => {
+    const [one, two, next] = [idOf(SESS.one), idOf(SESS.two), idOf(SESS.next)];
+    const loot = db.select().from(lootEntry).where(eq(lootEntry.text, SESS.strongbox)).get()
+      ?.id as string;
+    const fight = db.select().from(encounter).get()?.id as string;
+    const linked = () => [
+      db.select().from(lootEntry).where(eq(lootEntry.id, loot)).get()?.sessionId,
+      db.select().from(encounter).where(eq(encounter.id, fight)).get()?.sessionId,
+    ];
+    await ok("session_relink", { loot, sessionId: one });
+    expect(reaches).toContain("intent sessions.relink");
+    await ok("session_relink", { fight, sessionId: two });
+    expect(linked()).toEqual([one, two]);
+    await ok("session_relink", { loot, sessionId: null });
+    await ok("session_relink", { fight, sessionId: null });
+    expect(linked()).toEqual([null, null]);
+    expect((await refused("session_relink", { loot, sessionId: next }))[0]).toBe("invalid");
+    expect((await refused("session_relink", { loot: "nope", sessionId: one }))[0]).toBe(
+      "not_found",
+    );
+    expect((await refused("session_relink", { loot, fight, sessionId: one }))[0]).toBe("invalid");
+    expect((await refused("session_relink", { sessionId: one }))[0]).toBe("invalid");
+    expect(reaches).toEqual([]);
+  });
+
+  test("FR-SESS-17 FR-SESS-25 a Session note becomes a recap and is taken off again", async () => {
+    const three = idOf(SESS.three);
+    const { noteId } = run("notes.create", { title: "The first job", category: "session" }) as {
+      noteId: string;
+    };
+    const set = await ok("session_relink", { note: noteId, sessionId: three });
+    expect(set.session).toMatchObject({ id: three, recapNoteId: noteId });
+    expect((await ok("session_get", { id: three })).recap.text).toContain("The first job");
+    const taken = await refused("session_relink", { note: noteId, sessionId: idOf(SESS.one) });
+    expect(taken[0]).toBe("conflict");
+    await ok("session_relink", { note: noteId, sessionId: null });
+    expect(rowOf(SESS.three).recapNoteId).toBeNull();
+    expect((await list()).notesWithoutSession.map((n: { id: string }) => n.id)).toEqual([noteId]);
+    // Taken off already: nothing to do. No such note: said so.
+    await ok("session_relink", { note: noteId, sessionId: null });
+    expect(reaches.filter((r) => r === "intent sessions.setRecap")).toEqual([]);
+    expect((await refused("session_relink", { note: "nope", sessionId: null }))[0]).toBe(
+      "not_found",
+    );
+  });
+
+  test("FR-SESS-11 FR-SESS-25 merge: the name must match; days and both recaps end up in the target", async () => {
+    const [one, two, next] = [rowOf(SESS.one), idOf(SESS.two), idOf(SESS.next)];
+    const merge = { id: one.id, name: SESS.one, intoId: two };
+    const wrong = await refused("session_merge", { ...merge, name: SESS.two });
+    expect(wrong).toEqual(["invalid", expect.stringContaining(`is "${SESS.one}"`)]);
+    expect(reaches).not.toContain("intent sessions.merge");
+    expect((await refused("session_merge", { ...merge, intoId: one.id }))[0]).toBe("invalid");
+    expect((await refused("session_merge", { ...merge, intoId: next }))[0]).toBe("invalid");
+    const r = await ok("session_merge", merge);
+    expect(r).toMatchObject({
+      merged: { id: one.id, name: SESS.one },
+      session: { id: two, linkedDays: [one.date] },
+    });
+    const { text } = (await ok("session_get", { id: two })).recap;
+    expect(text).toContain(SESS.oneRecap);
+    expect(text).toContain(SESS.twoRecap);
+    expect((await refused("session_get", { id: one.id }))[0]).toBe("not_found");
+  });
+
+  test("FR-SESS-12 FR-SESS-25 delete: the name must match; the recap stays, its day is set aside", async () => {
+    const one = rowOf(SESS.one);
+    const wrong = await refused("session_delete", { id: one.id, name: "Session one" });
+    expect(wrong[0]).toBe("invalid");
+    expect(rowOf(SESS.one).id).toBe(one.id);
+    const r = await ok("session_delete", { id: one.id, name: SESS.one });
+    expect(r.deleted).toEqual({ id: one.id, name: SESS.one });
+    const after = await list();
+    expect(after.sessions.map((s: { name: string }) => s.name)).not.toContain(SESS.one);
+    expect(after.notesWithoutSession.map((n: { id: string }) => n.id)).toEqual([one.recapNoteId]);
+    expect(await looseDays()).toContain(one.date);
+  });
+});
+
 describe("FR-SESS-25 plan_check on session tools", () => {
+  test("FR-SESS-25 merge, delete and relink follow the plan's earlier calls", async () => {
+    const [one, two, three, next] = [SESS.one, SESS.two, SESS.three, SESS.next].map(idOf);
+    const { noteId } = run("notes.create", { title: "The first job", category: "session" }) as {
+      noteId: string;
+    };
+    const { noteId: npc } = run("notes.create", { title: "Someone", category: "npc" }) as {
+      noteId: string;
+    };
+    const loot = db.select().from(lootEntry).where(eq(lootEntry.text, SESS.strongbox)).get()?.id;
+    const date = (name: string) => rowOf(name).date;
+    const [day] = (await ok("sessions_list")).daysWithoutSession.map((d: { day: string }) => d.day);
+    const before = eventCount();
+    const good = await ok("plan_check", {
+      calls: [
+        { tool: "session_relink", input: { note: noteId, sessionId: three } },
+        { tool: "session_relink", input: { loot, sessionId: one } },
+        { tool: "session_relink", input: { day, sessionId: three } },
+        { tool: "session_merge", input: { id: one, name: SESS.one, intoId: two } },
+        { tool: "session_delete", input: { id: two, name: SESS.two } },
+        { tool: "session_save", input: { name: SESS.two, date: date(SESS.two) } },
+        { tool: "session_relink", input: { note: noteId, sessionId: null } },
+      ],
+    });
+    expect(good.issues).toEqual([]);
+    expect(good.would).toEqual([
+      `session_relink: note "The first job" → ${SESS.three}`,
+      `session_relink: loot "${SESS.strongbox}" → ${SESS.one}`,
+      `session_relink: day ${day} → ${SESS.three}`,
+      `session_merge: ${SESS.one} (${date(SESS.one)}) into ${SESS.two} (${date(SESS.two)})`,
+      `session_delete: ${SESS.two} (${date(SESS.two)}), its DM note is lost`,
+      `session_save: new session "${SESS.two}" on ${date(SESS.two)}`,
+      `session_relink: note "The first job" → no session`,
+    ]);
+    const bad = await ok("plan_check", {
+      calls: [
+        { tool: "session_merge", input: { id: one, name: "x", intoId: next } },
+        { tool: "session_merge", input: { id: two, name: SESS.two, intoId: two } },
+        { tool: "session_relink", input: { note: noteId, sessionId: two } },
+        { tool: "session_relink", input: { note: npc, sessionId: three } },
+        { tool: "session_relink", input: { loot, sessionId: next } },
+        { tool: "session_relink", input: { day: date(SESS.two), sessionId: three } },
+        { tool: "session_delete", input: { id: three, name: SESS.three } },
+        { tool: "session_relink", input: { day, sessionId: three } },
+        { tool: "session_delete", input: { id: two, name: "x" } },
+      ],
+    });
+    expect(bad.issues.map((i: { call: number; path: string[] }) => [i.call, i.path[1]])).toEqual([
+      [0, "name"],
+      [0, "intoId"],
+      [1, "intoId"],
+      [2, "sessionId"],
+      [3, "note"],
+      [4, "sessionId"],
+      [5, "day"],
+      [7, "sessionId"],
+      [8, "name"],
+    ]);
+    expect(eventCount()).toBe(before);
+  });
+
   test("FR-SESS-25 FR-SESS-26 follows the plan's own changes and writes nothing", async () => {
     const [one, two, next] = [idOf(SESS.one), idOf(SESS.two), idOf(SESS.next)];
     const before = eventCount();

@@ -58,6 +58,11 @@ export const ALLOWED_INTENTS = [
   // sessions §6.8 (FR-SESS-24 – -26): a recap is written as any DM editor writes it.
   SESSIONS_INTENTS.save,
   SESSIONS_INTENTS.saveDmNote,
+  SESSIONS_INTENTS.days,
+  SESSIONS_INTENTS.merge,
+  SESSIONS_INTENTS.delete,
+  SESSIONS_INTENTS.relink,
+  SESSIONS_INTENTS.setRecap,
   "notes.writeRecap",
   "notes.open",
   "notes.push",

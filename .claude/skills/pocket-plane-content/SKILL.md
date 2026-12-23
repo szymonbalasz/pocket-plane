@@ -9,7 +9,7 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 
 ## Never
 
-- Delete anything, or touch the database / `data/` files. The one delete tool, `creature_delete`, runs only when the DM asks to delete that creature by name (a custom creature made by mistake); everything else is removed by the DM in the DM client.
+- Delete anything, or touch the database / `data/` files. `creature_delete` (a custom creature made by mistake), `session_delete` and `session_merge` run only when the DM asks for that creature or session by name; everything else is removed by the DM in the DM client.
 - Guess an id. Every id comes from a read tool result.
 - Send `null` for a field the DM didn't ask to clear (`null` clears / removes).
 - Write before the DM said yes to the plan table.
@@ -65,6 +65,9 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 | Switch the shown map variant | `scene_show_variant` | `{sceneId, variantId \| name}` |
 | Hide a category from players on a scene (fog, tokens, props, structure) | `scene_player_switches` | `{sceneId, fog?, tokens?, props?, structure?}` (≥ 1; false = hidden) |
 | A session: new, renamed, another date | `session_save` | `{id?, name?, date?}`, date `YYYY-MM-DD` (§4.3) |
+| Two sessions that were one (DM asked, by name) | `session_merge` | `{id, name, intoId}`; `name` = the one that goes (§4.3) |
+| Delete a session (DM asked, by name) | `session_delete` | `{id, name}`; `name` must match (§4.3) |
+| Loot, a fight, a day or a Session note to another session | `session_relink` | `{loot \| fight \| day \| note, sessionId \| null}`, exactly one; null = undo (§4.3) |
 | A session's recap or DM note | `session_write` | `{id, part: "recap" \| "dmNote", mode: "append" \| "replace", text, version?}` (§4.3) |
 
 **Stat block → rows** (`rows: [{list, row}]`):
@@ -131,6 +134,8 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 - A session is a **name and a date**, one per date. The app makes one by itself when two players roll, so `sessions_list` first: it is probably there already. A roleplay-only night has none: `session_save {date}`.
 - `session_save` without `id` takes the next name ("Session 38" → "Session 39") and today. Leave `name` out unless the DM gives one. A rename follows in the recap note's title and in links to it.
 - A date after today = an **upcoming** session: only the DM sees it, and it has no recap yet, only a DM note.
+- **Something is under the wrong session** → `session_relink`. Ids of loot and fights: `session_get`; days and notes without a session: `sessions_list`. Hidden loot can't be moved, and nothing moves to an upcoming session.
+- **`session_merge`** when one evening became two sessions. **`session_delete`** when it wasn't a session at all: rolls, fights, loot and the recap note stay, its DM note is gone. Neither has an undo: say so in the plan table, and `session_get` first to save a DM note the DM may want.
 - `session_write` `part: "recap"` is shared with the table and players edit it too; `part: "dmNote"` is the DM's only. Not sure which one a text is for → ask.
 - **Append** is the default: it works while others type and needs no version. **Replace** only when the DM asks to rewrite the text: `session_get` right before it, keep what players wrote unless told otherwise, pass its `version`. `conflict` = someone changed it: read again and redo the text, never resend the old one.
 - Recap text: markdown (`#`, `**bold**`, lists) and `[[Note title]]` links; 32 KiB in all. The DM note is plain text.

@@ -224,6 +224,8 @@ describe("FR-AGENT-19 plan_check frame", () => {
     effects: [],
     scenes: [],
     triggers: async () => [],
+    loot: [],
+    notes: async () => [],
     sessions: async () => [],
     imported: async (id) => (id === "imp-goblin" ? ({ id, name: "Goblin" } as never) : null),
   };
@@ -361,6 +363,9 @@ describe("FR-AGENT-01 list-tools", () => {
       "scene_player_switches",
       "scene_show_variant",
       "scene_variants_put",
+      "session_delete",
+      "session_merge",
+      "session_relink",
       "session_save",
       "session_write",
     ];
@@ -394,7 +399,10 @@ describe("FR-AGENT-01 list-tools", () => {
       "scene_show_variant",
       "scene_variants_put",
       "scenes_list",
+      "session_delete",
       "session_get",
+      "session_merge",
+      "session_relink",
       "session_save",
       "session_write",
       "sessions_list",
@@ -466,6 +474,9 @@ describe("FR-AGENT-01 list-tools", () => {
     expect(props("assets_list")).toEqual(["cursor", "q", "tag"]);
     // FR-SESS-24 – -26.
     expect(props("session_save")).toEqual(["date", "id", "name"]);
+    expect(props("session_merge")).toEqual(["id", "intoId", "name"]);
+    expect(props("session_delete")).toEqual(["id", "name"]);
+    expect(props("session_relink")).toEqual(["day", "fight", "loot", "note", "sessionId"]);
     expect(props("session_write")).toEqual(["id", "mode", "part", "text", "version"]);
     expect(
       allTools()
