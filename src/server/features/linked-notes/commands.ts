@@ -1,5 +1,5 @@
 // linked-notes commands (NOTES §6, §9): `notes.create` / `rename` / `setCategory` (N8) / `delete` /
-// `restore`, and the recap date's `setPlayedOn` / `writeRecap` (TLINE FR-TLINE-12, -13, -15), for
+// `restore`, and the recap date's `setPlayedOn` (FR-TLINE-13; `writeRecap`: `recap.ts`), for
 // the DM and every player (FR-NOTES-01), each checked against the actor's campaign: another
 // campaign's note is `not_found`. Not logged (FR-NOTES-24). The rename's link rewrite
 // (FR-NOTES-11) is N6's; bodies and `note_change` are N2's. `notes.seedBody` is fixtures-only.
@@ -25,12 +25,9 @@ import {
   type RestoreNoteResult,
   SetNoteCategoryIntent,
   SetNotePlayedOnIntent,
-  WriteRecapIntent,
-  type WriteRecapResult,
 } from "@shared/linked-notes/schemas";
 import { restoredTitle, titleFold } from "@shared/linked-notes/titles";
 import { fold } from "@shared/search/match";
-import { recapTitle } from "@shared/session-timeline/days";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
@@ -38,14 +35,7 @@ import { conflict, forbidden, invalid, notFound } from "../../commands/errors";
 import { note } from "../../db/schema";
 import { syncLinks } from "./links";
 import { rewriteLinks } from "./rename";
-import {
-  getNoteRow,
-  liveNoteByFold,
-  type NoteRow,
-  noteCount,
-  recapNoteOf,
-  toNoteRecord,
-} from "./rows";
+import { getNoteRow, liveNoteByFold, type NoteRow, noteCount, toNoteRecord } from "./rows";
 
 export const NOTES_INTENTS = {
   create: "notes.create",
@@ -60,13 +50,13 @@ export const NOTES_INTENTS = {
 const TABLE = ["dm", "player"] as const;
 type Change = z.infer<typeof NoteChanged.payload>["change"];
 
-function campaignOf(env: CommandEnv): string {
+export function campaignOf(env: CommandEnv): string {
   if (!env.actor.campaignId) throw conflict("No active campaign");
   return env.actor.campaignId;
 }
 
 /** The actor as stored on a note: a player, else the DM. */
-function byOf(env: CommandEnv): NoteActor {
+export function byOf(env: CommandEnv): NoteActor {
   return env.actor.role === "player"
     ? { role: "player", playerId: env.actor.playerId }
     : { role: "dm", playerId: null };
@@ -79,7 +69,7 @@ function loadNote(env: CommandEnv, cid: string, id: string): NoteRow {
   return row;
 }
 
-function emitChanged(
+export function emitChanged(
   env: CommandEnv,
   cid: string,
   change: Change,
@@ -103,7 +93,7 @@ function emitChanged(
 }
 
 /** A new empty note (its title is free), within the live cap (FR-NOTES-03); emits `created`. */
-function insertNote(
+export function insertNote(
   env: CommandEnv,
   cid: string,
   n: { title: string; category: NoteCategory; playedOn: string | null },
@@ -225,7 +215,12 @@ export const setNoteCategory = defineCommand({
 });
 
 /** Writes a live note's date; moves "who · when" as a category does (FR-TLINE-13). */
-function datePlayed(env: CommandEnv, cid: string, before: NoteRow, playedOn: string | null): void {
+export function datePlayed(
+  env: CommandEnv,
+  cid: string,
+  before: NoteRow,
+  playedOn: string | null,
+): void {
   const by = byOf(env);
   env.tx
     .update(note)
@@ -255,37 +250,6 @@ export const setNotePlayedOn = defineCommand({
     if (before.category !== "session") throw invalid(NOTE_DATE_SESSION_ONLY);
     if (before.playedOn === playedOn) return;
     datePlayed(env, cid, before, playedOn);
-  },
-});
-
-/**
- * FR-TLINE-12, -15: the recap note of a day. The one it already has (the oldest of several), so two
- * people pressing at once land in the same note; else a new Session note "Session 12 Dec 2026". An
- * undated Session note holding that title gets the date instead; any other live note holding it
- * makes the title "… (2)", then "(3)".
- */
-export const writeRecap = defineCommand({
-  name: NOTES_INTENTS.writeRecap,
-  input: WriteRecapIntent,
-  roles: TABLE,
-  execute({ playedOn }, env): WriteRecapResult {
-    const cid = campaignOf(env);
-    const had = recapNoteOf(env.tx, cid, playedOn);
-    if (had) return { noteId: had.id, created: false };
-    const base = recapTitle(playedOn);
-    // Ends: every try past the first is a live note's title.
-    for (let n = 1; ; n++) {
-      const title = n === 1 ? base : `${base} (${n})`;
-      const clash = liveNoteByFold(env.tx, cid, titleFold(title));
-      if (!clash) {
-        const noteId = insertNote(env, cid, { title, category: "session", playedOn });
-        return { noteId, created: true };
-      }
-      if (clash.category === "session" && clash.playedOn === null) {
-        datePlayed(env, cid, clash, playedOn);
-        return { noteId: clash.id, created: false };
-      }
-    }
   },
 });
 

@@ -52,6 +52,7 @@ export function toEntryRecord(r: EntryRow): LootEntryRecord {
     ...(r.itemHidden ? { itemHidden: true as const } : {}),
     createdAt: r.createdAt,
     editedAt: r.editedAt,
+    ...(r.sessionId === null ? {} : { sessionId: r.sessionId }),
   };
 }
 

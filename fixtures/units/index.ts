@@ -178,6 +178,11 @@ import tlineLastOpen from "./session-timeline/tline-last-open";
 import tlineLedgerClose from "./session-timeline/tline-ledger-close";
 import tlineLedgerOpen from "./session-timeline/tline-ledger-open";
 import tlinePrep from "./session-timeline/tline-prep";
+import sessNext from "./sessions/sess-next";
+import sessOne from "./sessions/sess-one";
+import sessPrep from "./sessions/sess-prep";
+import sessThree from "./sessions/sess-three";
+import sessTwo from "./sessions/sess-two";
 import settingsSecondGems from "./settings/settings-second-gems";
 import fireCard from "./spell-fx/fire-card";
 import moilRow from "./spell-fx/moil-row";
@@ -464,4 +469,10 @@ export const units: readonly Fixture[] = [
   // In-game calendar (build/calendar)
   calSetUp,
   calEvents,
+  // Sessions (build/sessions)
+  sessOne,
+  sessTwo,
+  sessPrep,
+  sessThree,
+  sessNext,
 ];

@@ -30,6 +30,7 @@ import { reminders } from "./reminders";
 import { sceneTools } from "./scene-tools";
 import { scenesMap } from "./scenes-map";
 import { sessionRecap } from "./session-recap";
+import { sessions } from "./sessions";
 import { spellFx } from "./spell-fx";
 import { stats } from "./stats";
 import { strongholds } from "./strongholds";
@@ -86,4 +87,6 @@ export const features: readonly Feature[] = [
   productUpdates,
   // In-game calendar (build/calendar)
   calendar,
+  // Sessions (build/sessions, ADR-0084)
+  sessions,
 ];

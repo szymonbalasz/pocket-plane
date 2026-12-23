@@ -120,8 +120,14 @@ export const SetNoteCategoryIntent = z.strictObject({ noteId: Id, category: Note
 /** `notes.setPlayedOn` (FR-TLINE-13): a live Session note's date, or null to clear it. */
 export const SetNotePlayedOnIntent = z.strictObject({ noteId: Id, playedOn: Day.nullable() });
 
-/** `notes.writeRecap` (FR-TLINE-12, -15): the day's recap note, made if there is none. */
-export const WriteRecapIntent = z.strictObject({ playedOn: Day });
+/**
+ * `notes.writeRecap`: the recap note of a session (FR-SESS-15), or of a day (FR-TLINE-12, -15, until
+ * the Sessions tab has moved off it), made if there is none.
+ */
+export const WriteRecapIntent = z.union([
+  z.strictObject({ sessionId: Id }),
+  z.strictObject({ playedOn: Day }),
+]);
 export interface WriteRecapResult {
   noteId: string;
   /** False when the day had a recap note, or an undated Session note of that title took the date. */

@@ -2,31 +2,91 @@
 // from the last `n`, warmed at server start; a hide or reveal drops it) and the query gate (FR-STATS-16: ≤ 4 computed answers
 // per connection per second; the excess is coalesced into the last answer). Never persisted.
 
-import { extendSessions, type SessionBounds } from "@shared/stats/rules";
+import { getLogKind } from "@shared/dice-roll-log/kinds";
+import { extendSessions, type SessionBounds, sessionOf } from "@shared/stats/rules";
 import { QUERIES_PER_SECOND } from "@shared/stats/schemas";
+import { and, asc, eq, gt, isNotNull } from "drizzle-orm";
 import { conflict } from "../../commands/errors";
 import type { Tx } from "../../db/client";
+import { gameLogEntry } from "../../db/schema";
 import { logTimeline } from "../dice-roll-log/stats-read";
 
 type Read = Pick<Tx, "select" | "all">;
 
+/** SESS §12: who played in a derived session, kept with its bounds so no roll scans the log. */
+export interface StretchPlayers {
+  /** Its first public line by a player (FR-SESS-03); null = none. */
+  firstAt: string | null;
+  /** The first two players with a public line (FR-SESS-07 needs no more). */
+  ids: string[];
+}
+
+interface Cached {
+  lastN: number;
+  sessions: SessionBounds[];
+  /** By the session's `fromN`; absent = no public line by a player. */
+  players: Map<number, StretchPlayers>;
+}
+
+/** The public lines by players after `afterN`, into the sessions that hold them. */
+function addPlayers(db: Read, campaignId: string, afterN: number, c: Cached): void {
+  const lines = db
+    .select({
+      n: gameLogEntry.n,
+      at: gameLogEntry.at,
+      kind: gameLogEntry.kind,
+      playerId: gameLogEntry.rollerPlayerId,
+    })
+    .from(gameLogEntry)
+    .where(
+      and(
+        eq(gameLogEntry.campaignId, campaignId),
+        gt(gameLogEntry.n, afterN),
+        eq(gameLogEntry.public, true),
+        eq(gameLogEntry.rollerRole, "player"),
+        isNotNull(gameLogEntry.rollerPlayerId),
+      ),
+    )
+    .orderBy(asc(gameLogEntry.n))
+    .all();
+  for (const l of lines) {
+    // FR-CAL-10: a line that isn't play sits between a session's lines but isn't one of them.
+    if (l.playerId === null || getLogKind(l.kind)?.offSession) continue;
+    const s = sessionOf(c.sessions, l.n);
+    if (!s) continue;
+    const had = c.players.get(s.fromN);
+    if (!had) c.players.set(s.fromN, { firstAt: l.at, ids: [l.playerId] });
+    else if (had.ids.length < 2 && !had.ids.includes(l.playerId)) had.ids.push(l.playerId);
+  }
+}
+
 /** FR-STATS-14: per campaign, the derived sessions and the last `n` they cover. */
 export class SessionCache {
-  private byCampaign = new Map<string, { lastN: number; sessions: SessionBounds[] }>();
+  private byCampaign = new Map<string, Cached>();
 
   /** The campaign's sessions, ascending, after reading only the entries past the cached `n`. */
   sessions(db: Read, campaignId: string): SessionBounds[] {
+    return this.read(db, campaignId).sessions;
+  }
+
+  /** Who played, by the session's `fromN`; a session without a player's public line is absent. */
+  players(db: Read, campaignId: string): ReadonlyMap<number, StretchPlayers> {
+    return this.read(db, campaignId).players;
+  }
+
+  private read(db: Read, campaignId: string): Cached {
     let c = this.byCampaign.get(campaignId);
     if (!c) {
-      c = { lastN: 0, sessions: [] };
+      c = { lastN: 0, sessions: [], players: new Map() };
       this.byCampaign.set(campaignId, c);
     }
     const tail = logTimeline(db, campaignId, c.lastN);
     if (tail.length > 0) {
       extendSessions(c.sessions, tail);
+      addPlayers(db, campaignId, c.lastN, c);
       c.lastN = (tail.at(-1) as (typeof tail)[number]).n;
     }
-    return c.sessions;
+    return c;
   }
 
   /** FR-DICE-102: a line's `public` changed under the cached spans; the next read starts over. */

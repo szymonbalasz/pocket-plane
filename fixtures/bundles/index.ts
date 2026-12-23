@@ -145,6 +145,7 @@ import sessionSim17 from "./session-sim-17";
 import sessionSim18 from "./session-sim-18";
 import sessions from "./sessions";
 import sessionsLootE2e from "./sessions-loot-e2e";
+import sessionsManaged from "./sessions-managed";
 import settings from "./settings";
 import settingsE2e from "./settings-e2e";
 import sheetLinks from "./sheet-links";
@@ -491,4 +492,6 @@ export const bundles: readonly Bundle[] = [
   // In-game calendar (build/calendar)
   calendar,
   calendarE2e,
+  // Sessions (build/sessions)
+  sessionsManaged,
 ];

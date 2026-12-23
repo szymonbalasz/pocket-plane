@@ -5,6 +5,8 @@
 import { CampaignActivated } from "@shared/events/campaign-management";
 import { NoteChanged, NoteEdited, NotesHereChanged } from "@shared/linked-notes/events";
 import type { Feature } from "../../services";
+import { sessionsOf } from "../sessions";
+import { linkRecap, recapSession } from "../sessions/commands";
 import { NotesRuntime, notesRuntimes } from "./collab";
 import { closeNote, openNote, pushNote } from "./collab-commands";
 import {
@@ -15,9 +17,9 @@ import {
   seedNoteBody,
   setNoteCategory,
   setNotePlayedOn,
-  writeRecap,
 } from "./commands";
 import { rebuildLinks } from "./links";
+import { writeRecap } from "./recap";
 import { noteType } from "./records";
 import { searchCommitHook } from "./search";
 import {
@@ -44,7 +46,15 @@ export const linkedNotes: Feature = {
     r.command(deleteNote, { intent: true });
     r.command(restoreNote, { intent: true });
     r.command(setNotePlayedOn, { intent: true });
-    r.command(writeRecap, { intent: true });
+    // FR-SESS-15: what a session is, and who may write its recap, is the sessions feature's.
+    const { sources } = sessionsOf(r.services);
+    r.command(
+      writeRecap({
+        session: (env, id) => recapSession(sources, env, id),
+        link: (env, id, noteId) => linkRecap(sources, env, id, noteId),
+      }),
+      { intent: true },
+    );
     r.command(seedNoteBody);
     r.command(openNote(rt), { intent: true });
     r.command(pushNote(rt), { intent: true });
