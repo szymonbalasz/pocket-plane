@@ -150,6 +150,28 @@ describe("HREP §13 defences", () => {
     expect(JSON.stringify(x.seen(x.t.dmV))).toContain("SECRET-PIT");
   });
 
+  test("FR-HREP-49 who can fight: off by default, kept by other edits, seen by players, not of DM-only staff", () => {
+    const x = seed();
+    const staff = (staff: object, detail?: object) =>
+      (run("hold.saveStaff", { staff, ...(detail ? { detail } : {}) }) as { staffId: string })
+        .staffId;
+    const { run } = x;
+    const fights = (v: Viewer, id: string) =>
+      (x.t.s.records.load(x.t.src, v, STRONGHOLD_DETAIL_TYPE, [id])[STRONGHOLD_DETAIL_TYPE] ??
+        []) as unknown as { fights?: boolean }[];
+    const cook = staff({ name: "Cook" }, { about: "Makes soup." });
+    const guard = staff({ name: "Guard" }, { fights: true });
+    const spy = staff({ name: "SECRET-SPY", dmOnly: true }, { fights: true });
+    expect(fights(x.t.p1V, cook)).toMatchObject([{ fights: false }]);
+    expect(fights(x.t.p1V, guard)).toMatchObject([{ fights: true }]);
+    expect(fights(x.t.p1V, spy)).toEqual([]);
+    expect(fights(x.t.dmV, spy)).toMatchObject([{ fights: true }]);
+    staff({ id: guard, name: "Captain" });
+    expect(fights(x.t.dmV, guard)).toMatchObject([{ fights: true }]);
+    staff({ id: guard, name: "Captain" }, { fights: false });
+    expect(fights(x.t.dmV, guard)).toEqual([]);
+  });
+
   test("FR-HREP-48 only the DM; gone with the stronghold", () => {
     const x = seed();
     x.put(BOW);

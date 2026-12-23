@@ -30,6 +30,7 @@ import { createWindowRegistry } from "../play-shell/registry";
 import { ShellProvider } from "../play-shell/ShellContext";
 import { BANDS, SIZE_TABLE } from "../play-shell/size-table";
 import { draftError } from "../reminders/logic";
+import { DefenceTab } from "./DefenceTab";
 import { prefillDraft } from "./HoldReminders";
 import { RemindersWithLinks } from "./links";
 import {
@@ -480,6 +481,28 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
     select(P1, "grey");
     const r = redactStronghold({ ...GREY, defendersDmOnly: true });
     expect(r.defenders).toBeUndefined();
+  });
+
+  test("FR-HREP-49 Defence tab: every head counted, who can fight by name; a DM-only defenders count leaves no line", () => {
+    const head = { campaignId: "c", strongholdId: "grey", kind: "staff" as const, about: "" };
+    const rows = [
+      { ...head, id: "brenna", count: 1, fights: true },
+      { ...head, id: "tobin", count: 10, fights: false },
+    ];
+    const tab = (hold: StrongholdView) =>
+      render(
+        <DefenceTab parts={{ hold, dm: false, details: { state: "ready", rows, retry() {} } }} />,
+        { you: P1 },
+      );
+    const open = tab(redactStronghold(GREY));
+    expect(attrs(open, "hold-defence-fighters", "data-value")).toEqual(["1"]);
+    expect(open).toContain("1 of 11");
+    expect(open).toContain("Brenna");
+    expect(open).not.toContain("Tobin");
+    expect(open).toContain("hold-defence-defenders");
+    const closed = tab(redactStronghold({ ...GREY, defendersDmOnly: true }));
+    expect(closed).not.toContain("hold-defence-defenders");
+    expect(closed).not.toContain("Defenders");
   });
 });
 

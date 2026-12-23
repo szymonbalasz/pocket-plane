@@ -205,7 +205,7 @@ test("FR-HREP-01 FR-ASSET-48 a picture uploaded in the room editor is in the lib
   await expect(picker.getByTestId("asset-picker-item")).toContainText("Map Room");
 });
 
-test("FR-HREP-46 FR-HREP-47 FR-HREP-48 FR-HREP-50 the money table and what defends the keep, for the DM and a player", async ({
+test("FR-HREP-46 FR-HREP-47 FR-HREP-48 FR-HREP-49 FR-HREP-50 the money table and what defends the keep, for the DM and a player", async ({
   browser,
 }, info) => {
   const { page: dm, win: dmWin } = await open(browser);

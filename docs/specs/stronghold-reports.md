@@ -255,13 +255,13 @@ Estimates; slices 1 and 3 measure them (CON-44).
 
 ## 13. Test plan
 
-**Bundle `stronghold-reports`** (`reminders-strongholds` + `calendar` + a plan and details; rooms are the fixtures' own, no published names): report every 30 days with 25 counted; Herb Beds building, 10 of 20 days; Forge Hall `2d6` × 20; Steam Rooms give +10 % to every room; a planned Great Forge (15 days) replaces Forge Hall; ten porters in one staff row; wall bows better with the Great Forge, a gate the vault improves, a DM-only pit; Brenna can fight; the DM-only vault earns, costs and has a bonus of +50 %. E2E alias `hrep-e2e`.
+**Bundle `stronghold-reports`** (`reminders-strongholds` + `calendar` + a plan and details; rooms are the fixtures' own, no published names): report every 30 days with 25 counted; Herb Beds building, 10 of 20 days; Forge Hall `2d6` × 20; Steam Rooms give +10 % to every room; a planned Great Forge (15 days) replaces Forge Hall; ten porters in one staff row; wall bows better with the Great Forge, a gate the vault improves, a DM-only pit; Brenna can fight; the DM-only vault has a bonus of +50 %, and earns and costs from slice 4 on. E2E alias `hrep-e2e`.
 
 | Level | What |
 |---|---|
 | Unit | `FR-HREP-05 bonuses` add up, stop while not built. `FR-HREP-14 days`: a jump over a finish and two reports = the same days one by one. `FR-HREP-15 back and on again`. `FR-HREP-24 days stood`, upgrade halfway. `FR-HREP-25 income`: rounding, 10 and 60 days on a 30-day roll. `FR-HREP-12 bonus follows an upgrade`. `FR-HREP-29 loss`: no share |
 | Integration | `FR-HREP-10 start`: payment, order of upgrades, a DM-only room with `pay` → `invalid`. `FR-HREP-12 finish replaces`. `FR-HREP-18 rest` with the calendar off, on, not set up. `FR-HREP-22 twelve`. `FR-HREP-27 once`, by the wrong player → `forbidden`. `FR-HREP-32 approve`: conservation ([FR-LOOT-39](party-loot.md#6-functional-requirements)), crash before and after commit. `upgrade:check` |
-| Money, defence | `FR-HREP-46 average`, kept dice included; `FR-HREP-47` an upgrade of an upgrade; `FR-HREP-48 better`, `FR-HREP-50` rows, rooms and silent edits |
+| Money, defence | `FR-HREP-46 average`, kept dice included; `FR-HREP-47` an upgrade of an upgrade; `FR-HREP-48 better`, `FR-HREP-49` heads and names, `FR-HREP-50` rows, rooms and silent edits |
 | **Leak check** | Raw frames, acks and loads of a player: no vault, nor its +50 % in any sum, no draft, no settings, no `creatureId`, no image ID of a hidden room; none after show → hide. `FR-HREP-31 hidden after the draft`: a room, a staff member and the steward hidden between draft and approval are in no player frame |
 | MCP | `FR-HREP-38 – -43`: each tool, its checker, the allow-list ([FR-AGENT-14](agent-api.md#6-functional-requirements) unchanged) |
 | E2E | `stronghold-reports.e2e.ts`: pass 5 days → draft → player rolls → approve → Stores for both |
