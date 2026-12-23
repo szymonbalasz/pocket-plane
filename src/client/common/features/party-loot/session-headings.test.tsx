@@ -68,7 +68,7 @@ describe("Loot by session", () => {
       ["Session 1", "5 Dec", ["first"]],
       ["Earlier", null, ["early"]],
     ]);
-    expect(bySession([], () => ({ key: "x" }))).toEqual([]);
+    expect(bySession([], () => ({ key: "x", day: null }))).toEqual([]);
   });
 
   test("FR-SESS-13 an entry the DM moved sits under that session's heading", () => {
@@ -78,6 +78,24 @@ describe("Loot by session", () => {
       "sword",
       "first",
     ]);
+  });
+
+  test("FR-SESS-13 headings go by the session's date: a new item moved to an older one doesn't lift it", () => {
+    const moved = entry("ring", "2026-12-20T20:00", { sessionId: "s1" });
+    const groups = bySession(newestFirst([...ENTRIES, moved]), label);
+    expect(groups.map((g) => g.label.key)).toEqual(["s2", "s1", "earlier"]);
+    expect(groups[1]?.entries.map((e) => e.id)).toEqual(["ring", "first"]);
+  });
+
+  test("FR-SESS-20 a session named by its date says it once", () => {
+    const named = (name: string) => withDate(labelOf(session("s", name, "2026-12-22"), 2026));
+    expect(["22 Dec 2026", "22 Dec 2026 (2)", "The heist"].map(named)).toEqual([
+      "22 Dec 2026",
+      "22 Dec 2026 (2)",
+      "The heist · 22 Dec",
+    ]);
+    // Another day's name isn't its date.
+    expect(named("21 Dec 2026")).toBe("21 Dec 2026 · 22 Dec");
   });
 
   test("FR-TLINE-21 an item's sessions, newest first, each once; the date has its year when it isn't this one", () => {

@@ -1,12 +1,12 @@
 // The list of sessions a dialog picks from: newest first, the newest 200 with Show older
 // (FR-SESS-01), after the caller's own first choice ("By date").
-import { dayText } from "@shared/session-timeline/days";
 import type { SessionView } from "@shared/sessions/schemas";
 import { useId, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { RadioGroup, RadioGroupItem } from "../party-board/controls";
 import { LIST_STEP } from "../session-timeline/rows";
+import { dateOf } from "./labels";
 
 export function SessionPicker({
   sessions,
@@ -26,7 +26,7 @@ export function SessionPicker({
   const thisYear = new Date().getFullYear();
   // The picked one always shows.
   const shown = sessions.slice(0, Math.max(limit, sessions.findIndex((s) => s.id === value) + 1));
-  const option = (id: string, name: string, date?: string) => (
+  const option = (id: string, name: string, date: string | null) => (
     <label
       key={id}
       htmlFor={`${prefix}-${id}`}
@@ -53,8 +53,8 @@ export function SessionPicker({
         onValueChange={onChange}
         disabled={disabled}
       >
-        {first && option(first.value, first.label)}
-        {shown.map((s) => option(s.id, s.name, dayText(s.date, thisYear)))}
+        {first && option(first.value, first.label, null)}
+        {shown.map((s) => option(s.id, s.name, dateOf(s, thisYear)))}
       </RadioGroup>
       {sessions.length > shown.length && (
         <Button

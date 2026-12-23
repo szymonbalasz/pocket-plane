@@ -73,3 +73,8 @@ test("FR-SESS-20 a session of several days heads each part of its play with its 
   ]);
   expect(of(list)).toEqual([]);
 });
+
+test("FR-SESS-20 a session named by its date: the date once", () => {
+  const named = { ...session("s", "2026-12-22", [{ fromN: 1, toN: 1 }]), name: "22 Dec 2026" };
+  expect(of([named], line(1, "2026-12-22T18:00"))).toEqual([["e1", "22 Dec 2026"]]);
+});

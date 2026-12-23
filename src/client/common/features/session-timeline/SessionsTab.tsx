@@ -43,7 +43,8 @@ import { tabKeyOf } from "../party-board/open-tab";
 import { useOpenWindow } from "../play-shell/ShellContext";
 import { DmNote } from "../sessions/DmNote";
 import { DeleteSessionDialog, MergeDialog, MoveDialog, SessionDialog } from "../sessions/dialogs";
-import { type LooseDays, useLooseDays } from "../sessions/loose-days";
+import { dateOf } from "../sessions/labels";
+import { type LooseDays, stillLoose, useLooseDays } from "../sessions/loose-days";
 import { openTarget } from "../sessions/open";
 import { type SessionList, sessionList, useSessions } from "../sessions/store";
 import { DaysFold, UpgradeNotice } from "./NoSession";
@@ -196,7 +197,10 @@ export function TimelineList({
     view,
   };
   const rowOf = (row: SessionRow) => sessionRow(row, row.key === opened, ctx);
-  const looseDays = dm?.days.result?.days.length ?? 0;
+  const answer = dm?.days.result ?? null;
+  const loose = useMemo(() => answer && stillLoose(answer, sessions ?? []), [answer, sessions]);
+  const days: LooseDays | null = dm && { ...dm.days, result: loose };
+  const looseDays = loose?.days.length ?? 0;
   const nothing = rows.upcoming.length + rows.played.length + rows.notes.length + looseDays === 0;
   return (
     <ScrollArea
@@ -273,11 +277,11 @@ export function TimelineList({
             ? [<Heading key="h-none">No session</Heading>]
             : []),
           ...rows.notes.map((r) => noteRow(r.note, r.key === opened, ctx)),
-          ...(dm
+          ...(dm && days
             ? [
                 <DaysFold
                   key="days"
-                  days={dm.days}
+                  days={days}
                   open={dm.daysOpen}
                   onToggle={dm.toggleDays}
                   live={live}
@@ -437,6 +441,7 @@ const Refused = ({ text }: { text: string | null }) =>
  */
 function sessionRow(row: SessionRow, open: boolean, ctx: RowContext) {
   const { session, recap } = row;
+  const date = dateOf(session, ctx.thisYear);
   return (
     <RowFrame
       key={row.key}
@@ -449,9 +454,9 @@ function sessionRow(row: SessionRow, open: boolean, ctx: RowContext) {
       title={
         <>
           <span className="truncate font-medium">{session.name}</span>
-          <span className="shrink-0 text-muted-foreground tabular-nums">
-            {dayText(session.date, ctx.thisYear)}
-          </span>
+          {date !== null && (
+            <span className="shrink-0 text-muted-foreground tabular-nums">{date}</span>
+          )}
           {!session.upcoming && !isLive(recap) && (
             <span className="truncate text-muted-foreground">No recap yet</span>
           )}

@@ -157,6 +157,15 @@ test("FR-SESS-18 the DM note saves itself, survives a reload and warns when anot
   await expect(note.getByTestId("sess-dm-note-copy")).toBeVisible();
   await note.getByTestId("sess-dm-note-reload").click();
   await expect(note.getByTestId("sess-dm-note-text")).toHaveValue("The other page's words.");
+
+  // A reload in the middle of a word: no pause has come, and nothing is lost.
+  await note.getByTestId("sess-dm-note-text").fill("");
+  await note.getByTestId("sess-dm-note-text").pressSequentially("Cut off mid-wo", { delay: 120 });
+  await expect(note.getByTestId("sess-dm-note-status")).toHaveText("Saving…");
+  await dm.reload();
+  await live(dm);
+  const after = await open(await boardOn(dm, "sessions"), "Session 1");
+  await expect(after.getByTestId("sess-dm-note-text")).toHaveValue("Cut off mid-wo");
 });
 
 test("FR-SESS-11 FR-SESS-12 FR-SESS-13 FR-SESS-17 loot and a day move, a recap comes off and back, sessions merge and go", async ({
@@ -284,6 +293,17 @@ test("SESS §7 at the useful width a row's buttons sit beside or under its title
   const beside = box.x >= title.x + title.width - 1;
   const under = box.y >= title.y + title.height - 1;
   expect(beside || under).toBe(true);
+  // The strip scrolls at this width: the open tab stays in sight (FR-PARTY-46).
+  const inStrip = async () => {
+    const [strip, tab] = await Promise.all([
+      board.getByTestId("party-tabs").boundingBox(),
+      board.locator('[data-testid="party-tab"][data-value="sessions"]').boundingBox(),
+    ]);
+    if (!strip || !tab) throw new Error("no tab strip");
+    return tab.x >= strip.x && tab.x + tab.width <= strip.x + strip.width;
+  };
+  await expect(board.getByTestId("party-tabs-prev")).toBeVisible();
+  await expect.poll(inStrip).toBe(true);
 });
 
 test("FR-SESS-21 a long name stays on one line in the Stats picker at the smallest window width", async ({
