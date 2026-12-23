@@ -58,8 +58,8 @@ phase: post-mvp
 | ID | Requirement |
 |---|---|
 | FR-HREP-08 | **Build…** on a planned room, **Upgrade…** on a built one (DM). Upgrade lists the planned rooms that replace this one, and **New room…**, which opens the editor with Replaces filled in. |
-| FR-HREP-09 | The dialog shows cost, days, requirements and staffing, "Stores: 2,000 → 500 gp" and the tick **Pay from the Stores** (on). Below zero it warns but allows, as every coin move ([#150](../decisions-log.md)). Requirements are text: the DM judges them. A DM-only room can't be paid from the Stores (the tick is off, with the reason): the entry would name it. |
-| FR-HREP-10 | `hold.startWork`: the room becomes `building` with 0 days done; paid → one ledger entry Stores → Outside, "‹Room›: building". Only a `planned` room; one that replaces another needs that one `built`, else `conflict` "Build ‹Room› first". One successor in work per room → `conflict`. |
+| FR-HREP-09 | The dialog shows cost, days, requirements and staffing, and **Paid from**: **Already paid** (the start value, moves no gold) · the Stores · the party pot. The amount starts at the room's cost and can be changed. Below zero it warns but allows, as every coin move ([#150](../decisions-log.md)). Requirements are text: the DM judges them. A DM-only room offers only Already paid: a ledger entry would name it. |
+| FR-HREP-10 | `hold.startWork`: the room becomes `building` with 0 days done; paid from the Stores or the pot → one ledger entry to Outside, "‹Room›: building". Only a `planned` room; one that replaces another needs that one `built`, else `conflict` "Build ‹Room› first". One successor in work per room → `conflict`. |
 | FR-HREP-11 | While building, the row reads "5 of 12 days". **Finish now** (`hold.finishWork`, asks once) ends it at once. A room without build days waits for Finish now; 0 days is done at the start. |
 | FR-HREP-12 | **Finished:** the room is `built`, and the room it replaces becomes `replaced` in the same transaction. Until then the old one keeps its income, upkeep and bonus. Its staff, and any bonus aimed at it, move to the new room. |
 | FR-HREP-13 | The editor may still set any state by hand, as today; that pays nothing and replaces nothing. |
@@ -88,7 +88,7 @@ phase: post-mvp
 | FR-HREP-26 | **Ask for rolls** (DM): the chosen character's player gets one notification, "Greystone Keep: 2 income rolls", that opens the report. They see the income lines only, each with a **Roll** button (own dice, tray and physical dice as usual). |
 | FR-HREP-27 | `hold.rollIncome`: that player or the DM, once per line (`conflict` after). One public log line with the sum of FR-HREP-25. For a DM-only stronghold rolls can't be asked for (`conflict` "Show the stronghold first"), and the DM's own roll there is DM only. No reroll and no gem, as a roll request's answer. The DM can type a number instead, or clear a line so it can be rolled again. **The app never rolls income by itself.** |
 | FR-HREP-28 | Dice in a fixed cost: the DM rolls (DM-only log line) or types the number. |
-| FR-HREP-29 | **Profit** = income − costs. **Share** = the steward's percent of a profit above 0, rounded down; its label is the steward's name, or "Steward" without one or while that staff member is DM only. **Net** = profit − share. Building costs of the period are listed, "already paid", and counted in none of them. |
+| FR-HREP-29 | **Profit** = income − costs. **Share** = the steward's percent of a profit above 0, rounded down; its label is the steward's name, or "Steward" without one or while that staff member is DM only. **Net** = profit − share. Building costs are listed for information and counted in none of them. |
 | FR-HREP-30 | **Work** is filled in: what finished, what is in work and how far, DM-only rooms left out. **Text** (≤ 4,000) is the DM's, or an agent's over MCP: staffing, incidents, the steward's voice. |
 | FR-HREP-31 | Until approval the DM changes any amount or label, adds and removes lines, and may **Discard** (asks once). Later room edits don't change a draft, but one: **hiding a room or staff member takes their lines, work and name out** of every report not yet approved, in the same transaction. A stale edit (`rev`) → `conflict` "This report changed. Open it again". |
 | FR-HREP-32 | **Approve** is off while an income or cost line has no number. In one transaction: income Outside → Stores, costs with the share Stores → Outside (one entry each, none for 0), the report is locked and players may read it. A loss may leave the Stores below zero; the confirm says so. |
@@ -181,7 +181,7 @@ No REST. DM only, but for `hold.rollIncome`.
 | Intent | Validation | Result |
 |---|---|---|
 | `hold.saveFacility`, `hold.saveStaff` `{…, detail?}` | FR-HREP-01, -02; image and creature of this campaign | as before |
-| `hold.startWork {strongholdId, facilityId, pay}` | FR-HREP-10 | — |
+| `hold.startWork {strongholdId, facilityId, pay?: {from: stores \| party, gp}}` | FR-HREP-10 | — |
 | `hold.finishWork {strongholdId, facilityId}` | `building`, else `conflict` | — |
 | `hold.savePlan {strongholdId, …}` | FR-HREP-21 | — |
 | `hold.makeReport {strongholdId, days?}` | FR-HREP-23 | `{reportId}` |
@@ -195,7 +195,7 @@ No REST. DM only, but for `hold.rollIncome`.
 
 | Domain event (logged, not undoable) | Changes | Visibility |
 |---|---|---|
-| `StrongholdUpdated` | plus `stronghold-detail`, and the Stores entry when paid | FR-HOLD-08, FR-HREP-35 |
+| `StrongholdUpdated` | plus `stronghold-detail`, and the ledger entry when paid | FR-HOLD-08, FR-HREP-35 |
 | `StrongholdDaysPassed` | stronghold, details, plan, drafts | Players: shown rooms only |
 | `StrongholdPlanSaved` | plan | DM only |
 | `StrongholdReportSaved`, `…Deleted` | report | FR-HREP-36 |
@@ -248,7 +248,7 @@ Estimates; slices 1 and 3 measure them (CON-44).
 **Walkthrough** (DM A, player-1 B, player-2 C; bundle `stronghold-reports`):
 
 1. A, B: open Greystone Keep → "Morale +10 %" for both, the vault in neither tooltip. B opens Herb Beds' card.
-2. A: Upgrade… on Forge Hall → Great Forge, pay → "0 of 15 days"; Forge Hall still built; the Stores are down by the cost for both.
+2. A: Upgrade… on Forge Hall → Great Forge, Paid from the Stores → "0 of 15 days"; Forge Hall still built; the Stores are down by the cost for both.
 3. A: Calendar → Pass days… 5, "travel" → the log line for all; toast "Report 1 is ready"; B sees no Reports tab.
 4. A: Ask for rolls, Mira → B gets the notification and sees income lines only. C sees "Waiting for Mira's rolls".
 5. B rolls → the sum matches FR-HREP-25 in the log and in A's draft; a second roll isn't offered.
@@ -289,9 +289,9 @@ Picks for the DM's review (bold). None blocks.
 | ID | Question | Options (pick marked) | Blocking? | Affects |
 |---|---|---|---|---|
 | OQ-HREP-01 | Does a long rest move the date? | **A tick in Rest the party…, on** · The same, off · Never | no | FR-18 |
-| OQ-HREP-02 | Who pays for building? | **The Stores, with a tick to leave it out** · The party pot · Nobody, by hand | no | FR-09 |
+| OQ-HREP-02 | Who pays for building? | **Decided (DM, 2026-12-23): from wherever, not strict.** The DM picks where the gold came from; nothing is blocked | — · decided | FR-09 |
 | OQ-HREP-03 | A room that stood for part of the period | **Earns its part by days** · Earns all · Earns from the next period on | no | FR-24, -25 |
-| OQ-HREP-04 | Are building costs part of the profit the steward's share is taken from? | **No, listed only** · Yes, so months with building work pay no share | no | FR-29 |
+| OQ-HREP-04 | What is the steward's share taken from? | **Decided (DM, 2026-12-23): from the profit.** Building costs aren't part of it, as they may be paid from anywhere | — · decided | FR-29 |
 | OQ-HREP-05 | Do several bonuses add up or multiply? | **Add: 10 % + 25 % = 35 %** · Multiply: 37.5 % | no | FR-05 |
 | OQ-HREP-06 | The player's income roll | **A Roll button in the report, with a notification** · A roll-request prompt: at most 5 open at once, and its answers know no report | no | FR-26 |
 | OQ-HREP-07 | May players read the whole report? | **Yes, once approved** · Only income and net | no | FR-36 |
