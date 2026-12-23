@@ -50,7 +50,9 @@ import { type Recap, refreshes as recapRefreshes } from "../session-recap/logic"
 import { useRecapOpener } from "../session-recap/open";
 import { RecapSections } from "../session-recap/RecapWindow";
 import { useRecapQuery } from "../session-recap/use-recap";
+import { useSessions } from "../sessions/store";
 import { CampaignPanel } from "./Campaign";
+import { FightText, fightTip } from "./FightText";
 import { Highlights } from "./Highlights";
 import { LuckPanel } from "./Luck";
 import {
@@ -169,6 +171,8 @@ export function FightView({
 }) {
   const r = state.result;
   const fight = r?.fight ?? null;
+  const { sessions } = useSessions();
+  const picked = r?.fights.find((f) => f.key === fight?.key)?.label;
   return (
     <div
       data-testid="stats-fight"
@@ -184,6 +188,12 @@ export function FightView({
           data-testid="stats-fight-picker"
           className="h-8 w-full min-w-0"
           aria-label="Fight"
+          title={
+            picked &&
+            [picked, fightTip(picked, sessions, new Date().getFullYear())]
+              .filter(Boolean)
+              .join("\n")
+          }
         >
           {/* A session's name can be long: one line, cut with "…". */}
           <span className="min-w-0 truncate">
@@ -501,9 +511,11 @@ function AwardCard({ award: a }: { award: Award }) {
         {a.more ? <span className="text-muted-foreground">+{a.more} more</span> : null}
       </span>
       {detail ? (
-        <span data-testid="stats-award-detail" className="text-muted-foreground">
-          {detail}
-        </span>
+        <FightText
+          data-testid="stats-award-detail"
+          className="text-muted-foreground"
+          text={detail}
+        />
       ) : null}
     </Card>
   );

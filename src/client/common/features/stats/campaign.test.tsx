@@ -4,6 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
 import type { You } from "@shared/protocol/frames";
+import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore } from "@shared/protocol/store";
 import {
   type CampaignResult,
@@ -34,7 +35,7 @@ function wrap(you: You, node: ReactNode) {
             player: { p1: { id: "p1", color: "#e08ab8" }, p2: { id: "p2", color: "#5b8ff0" } },
           },
         },
-        lazy: { generation: 1 },
+        lazy: lazyAfterSnapshot(1),
         connection: { sendIntent: () => new Promise(() => {}), onEvent: () => () => {} },
       }) as unknown as SyncState,
   );

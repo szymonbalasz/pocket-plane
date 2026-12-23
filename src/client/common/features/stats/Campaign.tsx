@@ -21,6 +21,7 @@ import {
 import { cn } from "../../lib/utils";
 import { useSync } from "../../sync/store";
 import { type ColorPerson, useTextColorOf } from "../campaign-management/colors";
+import { FightText } from "./FightText";
 import {
   awardsWonText,
   CAMPAIGN_RECORD_TITLE,
@@ -185,9 +186,11 @@ function Records({ role, records }: { role: Role; records: CampaignStats["record
                   <span data-testid="stats-campaign-record-who" data-record-id={r.characterId}>
                     <Who name={r.name} playerId={r.playerId} />
                   </span>{" "}
-                  <span data-testid="stats-campaign-record-where" className="text-muted-foreground">
-                    {recordWhereText(r)}
-                  </span>
+                  <FightText
+                    data-testid="stats-campaign-record-where"
+                    className="text-muted-foreground"
+                    text={recordWhereText(r)}
+                  />
                 </span>
               ) : null}
             </li>

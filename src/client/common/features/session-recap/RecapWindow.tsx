@@ -33,6 +33,7 @@ import { cn } from "../../lib/utils";
 import { useSync } from "../../sync/store";
 import { type ColorPerson, useTextColorOf } from "../campaign-management/colors";
 import { useOpenSession } from "../sessions/open";
+import { FightText } from "../stats/FightText";
 import { awardDetailText, awardValueText, winnerText } from "../stats/logic";
 import { useDropMissing } from "../stats/query";
 import { SessionSelect, usePickableSessions } from "../stats/SessionSelect";
@@ -380,8 +381,7 @@ export function RecapSections({
                   className="flex flex-col gap-0.5 p-2 text-xs wrap-anywhere"
                 >
                   <span className="flex items-start gap-1">
-                    <span className="min-w-0 flex-1 text-sm font-medium">
-                      {f.label}
+                    <FightText className="min-w-0 flex-1 text-sm font-medium" text={f.label}>
                       {f.continued ? (
                         <span
                           data-testid="recap-continued"
@@ -390,7 +390,7 @@ export function RecapSections({
                           {" · continued"}
                         </span>
                       ) : null}
-                    </span>
+                    </FightText>
                     {fightAction?.(f)}
                   </span>
                   <span className="text-muted-foreground">
@@ -577,7 +577,7 @@ function AwardCard({ award: a }: { award: Award }) {
         })}
         {a.more ? <span className="text-muted-foreground">+{a.more} more</span> : null}
       </span>
-      {detail ? <span className="text-muted-foreground">{detail}</span> : null}
+      {detail ? <FightText className="text-muted-foreground" text={detail} /> : null}
     </Card>
   );
 }

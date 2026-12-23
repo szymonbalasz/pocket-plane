@@ -7,6 +7,7 @@ import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
 import { NotificationCreated } from "@shared/events/notifications";
 import { LOOT_ENTRY_TYPE } from "@shared/party-loot/schemas";
 import type { EventFrame, You } from "@shared/protocol/frames";
+import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore } from "@shared/protocol/store";
 import { DmRecap, PlayerRecap, SESSION_RECAP_KIND } from "@shared/session-recap/schemas";
 import { SessionRelinked } from "@shared/sessions/events";
@@ -50,7 +51,7 @@ function wrap(node: ReactNode) {
             player: { p1: { id: "p1", color: "#e11d48" }, p2: { id: "p2", color: "#2563eb" } },
           },
         },
-        lazy: { generation: 1 },
+        lazy: lazyAfterSnapshot(1),
         connection: { sendIntent: () => new Promise(() => {}), onEvent: () => () => {} },
       }) as unknown as SyncState,
   );

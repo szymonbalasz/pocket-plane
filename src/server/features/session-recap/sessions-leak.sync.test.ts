@@ -12,6 +12,7 @@ import {
   RECAP_QUERY_INTENT,
   RECAP_SHARE_INTENT,
 } from "@shared/session-recap/schemas";
+import { dayOf } from "@shared/session-timeline/days";
 import {
   SESSION_TYPE,
   SESSIONS_INTENTS,
@@ -23,8 +24,9 @@ import {
   STATS_QUERY_INTENT,
   STATS_SHOW_AWARDS_INTENT,
 } from "@shared/stats/schemas";
+import { DAY_IN_NO_SESSION } from "@shared/stats/session-ref";
 import { closeDb, type Db } from "../../db/client";
-import { encounter, player } from "../../db/schema";
+import { encounter, gameLogEntry, player } from "../../db/schema";
 import {
   startTestServer,
   TEST_SECRET,
@@ -165,6 +167,33 @@ test("FR-SESS-05 FR-SESS-13 the DM adds the day of hidden rolls and moves the fi
   expect(await rolls(dm, two)).toBe(dmBefore + 2);
   expect(await rolls(p1, two)).toBe(p1Before);
   expect((await recap(p1, two)).span).not.toBeNull();
+
+  // A notification's reference with a guessed day, or a guessed line, answers as any empty day does.
+  const hidden = db
+    .select()
+    .from(gameLogEntry)
+    .all()
+    .filter((e) => dayOf(e.at) === prep);
+  expect(hidden).toHaveLength(2);
+  const probe = async (c: TestClient, notice: Record<string, unknown>) => {
+    const out: unknown[] = [];
+    for (const [name, input] of [
+      [STATS_QUERY_INTENT, { scope: "session", notice }],
+      [RECAP_QUERY_INTENT, { notice }],
+    ] as const) {
+      const f = await ask(c, name, input);
+      out.push(f.type === "reject" ? [f.code, f.message] : f.type);
+    }
+    return out;
+  };
+  const nowhere = await probe(p1, { day: "2001-01-01" });
+  expect(nowhere).toEqual([
+    ["not_found", DAY_IN_NO_SESSION],
+    ["not_found", DAY_IN_NO_SESSION],
+  ]);
+  expect(await probe(dm, { day: prep })).toEqual(["ack", "ack"]);
+  for (const notice of [{ day: prep }, { fromN: hidden[0]?.n }, { day: SESS.nextDate }])
+    expect(await probe(p1, notice)).toEqual(nowhere);
 
   const fight = db.select().from(encounter).get()?.id as string;
   await ok(dm, SESSIONS_INTENTS.relink, { fight, sessionId: three });

@@ -160,7 +160,7 @@ describe("FR-STATS-81 Campaign scope", () => {
     expect(JSON.stringify(p)).not.toContain('"most-dealt","count":2');
   });
 
-  test("FR-STATS-84 awards won = the Session tab's winners summed over the stored sessions, per role", () => {
+  test("FR-STATS-84 FR-SESS-29 awards won = the Session tab's winners summed over the stored sessions, per role", () => {
     const t = twoSittings();
     for (const actor of [t.h.dm, t.p1]) {
       const won = new Map<string, number>();
@@ -258,7 +258,7 @@ describe("FR-STATS-87 read path", () => {
     expect(after.awards.map((a) => a.name)).toEqual(["Mira"]);
   });
 
-  test("FR-STATS-87 FR-STATS-46 more than 5 unbuilt sessions → pending (never memoised); built → the answer", async () => {
+  test("FR-SESS-29 FR-STATS-87 FR-STATS-46 more than 5 unbuilt sessions → pending (never memoised); built → the answer", async () => {
     const t = statsSetup();
     for (let i = 0; i < 7; i++) {
       t.nextDay();

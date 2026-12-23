@@ -1,7 +1,7 @@
 // A viewer's stored sessions as stats, recap and product updates read them (SESS §6.1, §9), worked out
 // once per query: which session a query means, which fights are listed where, and their labels.
 import { SESSION_NOT_FOUND } from "@shared/sessions/schemas";
-import { dayLabel, type SessionBounds } from "@shared/stats/rules";
+import { dayLabel, type SessionBounds, visibleSpan } from "@shared/stats/rules";
 import { SESSION_GAP_MS } from "@shared/stats/schemas";
 import { DAY_IN_NO_SESSION, type SessionRef } from "@shared/stats/session-ref";
 import { notFound } from "../../commands/errors";
@@ -78,20 +78,27 @@ export class SessionsRead {
     return hit;
   }
 
-  /** SESS §9: the session a notification means now: that one, else the one holding its day. */
+  /**
+   * SESS §9: the session a notification means now: that one, else the one holding its day. The day can
+   * be a guess, so only days and lines the viewer has count: a linked day of DM-only lines answers a
+   * player as a day in no session does.
+   */
   ofNotice(n: NonNullable<SessionRef["notice"]>): SessionPlay | null {
     const byId = this.list.find((s) => s.id === n.sessionId);
     if (byId) return byId;
     const day = n.day ?? (n.fromN === undefined ? undefined : this.dayOfLine(n.fromN));
     if (day === undefined) return null;
-    const id = this.records().find((x) => x.dm.days.some((d) => d.day === day))?.id;
+    const { role } = this.r.viewer;
+    const id = this.records().find((x) => x[role].days.some((d) => d.day === day))?.id;
     return this.list.find((s) => s.id === id) ?? null;
   }
 
   private dayOfLine(n: number): string | undefined {
-    return dayStretches(this.src, this.r.db, this.r.campaignId).find(
+    const { role, features } = this.r.viewer;
+    const hit = dayStretches(this.src, this.r.db, this.r.campaignId).find(
       (s) => s.bounds.fromN <= n && n <= s.bounds.toN,
-    )?.day;
+    );
+    return hit && visibleSpan(hit.bounds, role, features) ? hit.day : undefined;
   }
 
   /**
