@@ -49,8 +49,8 @@ phase: post-mvp
 | FR-HREP-02 | **Staff details**, optional: `about` ≤ 2,000, seen by whoever sees the staff member; `creatureId`, a custom creature of the campaign, **DM only**: a button opens its stat block. No creature is ever needed or made. A deleted creature empties the link. |
 | FR-HREP-03 | Details are saved with their room or staff member in one transaction (`hold.saveFacility` / `hold.saveStaff` gain `detail?`; absent = unchanged) and deleted with it. |
 | FR-HREP-04 | **Income** reads "1d4 × 90 gp". The multiplier is a field, not dice notation: [FR-DICE-01](dice-roll-log.md#6-functional-requirements) stays. The room's Income button ([FR-HOLD-33](strongholds.md#6-functional-requirements)) still only rolls; its label adds "× 90 gp". |
-| FR-HREP-05 | **Bonus** `{percent 1–200, facilityId \| null}`: null = every room with income, itself included; else that room only. It counts while the giving room is **built**. Bonuses add up: 10 % + 10 % = 20 %. |
-| FR-HREP-06 | **Morale** = the sum of the bonuses for every room, shown in the header as "Morale +20 %", the giving rooms in its tooltip; none → not shown. A player's sum leaves DM-only rooms out. A room with a bonus of its own reads "Income +50 %" in its row. |
+| FR-HREP-05 | **Bonus** `{percent 1–200, facilityId \| null}`: null = every room with income, itself included; else that room only. It counts while the giving room is **built and not DM only**, for the DM too, so no sum can tell of a hidden room. Bonuses add up: 10 % + 10 % = 20 %. |
+| FR-HREP-06 | **Morale** = the sum of the bonuses for every room, shown in the header as "Morale +20 %", the giving rooms in its tooltip; none → not shown. Everyone sees the same number. A room with a bonus of its own reads "Income +50 %" in its row. |
 | FR-HREP-07 | **Upkeep and wages are gp a day** (they had no unit before). Labels and totals say so: "Upkeep 6 gp a day · Wages 5 gp a day". Stored numbers aren't changed; the product update tells the DM to check them. |
 
 ### 6.2 Building and upgrading
@@ -58,7 +58,7 @@ phase: post-mvp
 | ID | Requirement |
 |---|---|
 | FR-HREP-08 | **Build…** on a planned room, **Upgrade…** on a built one (DM). Upgrade lists the planned rooms that replace this one, and **New room…**, which opens the editor with Replaces filled in. |
-| FR-HREP-09 | The dialog shows cost, days, requirements and staffing, "Stores: 2,000 → 500 gp" and the tick **Pay from the Stores** (on). Below zero it warns but allows, as every coin move ([#150](../decisions-log.md)). Requirements are text: the DM judges them. |
+| FR-HREP-09 | The dialog shows cost, days, requirements and staffing, "Stores: 2,000 → 500 gp" and the tick **Pay from the Stores** (on). Below zero it warns but allows, as every coin move ([#150](../decisions-log.md)). Requirements are text: the DM judges them. A DM-only room can't be paid from the Stores (the tick is off, with the reason): the entry would name it. |
 | FR-HREP-10 | `hold.startWork`: the room becomes `building` with 0 days done; paid → one ledger entry Stores → Outside, "‹Room›: building". Only a `planned` room; one that replaces another needs that one `built`, else `conflict` "Build ‹Room› first". One successor in work per room → `conflict`. |
 | FR-HREP-11 | While building, the row reads "5 of 12 days". **Finish now** (`hold.finishWork`, asks once) ends it at once. A room without build days waits for Finish now; 0 days is done at the start. |
 | FR-HREP-12 | **Finished:** the room is `built`, and the room it replaces becomes `replaced` in the same transaction. Until then the old one keeps its income, upkeep and bonus. Its staff move to the new room. |
@@ -72,7 +72,7 @@ phase: post-mvp
 | FR-HREP-15 | **Going back** changes no stronghold. It remembers the days it is ahead, and later days count only once the date has caught up. So 30 typed instead of 3, then 27 back, never counts a day twice. |
 | FR-HREP-16 | The date form shows a tick **Strongholds too** (on) while the campaign has a stronghold. Off = only the date changes. |
 | FR-HREP-17 | **Pass days…** becomes a button beside +1 day and +1 week: a number and an optional **What for** (≤ 60). The log line reads "5 days pass: travel to the coast. It is …" ([FR-CAL-08](calendar.md#6-functional-requirements)). |
-| FR-HREP-18 | **Long rest:** "Rest the party…" ([FR-PARTY-79](party-board.md#69-sprint-7-bl-48-copy-and-tabs-track-fu)) shows **A day passes** (on) for a long rest while the calendar is on and set up. One transaction with the rest. Resting from a single sheet never moves the date. |
+| FR-HREP-18 | **Long rest:** "Rest the party…" ([FR-PARTY-79](party-board.md#6-functional-requirements)) shows **A day passes** (on) for a long rest while the calendar is on and set up. One transaction with the rest. Resting from a single sheet never moves the date. |
 | FR-HREP-19 | The shared date line never names strongholds. What finished or fell due is a toast to the DM: "Greenhouse is finished", "Report 3 is ready". |
 | FR-HREP-20 | **Calendar off:** building ends with Finish now, reports with Make report (FR-HREP-23). Nothing else is lost. |
 
@@ -233,19 +233,19 @@ Estimates; slices 1 and 3 measure them (CON-44).
 
 ## 13. Test plan
 
-**Bundle `stronghold-reports`** (`reminders-strongholds` + `calendar` + a plan and details; rooms are the fixtures' own, no published names): report every 30 days with 25 counted; Herb Beds building, 10 of 20 days; Forge Hall `2d6` × 20; Map Room gives +10 % to every room; a planned Great Forge replaces Forge Hall; the DM-only vault earns, costs and gives +50 %. E2E alias `hrep-e2e`.
+**Bundle `stronghold-reports`** (`reminders-strongholds` + `calendar` + a plan and details; rooms are the fixtures' own, no published names): report every 30 days with 25 counted; Herb Beds building, 10 of 20 days; Forge Hall `2d6` × 20; Steam Rooms give +10 % to every room; a planned Great Forge (15 days) replaces Forge Hall; the DM-only vault earns, costs and has a bonus of +50 %. E2E alias `hrep-e2e`.
 
 | Level | What |
 |---|---|
 | Unit | `FR-HREP-05 bonuses` add up, stop while not built. `FR-HREP-14 days`: a jump over a finish and two reports = the same days one by one. `FR-HREP-15 back and on again`. `FR-HREP-24 days stood`, upgrade halfway. `FR-HREP-25 rounding`. `FR-HREP-29 loss`: no share |
-| Integration | `FR-HREP-10 start`: payment, order of upgrades. `FR-HREP-12 finish replaces`. `FR-HREP-18 rest` with the calendar off, on, not set up. `FR-HREP-22 twelve`. `FR-HREP-27 once`, by the wrong player → `forbidden`. `FR-HREP-32 approve`: conservation ([FR-LOOT-39](party-loot.md#6-functional-requirements)), crash before and after commit. `upgrade:check` |
-| **Leak check** | Raw frames, acks and loads of a player: no vault, no +50 %, no draft, no settings, no `creatureId`; none after show → hide |
+| Integration | `FR-HREP-10 start`: payment, order of upgrades, a DM-only room with `pay` → `invalid`. `FR-HREP-12 finish replaces`. `FR-HREP-18 rest` with the calendar off, on, not set up. `FR-HREP-22 twelve`. `FR-HREP-27 once`, by the wrong player → `forbidden`. `FR-HREP-32 approve`: conservation ([FR-LOOT-39](party-loot.md#6-functional-requirements)), crash before and after commit. `upgrade:check` |
+| **Leak check** | Raw frames, acks and loads of a player: no vault, nor its +50 % in any sum, no draft, no settings, no `creatureId`; none after show → hide |
 | MCP | `FR-HREP-38 – -43`: each tool, its checker, the allow-list ([FR-AGENT-14](agent-api.md#6-functional-requirements) unchanged) |
 | E2E | `stronghold-reports.e2e.ts`: pass 5 days → draft → player rolls → approve → Stores for both |
 
 **Walkthrough** (DM A, player-1 B, player-2 C; bundle `stronghold-reports`):
 
-1. A, B: open Greystone Keep → "Morale +10 %"; A's tooltip also names the vault, B's doesn't. B opens Herb Beds' card.
+1. A, B: open Greystone Keep → "Morale +10 %" for both, the vault in neither tooltip. B opens Herb Beds' card.
 2. A: Upgrade… on Forge Hall → Great Forge, pay → "0 of 15 days"; Forge Hall still built; the Stores are down by the cost for both.
 3. A: Calendar → Pass days… 5, "travel" → the log line for all; toast "Report 1 is ready"; B sees no Reports tab.
 4. A: Ask for rolls, Mira → B gets the notification and sees income lines only. C sees "Waiting for Mira's rolls".
