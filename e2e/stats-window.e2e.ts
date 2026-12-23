@@ -8,6 +8,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { openWindow, shellWindow } from "./support/shell";
+import { dmIntent } from "./support/text-fit";
 
 const live = (page: Page) =>
   expect(page.getByTestId("sync-connection-status")).toHaveAttribute("data-state", "live");
@@ -51,6 +52,9 @@ test("FR-STATS-18 FR-STATS-17 FR-STATS-22 FR-STATS-20 FR-SHELL-94 an overkill up
   await p2.goto(link("Player 2"));
   await live(p2);
 
+  // Tonight's session, for the damage below: one person's lines make none on their own.
+  await dmIntent(dm, secret, "sessions.save", { name: "Tonight" });
+
   // FR-SHELL-93 / FR-STATS-18: the Fight tab shows the running Ambush. *(Sprint 10 T3,
   // FR-STATS-85: the launcher opens on Campaign, so the Fight tab is picked.)*
   const dmStats = await openWindow(dm, "stats.board");
@@ -89,16 +93,20 @@ test("FR-STATS-18 FR-STATS-17 FR-STATS-22 FR-STATS-20 FR-SHELL-94 an overkill up
   await expect(p1.getByTestId("stats-feed-toast")).toHaveCount(1);
   await expect(shellWindow(p1, "stats.board")).toBeHidden();
 
-  // FR-STATS-19 / -20: the DM's Session tab defaults to today's session; Show awards.
+  // FR-STATS-19 / -20: the DM's Session tab defaults to tonight's session; Show awards. Only awards
+  // with a value have a card (FR-SESS-22): hit, overkill, dealt, kills.
   await dmStats.locator('[data-testid="stats-tab"][data-value="session"]').click();
-  await expect(dmStats.getByTestId("stats-award")).toHaveCount(9);
+  await expect(dmStats.getByTestId("stats-session-picker")).toContainText("Tonight · ");
+  await expect(dmStats.getByTestId("stats-award")).toHaveCount(4);
   await dmStats.getByTestId("stats-show-awards").click();
 
   // FR-SHELL-94 / FR-NOTE-48: player-1's Stats opens on the Session tab, with a toast too.
   const p1Stats = shellWindow(p1, "stats.board");
   await expect(p1Stats).toBeVisible();
   await expect(p1Stats.getByTestId("stats-session")).toBeVisible();
-  await expect(p1.getByTestId("note-toast").filter({ hasText: "Session awards:" })).toHaveCount(1);
+  await expect(
+    p1.getByTestId("note-toast").filter({ hasText: "Session awards: Tonight" }),
+  ).toHaveCount(1);
   const hit = p1Stats.locator('[data-testid="stats-award"][data-record-id="biggest-hit"]');
   await expect(hit.getByTestId("stats-award-value")).toHaveText("40 damage");
   await expect(hit.getByTestId("stats-award-winner")).toHaveText("Thorn");
