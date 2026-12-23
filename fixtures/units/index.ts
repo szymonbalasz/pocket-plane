@@ -206,6 +206,7 @@ import holdGreystone from "./strongholds/hold-greystone";
 import holdGreystoneDetails from "./strongholds/hold-greystone-details";
 import holdGreystoneReminders from "./strongholds/hold-greystone-reminders";
 import holdGreystoneStores from "./strongholds/hold-greystone-stores";
+import holdGreystoneUpgrade from "./strongholds/hold-greystone-upgrade";
 import holdTowerMove from "./strongholds/hold-tower-move";
 import holdTowerSecret from "./strongholds/hold-tower-secret";
 import themeRound3 from "./theme-system/theme-round-3";
@@ -490,4 +491,5 @@ export const units: readonly Fixture[] = [
   sessNext,
   // Stronghold reports (build/stronghold-details): room and staff details
   holdGreystoneDetails,
+  holdGreystoneUpgrade,
 ];

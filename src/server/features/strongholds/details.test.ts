@@ -141,6 +141,7 @@ describe("HREP §13 details", () => {
         campaignId: t.campaignId,
         strongholdId: id,
         kind: "facility",
+        daysDone: null,
       } as never,
     ]);
     expect(loadIds(t, t.dmV, [vault, beds])).toHaveLength(2);

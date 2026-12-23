@@ -15,6 +15,7 @@ import {
   FACILITY_EFFECT_MAX,
   FACILITY_ORDER_MAX,
   FACILITY_STATES,
+  type FacilityResult,
   type FacilityState,
   HOLD_INTENTS,
   HOLD_NAME_MAX,
@@ -86,6 +87,9 @@ export interface FacilityEditorProps {
   details: HoldDetails;
   open: boolean;
   onOpenChange(o: boolean): void;
+  /** Add facility: what the new one starts with (an upgrade's Replaces, FR-HREP-08). */
+  prefill?: Partial<FacilityDraft>;
+  onSaved?(facilityId: string): void;
 }
 
 function Field({
@@ -118,14 +122,14 @@ export function FacilityEditor(p: FacilityEditorProps) {
   const live = useLive();
   const intent = useHoldIntent();
   const uid = useId();
-  const base = p.editing ? facilityDraft(p.editing) : NEW_FACILITY;
+  const base = p.editing ? facilityDraft(p.editing) : { ...NEW_FACILITY, ...p.prefill };
   const [draft, setDraft] = useState<FacilityDraft>(base);
   const { setError } = intent;
   // Reset on each open (a new target or Add).
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the dialog (re)opens
   useEffect(() => {
     if (p.open) {
-      setDraft(p.editing ? facilityDraft(p.editing) : NEW_FACILITY);
+      setDraft(base);
       setError(null);
     }
   }, [p.open, p.editing?.id]);
@@ -158,9 +162,13 @@ export function FacilityEditor(p: FacilityEditorProps) {
       facility: facilityPayload(draft, id),
       ...(detail.draft && detail.dirty ? { detail: roomDetailPayload(detail.draft) } : {}),
     });
-    if (r) p.onOpenChange(false);
+    if (!r) return;
+    p.onOpenChange(false);
+    p.onSaved?.((r.result as FacilityResult).facilityId);
   };
   const others = p.facilities.filter((f) => f.id !== id);
+  // An upgrade takes over the bonuses for the old room, its own among them (FR-HREP-12).
+  const bonusRooms = p.facilities.filter((f) => f.id !== id || f.id === texts.bonusFor);
   const f = (name: string) => `${uid}-${name}`;
   const tid = (name: string) => `hold-facility-form-${name}`;
   return (
@@ -307,7 +315,7 @@ export function FacilityEditor(p: FacilityEditorProps) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>Every room</SelectItem>
-                  {others.map((o) => (
+                  {bonusRooms.map((o) => (
                     <SelectItem key={o.id} value={o.id}>
                       {o.name}
                     </SelectItem>

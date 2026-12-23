@@ -19,12 +19,15 @@ function CardFrame({
   back,
   onBack,
   onEdit,
+  actions,
   children,
 }: {
   id: string;
   back: string;
   onBack(): void;
   onEdit?(): void;
+  /** Beside Edit. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const live = useLive();
@@ -42,11 +45,13 @@ function CardFrame({
         >
           <ArrowLeftIcon className="size-3.5" /> {back}
         </Button>
+        <span className="ml-auto" />
+        {actions}
         {onEdit && (
           <Button
             size="sm"
             variant="outline"
-            className="ml-auto h-7 px-2"
+            className="h-7 px-2"
             data-testid="hold-card-edit"
             disabled={!live}
             onClick={onEdit}
@@ -91,7 +96,7 @@ function CardImage({ id, name }: { id: string; name: string }) {
           id={id}
           file="display"
           alt={name}
-          className={whole ? "h-auto min-h-24 w-full" : "h-44 w-full object-cover object-[50%_25%]"}
+          className={whole ? "h-auto min-h-24 w-full" : "h-44 w-full object-cover"}
         />
       </button>
     </Tip>
@@ -107,6 +112,7 @@ export function RoomCard({
   detail,
   onBack,
   onEdit,
+  actions,
 }: {
   id: string;
   name: string;
@@ -117,9 +123,10 @@ export function RoomCard({
   detail: FacilityDetailView;
   onBack(): void;
   onEdit?(): void;
+  actions?: ReactNode;
 }) {
   return (
-    <CardFrame id={id} back="All rooms" onBack={onBack} onEdit={onEdit}>
+    <CardFrame id={id} back="All rooms" onBack={onBack} onEdit={onEdit} actions={actions}>
       <div className="flex flex-wrap items-center gap-1.5">
         <h4 className="font-semibold [overflow-wrap:anywhere]" data-testid="hold-card-name">
           {name}

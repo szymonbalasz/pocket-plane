@@ -2,6 +2,7 @@
 
 import {
   type BonusSource,
+  countOf,
   FacilityDetailInput,
   type FacilityDetailView,
   StaffDetailInput,
@@ -18,6 +19,10 @@ export interface HoldDetails {
   state: "loading" | "ready" | "error";
   retry(): void;
 }
+
+/** FR-HREP-44: heads per staff row; null while that isn't known. */
+export const headCounts = (d: HoldDetails) =>
+  d.state === "ready" ? (id: string) => countOf(d.rows, id) : null;
 
 export const roomDetail = (d: HoldDetails, id: string): FacilityDetailView | undefined =>
   d.rows.find((r): r is FacilityDetailView => r.id === id && r.kind === "facility");
@@ -77,6 +82,7 @@ export const STAFF_FIELDS: Record<string, string> = {
   role: "Role",
   wage: "Wage",
   notes: "Notes",
+  count: "How many",
   about: "About",
 };
 
@@ -142,11 +148,17 @@ export const roomDetailErrors = (d: RoomDetailDraft) =>
 export interface StaffDetailDraft {
   about: string;
   creatureId: string | null;
+  count: string;
 }
 
 export const staffDetailDraft = (d?: StaffDetailView): StaffDetailDraft => ({
   about: d?.about ?? "",
   creatureId: d && "creatureId" in d ? d.creatureId : null,
+  count: String(d?.count ?? 1),
+});
+export const staffDetailPayload = (d: StaffDetailDraft) => ({
+  ...d,
+  count: numberOr(d.count, 1),
 });
 export const staffDetailErrors = (d: StaffDetailDraft) =>
-  fieldErrorsOf(StaffDetailInput.safeParse(d));
+  fieldErrorsOf(StaffDetailInput.safeParse(staffDetailPayload(d)));

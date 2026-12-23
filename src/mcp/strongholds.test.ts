@@ -114,12 +114,15 @@ describe("stronghold tools", () => {
     const row = named(strongholds, "Greystone Keep");
     expect(row).toMatchObject({
       dmOnly: false,
-      staff: 3,
+      staff: 13,
       morale: { percent: 10, from: [{ room: "Steam Rooms", percent: 10 }] },
       coins: { gp: 120 },
     });
     const hold = await get();
-    expect(hold.rooms).toHaveLength(6);
+    expect(hold.rooms).toHaveLength(7);
+    expect(named(hold.rooms, "Herb Beds")).toMatchObject({ state: "building", daysDone: 10 });
+    expect(named(hold.rooms, "Forge Hall").daysDone).toBeNull();
+    expect(named(hold.staff, "Porters")).toMatchObject({ count: 10, wage: 1 });
     expect(named(hold.rooms, "Forge Hall")).toMatchObject({
       incomeDice: "2d6",
       incomeTimes: 20,
@@ -290,6 +293,39 @@ describe("stronghold tools", () => {
         r,
         "invalid",
       ]);
+  });
+
+  test("FR-HREP-40 build: plan, start with a payment, finish; the old room is replaced", async () => {
+    const forge = named((await get()).rooms, "Great Forge").id;
+    const build = (more: object) => ({ id: holdId, facilityId: forge, ...more });
+    const pay = { from: "stores", gp: 900 };
+    const checked = await plan(
+      { tool: "stronghold_build", input: build({ action: "start", pay }) },
+      { tool: "stronghold_build", input: build({ action: "finish" }) },
+    );
+    expect(checked.would[0]).toBe(
+      'stronghold_build: "Greystone Keep": start Great Forge, 900 gp from the Stores',
+    );
+    expect(checked.issues).toMatchObject([{ call: 1, message: "Great Forge isn't being built" }]);
+    const before = (await get()).stores.coins.gp;
+    const started = await call("stronghold_build", build({ action: "start", pay }));
+    expect(started.json).toMatchObject({
+      room: { state: "building", daysDone: 0 },
+      stores: { coins: { gp: before - 900 } },
+    });
+    // Asked twice, it is refused: nothing is paid again.
+    expect((await call("stronghold_build", build({ action: "start", pay }))).json.code).toBe(
+      "conflict",
+    );
+    expect((await get()).stores.coins.gp).toBe(before - 900);
+    expect((await call("stronghold_build", build({ action: "finish", pay }))).json.code).toBe(
+      "invalid",
+    );
+    const done = await call("stronghold_build", build({ action: "finish" }));
+    expect(done.json.room).toMatchObject({ state: "built", daysDone: null });
+    const hold = await get();
+    expect(named(hold.rooms, "Forge Hall").state).toBe("replaced");
+    expect(named(hold.staff, "Brenna").facilityId).toBe(forge);
   });
 
   test("FR-HREP-38 plan_check writes nothing and names each problem", async () => {

@@ -42,7 +42,7 @@ import { TabChosen } from "../party-board/in-view";
 import { useOpenPartyTab } from "../party-board/open-tab";
 import type { WindowProps } from "../play-shell/registry";
 import type { ReminderDraft } from "../reminders/logic";
-import { type HoldDetails, moraleTip } from "./detail-logic";
+import { type HoldDetails, headCounts, moraleTip } from "./detail-logic";
 import { DeleteDialog, RenameDialog } from "./dialogs";
 import { FacilitiesTab } from "./FacilitiesTab";
 import { HoldReminderEditor, HoldReminders, prefillDraft } from "./HoldReminders";
@@ -364,7 +364,7 @@ function Loaded({
       </Tabs>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
         <p className="text-xs text-muted-foreground" data-testid="hold-totals">
-          {totalsLine(parts.hold)}
+          {totalsLine(parts.hold, headCounts(parts.details))}
         </p>
         <MoraleChip parts={parts} />
       </div>

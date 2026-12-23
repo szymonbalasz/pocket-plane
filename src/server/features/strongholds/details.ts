@@ -35,6 +35,7 @@ function toRecord(r: Row): StrongholdDetailRecord {
       kind: "staff",
       about: r.about,
       creatureId: r.creatureId,
+      count: r.count ?? NO_STAFF_DETAIL.count,
       hidden,
     };
   return {
@@ -50,6 +51,7 @@ function toRecord(r: Row): StrongholdDetailRecord {
     incomeTimes: r.incomeTimes,
     incomeDays: r.incomeDays,
     bonus: r.bonus ?? null,
+    daysDone: r.daysDone,
     hidden,
     bonusHidden: r.bonusHidden,
   };
@@ -103,14 +105,15 @@ const hiddenIn = (hold: StrongholdRecord, list: "facilities" | "staff", id: stri
 const bonusHiddenIn = (hold: StrongholdRecord, d: Pick<FacilityDetail, "bonus">): boolean =>
   !!d.bonus?.facilityId && hiddenIn(hold, "facilities", d.bonus.facilityId);
 
-const COLUMNS = { ...NO_FACILITY_DETAIL, ...NO_STAFF_DETAIL };
+const NO_ROOM = { ...NO_FACILITY_DETAIL, daysDone: null };
+const COLUMNS = { ...NO_ROOM, ...NO_STAFF_DETAIL };
 
 /** Writes one detail; the defaults drop the row, so "no row" stays the one form of "no details". */
 function put(env: CommandEnv, after: StrongholdDetailRecord): RecordChange[] {
   const before = detailsByIds(env.tx, [after.id])[0] ?? null;
   const { id, campaignId, strongholdId, kind, hidden, ...rest } = after;
   const { bonusHidden = false, ...fields } = rest as typeof rest & { bonusHidden?: boolean };
-  const empty = same(fields, kind === "facility" ? NO_FACILITY_DETAIL : NO_STAFF_DETAIL);
+  const empty = same(fields, kind === "facility" ? NO_ROOM : NO_STAFF_DETAIL);
   if (empty) {
     if (!before) return [];
     env.tx.delete(strongholdDetail).where(eq(strongholdDetail.id, id)).run();
@@ -123,7 +126,10 @@ function put(env: CommandEnv, after: StrongholdDetailRecord): RecordChange[] {
   return [change(before, after)];
 }
 
-/** FR-HREP-01, -03: a room's details; the image and the bonus's room must exist. */
+/**
+ * FR-HREP-01, -03: a room's details; the image and the bonus's room must exist. `daysDone` isn't
+ * the editors' to write: it stays as stored.
+ */
 export function saveFacilityDetail(
   env: CommandEnv,
   hold: StrongholdRecord,
@@ -136,6 +142,7 @@ export function saveFacilityDetail(
     throw notFound(BONUS_ROOM_GONE);
   const { description, rules, requirements, staffing } = input;
   const { imageAssetId, incomeTimes, incomeDays, bonus } = input;
+  const stored = detailsByIds(env.tx, [id])[0];
   const after: FacilityDetail = {
     id,
     campaignId: hold.campaignId,
@@ -149,6 +156,7 @@ export function saveFacilityDetail(
     incomeTimes,
     incomeDays,
     bonus,
+    daysDone: stored?.kind === "facility" ? stored.daysDone : null,
     hidden: hiddenIn(hold, "facilities", id),
     bonusHidden: bonusHiddenIn(hold, { bonus }),
   };
@@ -160,7 +168,7 @@ export function saveStaffDetail(
   env: CommandEnv,
   hold: StrongholdRecord,
   id: string,
-  { about, creatureId }: StaffDetailInput,
+  { about, creatureId, count }: StaffDetailInput,
 ): RecordChange[] {
   if (creatureId !== null) {
     const found = env.tx
@@ -183,6 +191,7 @@ export function saveStaffDetail(
     kind: "staff",
     about,
     creatureId,
+    count,
     hidden: hiddenIn(hold, "staff", id),
   };
   return put(env, after);
@@ -190,9 +199,14 @@ export function saveStaffDetail(
 
 /**
  * FR-HREP-35, -37: after a HOLD command wrote `hold`, brings its details in step: the DM-only
- * copies, a bonus whose room is gone, the row of a removed room or staff member.
+ * copies, a bonus whose room is gone, the days of a room no longer building (FR-HREP-13), the row
+ * of a removed room or staff member. `moved`: bonuses for one room go to another (FR-HREP-12).
  */
-export function refreshDetails(env: CommandEnv, hold: StrongholdRecord): RecordChange[] {
+export function refreshDetails(
+  env: CommandEnv,
+  hold: StrongholdRecord,
+  moved?: { from: string; to: string },
+): RecordChange[] {
   return detailsOf(env.tx, hold.id).flatMap((d) => {
     const list = d.kind === "facility" ? "facilities" : "staff";
     if (!(hold[list] as { id: string }[]).some((r) => r.id === d.id)) {
@@ -201,11 +215,36 @@ export function refreshDetails(env: CommandEnv, hold: StrongholdRecord): RecordC
     }
     const hidden = hiddenIn(hold, list, d.id);
     if (d.kind === "staff") return put(env, { ...d, hidden });
-    const target = d.bonus?.facilityId ?? null;
+    const had = d.bonus?.facilityId ?? null;
+    const target = moved && had === moved.from ? moved.to : had;
     const gone = target !== null && !hold.facilities.some((f) => f.id === target);
-    const bonus = gone ? null : d.bonus;
-    return put(env, { ...d, bonus, hidden, bonusHidden: bonusHiddenIn(hold, { bonus }) });
+    const bonus = d.bonus && !gone ? { ...d.bonus, facilityId: target } : null;
+    const building = hold.facilities.some((f) => f.id === d.id && f.state === "building");
+    const daysDone = building ? d.daysDone : null;
+    return put(env, { ...d, bonus, daysDone, hidden, bonusHidden: bonusHiddenIn(hold, { bonus }) });
   });
+}
+
+/** The days of work done on a room that is building (FR-HREP-10); `hold` as it is now. */
+export function putDaysDone(
+  env: CommandEnv,
+  hold: StrongholdRecord,
+  id: string,
+  daysDone: number,
+): RecordChange[] {
+  const stored = detailsByIds(env.tx, [id])[0];
+  if (stored?.kind === "facility") return put(env, { ...stored, daysDone });
+  const after: FacilityDetail = {
+    ...NO_FACILITY_DETAIL,
+    id,
+    campaignId: hold.campaignId,
+    strongholdId: hold.id,
+    kind: "facility",
+    daysDone,
+    hidden: hiddenIn(hold, "facilities", id),
+    bonusHidden: false,
+  };
+  return put(env, after);
 }
 
 /** With the stronghold (FR-HOLD-19): every detail goes, before its row does. */

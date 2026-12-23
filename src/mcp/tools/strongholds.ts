@@ -25,8 +25,16 @@ import {
   SaveReminderIntent,
 } from "@shared/reminders/schemas";
 import {
+  finishProblem,
+  payProblem,
+  replacedRoom,
+  startProblem,
+} from "@shared/strongholds/building";
+import {
   bonusSources,
   bonusSum,
+  countOf,
+  daysDoneOf,
   FacilityDetailInput,
   NO_FACILITY_DETAIL,
   NO_STAFF_DETAIL,
@@ -44,6 +52,7 @@ import {
   STRONGHOLDS_MAX,
   StaffInput,
   StaffResult,
+  StartWorkIntent,
   StrongholdRecord,
   StrongholdResult,
   UpdateStrongholdIntent,
@@ -117,7 +126,8 @@ function roomView(hold: StrongholdRecord, details: readonly StrongholdDetailReco
   if (!room) throw new AgentError("not_found", NO_ROOM(id));
   const d = details.find((x) => x.id === id);
   const own = d?.kind === "facility" ? pick(d, Object.keys(NO_FACILITY_DETAIL)) : undefined;
-  return { ...room, ...NO_FACILITY_DETAIL, ...own };
+  const daysDone = daysDoneOf(room, d?.kind === "facility" ? d : undefined);
+  return { ...room, ...NO_FACILITY_DETAIL, ...own, daysDone };
 }
 
 function staffView(hold: StrongholdRecord, details: readonly StrongholdDetailRecord[], id: string) {
@@ -162,7 +172,7 @@ const strongholdsList = defineTool({
   name: "strongholds_list",
   description:
     "List the active campaign's strongholds: {id, name, dmOnly, defenders, rooms: [{id, name, " +
-    "state, dmOnly}], staff (how many), morale: {percent, from}, coins (in its Stores)}. A dmOnly " +
+    "state, dmOnly}], staff (how many people), morale: {percent, from}, coins (in its Stores)}. A dmOnly " +
     "stronghold or room is unknown to the players: never tell them about it.",
   input: z.strictObject({}),
   write: false,
@@ -173,7 +183,7 @@ const strongholdsList = defineTool({
       for (const h of holds) {
         const details = await detailsFor(
           s,
-          h.facilities.map((f) => f.id),
+          [...h.facilities, ...h.staff].map((r) => r.id),
         );
         strongholds.push({
           id: h.id,
@@ -181,7 +191,7 @@ const strongholdsList = defineTool({
           dmOnly: h.dmOnly,
           defenders: h.defenders,
           rooms: h.facilities.map(({ id, name, state, dmOnly }) => ({ id, name, state, dmOnly })),
-          staff: h.staff.length,
+          staff: h.staff.reduce((n, m) => n + countOf(details, m.id), 0),
           morale: moraleOf(h, details),
           coins: coinsIn(s, h.id),
         });
@@ -335,8 +345,9 @@ const putRoom = defineTool({
     "looks like), `rules` (≤ 2 000, its whole rules text), `requirements`, `staffing` and one " +
     "picture `imageAssetId` (from asset_upload or assets_list). `bonus` {percent, facilityId: null = " +
     "every room with income, or one other room's id} adds to income while this room is built. An " +
-    "upgrade is a new room whose `replacesId` is the old one, whose state you then set to replaced. " +
-    "Players see it at once unless `dmOnly`.",
+    "upgrade is a new, planned room whose `replacesId` is the old one: start and finish it with " +
+    "stronghold_build. Setting `state` here pays nothing and replaces nothing. Players see it at " +
+    "once unless `dmOnly`.",
   input: z.strictObject({ id: Id, room: RoomPatch }),
   write: true,
   run: ({ caller }, { id, room }) =>
@@ -397,7 +408,7 @@ const putStaff = defineTool({
   name: "stronghold_put_staff",
   description:
     "Add someone to stronghold `id`'s staff, or change them (`staff.id`; what you leave out stays): " +
-    "`name`, `role`, `wage` gp a day, `notes` (≤ 200, one line in the list), `about` (≤ 2 000, the " +
+    "`name`, `role`, `count` (a group in one row: 10 guards), `wage` gp a day for each, `notes` (≤ 200, one line in the list), `about` (≤ 2 000, the " +
     "whole text), `facilityId` the room they work in. They need no creature; `creatureId` links a " +
     "custom one, for the DM only. Players read name, role, wage, notes and about unless `dmOnly`: " +
     "secrets don't go there.",
@@ -521,6 +532,63 @@ const putReminder = defineTool({
     const stored = (await ctx.world.reminders()).find((r) => r.id === reminderId);
     if (stored?.strongholdId !== id) ctx.issue(["reminderId"], NO_REMINDER(reminderId));
     return `stronghold_put_reminder: "${hold.name}": ${changed(set)}`;
+  },
+});
+
+const strongholdBuild = defineTool({
+  name: "stronghold_build",
+  description:
+    "Work on a room of stronghold `id`. `action: start`: a planned room is being built; one with " +
+    "`replacesId` needs that room built first, which works on until the new one is done. `pay` " +
+    "{from: stores | party, gp} takes the gold and writes one line in the loot log, which players " +
+    "read; leave it out when it is already paid. `action: finish`: a room being built is built now, " +
+    "the one it replaces is replaced, and its staff and bonuses move along. Requirements are for " +
+    "the DM to judge. Only when the DM asks.",
+  input: z
+    .strictObject({
+      id: Id,
+      facilityId: Id,
+      action: z.enum(["start", "finish"]),
+      pay: StartWorkIntent.shape.pay,
+    })
+    .refine((v) => v.action === "start" || v.pay === undefined, {
+      message: "Only a start is paid",
+      path: ["pay"],
+    }),
+  write: true,
+  run: ({ caller }, { id, facilityId, action, pay }) =>
+    caller.ws({ write: true }, async (s) => {
+      const room = { strongholdId: id, facilityId };
+      if (action === "finish") await s.intent("hold.finishWork", room);
+      else await s.intent("hold.startWork", { ...room, ...(pay ? { pay } : {}) });
+      const hold = await holdOf(s, id);
+      const details = await detailsFor(s, [facilityId]);
+      return {
+        campaign: s.campaign,
+        room: roomView(hold, details, facilityId),
+        stores: { coins: coinsIn(s, id) },
+      };
+    }),
+  async plan(ctx, { id, facilityId, action, pay }) {
+    const hold = await planHold(ctx, id);
+    if (!hold) return "stronghold_build: nothing (no such stronghold)";
+    planRoom(ctx, hold, facilityId, ["facilityId"]);
+    const f = hold.facilities.find((x) => x.id === facilityId);
+    if (!f) return `stronghold_build: "${hold.name}": nothing (no such room)`;
+    const old = replacedRoom(hold.facilities, f);
+    if (action === "finish") {
+      const problem = finishProblem(f);
+      if (problem) ctx.issue(["facilityId"], problem);
+      return `stronghold_build: "${hold.name}": ${f.name} is built${old ? `, ${old.name} replaced` : ""}`;
+    }
+    const problem = startProblem(hold.facilities, f);
+    if (problem) ctx.issue(["facilityId"], problem);
+    const unpayable = pay && payProblem(hold, f, pay.from);
+    if (unpayable) ctx.issue(["pay", "from"], unpayable);
+    const paid = pay
+      ? `${pay.gp} gp from the ${pay.from === "stores" ? "Stores" : "party pot"}`
+      : "already paid";
+    return `stronghold_build: "${hold.name}": start ${f.name}, ${paid}`;
   },
 });
 
@@ -652,5 +720,6 @@ registerTools(
   putRoom,
   putStaff,
   putReminder,
+  strongholdBuild,
   strongholdStores,
 );

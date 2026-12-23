@@ -16,7 +16,9 @@ export const StrongholdCreated = defineEvent({
 });
 
 /**
- * `hold.update` / `saveFacility` / `saveStaff` / `removeStaff` / `moveRow` (FR-HOLD-12–16):
+ * `hold.update` / `saveFacility` / `saveStaff` / `removeStaff` / `moveRow` (FR-HOLD-12–16),
+ * `startWork` / `finishWork` (FR-HREP-10, -12; `entryId` = its payment in the loot log, with
+ * `stores-coin` or `party-pot`):
  * changes = `stronghold`; a rename or `dmOnly` flip + `stronghold-index`; a flip also the linked
  * reminders, the Stores items, `stores-coin` and the loot entries inside the window.
  */
@@ -27,6 +29,7 @@ export const StrongholdUpdated = defineEvent({
     part: z.enum(STRONGHOLD_PARTS),
     facilityId: Id.optional(),
     staffId: Id.optional(),
+    entryId: Id.optional(),
   }),
   logged: true,
   undoable: false,

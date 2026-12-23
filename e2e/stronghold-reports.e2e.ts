@@ -204,3 +204,84 @@ test("FR-HREP-01 FR-ASSET-48 a picture uploaded in the room editor is in the lib
   await expect(picker.getByTestId("asset-picker-item")).toHaveCount(1);
   await expect(picker.getByTestId("asset-picker-item")).toContainText("Map Room");
 });
+
+test("FR-HREP-08 FR-HREP-10 FR-HREP-12 the DM upgrades a room from the Stores; the player follows it live", async ({
+  browser,
+}, info) => {
+  const { page: dm, win: dmWin } = await open(browser);
+  const { page: p1, win: pWin } = await open(browser, "Player 1");
+  const state = (win: Locator, name: string) => room(win, name).getByTestId("hold-facility-state");
+  const menu = async (name: string, item: string) => {
+    await room(dmWin, name).getByTestId("hold-facility-menu").click();
+    await dm.getByTestId(`hold-facility-${item}`).click();
+  };
+
+  // Pictures stand beside the names; a room without one gets a stand-in, and one opens its card.
+  await expect(room(pWin, "Herb Beds").getByTestId("hold-facility-thumb")).toBeVisible();
+  await expect(room(pWin, "Great Forge").getByTestId("hold-facility-thumb")).toHaveCount(0);
+  await dm.screenshot({ path: info.outputPath("dm-list.png") });
+
+  await menu("Forge Hall", "upgrade");
+  const dialog = dm.getByTestId("hold-build");
+  await dialog.getByTestId("hold-build-pick").filter({ hasText: "Great Forge" }).click();
+  await expect(dialog).toContainText("Upgrade Forge Hall to Great Forge");
+  await expect(dialog.getByTestId("hold-build-needs")).toContainText("chimney");
+  await dialog.getByTestId("hold-build-from").click();
+  await dm.locator('[data-testid="hold-build-from-option"][data-value="stores"]').click();
+  await expect(dialog.getByTestId("hold-build-gp")).toHaveValue("900");
+  await expect(dialog.getByTestId("hold-build-below")).toContainText("−780 gp");
+  await dm.screenshot({ path: info.outputPath("dm-build.png"), animations: "disabled" });
+  await dialog.getByTestId("hold-build-gp").fill("100");
+  await expect(dialog.getByTestId("hold-build-below")).toHaveCount(0);
+  await dialog.getByTestId("hold-build-start").click();
+  await expect(dialog).toHaveCount(0);
+
+  for (const win of [dmWin, pWin]) {
+    await expect(state(win, "Forge Hall")).toHaveText("Built");
+    await expect(room(win, "Great Forge").getByTestId("hold-facility-figures")).toContainText(
+      "0 of 15 days",
+    );
+    await expect(room(win, "Forge Hall").getByTestId("hold-facility-replaces")).toHaveText(
+      "Upgrade: Great Forge",
+    );
+  }
+  await pWin.locator('[data-testid="hold-tab"][data-value="stores"]').click();
+  await expect(pWin.getByTestId("loot-stores-coin")).toContainText("20");
+  await pWin.locator('[data-testid="hold-tab"][data-value="facilities"]').click();
+
+  await menu("Great Forge", "finish");
+  await expect(dm.getByTestId("hold-finish-summary")).toContainText("Brenna will work there");
+  await dm.getByTestId("hold-finish-confirm").click();
+  for (const win of [dmWin, pWin]) {
+    await expect(state(win, "Great Forge")).toHaveText("Built");
+    await expect(state(win, "Forge Hall")).toHaveText("Replaced");
+    await expect(room(win, "Great Forge").getByTestId("hold-facility-staff")).toHaveText("Brenna");
+  }
+
+  // New room… opens the editor with Replaces filled in, then the Build dialog for it.
+  await menu("Great Forge", "upgrade");
+  await dialog.getByTestId("hold-build-new").click();
+  const form = dm.getByTestId("hold-facility-form");
+  await expect(form.getByTestId("hold-facility-form-replacesId")).toHaveText("Great Forge");
+  await form.getByTestId("hold-facility-form-name").fill("Star Forge");
+  await form.getByTestId("hold-facility-form-save").click();
+  await expect(dialog).toContainText("Upgrade Great Forge to Star Forge");
+  await dialog.getByTestId("hold-build-start").click();
+  await expect(state(pWin, "Star Forge")).toHaveText("Building");
+
+  // Ten porters in one row, each paid.
+  for (const win of [dmWin, pWin])
+    await win.locator('[data-testid="hold-tab"][data-value="staff"]').click();
+  const porters = pWin.getByTestId("hold-staff").filter({ hasText: "Porters ×10" });
+  await expect(porters.getByTestId("hold-staff-wage")).toHaveText("1 gp a day each");
+  await expect(pWin.getByTestId("hold-totals")).toContainText("Wages 13 gp a day");
+  await dmWin
+    .getByTestId("hold-staff")
+    .filter({ hasText: "Porters" })
+    .getByTestId("hold-staff-edit")
+    .click();
+  await dm.getByTestId("hold-staff-form-count").fill("12");
+  await dm.getByTestId("hold-staff-form-save").click();
+  await expect(pWin.getByTestId("hold-totals")).toContainText("Wages 15 gp a day");
+  await p1.screenshot({ path: info.outputPath("player-staff.png") });
+});

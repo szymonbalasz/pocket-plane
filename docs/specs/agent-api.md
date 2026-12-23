@@ -200,6 +200,7 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 | `handout_create`, `handout_edit`, `handout_share` | `CreateHandoutIntent`, its fields all optional, `SharedWith` (`@shared/party-board/schemas`) | `party.createHandout`, `updateHandout`, `shareHandout` | only the players it is shared with (FR-PARTY-07) |
 | `strongholds_list`, `stronghold_get` | [FR-HREP-38](stronghold-reports.md#66-mcp) | `sync.load` `stronghold`, `stronghold-detail`, `reminder`, `party-item`; snapshot `stores-coin` | DM view, incl. DM only |
 | `stronghold_save`, `stronghold_put_room`, `stronghold_put_staff`, `stronghold_put_reminder` | [FR-HREP-39](stronghold-reports.md#66-mcp) | `hold.create`, `update`, `saveFacility`, `saveStaff`; `rem.save` | players: what is not DM only |
+| `stronghold_build` | [FR-HREP-40](stronghold-reports.md#66-mcp) | `hold.startWork`, `hold.finishWork` | as Build… and Finish now in the app |
 | `stronghold_stores` | [FR-HREP-40](stronghold-reports.md#66-mcp) | `loot.move`, `party.addItem`, `party.moveItem` | as the same moves in the app |
 
 **No route / intent for:** per-field `type` / `hpFormula` / `tokenShape` (→ `PUT`, OQ-AGENT-03); per-field homebrew edit or `If-Match` (→ GET + `PUT`, OQ-AGENT-04); validate-only (→ `plan_check`, OQ-AGENT-07); entity links (ADR-0011 open → notes text).
