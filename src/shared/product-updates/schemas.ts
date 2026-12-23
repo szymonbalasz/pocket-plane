@@ -76,10 +76,11 @@ export interface UpdateRow extends ShownUpdate {
   firstRunDay: string;
 }
 
-/** FR-UPD-09: the newest finished table session of an hour: its day here and players' times. */
+/** FR-SESS-20: the stored session "Since Session 38" counts from, and the time it starts after. */
 export interface LastSession {
-  day: string;
-  from: string;
+  name: string;
+  date: string;
+  /** The last line players saw in it; none = the end of its date, on the server. */
   to: string;
 }
 

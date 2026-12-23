@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { tableSessions } from "@shared/session-timeline/table-sessions";
 import { extendSessions, type SessionBounds } from "@shared/stats/rules";
 import { firstRunDayOf, firstRunOf, morningAfter } from "./first-run";
-import { lastSessionOf } from "./last-session";
+import { lastSessionOf, sinceSession } from "./last-session";
 import { copiedText, rowsInRange, tickedAtFirst } from "./ranges";
 import { shownText } from "./schemas";
 
@@ -52,6 +52,34 @@ test("FR-UPD-09 last session: the newest table session of an hour, finished 6 h 
       24,
     ),
   ).toEqual({ day: "2026-12-14", from: 0, to: 5.5 });
+});
+
+test("FR-SESS-20 What's new counts from the newest session before today: its last line players saw 6 h ago, or none and the end of its date", () => {
+  const s = (name: string, date: string, seen: number | null) => ({
+    name,
+    date,
+    lastSeenAt: seen === null ? null : iso(seen),
+  });
+  const s37 = s("Session 37", "2026-12-07", T0 - 7 * DAY);
+  const s38 = s("Session 38", "2026-12-14", T0 + 5 * HOUR); // to 01:00
+  const at = (list: Parameters<typeof sinceSession>[0], today: string, now: number) =>
+    sinceSession(list, today, now);
+  expect(at([], "2026-12-15", T0)).toBeNull();
+  // Today's never counts, even once it is over; nor does yesterday's until 6 h after its last line.
+  expect(at([s37, s38], "2026-12-14", T0 + 3 * HOUR)?.name).toBe("Session 37");
+  expect(at([s38], "2026-12-15", T0 + 10.9 * HOUR)).toBeNull();
+  expect(at([s37, s38], "2026-12-15", T0 + 10.9 * HOUR)?.name).toBe("Session 37");
+  expect(at([s37, s38], "2026-12-15", T0 + 11 * HOUR)).toEqual({
+    name: "Session 38",
+    date: "2026-12-14",
+    to: iso(T0 + 5 * HOUR),
+  });
+  // No line players saw: from the end of its date.
+  expect(at([s37, s("At Ana's", "2026-12-12", null)], "2026-12-14", T0)).toEqual({
+    name: "At Ana's",
+    date: "2026-12-12",
+    to: iso(new Date(2026, 11, 13).getTime()),
+  });
 });
 
 test("FR-UPD-07 first run: the first start counts from 06:00 the morning after the update's own day, never the future; later ones from the start", () => {

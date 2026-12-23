@@ -34,7 +34,7 @@ test("FR-UPD-11 FR-UPD-13 FR-UPD-14 FR-UPD-15 FR-UPD-17 FR-UPD-18 the DM's tab s
   const settings = shellWindow(dm, "shell.prefs");
   await settings.locator('[data-testid="set-tab"][data-value="upd.news"]').click();
   const tab = settings.getByTestId("upd-tab");
-  await expect(tab.getByTestId("upd-range")).toContainText("Since last session (");
+  await expect(tab.getByTestId("upd-range")).toHaveText("Since Session 1");
   const row = (id: string) => tab.locator(`[data-testid="upd-row"][data-record-id="${id}"]`);
   await expect(tab.getByTestId("upd-row")).toHaveCount(3);
   await expect(row(UPD.dmOnly)).toContainText(UPD.secret);

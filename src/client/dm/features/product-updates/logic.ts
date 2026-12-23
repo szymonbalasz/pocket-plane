@@ -44,11 +44,15 @@ export function withTick(s: NewsState, id: string, on: boolean): NewsState {
   return { ...s, ticked };
 }
 
-/** "Since last session (14 Dec)", or "No session yet" (FR-UPD-10, -11). */
-export const sessionChoice = (s: Pick<NewsState, "data" | "now">): string =>
-  s.data.lastSession
-    ? `Since last session (${dayText(s.data.lastSession.day, new Date(s.now).getFullYear())})`
-    : "No session yet";
+/** "Since Session 38" (FR-SESS-20), or "No session yet" (FR-UPD-10). */
+export const sessionChoice = (s: Pick<NewsState, "data">): string =>
+  s.data.lastSession ? `Since ${s.data.lastSession.name}` : "No session yet";
+
+/** The tooltip of that choice: the session's date. */
+export const sessionTip = (s: Pick<NewsState, "data" | "range" | "now">): string | undefined =>
+  s.range === "session" && s.data.lastSession
+    ? `${s.data.lastSession.name} · ${dayText(s.data.lastSession.date, new Date(s.now).getFullYear())}`
+    : undefined;
 
 export function emptyText(s: Pick<NewsState, "data" | "range">): string {
   if (s.range === "all") return "No updates yet.";
