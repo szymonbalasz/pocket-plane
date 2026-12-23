@@ -2,19 +2,15 @@
 // a viewer with no `playerId`, public lines only; DM all; feature-tagged kinds skipped while off),
 // then the pure formulas of `@shared/stats/rules`. Reads only, through the owners' read helpers.
 
-import { tableSessions } from "@shared/session-timeline/table-sessions";
 import { notPlayedYet } from "@shared/sessions/schemas";
 import { campaignAwards, campaignRecords, campaignRows } from "@shared/stats/campaign";
 import {
   fightRows,
   rollsForParty,
-  type SessionBounds,
   type StatsCharacter,
   sessionAwards,
-  sessionOf,
   type UnseenKind,
   unseenKindsOf,
-  visibleSpan,
 } from "@shared/stats/rules";
 import {
   addLuck,
@@ -25,12 +21,9 @@ import {
 } from "@shared/stats/rules-b";
 import {
   type Award,
-  DM_ONLY_SESSIONS_MAX,
   FIGHTS_MAX,
   type FightSummary,
-  SESSIONS_MAX,
   type SessionAwards,
-  type SessionRow,
   type StatsAwardsPayload,
 } from "@shared/stats/schemas";
 import type { SessionRef } from "@shared/stats/session-ref";
@@ -42,7 +35,6 @@ import {
   type CombatFact,
   combatFacts,
   type FightRow,
-  factRefs,
   fightActorIds,
   fightCombatants,
   fightsOf,
@@ -306,59 +298,6 @@ export function fightStats(r: StatsRead, sessions: SessionsRead, encounterId: st
   };
 }
 
-/** Sessions the viewer can list, ascending, with their clipped spans (FR-STATS-13). */
-function listable(r: StatsRead, sessions: readonly SessionBounds[]) {
-  return sessions.flatMap((s) => {
-    const span = visibleSpan(s, r.viewer.role, r.viewer.features);
-    return span ? [{ s, span }] : [];
-  });
-}
-
-/**
- * `stats.query {scope: "sessions"}`, newest first (FR-TLINE-02): the newest 200 table sessions for
- * everyone, with the players' times in `table`, and for the DM the newest 100 of DM-only lines.
- * `olderTo` = when the newest table session left out ended.
- */
-export function sessionsStats(r: StatsRead, sessions: readonly SessionBounds[]) {
-  // Per-session fight counts from the counted facts the viewer sees (one read for all).
-  const fights = new Map<SessionBounds, Set<string>>();
-  for (const ref of factRefs(r.db, r.campaignId)) {
-    if (!entryVisible(r.viewer, { public: ref.public, kind: ref.entryKind })) continue;
-    const s = sessionOf(sessions, ref.n);
-    if (!s) continue;
-    let set = fights.get(s);
-    if (!set) {
-      set = new Set();
-      fights.set(s, set);
-    }
-    set.add(ref.encounterId);
-  }
-  const all = tableSessions(sessions, r.viewer.features);
-  const kept = all.slice(-SESSIONS_MAX);
-  const tables = new Map(kept.map((t) => [t.fromN, { day: t.day, from: t.from, to: t.to }]));
-  const older = all.at(-SESSIONS_MAX - 1);
-  const isTable = new Set(all.map((t) => t.fromN));
-  const list = listable(r, sessions);
-  const dmOnly = new Set(
-    list
-      .filter(({ s }) => !isTable.has(s.fromN))
-      .slice(-DM_ONLY_SESSIONS_MAX)
-      .map(({ s }) => s.fromN),
-  );
-  const out: SessionRow[] = list
-    .filter(({ s }) => tables.has(s.fromN) || dmOnly.has(s.fromN))
-    .reverse()
-    .map(({ s, span }) => ({
-      fromN: s.fromN,
-      toN: s.toN,
-      from: span.from,
-      to: span.to,
-      fights: fights.get(s)?.size ?? 0,
-      table: tables.get(s.fromN) ?? null,
-    }));
-  return { sessions: out, ...(older ? { olderTo: older.to } : {}) };
-}
-
 export function characters(db: Read, campaignId: string): Map<string, StatsCharacter> {
   const rows = db
     .select({ id: entity.id, name: entity.name, playerId: entity.ownerPlayerId })
@@ -379,13 +318,6 @@ export interface PlayScope {
   fightsIn: ReadonlySet<string>;
   fightsOut: ReadonlySet<string>;
 }
-
-/** One stretch alone (a derived session, FR-STATS-13). */
-export const stretchScope = (s: { fromN: number; toN: number }): PlayScope => ({
-  stretches: [s],
-  fightsIn: new Set(),
-  fightsOut: new Set(),
-});
 
 /** Every counted fact of the session, seen by the viewer or not, in log order. */
 export function scopeFacts(r: StatsRead, p: PlayScope): CombatFact[] {

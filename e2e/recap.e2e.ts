@@ -7,6 +7,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { e2eEnv, loginDm, rolePage } from "./support/env";
 import { openWindow } from "./support/shell";
+import { dmIntent } from "./support/text-fit";
 
 const NOTE = "Cleared the Bandit Camp";
 
@@ -19,7 +20,7 @@ test("FR-RECAP-28 FR-RECAP-24 FR-RECAP-21 DM opens Recap from the palette and sh
   browser,
 }) => {
   test.setTimeout(90_000);
-  const { secret, link } = e2eEnv();
+  const { secret, link, recordId } = e2eEnv();
   const dm = await rolePage(browser);
   await dm.setViewportSize({ width: 1440, height: 900 });
   await loginDm(dm, secret);
@@ -61,11 +62,13 @@ test("FR-RECAP-28 FR-RECAP-24 FR-RECAP-21 DM opens Recap from the palette and sh
   await expect(p1.getByTestId("recap-note")).toHaveText(NOTE);
   await expect(section(p1, "rolls")).toHaveCount(0);
   await expect(p1.getByTestId("recap-share")).toHaveCount(0);
-  await expect(p1.locator('[data-testid="recap-fight"]').first()).toContainText("Fight 1 · ");
+  await expect(p1.locator('[data-testid="recap-fight"]').first()).toContainText(
+    "Fight 1 · Session 1",
+  );
 
-  // RC5 repro: a line now (the e2e fixture clock is months back: a ≥ 6 h gap) starts a new
-  // session while the DM's Recap is open; ≤ 2 s later it shows the new one and the picker lists
-  // both; picking the fixture session by id shows it again.
+  // RC5 repro: tonight's session gets its first line while the DM's Recap is open; ≤ 2 s later it
+  // shows that one and the picker lists both; picking the fixture's session shows it again.
+  await dmIntent(dm, secret, "sessions.save", { name: "Tonight" });
   const log = await openWindow(dm, "dice.log");
   await log.getByTestId("dice-roll-expression").fill("1d20");
   await log.getByTestId("dice-roll-expression").press("Enter");
@@ -74,8 +77,9 @@ test("FR-RECAP-28 FR-RECAP-24 FR-RECAP-21 DM opens Recap from the palette and sh
   const options = dm.getByTestId("recap-session-option");
   await expect(options).toHaveCount(2);
   // By keyboard: a pending toast may sit over the list (its pointer events win).
-  await dm.locator('[data-testid="recap-session-option"][data-record-id="1"]').focus();
+  const first = recordId("st-session", "session");
+  await dm.locator(`[data-testid="recap-session-option"][data-record-id="${first}"]`).focus();
   await dm.keyboard.press("Enter");
   await expect(dm.locator('[data-testid="recap-fight"]')).toHaveCount(3);
-  await expect(dm.getByTestId("recap-session-picker")).toContainText("Thu 1 Jan");
+  await expect(dm.getByTestId("recap-session-picker")).toContainText("Session 1 · ");
 });

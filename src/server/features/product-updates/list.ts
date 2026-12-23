@@ -1,7 +1,7 @@
 // The DM's list (FR-UPD-09–12): the updates in memory with their first runs, newest first, and the
 // active campaign's last session. No player path reads it (FR-UPD-19).
 import { firstRunDayOf } from "@shared/product-updates/first-run";
-import { lastSessionOf } from "@shared/product-updates/last-session";
+import { sinceSession } from "@shared/product-updates/last-session";
 import {
   type LastSession,
   UPDATES_LIST_MAX,
@@ -9,12 +9,13 @@ import {
   type UpdatesResponse,
 } from "@shared/product-updates/schemas";
 import type { ProductUpdate } from "@shared/product-updates/update-file";
-import { tableSessions } from "@shared/session-timeline/table-sessions";
+import { dayOf } from "@shared/session-timeline/days";
+import { visibleSpan } from "@shared/stats/rules";
 import type { Tx } from "../../db/client";
 import type { Services } from "../../services";
 import { activeCampaign } from "../campaign-management/commands";
-import { campaignFeatures } from "../campaign-management/features";
-import { statsMemory } from "../stats";
+import { sessionsOf } from "../sessions";
+import { plays } from "../sessions/play";
 import { firstRuns } from "./runs";
 
 /** The files read at this server's start, by id. */
@@ -36,8 +37,16 @@ const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 function lastSession(s: Services): LastSession | null {
   const c = activeCampaign(s.db);
   if (!c) return null;
-  const sessions = statsMemory(s).cache.sessions(s.db, c.id);
-  return lastSessionOf(tableSessions(sessions, campaignFeatures(s.db, c.id)), s.clock.now());
+  const { sources } = sessionsOf(s);
+  const today = dayOf(s.clock.iso());
+  const features = sources.features(c.id);
+  // As players have them: no upcoming session, no line only the DM sees.
+  const seen = plays(sources, { db: s.db, campaignId: c.id, role: "player", today }).map((p) => {
+    const last = p.stretches.at(-1);
+    const lastSeenAt = last ? (visibleSpan(last, "player", features)?.to ?? null) : null;
+    return { name: p.name, date: p.date, lastSeenAt };
+  });
+  return sinceSession(seen, today, s.clock.now());
 }
 
 export const listUpdates = (s: Services, files: UpdateFiles): UpdatesResponse => ({

@@ -4,6 +4,8 @@ Part of the [protocol](README.md): the section index and how to add one are ther
 
 ## 159. Sprint 9: session recap — `recap.query`, `recap.share`, `session-recap` kind (SP3)
 
+> **Sessions are stored now** ([§224](224-sessions-in-stats-and-recap.md#224-sessions-in-stats-and-recap-buildsessions-stats)): `sessionId` replaces `n` / `fromN`, the picker lists the `session` records, over the rate only a current answer is given.
+
 From [session-recap](../specs/session-recap.md#6-functional-requirements) FR-RECAP-01–29 and [stats](../specs/stats.md#62-sprint-9-recap-reads-track-sp) FR-STATS-78–80 (#338, #339; review-a rulings 4, 5, 16, 20; seams S6–S8, S10). **Built by `build/sp-recap`**. Data side: [data model §127](../data-model/127-sessions-and-recap.md#127-sprint-9-session-recap-sp3). No record type, event, signal or snapshot field.
 
 **Intents** (none optimistic)
@@ -28,6 +30,8 @@ From [session-recap](../specs/session-recap.md#6-functional-requirements) FR-REC
 - **CON-44** (`src/server/features/session-recap/con44.test.ts`, heavy harness): one max share (280 × 4-byte note, all sections omitted) +1,020 B per viewer; worst, every closed row of the notification window a max share: DM 793,503 B (+101,901), players ≤ 390,462 B (+101,901), both under the ceilings. Acks (FR-RECAP-18, bench at 100 sessions): DM ≈ 7.3 KB, player ≈ 6.5 KB; compute DM 23 ms / player 31 ms; memo hit < 1 ms.
 
 ## 217. Session timeline (build/session-timeline)
+
+> **Sessions are stored now** ([§224](224-sessions-in-stats-and-recap.md#224-sessions-in-stats-and-recap-buildsessions-stats)): `stats.query {scope: "sessions"}` with `table` and `olderTo`, and `recap.query {n}`, are gone.
 
 From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, -13, -15 – -19 (#491). **Built by `build/session-timeline` slice 1: server part and client seams; no UI.** One changed answer; no record type, event, signal or snapshot byte. Column: [data model §166](../data-model/127-sessions-and-recap.md#166-session-timeline-buildsession-timeline).
 

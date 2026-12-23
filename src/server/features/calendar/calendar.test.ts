@@ -17,7 +17,6 @@ import {
 import { lineText } from "@shared/dice-roll-log/kind-types";
 import { formatEntry } from "@shared/dice-roll-log/line";
 import { jsonBytes } from "@shared/notifications/schemas";
-import { lastSessionOf } from "@shared/product-updates/last-session";
 import { lootRanges } from "@shared/session-timeline/loot-ranges";
 import { tableSessions } from "@shared/session-timeline/table-sessions";
 import { armCrashHook } from "../../commands/crash";
@@ -236,16 +235,16 @@ describe("FR-CAL-10 a date change isn't play", () => {
     expect(t.sessions()).toEqual(next);
   });
 
-  test("FR-CAL-10 not play: the table sessions, their loot ranges and product updates' last session stay as they were", () => {
+  test("FR-CAL-10 not play: the table sessions and their loot ranges stay as they were", () => {
     const t = table();
     t.roll("Mira", 12, { public: true });
     t.clock.advance(HOUR);
     t.roll("Mira", 13, { public: true });
-    // As the server reads them for the Sessions tab, loot, a recap and What's new.
+    // The evenings, and the loot times between them.
     const read = () => {
       const sessions = t.memory().cache.sessions(t.s.db, t.h.campaignId);
       const tables = tableSessions(sessions, ["calendar"]);
-      return { tables, ranges: lootRanges(tables), last: lastSessionOf(tables, t.clock.now()) };
+      return { tables, ranges: lootRanges(tables) };
     };
     const { tables, ranges } = read();
     expect(tables).toMatchObject([{ hour: true }]);
@@ -255,10 +254,8 @@ describe("FR-CAL-10 a date change isn't play", () => {
       t.pass();
       expect(read()).toMatchObject({ tables, ranges });
     }
-    const { last } = read();
-    expect(last).not.toBeNull();
     t.memory().cache.drop(t.h.campaignId);
-    expect(read()).toEqual({ tables, ranges, last });
+    expect(read()).toEqual({ tables, ranges });
     // A roll does make a session: the reads above would have shown one.
     t.roll("Mira", 14, { public: true });
     expect(read().tables).toHaveLength(2);

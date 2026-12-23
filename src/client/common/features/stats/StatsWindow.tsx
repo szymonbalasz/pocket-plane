@@ -185,13 +185,17 @@ export function FightView({
           className="h-8 w-full min-w-0"
           aria-label="Fight"
         >
-          <SelectValue placeholder="No fight" />
+          {/* A session's name can be long: one line, cut with "…". */}
+          <span className="min-w-0 truncate">
+            <SelectValue placeholder="No fight" />
+          </span>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="max-w-[min(24rem,calc(100vw-1rem))]">
           {(r?.fights ?? []).map((f) => (
             <SelectItem
               key={f.key}
               value={f.key}
+              className="wrap-anywhere"
               data-testid="stats-fight-option"
               data-record-id={f.key}
             >

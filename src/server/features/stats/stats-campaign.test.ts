@@ -215,7 +215,7 @@ describe("FR-STATS-81 Campaign scope", () => {
 });
 
 describe("FR-STATS-87 read path", () => {
-  test("FR-STATS-87 one memo per viewer class (players share it); over the per-viewer rate the last answer", () => {
+  test("FR-STATS-87 one memo per viewer class (players share it); over the per-viewer rate a conflict, not an out-of-date answer", () => {
     const t = statsSetup();
     t.hp("Goblin", "damage", 30, { from: "Thorn" });
     const gate = t.memory().gate;
@@ -233,14 +233,14 @@ describe("FR-STATS-87 read path", () => {
         ?.dealt;
     expect(thorn(t.query({ scope: "campaign" }, t.p1))).toBe(33);
     expect(gate.computed - before).toBe(2);
-    // FR-STATS-16 / -69: a viewer's 5th computed answer in one second gets the last answer.
+    // FR-STATS-16 / -69: a viewer's 5th computed answer in one second is refused.
     t.clock.advance(1000);
     for (let i = 0; i < 4; i++) {
       t.hp("Goblin 2", "damage", 1, { from: "Thorn" });
       expect(thorn(t.query({ scope: "campaign" }, t.h.dm))).toBe(34 + i);
     }
     t.hp("Goblin 2", "damage", 1, { from: "Thorn" });
-    expect(thorn(t.query({ scope: "campaign" }, t.h.dm))).toBe(37);
+    expect(t.err(() => t.query({ scope: "campaign" }, t.h.dm)).code).toBe("conflict");
     t.clock.advance(1000);
     expect(thorn(t.query({ scope: "campaign" }, t.h.dm))).toBe(38);
   });

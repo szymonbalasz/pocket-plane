@@ -33,6 +33,7 @@ import {
   type NewsState,
   rowsOf,
   sessionChoice,
+  sessionTip,
   withData,
   withRange,
   withTick,
@@ -185,11 +186,20 @@ export function NewsBody({
         value={news.range}
         onValueChange={(range) => onChange(withRange(news, range as UpdateRange))}
       >
-        <SelectTrigger data-testid="upd-range" aria-label="Which updates" className="shrink-0">
-          <SelectValue />
+        <SelectTrigger
+          data-testid="upd-range"
+          aria-label="Which updates"
+          title={sessionTip(news)}
+          className="shrink-0"
+        >
+          <span className="min-w-0 truncate">
+            <SelectValue />
+          </span>
         </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="session">{sessionChoice(news)}</SelectItem>
+        <SelectContent className="max-w-[min(24rem,calc(100vw-1rem))]">
+          <SelectItem value="session" className="wrap-anywhere">
+            {sessionChoice(news)}
+          </SelectItem>
           <SelectItem value="month">Last 30 days</SelectItem>
           <SelectItem value="all">All</SelectItem>
         </SelectContent>

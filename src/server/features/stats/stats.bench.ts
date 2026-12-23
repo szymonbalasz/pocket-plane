@@ -18,7 +18,6 @@ import {
   luckStats,
   type StatsRead,
   sessionStats,
-  sessionsStats,
   trophiesStats,
 } from "./compute";
 import { statsMemory } from "./index";
@@ -54,11 +53,11 @@ describe("STATS §12 bench gates (100 sessions)", () => {
   }, 120_000);
 
   test(
-    "STATS §12 fight ≤ 20 ms, session ≤ 50 ms, list cold ≤ 300 / warm ≤ 5 ms",
+    "STATS §12 fight ≤ 20 ms, session ≤ 50 ms, sessions cold ≤ 300 ms, a repeated query ≤ 5 ms",
     async () => {
       const cache = new SessionCache();
       const coldStart = performance.now();
-      const sessions = sessionsStats(dm, cache.sessions(dm.db, dm.campaignId)).sessions;
+      const sessions = cache.sessions(dm.db, dm.campaignId);
       const coldMs = performance.now() - coldStart;
       expect(sessions.length).toBeGreaterThanOrEqual(SESSIONS);
       const fightDm = await best(() => fightStats(dm, stored(dm), "b-enc-99-3"), GATES.fight);
@@ -72,11 +71,10 @@ describe("STATS §12 bench gates (100 sessions)", () => {
       );
       // Warm = the start-up-warmed boundary cache plus the gate's memo (FR-STATS-14, -16).
       const actor: Actor = t.h.dm;
-      t.query({ scope: "sessions" }, actor);
-      const warm = await best(() => t.query({ scope: "sessions" }, actor), GATES.listWarm);
-      const recompute = await best(
-        () => sessionsStats(dm, cache.sessions(dm.db, dm.campaignId)),
-        GATES.listCold,
+      t.query({ scope: "session", sessionId: MID }, actor);
+      const warm = await best(
+        () => t.query({ scope: "session", sessionId: MID }, actor),
+        GATES.listWarm,
       );
       logResults("STATS §12 (100 sessions)", {
         entries: size.entries,
@@ -84,9 +82,8 @@ describe("STATS §12 bench gates (100 sessions)", () => {
         "fight DM ms": fightDm,
         "fight player ms": fightPlayer,
         "session ms": session,
-        "list cold ms": coldMs,
-        "list warm ms": warm,
-        "list recompute (cache warm, memo stale) ms": recompute,
+        "sessions cold ms": coldMs,
+        "repeated query ms": warm,
       });
       expect(fightDm).toBeLessThanOrEqual(GATES.fight);
       expect(fightPlayer).toBeLessThanOrEqual(GATES.fight);

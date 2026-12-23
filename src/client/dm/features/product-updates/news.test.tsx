@@ -10,6 +10,7 @@ import {
   type NewsState,
   rowsOf,
   sessionChoice,
+  sessionTip,
   withData,
   withRange,
   withTick,
@@ -40,7 +41,7 @@ const row = (id: string, daysAgo: number, audience: "all" | "dm" = "all"): Updat
   firstRunAt: iso(daysAgo),
   firstRunDay: dayOf(iso(daysAgo)),
 });
-const SESSION = { day: "2026-12-14", from: iso(8.1), to: iso(8) };
+const SESSION = { name: "Session 38", date: "2026-12-14", to: iso(8) };
 const data = (updates: UpdateRow[], lastSession: UpdatesResponse["lastSession"] = SESSION) => ({
   updates,
   lastSession,
@@ -73,10 +74,12 @@ const disabled = (html: string, id: string) =>
   new RegExp(`<button[^>]*data-testid="${id}"[^>]*>`).exec(html)?.[0].includes('disabled=""');
 
 describe("What's new: ranges and ticks", () => {
-  test("FR-UPD-11 since the last session first, named by its day; no session yet → the last 30 days", () => {
+  test("FR-UPD-11 FR-SESS-20 since the last session first, by its name, its date in the tooltip; no session yet → the last 30 days", () => {
     const s = start();
     expect(s.range).toBe("session");
-    expect(sessionChoice(s)).toBe("Since last session (14 Dec)");
+    expect(sessionChoice(s)).toBe("Since Session 38");
+    expect(sessionTip(s)).toBe("Session 38 · 14 Dec");
+    expect(sessionTip(withRange(s, "month"))).toBeUndefined();
     expect(short(rowsOf(s).map((r) => r.id))).toEqual(["a", "secret"]);
     expect(short(rowsOf(withRange(s, "month")).map((r) => r.id))).toEqual(["a", "secret", "b"]);
     expect(rowsOf(withRange(s, "all"))).toHaveLength(4);
