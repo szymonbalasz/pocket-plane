@@ -366,4 +366,42 @@ describe("REM / HOLD §13 sockets (player-1, player-2)", () => {
     // Restore.
     await ok(dm, dm.intent("hold.update", { strongholdId: ids.greystone, dmOnly: false }));
   });
+
+  test("FR-HREP-09 FR-HREP-12 building a hidden room sends players nothing; a hidden successor only its old room's state", async () => {
+    const strongholdId = ids.greystone;
+    const add = async (hold: string, facility: object) => {
+      const a = await ok(dm, dm.intent("hold.saveFacility", { strongholdId: hold, facility }));
+      return (a.result as { facilityId: string }).facilityId;
+    };
+    const work = (name: string, hold: string, facilityId: string, more = {}) =>
+      ok(dm, dm.intent(name, { strongholdId: hold, facilityId, ...more }));
+    const c = await h.live(cred("Player 1"));
+    await loadAll(c);
+    const old = await add(strongholdId, { name: "Coal Shed", state: "built" });
+    await c.next("event", 2000);
+    const SECRET = "HOLD-SECRET-LOFT";
+    const planned = { name: SECRET, state: "planned", dmOnly: true, buildDays: 5 };
+    const alone = await add(strongholdId, planned);
+    // Paid from the Stores of the DM-only Tower: neither the room, nor the gold.
+    const loft = await add(ids.tower, { name: SECRET, state: "planned" });
+    await work("hold.startWork", strongholdId, alone);
+    await work("hold.finishWork", strongholdId, alone);
+    await work("hold.startWork", ids.tower, loft, { pay: { from: "stores", gp: 5 } });
+    await work("hold.finishWork", ids.tower, loft);
+    const next = await add(strongholdId, { ...planned, replacesId: old });
+    await work("hold.startWork", strongholdId, next);
+    await c.expectNoFrame(300);
+    await work("hold.finishWork", strongholdId, next);
+    const seen = await c.next("event", 2000);
+    expect(seen.changes.map((x) => x.type)).toEqual([STRONGHOLD_TYPE]);
+    const hold = c.store.records[STRONGHOLD_TYPE]?.[strongholdId] as StrongholdRecord;
+    expect(hold.facilities.find((f) => f.id === old)?.state).toBe("replaced");
+    expectClean(c, [...p1Forbidden(), SECRET, alone, loft, next], "p1 after hidden building");
+    c.close();
+    // Shown at last, the Tower's payment stays the DM's (a fresh connection's whole loot log).
+    await ok(dm, dm.intent("hold.update", { strongholdId: ids.tower, dmOnly: false }));
+    const fresh = await h.live(cred("Player 1"));
+    expect(JSON.stringify(held(fresh, LOOT_ENTRY_TYPE))).not.toContain(SECRET);
+    fresh.close();
+  });
 });
