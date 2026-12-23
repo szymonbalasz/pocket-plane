@@ -6,7 +6,7 @@ import { expect, test } from "bun:test";
 import { awardTimes } from "@shared/party-board/award-times";
 import { PARTY_ITEM_TYPE, PartyItemRecord } from "@shared/party-board/schemas";
 import { LOOT_ENTRY_TYPE } from "@shared/party-loot/schemas";
-import { lootPlace, lootRanges } from "@shared/session-timeline/loot-ranges";
+import { lootAnchors, sessionOfTime } from "@shared/sessions/rules";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { listPartyItems } from "../features/party-board/rows";
 import { seedRs } from "../features/strongholds/testing";
@@ -14,7 +14,7 @@ import { createTestServices } from "../testing/services";
 import { createSchema, pushSchema } from "./push";
 import * as schema from "./schema";
 
-const SESSION = { from: "2026-01-05T18:00:00.000Z", to: "2026-01-05T22:00:00.000Z" };
+const SESSION = { days: [{ day: "2026-01-05", startsAt: "2026-01-05T00:00:00.000Z" }] };
 const DURING = "2026-01-05T20:00:00.000Z";
 
 test("FR-TLINE-22 FR-TLINE-21 a database from before award times: old party items read as their creation date, old Stores items as none", async () => {
@@ -37,10 +37,10 @@ test("FR-TLINE-22 FR-TLINE-21 a database from before award times: old party item
     expect(PartyItemRecord.parse(r)).toMatchObject({ qty: 2, notes: "kept", createdAt: DURING });
     expect(r).not.toHaveProperty("awardedAt");
   }
-  const ranges = lootRanges([SESSION]);
+  const anchors = lootAnchors([SESSION]);
   const places = (r?: PartyItemRecord) =>
-    r && awardTimes(r).map((at) => lootPlace(ranges, at, false));
-  expect(places(rope)).toEqual([{ kind: "session", session: SESSION }]);
+    r && awardTimes(r).map((at) => sessionOfTime(anchors, at));
+  expect(places(rope)).toEqual([SESSION]);
   expect(places(lamp)).toEqual([]);
   expect((await pushSchema(db)).applied).toBe(0);
   db.close();

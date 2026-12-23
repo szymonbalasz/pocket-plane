@@ -24,6 +24,6 @@ From [session-timeline](../specs/session-timeline.md#8-data-model) (#491). One *
 | `note` | `played_on` | text `YYYY-MM-DD` \| null | The day a **recap note** was about before stored sessions. **Nothing writes it any more** and it is on no record: the first-start upgrade reads it, once per campaign ([§171](171-sessions.md#171-sessions-buildsessions)). Null on every note made since | FR-SESS-19 |
 
 - **Visibility-relevant:** none; never sent.
-- **Derived (never stored):** table sessions and their days, loot ranges, a session's loot, labels. Sessions themselves are stored since [§171](171-sessions.md#171-sessions-buildsessions).
+- **Derived (never stored):** a session's play and loot, labels. Sessions themselves are stored since [§171](171-sessions.md#171-sessions-buildsessions).
 - **Not stored:** the page's session list and the day a label opened (page memory).
 - **Snapshot size** (CON-44): 0 B.

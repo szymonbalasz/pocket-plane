@@ -17,8 +17,6 @@ import {
 import { lineText } from "@shared/dice-roll-log/kind-types";
 import { formatEntry } from "@shared/dice-roll-log/line";
 import { jsonBytes } from "@shared/notifications/schemas";
-import { lootRanges } from "@shared/session-timeline/loot-ranges";
-import { tableSessions } from "@shared/session-timeline/table-sessions";
 import { armCrashHook } from "../../commands/crash";
 import { stateDigest } from "../../db/digest";
 import { calendarEvent, notification } from "../../db/schema";
@@ -26,6 +24,8 @@ import { readEventLog } from "../../events/log";
 import { SEND_BUFFER_LIMIT, SNAPSHOT_CEILING } from "../../ws/hub";
 import { setFeature } from "../campaign-management/features";
 import { SET_CATEGORY_PUBLIC } from "../dice-roll-log/settings";
+import { sessionsOf } from "../sessions";
+import { dayStretches } from "../sessions/build";
 import { statsSetup } from "../stats/testing";
 import { codeOf, errorOf } from "../strongholds/testing";
 import { moveDate, saveCalendar } from "./commands";
@@ -235,30 +235,34 @@ describe("FR-CAL-10 a date change isn't play", () => {
     expect(t.sessions()).toEqual(next);
   });
 
-  test("FR-CAL-10 not play: the table sessions and their loot ranges stay as they were", () => {
+  test("FR-CAL-10 not play: the stretches with their days, and what the stored sessions hold, stay as they were", () => {
     const t = table();
     t.roll("Mira", 12, { public: true });
     t.clock.advance(HOUR);
     t.roll("Mira", 13, { public: true });
-    // The evenings, and the loot times between them.
+    // Days and plays: where loot belongs (FR-SESS-05) and which lines are a session's.
     const read = () => {
-      const sessions = t.memory().cache.sessions(t.s.db, t.h.campaignId);
-      const tables = tableSessions(sessions, ["calendar"]);
-      return { tables, ranges: lootRanges(tables) };
+      const rt = sessionsOf(t.s);
+      return {
+        stretches: dayStretches(rt.sources, t.s.db, t.h.campaignId),
+        sessions: rt.records(t.s.db, t.h.campaignId),
+      };
     };
-    const { tables, ranges } = read();
-    expect(tables).toMatchObject([{ hour: true }]);
+    // A copy: the cache extends its stretches in place.
+    const evening = structuredClone(read());
+    expect(evening.stretches).toHaveLength(1);
+    expect(evening.sessions).toMatchObject([{ player: { play: [{ toN: null }] } }]);
     // 5 h later (it would lengthen the evening), then on days nobody plays.
     for (const hours of [5, 5, 40, 72]) {
       t.clock.advance(hours * HOUR);
       t.pass();
-      expect(read()).toMatchObject({ tables, ranges });
+      expect(read()).toEqual(evening);
     }
     t.memory().cache.drop(t.h.campaignId);
-    expect(read()).toEqual({ tables, ranges });
-    // A roll does make a session: the reads above would have shown one.
+    expect(read()).toEqual(evening);
+    // A roll does begin a stretch: the reads above would have shown one.
     t.roll("Mira", 14, { public: true });
-    expect(read().tables).toHaveLength(2);
+    expect(read().stretches).toHaveLength(2);
   });
 
   test("FR-CAL-10 not play: a fight left running keeps its length", () => {
