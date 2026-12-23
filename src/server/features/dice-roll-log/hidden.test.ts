@@ -1,5 +1,6 @@
 // FR-DICE-99–101 `dice.setEntryHidden`, in-process: hide, reveal, restore of a stamp, the rerolled
 // chain, no-op, forbidden / not found, the guarded conflict, and the reads on top (FR-DICE-102).
+
 import { describe, expect, test } from "bun:test";
 import { GEMS_FEATURE } from "@shared/campaign-management/features";
 import {
@@ -13,6 +14,7 @@ import {
   PlayerRecapResult,
   RECAP_QUERY_INTENT,
 } from "@shared/session-recap/schemas";
+import { SESSIONS_INTENTS } from "@shared/sessions/schemas";
 import { SessionsResult, STATS_QUERY_INTENT } from "@shared/stats/schemas";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -271,6 +273,7 @@ describe("FR-DICE-102 the reads on top follow a hide at once", () => {
 
   test("FR-DICE-102 session recap: a hidden natural 20 leaves the players' notable rolls at once; the DM's keeps it, marked hidden", () => {
     const x = setup();
+    x.run(SESSIONS_INTENTS.save, { name: "Tonight" });
     const actor = { entityId: x.t.miraId };
     x.roll({ actor }, x.t.p1Actor);
     const { entryId } = x.roll(

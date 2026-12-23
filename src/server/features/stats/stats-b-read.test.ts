@@ -22,10 +22,10 @@ import {
 } from "@shared/stats/schemas";
 import { eq } from "drizzle-orm";
 import { gameLogEntry } from "../../db/schema";
-import { campaignFeatures, SET_FEATURE_INTENT } from "../campaign-management/features";
+import { SET_FEATURE_INTENT } from "../campaign-management/features";
 import { ROLL } from "../dice-roll-log/commands";
 import { rollFacts } from "../dice-roll-log/stats-read";
-import { characters, fightsFor, type StatsRead } from "./compute";
+import { characters, fightsFor } from "./compute";
 import { computePartials, Partials } from "./partials";
 import { statsSetup } from "./testing";
 
@@ -35,11 +35,7 @@ const HOUR = 60 * 60 * 1000;
 /** The cold recompute (no memo): every session's partial in one pass, merged. */
 function cold(t: T, role: "dm" | "player") {
   const cid = t.h.campaignId;
-  const r: StatsRead = {
-    db: t.s.db,
-    viewer: { role, features: campaignFeatures(t.s.db, cid) },
-    campaignId: cid,
-  };
+  const r = t.read(role);
   const chars = characters(t.s.db, cid);
   const sessions = t.memory().cache.sessions(t.s.db, cid);
   const luck = new Map<string, LuckTally>();
@@ -48,11 +44,10 @@ function cold(t: T, role: "dm" | "player") {
     mergeLuck(luck, p.luck);
     mergeTrophies(trophies, p.trophies);
   }
-  const labels = fightsFor(r).label;
+  const { where } = fightsFor(r, t.stored(role));
   return {
     luck: luckRows(luck, chars, role),
-    trophies: (id: string) =>
-      trophyCase(trophies.get(id), luck.get(id), (e) => labels.get(e) ?? ""),
+    trophies: (id: string) => trophyCase(trophies.get(id), luck.get(id), where),
   };
 }
 
@@ -295,8 +290,9 @@ describe("FR-DICE-89 luck fields", () => {
     const sessions = t.memory().cache.sessions(t.s.db, t.h.campaignId);
     const union = sessions.flatMap((s) => rollFacts(t.s.db, v, t.h.campaignId, s.fromN, s.toN));
     expect(union.map((r) => r.rollId).sort()).toEqual(all.map((r) => r.rollId).sort());
-    expect(t.luck(t.p2, { n: sessions[0]?.fromN }).rows[0]).toMatchObject({
-      rolls: 1,
+    expect(t.luck(t.p2, { sessionId: t.sessionId }).rows[0]).toMatchObject({
+      // Two sittings on one day are one session (FR-SESS-04); a total of several dice has no d20.
+      rolls: 2,
       d20s: 2,
       avg: 10.5,
     });
@@ -304,18 +300,19 @@ describe("FR-DICE-89 luck fields", () => {
 });
 
 describe("FR-STATS-40 scopes", () => {
-  test("FR-STATS-40 FR-STATS-45 scopes: one session (default the newest; any n resolves) or the campaign", async () => {
+  test("FR-STATS-40 FR-STATS-45 scopes: one session (default the newest with play) or the campaign", async () => {
     const t = statsSetup();
     t.roll("Thorn", 20, { actor: t.p2 });
-    const first = t.luck().fromN as number;
-    t.clock.advance(7 * HOUR);
+    const first = t.sessionId;
+    expect(t.luck().sessionId).toBe(first);
+    const second = t.nextDay();
     t.roll("Thorn", 1, { actor: t.p2 });
     const newest = t.luck();
-    expect(newest.fromN).not.toBe(first);
+    expect(newest.sessionId).toBe(second);
     expect(newest.rows[0]).toMatchObject({ nat1: 1, nat20: 0 });
-    expect(t.luck(t.h.dm, { n: first }).rows[0]).toMatchObject({ nat20: 1, nat1: 0 });
+    expect(t.luck(t.h.dm, { sessionId: first }).rows[0]).toMatchObject({ nat20: 1, nat1: 0 });
     expect((await campaignLuck(t)).rows[0]).toMatchObject({ nat20: 1, nat1: 1, rolls: 2 });
-    expect(t.err(() => t.luck(t.h.dm, { n: 99_999 })).code).toBe("not_found");
+    expect(t.err(() => t.luck(t.h.dm, { sessionId: "nope" })).code).toBe("not_found");
   });
 });
 
@@ -326,11 +323,11 @@ describe("FR-STATS-43 trophies: who", () => {
     const own = await campaignTrophies(t, t.miraId, t.p1);
     expect(own.lifetime).toMatchObject({ dealt: 30, kills: 1, fights: 1 });
     expect(own.records?.["biggest-overkill"]).toMatchObject({ value: 30, to: "Goblin" });
-    expect(own.records?.["biggest-hit"]?.fight).toMatch(/^Fight 1 · /);
+    expect(own.records?.["biggest-hit"]?.fight).toBe("Fight 1 · Session 1");
     expect(t.err(() => t.trophies(t.miraId, t.p2)).code).toBe("forbidden");
     const dm = await campaignTrophies(t, t.miraId);
     expect(dm.records?.["biggest-overkill"]).toMatchObject({ value: 23 });
-    expect(dm.records?.["biggest-hit"]?.fight).toBe("Ambush at the Ford");
+    expect(dm.records?.["biggest-hit"]?.fight).toBe("Ambush at the Ford · Session 1");
     expect(t.err(() => t.trophies("nope")).code).toBe("not_found");
   });
 });
@@ -426,6 +423,9 @@ describe("FR-STATS-46 background build failures", () => {
       sessions: () => {
         throw new RangeError("Cannot use a closed database");
       },
+      stored: () => {
+        throw new RangeError("Cannot use a closed database");
+      },
       reads: () => [
         { db: t.s.db, viewer: { role: "dm", features: [] }, campaignId: t.h.campaignId },
       ],
@@ -472,14 +472,13 @@ describe("FR-STATS-89 face counts per role", () => {
 describe("FR-STATS-49 retroactive", () => {
   test("FR-STATS-49 three sittings (injected clock): per-session luck and the campaign sum", async () => {
     const t = statsSetup();
+    const ids = [t.sessionId];
     t.roll("Mira", 20, { actor: t.p1 });
-    t.clock.advance(7 * HOUR);
+    ids.push(t.nextDay());
     t.roll("Mira", 1, { actor: t.p1 });
-    t.clock.advance(7 * HOUR);
+    ids.push(t.nextDay());
     t.roll("Mira", 20, { actor: t.p1 });
-    const list = t.sessions(t.p1).sessions;
-    expect(list).toHaveLength(3);
-    const per = list.map((s) => t.luck(t.p1, { n: s.fromN }).rows[0]?.nat20);
+    const per = ids.map((sessionId) => t.luck(t.p1, { sessionId }).rows[0]?.nat20);
     expect(per).toEqual([1, 0, 1]);
     expect((await campaignLuck(t, t.p1)).rows[0]).toMatchObject({ rolls: 3, nat20: 2, nat1: 1 });
   });
@@ -489,12 +488,11 @@ describe("FR-STATS-53 show awards once", () => {
   test("FR-STATS-53 Show awards makes one row per press (the client toasts and opens once per row)", () => {
     const t = statsSetup();
     t.hp("Goblin", "damage", 3, { from: "Thorn" });
-    const key = t.session().session?.fromN as number;
     const seen: string[] = [];
     t.s.bus.subscribe("test-once", (d) => {
       if (d.event.type === "NotificationCreated") seen.push(d.event.type);
     });
-    t.run(STATS_SHOW_AWARDS_INTENT, { fromN: key });
+    t.run(STATS_SHOW_AWARDS_INTENT, { sessionId: t.sessionId });
     expect(seen).toHaveLength(1);
   });
 });

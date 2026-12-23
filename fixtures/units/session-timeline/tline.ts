@@ -20,6 +20,9 @@ export const TLINE = {
   /** The stored sessions 14 and 1 days ago; the one 7 days ago is named as its recap, `ledger`. */
   firstSession: "Session 1",
   lastSession: "Session 3",
+  /** `sessions-old-shape`: the newest recap's text, and the note that links to its old title. */
+  oldRecap: "We rode home in the rain.",
+  oldLinks: "Loose ends",
   potion: "Potion of healing",
   strongbox: "Duke's strongbox",
   /** The encounter's name: the DM's only, players read "Fight 1". */

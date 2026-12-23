@@ -6,6 +6,7 @@
 // (FR-SHELL-127, `pauseGate`); a player who is typing opens it from the Toast (`openShown`). It also publishes the page's Recap opener (Stats' Recap button,
 // FR-STATS-79).
 import type { EventFrame } from "@shared/protocol/frames";
+import { noticeOf, type SessionRef } from "@shared/stats/session-ref";
 import { useEffect } from "react";
 import { useEventFrame, useSync } from "../../sync/store";
 import { type PauseGate, pauseGate } from "../pause/gate";
@@ -16,7 +17,7 @@ import { recapOpener, useOpenRecap } from "./open";
 
 export interface RecapFrameDeps {
   role: "dm" | "player";
-  open(fromN: number): void;
+  open(session: SessionRef): void;
   gate?: Pick<PauseGate, "deferUntilResume">;
   seen?: Set<string>;
   typing?: () => boolean;
@@ -27,14 +28,16 @@ export function onRecapFrame(frame: EventFrame, d: RecapFrameDeps): void {
   const share = shareOpenOf(frame);
   if (!share || d.role === "dm" || !firstOpen(share.notificationId, d.seen)) return;
   (d.gate ?? pauseGate).deferUntilResume("recap.share", () => {
-    openShown(() => d.open(share.fromN), d.typing);
+    openShown(() => d.open({ notice: noticeOf(share) }), d.typing);
   });
 }
 
 export function RecapRuntime() {
   const role = useSync((s) => (s.store.you?.role === "dm" ? "dm" : "player"));
   const open = useOpenRecap();
-  useEventFrame((frame) => onRecapFrame(frame, { role, open: (n) => open(n, "feature") }));
+  useEventFrame((frame) =>
+    onRecapFrame(frame, { role, open: (session) => open(session, "feature") }),
+  );
   // FR-STATS-79: Stats' Recap button opens through this client's shell.
   useEffect(() => {
     recapOpener.setState({ open });

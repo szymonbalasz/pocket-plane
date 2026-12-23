@@ -125,10 +125,15 @@ export const relinkSession = (src: SessionSources) =>
       const { sessionId } = input;
       const rows = sessionRows(env.tx, cid);
       if (sessionId !== null) requirePlayed(src, env, cid, rowOf(rows, sessionId));
-      const relinked = (what: "loot" | "fight" | "day", id: string, write: () => RecordChange[]) =>
+      const relinked = (
+        what: "loot" | "fight" | "day",
+        id: string,
+        write: () => RecordChange[],
+        touched?: (string | null)[],
+      ) =>
         changing(src, env, cid, SessionRelinked.type, () => {
           const changes = write();
-          return { payload: { what, id, sessionId }, changes };
+          return { payload: { what, id, sessionId }, changes, touched };
         });
 
       if ("loot" in input) {
@@ -149,10 +154,17 @@ export const relinkSession = (src: SessionSources) =>
         if (!fight) throw notFound("Encounter not found");
         if (fight.sessionId === sessionId) return;
         if (sessionId !== null && fight.status === "planned") throw invalid(FIGHT_NOT_STARTED);
-        relinked("fight", fight.id, () => {
-          env.tx.update(encounter).set({ sessionId }).where(eq(encounter.id, fight.id)).run();
-          return [];
-        });
+        // Neither session's record need differ, but both sessions' stats do.
+        const both = [fight.sessionId, sessionId];
+        relinked(
+          "fight",
+          fight.id,
+          () => {
+            env.tx.update(encounter).set({ sessionId }).where(eq(encounter.id, fight.id)).run();
+            return [];
+          },
+          both,
+        );
         return;
       }
       const { day } = input;
@@ -273,12 +285,19 @@ export const deleteSession = (src: SessionSources) =>
     },
   });
 
-/** `sessions.days`: the days with play in no session, set aside or not, newest first. Reads only. */
-export const sessionDays = (src: SessionSources) =>
+/**
+ * `sessions.days`: the days with play in no session, set aside or not, newest first, and whether this
+ * campaign's upgrade failed at this start (FR-SESS-19). Reads only.
+ */
+export const sessionDays = (src: SessionSources, upgradeFailed: (campaignId: string) => boolean) =>
   defineCommand({
     name: SESSIONS_INTENTS.days,
     input: SessionDaysIntent,
     execute(_input, env): SessionDaysResult {
-      return { days: looseDays(src, env.tx, campaignOf(env.actor)) };
+      const cid = campaignOf(env.actor);
+      return {
+        days: looseDays(src, env.tx, cid),
+        ...(upgradeFailed(cid) ? { upgradeFailed: true as const } : {}),
+      };
     },
   });

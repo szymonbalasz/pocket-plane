@@ -6,12 +6,14 @@
 // award a player gets has the DM's value and winners (Biggest overkill is per role by design and
 // withheld with the damage cards here), nothing hints that a card was withheld, no frame or ack
 // carries the hidden lines; reconnect and restart answer the same.
+
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { loadBundle } from "@fixtures/index";
 import { CBT_INTENTS, COMBATANT_TYPE, type CombatantRecord } from "@shared/combat-tracker/schemas";
 import { ENTITY_TYPE } from "@shared/entities/schemas";
 import { RECAP_QUERY_INTENT } from "@shared/session-recap/schemas";
+import { SESSIONS_INTENTS } from "@shared/sessions/schemas";
 import {
   type Award,
   type CampaignStats,
@@ -127,6 +129,8 @@ describe("BL-121 stats awards over WS (stats)", () => {
       all<{ id: string; name: string; kind: string }>(dm, ENTITY_TYPE).find(
         (e) => e.kind === "character" && e.name === name,
       )?.id as string;
+    // The fixture clock is months back: tonight gets its own session.
+    await ask(dm, SESSIONS_INTENTS.save, { name: "Tonight" });
     const hp = (
       target: CombatantRecord,
       kind: "damage" | "heal",

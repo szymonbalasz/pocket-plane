@@ -124,6 +124,7 @@ export function sessionsSetup(start = "2026-12-01") {
     row,
     days,
     sent,
+    rt,
     sources: rt.sources,
     to: (day: string) => clock.set(noon(day)),
   };

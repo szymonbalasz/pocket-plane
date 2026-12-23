@@ -13,11 +13,8 @@ const created = (id: string, kind: string, payload: unknown): EventFrame => ({
   changes: [{ type: "notification", id, op: "upsert", data: { id, kind, payload } }],
 });
 const AWARDS = {
-  fromN: 1,
-  toN: 40,
-  from: "2026-10-20T19:02:00.000Z",
-  to: "2026-10-20T23:41:00.000Z",
-  label: "Tue 20 Oct",
+  sessionId: "s1",
+  day: "2026-10-20",
 };
 
 function setup() {
@@ -27,7 +24,7 @@ function setup() {
     role: "player",
     prefs: { feed: true, openSummary: true },
     feed: { push: () => void log.push("feed") },
-    openAwards: (n) => log.push(`awards:${n}`),
+    openAwards: (s) => log.push(`awards:${s.notice?.sessionId}`),
     openFight: (e) => log.push(`fight:${e}`),
     wait: (e) => log.push(`wait:${e}`),
     initiative: undefined,
@@ -43,16 +40,16 @@ describe("stats under the pause card (FR-SHELL-127)", () => {
     // Running: all at once.
     onStatsFrame(created("n1", "stats-awards", AWARDS), deps);
     onStatsFrame(created("n2", "stats-fight-summary", { encounterId: "enc-1" }), deps);
-    expect(log).toEqual(["feed", "awards:1", "feed", "fight:enc-1"]);
+    expect(log).toEqual(["feed", "awards:s1", "feed", "fight:enc-1"]);
     log.length = 0;
     // Paused: nothing shows or opens.
     gate.set(true);
-    onStatsFrame(created("n3", "stats-awards", { ...AWARDS, fromN: 41 }), deps);
+    onStatsFrame(created("n3", "stats-awards", { ...AWARDS, sessionId: "s41" }), deps);
     onStatsFrame(created("n4", "stats-fight-summary", { encounterId: "enc-2" }), deps);
     expect(log).toEqual([]);
     // Resume: the deferred opens run once; the feed lines stay dropped.
     gate.set(false);
-    expect(log).toEqual(["awards:41", "fight:enc-2"]);
+    expect(log).toEqual(["awards:s41", "fight:enc-2"]);
     gate.set(true);
     gate.set(false);
     expect(log).toHaveLength(2);
@@ -78,7 +75,7 @@ describe("stats while this person is typing", () => {
 
   test("FR-STATS-53 awards never open over typing; otherwise at once", () => {
     expect(run("stats-awards", AWARDS, true)).toEqual([]);
-    expect(run("stats-awards", AWARDS, false)).toEqual(["awards:1"]);
+    expect(run("stats-awards", AWARDS, false)).toEqual(["awards:s1"]);
   });
 
   test("FR-STATS-34 the fight summary never opens over typing; otherwise at once", () => {

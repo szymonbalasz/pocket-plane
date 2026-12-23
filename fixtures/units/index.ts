@@ -180,6 +180,7 @@ import tlineLastSession from "./session-timeline/tline-last-session";
 import tlineLedgerClose from "./session-timeline/tline-ledger-close";
 import tlineLedgerOpen from "./session-timeline/tline-ledger-open";
 import tlineLedgerSession from "./session-timeline/tline-ledger-session";
+import tlineOldShape from "./session-timeline/tline-old-shape";
 import tlinePrep from "./session-timeline/tline-prep";
 import sessNext from "./sessions/sess-next";
 import sessOne from "./sessions/sess-one";
@@ -199,6 +200,7 @@ import sbLuckRolls from "./stats/sb-luck-rolls";
 import sbPastBandits from "./stats/sb-past-bandits";
 import stAmbushFacts from "./stats/st-ambush-facts";
 import stPastCrypt from "./stats/st-past-crypt";
+import stSession from "./stats/st-session";
 import holdGreystone from "./strongholds/hold-greystone";
 import holdGreystoneReminders from "./strongholds/hold-greystone-reminders";
 import holdGreystoneStores from "./strongholds/hold-greystone-stores";
@@ -327,6 +329,7 @@ export const units: readonly Fixture[] = [
   gemsRolls,
   // Sprint 7 track ST (fix/st-core): stats facts
   stPastCrypt,
+  stSession,
   stAmbushFacts,
   // Sprint 8 track SB (build/sb-core): tier-B stats facts
   sbFightFacts,
@@ -460,6 +463,7 @@ export const units: readonly Fixture[] = [
   tlineFirstSession,
   tlineLedgerSession,
   tlineLastSession,
+  tlineOldShape,
   // Product updates (build/product-updates)
   updRunsOldest,
   updRunsOlder,

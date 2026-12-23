@@ -28,7 +28,8 @@ export interface PlayReader {
   today: string;
 }
 
-function plays(src: SessionSources, r: PlayReader): SessionPlay[] {
+/** Every session's play as the viewer may read it, oldest first, in one pass (stats' labels, Campaign). */
+export function plays(src: SessionSources, r: PlayReader): SessionPlay[] {
   const features = src.features(r.campaignId);
   const all = dayStretches(src, r.db, r.campaignId);
   const moved = [...movedFights(r.db, r.campaignId)];

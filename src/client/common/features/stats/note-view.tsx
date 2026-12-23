@@ -8,9 +8,10 @@ import type { NotificationRecord } from "@shared/notifications/schemas";
 import {
   STATS_AWARDS_KIND,
   STATS_FIGHT_SUMMARY_KIND,
-  StatsAwardsPayload,
   StatsFightSummaryPayload,
+  StoredAwardsPayload,
 } from "@shared/stats/schemas";
+import { noticeOf } from "@shared/stats/session-ref";
 import { SwordsIcon, TrophyIcon } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { useSync } from "../../sync/store";
@@ -19,7 +20,7 @@ import { useOpenStatsAwards, useOpenStatsFight } from "./open";
 
 function StatsAwards({ notification: n }: { notification: NotificationRecord }) {
   const open = useOpenStatsAwards();
-  const p = StatsAwardsPayload.safeParse(n.payload);
+  const p = StoredAwardsPayload.safeParse(n.payload);
   return (
     <span className="flex flex-col items-start gap-1">
       <span>{n.text}</span>
@@ -29,7 +30,7 @@ function StatsAwards({ notification: n }: { notification: NotificationRecord }) 
           variant="ghost"
           className="h-6 px-1.5"
           data-testid="note-stats-awards-open"
-          onClick={() => open(p.data.fromN)}
+          onClick={() => open({ notice: noticeOf(p.data) })}
         >
           Open
         </Button>

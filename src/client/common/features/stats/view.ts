@@ -2,6 +2,7 @@
 // session, Highlights open, Luck scope. Page memory only, never sent or stored (STATS §8: client
 // view state); `openStatsAwards` (FR-SHELL-94) and `openStatsFight` (FR-STATS-34) write it as a
 // click would, so an open window switches at once.
+import type { SessionRef } from "@shared/stats/session-ref";
 import { createStore } from "zustand";
 import { DEFAULT_TAB, type StatsTab } from "./logic";
 
@@ -9,18 +10,18 @@ export interface StatsView {
   tab: StatsTab;
   /** Null = the server's default fight (FR-STATS-15). */
   fightKey: string | null;
-  /** Null = the newest session. */
-  sessionFromN: number | null;
+  /** Null = the newest session with play; a notification's Open leaves its own reference. */
+  session: SessionRef | null;
   /** FR-STATS-36: Highlights open; null = the default (open on an ended fight, closed on a started one). */
   highlightsOpen: boolean | null;
-  /** FR-STATS-40: Luck scope; null = the newest session. */
-  luckScope: number | "campaign" | null;
+  /** FR-STATS-40: Luck scope; a session's ID; null = the newest with play. */
+  luckScope: string | null;
 }
 
 export const DEFAULT_VIEW: StatsView = {
   tab: DEFAULT_TAB,
   fightKey: null,
-  sessionFromN: null,
+  session: null,
   highlightsOpen: null,
   luckScope: null,
 };

@@ -31,8 +31,8 @@ export interface ShareDraft {
 export const EMPTY_DRAFT: ShareDraft = { note: "", shown: OMITTABLE_SECTIONS };
 
 /** The `recap.share` input of a draft. */
-export const shareInput = (fromN: number, d: ShareDraft) => ({
-  fromN,
+export const shareInput = (sessionId: string, d: ShareDraft) => ({
+  sessionId,
   ...(d.note.trim() ? { note: d.note } : {}),
   omit: OMITTABLE_SECTIONS.filter((k) => !d.shown.includes(k)),
 });

@@ -8,7 +8,8 @@ import { LogEntryHiddenSet } from "@shared/events/dice-roll-log";
 import { NotificationCreated } from "@shared/events/notifications";
 import type { NotificationRecord } from "@shared/notifications/schemas";
 import type { EventFrame } from "@shared/protocol/frames";
-import { dayLabel } from "@shared/stats/rules";
+import { SessionDeleted, SessionMerged, SessionRelinked } from "@shared/sessions/events";
+import { SESSION_TYPE } from "@shared/sessions/schemas";
 import {
   AWARD_TITLE,
   type Award,
@@ -25,12 +26,12 @@ import {
   type PlayerFightRow,
   type PlayerHighlightStat,
   type PlayerHighlights,
-  type SessionSummary,
   STATS_AWARDS_KIND,
   STATS_FIGHT_SUMMARY_KIND,
-  StatsAwardsPayload,
   StatsFightSummaryPayload,
+  StoredAwardsPayload,
 } from "@shared/stats/schemas";
+import type { SessionNotice } from "@shared/stats/session-ref";
 import { NOTIFICATION_TYPE } from "../notifications/logic";
 
 export const STATS_WINDOW_KIND = "stats.board";
@@ -67,6 +68,8 @@ export function refreshes(
 ): boolean {
   // FR-DICE-102: a hidden line reaches players as a delete, so no upsert would say so.
   if (frame.cause.name === LogEntryHiddenSet.type) return true;
+  // Fight labels name sessions, and what counts for one can move (FR-SESS-13).
+  if (sessionsMoved(frame)) return true;
   const entries = logUpserts(frame);
   if (view.tab === "session" || view.tab === "campaign") return entries.length > 0;
   if (view.tab === "luck") return entries.some((e) => e.rollIds.length > 0);
@@ -82,6 +85,16 @@ export function refreshes(
   );
 }
 
+/**
+ * A frame after which a session's numbers, loot or name may be others: its record changed, or a fight
+ * or day was moved (a moved fight changes no record: only the event tells).
+ */
+export const sessionsMoved = (frame: Frame): boolean =>
+  frame.cause.name === SessionRelinked.type ||
+  frame.cause.name === SessionMerged.type ||
+  frame.cause.name === SessionDeleted.type ||
+  frame.changes.some((c) => c.type === SESSION_TYPE);
+
 /** The new notification rows of `kind` a live `NotificationCreated` frame holds. */
 function created(frame: Frame, kind: string): NotificationRecord[] {
   if (frame.cause.name !== NotificationCreated.type) return [];
@@ -92,11 +105,9 @@ function created(frame: Frame, kind: string): NotificationRecord[] {
 }
 
 /** FR-SHELL-94: the session a live frame's new `stats-awards` notification shows; else null. */
-export function awardsOpenOf(
-  frame: Frame,
-): (StatsAwardsPayload & { notificationId: string }) | null {
+export function awardsOpenOf(frame: Frame): (SessionNotice & { notificationId: string }) | null {
   for (const n of created(frame, STATS_AWARDS_KIND)) {
-    const p = StatsAwardsPayload.safeParse(n.payload);
+    const p = StoredAwardsPayload.safeParse(n.payload);
     if (p.success) return { ...p.data, notificationId: n.id };
   }
   return null;
@@ -111,23 +122,6 @@ export function summaryOpenOf(
     if (p.success) return { ...p.data, notificationId: n.id };
   }
   return null;
-}
-
-const pad = (n: number) => String(n).padStart(2, "0");
-const hhmm = (iso: string) => {
-  const d = new Date(iso);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() &&
-  a.getMonth() === b.getMonth() &&
-  a.getDate() === b.getDate();
-
-/** FR-STATS-19: "Tue 20 Oct · 19:02–23:41 · 3 fights" (local time; "Today" for today's). */
-export function sessionLabel(s: SessionSummary, now: Date = new Date()): string {
-  const day = sameDay(new Date(s.from), now) ? "Today" : dayLabel(s.from);
-  const fights = `${s.fights} fight${s.fights === 1 ? "" : "s"}`;
-  return `${day} · ${hhmm(s.from)}–${hhmm(s.to)} · ${fights}`;
 }
 
 /**

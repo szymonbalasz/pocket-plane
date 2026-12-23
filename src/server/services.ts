@@ -46,6 +46,8 @@ export interface Services {
   hub: HubApi | null;
   /** Server start-up tasks (`r.onStart`), run by `startServer` only. */
   startHooks: { name: string; fn: StartHook }[];
+  /** Jobs (`r.everyMinute`) the hub runs on its timers, so only while a server runs. */
+  minuteJobs: { name: string; fn: () => void }[];
 }
 
 /**
@@ -66,8 +68,10 @@ export interface Registrar {
   /** Post-commit, pre-listener cache refresh (CON-23). */
   afterCommit(name: string, fn: CommitHook): void;
   provideAuth(resolvers: CredentialResolvers): void;
-  /** Server start-up task (see `StartHook`). */
-  onStart(name: string, fn: StartHook): void;
+  /** Server start-up task (see `StartHook`), in registration order unless it names one to go before. */
+  onStart(name: string, fn: StartHook, opts?: { before?: string }): void;
+  /** Runs `fn` every minute while a server runs (SESS §9); an error is logged, the next run comes. */
+  everyMinute(name: string, fn: () => void): void;
 }
 
 export interface Feature {
@@ -109,6 +113,7 @@ export function createServices(opts: ServicesOptions): Services {
     hub: null,
     imports: new ImportRegistry(),
     startHooks: [],
+    minuteJobs: [],
   };
   for (const e of domainEvents) commands.registerEvent(e);
 
@@ -127,11 +132,16 @@ export function createServices(opts: ServicesOptions): Services {
     provideAuth(r) {
       services.auth = r;
     },
-    onStart(name, fn) {
+    everyMinute: (name, fn) => void services.minuteJobs.push({ name, fn }),
+    onStart(name, fn, o) {
       if (services.startHooks.some((h) => h.name === name)) {
         throw new Error(`Start hook "${name}" registered twice`);
       }
-      services.startHooks.push({ name, fn });
+      const at = services.startHooks.findIndex((h) => h.name === o?.before);
+      if (o?.before !== undefined && at < 0) {
+        throw new Error(`Start hook "${name}" goes before "${o.before}", which isn't registered`);
+      }
+      services.startHooks.splice(at < 0 ? services.startHooks.length : at, 0, { name, fn });
     },
   };
   for (const f of features) f.register(registrar);

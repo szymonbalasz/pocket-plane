@@ -13,7 +13,7 @@ From [sessions](../specs/sessions.md) §6, §8, §9 ([ADR-0084](../architecture/
 
 - The server's record holds both views and `upcoming`; visibility reads that flag, never the clock. **`upcoming` is on the DM's wire** (only when true): the DM's page needs it for its Upcoming group and can't work it out (moved fights and public lines aren't on the record).
 - `days`: the session's date, then its linked days. `startsAt` = that day's midnight on the server; null = a linked day without a line players can see: it counts for no loot, and players don't get the row. The own date of a session that was merged always has one (`session_day.known`).
-- `play`: stretches (FR-SESS-04) clipped to the viewer's lines. `toN` null = the newest stretch, which can still grow.
+- `play`: stretches (FR-SESS-04) clipped to the viewer's lines. `toN` null = the newest stretch **that viewer** sees a line in: it can still grow. A hidden roll that begins another one closes it for the DM only.
 - `loot-entry` gains `sessionId`, on the wire only when set.
 
 | Intent | Who | Payload → result | Rule | FR |
@@ -28,14 +28,25 @@ From [sessions](../specs/sessions.md) §6, §8, §9 ([ADR-0084](../architecture/
 | `notes.rename`, `notes.setCategory`, `notes.restore` on a recap | As in [linked-notes](../specs/linked-notes.md) | Unchanged | The DM's rename is `sessions.save` with that name; a player's → `forbidden` "The DM names sessions". Another category → `invalid`. Restored: the session's name, "… (2)" on a clash | FR-SESS-15, -16 |
 | `notes.writeRecap` | DM, player | `{sessionId}` → `{noteId, created}` | The session's live recap, else a new Session note with its name. Upcoming → `not_found` "Session not found" for a player (as an unknown ID), `invalid` "‹name› hasn't been played yet" for the DM. `{playedOn}` ([§217](159-sessions-and-recap.md#217-session-timeline-buildsession-timeline)) keeps working until the Sessions tab has moved off it | FR-SESS-15 |
 
+No event of these sends a player a frame that changes nothing for them (`quietWhenUnchanged`), except a moved fight.
+
 | Domain event | Logged | Changes |
 |---|---|---|
 | `SessionSaved {sessionId, created}` | Yes | Every `session` whose record differs. A session that becomes visible is an upsert for players, one that hides a delete |
 | `SessionDmNoteSaved {sessionId, version}` | Yes, never the text | `session-dm-note` |
 | `SessionMerged {sessionId, intoId}` | Yes | `session` (the merged one removed), `loot-entry` of what was moved to it, both `session-dm-note` |
 | `SessionDeleted {sessionId}` | Yes | `session`, `loot-entry`, `session-dm-note` |
-| `SessionRelinked {what: "loot" \| "fight" \| "day", id, sessionId \| null}` | Yes | `session` records that differ, `loot-entry`. A moved fight may change no record: stats and recap follow the event |
+| `SessionRelinked {what: "loot" \| "fight" \| "day", id, sessionId \| null}` | Yes | `session` records that differ, `loot-entry`. A moved fight always carries both sessions' records, unchanged or not: identical upserts are dropped, but everyone gets a frame with this cause, on which open stats and recaps re-ask |
+| `SessionsMade {sessions}` | Yes | The first-start upgrade: every `session` of the campaign |
 | `SessionsRefreshed {sessionIds}` | No (nothing stored changed) | `session` records whose derived part moved on: a stretch began or got its first public line, a line was hidden or shown, loot changed or was hidden with its stronghold, a feature was switched. Sent by the server-only command `sessions.refresh`; a line that leaves the newest stretch's days alone costs no build |
+
+**On its own** (server only; no role may call these commands)
+
+| What | When | How | FR |
+|---|---|---|---|
+| Detection, `sessions.detect` | After each log line, by a listener, once two players have a public line in the newest stretch and its play day has no session, link or set-aside | The earliest upcoming session takes the day, else a new one (`SessionSaved`). A failure never loses the line; at server start it runs once for the newest stretch. A fixture load doesn't detect: its units save their sessions | FR-SESS-07 |
+| Midnight | Every minute (`r.everyMinute`, on the hub's timers), when the date isn't the last one handled, a clock set back too | `sessions.refresh`: `SessionsRefreshed` with `before` = what clients hold. A session saved between midnight and the job doesn't hide the others' change | FR-SESS-08 |
+| Upgrade, `sessions.make` | Start hook `sessions.upgrade`, before `stats-sessions` (`r.onStart(…, {before})`), for each campaign with `sessions_made_at` null | One transaction per campaign. Failed → rolled back, logged, the server starts, `sessions.days` says `upgradeFailed`. A session the DM made by hand since stays, and takes a dated note of its date if it has no recap | FR-SESS-19 |
 
 **Pure rules** (`src/shared/sessions/`)
 
@@ -54,4 +65,4 @@ From [sessions](../specs/sessions.md) §6, §8, §9 ([ADR-0084](../architecture/
 | `useSessions()` (`@ui/features/sessions/store`) | `{status, sessions (newest first), byId, ofLoot(entry), ofAward(at), ofLine(n), retry}`; null = "Earlier" / in no session. Show no names until `status` is `ready` |
 | `openSession(id)` / `useOpenSession()` (`@ui/features/sessions/open`) | Stores `openTarget {key, sessionId, ask}` and opens Party Manager on the Sessions tab, which reads it |
 
-**Fixtures:** units `sess-one` (14 days ago, a fight that isn't over, recap), `sess-two` (7 days ago, the fight ends, recap, loot), `sess-prep` (3 days ago, DM-only rolls), `sess-three` (2 days ago, no line), `sess-next` ("SESS-SECRET-NEXT" on 10 Jan 2099, upcoming under the fixtures' fixed clock and the real one alike, with a DM note). Names: `fixtures/units/sessions/sess.ts`. Bundle `sessions-managed`.
+**Fixtures:** units `sess-one` (14 days ago, a fight that isn't over, recap), `sess-two` (7 days ago, the fight ends, recap, loot), `sess-prep` (3 days ago, DM-only rolls), `sess-three` (2 days ago, no line), `sess-next` ("SESS-SECRET-NEXT" on 10 Jan 2099, upcoming under the fixtures' fixed clock and the real one alike, with a DM note). Names: `fixtures/units/sessions/sess.ts`. Bundle `sessions-managed`. `sessions` and `sessions-loot-e2e` hold three stored sessions (`tline-*-session`); `sessions-old-shape` is the same play from before stored sessions (`tline-old-shape`, with the fixtures-only `sessions.seedOldShape`): a server's start upgrades it.
