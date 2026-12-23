@@ -491,8 +491,8 @@ describe("FR-AGENT-01 list-tools", () => {
     expect(props("session_write")).toEqual(["id", "mode", "part", "text", "version"]);
     // FR-AGENT-50 – -54: `present` isn't offered.
     expect(props("handout_create")).toEqual(["body", "imageAssetIds", "title"]);
-    expect(props("handout_edit")).toEqual(["body", "handoutId", "imageAssetIds", "title"]);
-    expect(props("handout_share")).toEqual(["handoutId", "sharedWith"]);
+    expect(props("handout_edit")).toEqual(["body", "id", "imageAssetIds", "title"]);
+    expect(props("handout_share")).toEqual(["id", "sharedWith"]);
     expect(
       allTools()
         .filter((t) => t.write)

@@ -28,7 +28,7 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 | Characters / players | `characters_list {q}`, `character_get {id}`, `players_list` |
 | A character's toggles, triggers, active effects | `character_effects {id}` |
 | Existing art (portraits, tokens, items) | `assets_list {q?, tag?}` (library only; item attachments aren't listed) |
-| Handouts, unshared ones too; one's text | `handouts_list {q?}`; `handout_get {handoutId}` |
+| Handouts, unshared ones too; one's text | `handouts_list {q?}`; `handout_get {id}` |
 | Scenes, their map variants and player switches | `scenes_list {q?}` |
 | Sessions, upcoming ones too; Session notes that belong to none | `sessions_list {q?}` |
 | A session's recap and DM note (with versions), its fights and loot rows (with ids) | `session_get {id}` |
@@ -63,8 +63,8 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 | Switch a toggle on or off | `character_toggle_preset` | `{characterId, presetId \| presetName, on}` |
 | An image (item art, portrait, token) | `asset_upload` | `{path \| svg, name?, context?}` → `assetId` (§4.1) |
 | A letter, clue or picture to show players | `handout_create` | `{title, body?, imageAssetIds?}`, unshared (§4.4) |
-| Change a handout | `handout_edit` | `{handoutId, title?, body?, imageAssetIds?}`; what you leave out stays (§4.4) |
-| Share / unshare a handout | `handout_share` | `{handoutId, sharedWith: {mode: "none" \| "all" \| "players", playerIds}}`, only when the DM asks (§4.4) |
+| Change a handout | `handout_edit` | `{id, title?, body?, imageAssetIds?}`; what you leave out stays (§4.4) |
+| Share / unshare a handout | `handout_share` | `{id, sharedWith: {mode: "none" \| "all" \| "players", playerIds}}`, only when the DM asks (§4.4) |
 | A scene's map variants (Day, Night, Roofs off) | `scene_variants_put` | `{sceneId, variants: [{id?, name, assetId}]}`: the whole list (§4.2) |
 | Switch the shown map variant | `scene_show_variant` | `{sceneId, variantId \| name}` |
 | Hide a category from players on a scene (fog, tokens, props, structure) | `scene_player_switches` | `{sceneId, fog?, tokens?, props?, structure?}` (≥ 1; false = hidden) |

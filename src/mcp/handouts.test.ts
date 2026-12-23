@@ -161,7 +161,7 @@ describe("handout MCP tools on a real server", () => {
 
   test("FR-AGENT-51 handout_get: the header plus its text; unknown and another campaign's → not_found", async () => {
     const row = rowOf("Mayor's Letter");
-    const r = await m.call("handout_get", { handoutId: row.id });
+    const r = await m.call("handout_get", { id: row.id });
     expect(m.reaches).toEqual(["ws", "intent sync.load", "intent sync.load"]);
     expect(r.json.handout).toMatchObject({ id: row.id, title: row.title, body: row.body });
     const foreign = db
@@ -170,8 +170,8 @@ describe("handout MCP tools on a real server", () => {
       .all()
       .find((x) => x.campaignId !== campaignId);
     expect(foreign).toBeDefined();
-    for (const handoutId of ["nope", foreign?.id]) {
-      const bad = await m.call("handout_get", { handoutId });
+    for (const id of ["nope", foreign?.id]) {
+      const bad = await m.call("handout_get", { id });
       expect(bad.isError).toBe(true);
       expect(bad.json.code).toBe("not_found");
       expect(bad.json.message).toContain("handouts_list");
@@ -230,7 +230,7 @@ describe("handout MCP tools on a real server", () => {
 
   test("FR-AGENT-53 handout_edit: only what is given changes; the same values write nothing; nothing given → invalid", async () => {
     const was = rowOf("MCP-NOTE");
-    const renamed = await m.call("handout_edit", { handoutId: was.id, title: "MCP-LETTER" });
+    const renamed = await m.call("handout_edit", { id: was.id, title: "MCP-LETTER" });
     expect(m.reaches).toContain("intent party.updateHandout");
     expect(renamed.json.handout).toMatchObject({
       title: "MCP-LETTER",
@@ -239,32 +239,30 @@ describe("handout MCP tools on a real server", () => {
       sharedWith: NOBODY,
       rev: 2,
     });
-    const text = await m.call("handout_edit", { handoutId: was.id, body: "MCP-SECRET-2" });
+    const text = await m.call("handout_edit", { id: was.id, body: "MCP-SECRET-2" });
     expect(text.json.handout).toMatchObject({
       title: "MCP-LETTER",
       body: "MCP-SECRET-2",
       imageAssetIds: was.imageAssetIds,
     });
-    const cleared = await m.call("handout_edit", { handoutId: was.id, imageAssetIds: [] });
+    const cleared = await m.call("handout_edit", { id: was.id, imageAssetIds: [] });
     expect(cleared.json.handout).toMatchObject({ body: "MCP-SECRET-2", imageAssetIds: [] });
     const before = eventCount();
-    const same = await m.call("handout_edit", { handoutId: was.id, title: "MCP-LETTER" });
+    const same = await m.call("handout_edit", { id: was.id, title: "MCP-LETTER" });
     expect(same.isError).toBe(false);
     expect(eventCount()).toBe(before);
 
-    const empty = await m.call("handout_edit", { handoutId: was.id });
+    const empty = await m.call("handout_edit", { id: was.id });
     expect(empty.json.code).toBe("invalid");
     expect(m.reaches).toEqual([]);
-    expect((await m.call("handout_edit", { handoutId: "nope", title: "x" })).json.code).toBe(
-      "not_found",
-    );
+    expect((await m.call("handout_edit", { id: "nope", title: "x" })).json.code).toBe("not_found");
     expect(m.reaches).not.toContain("intent party.updateHandout");
   });
 
   test("FR-AGENT-54 handout_share: one player gets it, the other nothing; then unshared; no screen is opened", async () => {
     const { id } = rowOf("MCP-LETTER");
     const presents = db.select().from(handoutPresent).all().length;
-    const r = await m.call("handout_share", { handoutId: id, sharedWith: only(ids[0]) });
+    const r = await m.call("handout_share", { id, sharedWith: only(ids[0]) });
     expect(r.isError).toBe(false);
     expect(m.reaches.slice(0, 2)).toEqual(["ws", "intent party.shareHandout"]);
     expect(r.json.handout).toMatchObject({ id, sharedWith: only(ids[0]) });
@@ -281,7 +279,7 @@ describe("handout MCP tools on a real server", () => {
     }
     expect(db.select().from(handoutPresent).all()).toHaveLength(presents);
 
-    const off = await m.call("handout_share", { handoutId: id, sharedWith: NOBODY });
+    const off = await m.call("handout_share", { id, sharedWith: NOBODY });
     expect(off.json.handout.sharedWith).toEqual(NOBODY);
     expect(await loadable(first, HANDOUT_TYPE)).not.toContain(id);
   });
@@ -289,7 +287,7 @@ describe("handout MCP tools on a real server", () => {
   test("FR-AGENT-54 handout_share: another campaign's player → not_found; a present key or a list that doesn't fit the mode → invalid", async () => {
     const { id } = rowOf("MCP-LETTER");
     const foreign = await m.call("handout_share", {
-      handoutId: id,
+      id,
       sharedWith: only(foreignPlayerId),
     });
     expect(foreign.json).toMatchObject({ code: "not_found", message: "Player not found" });
@@ -298,7 +296,7 @@ describe("handout MCP tools on a real server", () => {
       { sharedWith: { mode: "players", playerIds: [] } },
       { sharedWith: { mode: "all", playerIds: [ids[0]] } },
     ]) {
-      expect((await m.call("handout_share", { handoutId: id, ...args })).json.code).toBe("invalid");
+      expect((await m.call("handout_share", { id, ...args })).json.code).toBe("invalid");
       expect(m.reaches).toEqual([]);
     }
     expect(rowOf("MCP-LETTER").sharedWith).toEqual({ mode: "none", playerIds: [] });
@@ -310,12 +308,12 @@ describe("handout MCP tools on a real server", () => {
     const r = await plan(
       { tool: "handout_create", input: { title: "New one", body: "abc" } },
       { tool: "handout_create", input: { title: "New one" } },
-      { tool: "handout_edit", input: { handoutId: id, title: "Quiet" } },
-      { tool: "handout_share", input: { handoutId: id, sharedWith: only(ids[0]) } },
-      { tool: "handout_edit", input: { handoutId: id, body: "abcd", imageAssetIds: [] } },
+      { tool: "handout_edit", input: { id, title: "Quiet" } },
+      { tool: "handout_share", input: { id, sharedWith: only(ids[0]) } },
+      { tool: "handout_edit", input: { id, body: "abcd", imageAssetIds: [] } },
       {
         tool: "handout_share",
-        input: { handoutId: id, sharedWith: { mode: "all", playerIds: [] } },
+        input: { id, sharedWith: { mode: "all", playerIds: [] } },
       },
     );
     expect(r).toEqual({
@@ -336,14 +334,14 @@ describe("handout MCP tools on a real server", () => {
   test("FR-AGENT-19 plan_check: unknown handouts and players, and the 200 cap with planned ones", async () => {
     const { id } = rowOf("MCP-LETTER");
     const bad = await plan(
-      { tool: "handout_edit", input: { handoutId: "nope", title: "x" } },
-      { tool: "handout_share", input: { handoutId: "nope", sharedWith: only("nobody") } },
-      { tool: "handout_share", input: { handoutId: id, sharedWith: only(foreignPlayerId) } },
+      { tool: "handout_edit", input: { id: "nope", title: "x" } },
+      { tool: "handout_share", input: { id: "nope", sharedWith: only("nobody") } },
+      { tool: "handout_share", input: { id, sharedWith: only(foreignPlayerId) } },
     );
     expect(bad.ok).toBe(false);
     expect(bad.issues.map((i: { call: number; path: unknown[] }) => [i.call, i.path])).toEqual([
-      [0, ["input", "handoutId"]],
-      [1, ["input", "handoutId"]],
+      [0, ["input", "id"]],
+      [1, ["input", "id"]],
       [1, ["input", "sharedWith", "playerIds", 0]],
       [2, ["input", "sharedWith", "playerIds", 0]],
     ]);

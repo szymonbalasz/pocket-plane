@@ -20,7 +20,7 @@ phase: post-mvp
 
 ## 2. Scope
 
-- **Read:** campaigns, players, characters, creatures (custom + SRD), compendium, the image library.
+- **Read:** campaigns, players, characters, creatures (custom + SRD), compendium, the image library, handouts.
 - **Write:** custom creatures (create, derive, edit, NPC sheet rows and notes), homebrew (create, edit, share), character sheets (fields, rows), a character's effect presets and rule triggers, switching a preset on or off (§6 slice 6), images: a file on the DM's machine or SVG text, uploaded for an item, a portrait or a token (§6 slice 7), handouts: create, edit, share (§6 slice 8, DM #498).
 - `plan_check`: validate a whole plan without writing.
 - Skill `.claude/skills/pocket-plane-content/`: variants recipe, plan check, mount.
@@ -128,10 +128,10 @@ phase: post-mvp
 | ID | Requirement |
 |---|---|
 | FR-AGENT-50 | `handouts_list {q?, cursor?}`: every handout of the campaign, unshared ones included, newest first, ≤ 50 per page, `q` on the title → the DM's header without `campaignId` / `seq`; no text. |
-| FR-AGENT-51 | `handout_get {handoutId}`: the same plus `body`. Unknown or another campaign's → `not_found`. |
+| FR-AGENT-51 | `handout_get {id}`: the same plus `body`. Unknown or another campaign's → `not_found`. |
 | FR-AGENT-52 | `handout_create {title, body?, imageAssetIds?}` → `party.createHandout`; **unshared**. Absent `body` = empty, `imageAssetIds` = none. An attachment's id (an item's image) is accepted, as in the editor. Titles may repeat, as in the DM client; `plan_check` says so in its `would` line. |
-| FR-AGENT-53 | `handout_edit {handoutId, title?, body?, imageAssetIds?}` (≥ 1): reads the handout, then `party.updateHandout` with only the given fields changed (FR-AGENT-17). |
-| FR-AGENT-54 | `handout_share {handoutId, sharedWith}` → `party.shareHandout`; `sharedWith` is the whole choice (`none` = unshare). Never sends `present`: the input refuses it. |
+| FR-AGENT-53 | `handout_edit {id, title?, body?, imageAssetIds?}` (≥ 1): reads the handout, then `party.updateHandout` with only the given fields changed (FR-AGENT-17). |
+| FR-AGENT-54 | `handout_share {id, sharedWith}` → `party.shareHandout`; `sharedWith` is the whole choice (`none` = unshare). Never sends `present`: the input refuses it. |
 
 `plan_check`: the handout and each player exist, the cap of 200 with planned ones, and who sees it after the plan's earlier shares. A planned handout has no id yet, so its share is a second plan.
 
@@ -196,7 +196,7 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 | `sessions_list`, `session_get` | [FR-SESS-24](sessions.md) | snapshot `session`; `sessions.days`, `recap.query`, `notes.open` / `notes.close` | DM view, incl. upcoming |
 | `session_save`, `session_merge`, `session_delete`, `session_relink` | [FR-SESS-25](sessions.md) | `sessions.save`, `merge`, `delete`, `relink`, `setRecap` | DM only |
 | `session_write` | [FR-SESS-26](sessions.md) | `notes.writeRecap`, `notes.open`, `push`, `close`; `sessions.saveDmNote` | recap: everyone; DM note: DM only |
-| `handouts_list`, `handout_get` | `{q?, cursor?}`, `{handoutId}` | `sync.load` `handout`, `handout-body` | DM view, incl. unshared |
+| `handouts_list`, `handout_get` | `{q?, cursor?}`, `{id}` | `sync.load` `handout`, `handout-body` | DM view, incl. unshared |
 | `handout_create`, `handout_edit`, `handout_share` | `CreateHandoutIntent`, its fields all optional, `SharedWith` (`@shared/party-board/schemas`) | `party.createHandout`, `updateHandout`, `shareHandout` | only the players it is shared with (FR-PARTY-07) |
 
 **No route / intent for:** per-field `type` / `hpFormula` / `tokenShape` (→ `PUT`, OQ-AGENT-03); per-field homebrew edit or `If-Match` (→ GET + `PUT`, OQ-AGENT-04); validate-only (→ `plan_check`, OQ-AGENT-07); entity links (ADR-0011 open → notes text).
@@ -211,6 +211,7 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 | `EffectPresetSaved` | `effect-preset`, `trigger-state` | DM + owner ([MOD §9](effect-modifiers.md#9-api--events)) |
 | `RuleTriggerSaved` | `rule-trigger`, `trigger-state` | DM + owner; campaign preset refs redacted (FR-MOD-47) |
 | `EffectToggled` | `effect`, `effect-preset`, `creature-sheet` when a use is spent | `effect` per FR-MOD-21; preset, sheet: DM + owner |
+| `HandoutCreated`, `HandoutUpdated`, `HandoutShared` | `handout`, `handout-body` (+ `handout-present` deletes when someone loses it); a share also makes the `handout-shared` notification (FR-PARTY-06) | DM; only the players it is shared with (FR-PARTY-07) |
 | `AssetIngested`, `AssetListed`, `AssetTagsSet` | `asset` (listed only) | DM only (FR-ASSET-10, -24); an id reaches a player only inside a record that player sees (FR-ASSET-25) |
 | `SceneUpdated` | `scene` (+ `mapChanged` rows when the map size moves) | scene record rule; variants DM only ([FR-MVAR-06](map-variants.md#61-map-variants)) |
 
@@ -299,6 +300,12 @@ Walkthrough ids come from `characters_list` / `creatures_list` / `compendium_sea
 2. `mcp:call homebrew_create` an item "Ruby Sigil Amulet" with `imageAssetIds: [<id>]` → the DM's compendium entry view shows the image.
 3. `homebrew_share` it → `player-1` finds it and sees the same image.
 
+**Walkthrough E: a handout** (verify profile, `bun run fixtures:reset-load party-s5 --profile verify`, `bun run mcp:call … --profile verify`; `pw-dm`, `pw-player-1`, `pw-player-2`)
+1. `handout_create` "Signed Letter" with three lines of text and the image of "Ransom Note" (`handouts_list`) → in the DM's Handouts tab live, "Not shared"; neither player has it.
+2. `handout_share` with `player-1` (`players_list`) → `player-1` gets a notification and opens it: the image, and the lines as written. Nothing opens by itself. `player-2` gets nothing, also after a reload.
+3. `handout_edit` its text → `player-1`'s open handout shows the new text; the title and image stay.
+4. `handout_share` with `mode: "none"` → `player-1`'s open handout shows "No longer shared" and leaves the list.
+
 ## 14. Dependencies
 
 | On | What | Status |
@@ -318,6 +325,7 @@ Walkthrough ids come from `characters_list` / `creatures_list` / `compendium_sea
 | 5 Skill | `.claude/skills/pocket-plane-content/{SKILL.md,examples/}`, `src/mcp/skill-plans.test.ts` |
 | 6 Character effects | `src/mcp/tools/effects.ts`, `src/mcp/effects.test.ts`, `examples/toggle-and-trigger.json`; `plan.ts` (`presets`, `effects`, `triggers`, `planned`) |
 | 7 Images | `src/mcp/tools/assets.ts`, `src/mcp/assets.test.ts`; `client.ts` (`POST /api/assets`, multipart `upload`), `errors.ts` (413 / 415 / 422); skill recipe |
+| 8 Handouts | `src/mcp/tools/handouts.ts`, `src/mcp/handouts.test.ts` |
 
 ## 15. Open questions
 

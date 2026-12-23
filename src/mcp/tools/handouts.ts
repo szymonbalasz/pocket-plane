@@ -66,12 +66,12 @@ const handoutsList = defineTool({
 const handoutGet = defineTool({
   name: "handout_get",
   description: "One handout by id: what handouts_list gives plus its text (`body`).",
-  input: z.strictObject({ handoutId: HandoutId }),
+  input: z.strictObject({ id: HandoutId }),
   write: false,
-  run: ({ caller }, { handoutId }) =>
+  run: ({ caller }, { id }) =>
     caller.ws({}, async (s) => ({
       campaign: s.campaign,
-      handout: await handoutOf(s, handoutId),
+      handout: await handoutOf(s, id),
     })),
 });
 
@@ -79,19 +79,18 @@ const handoutGet = defineTool({
 
 /** Whom a handout is shared with once the plan's earlier calls ran. */
 interface PlannedShare {
-  handoutId: string;
+  id: string;
   sharedWith: SharedWith;
 }
 
-async function planTarget(ctx: PlanContext, handoutId: string) {
-  const hit = (await ctx.world.handouts()).find((x) => x.id === handoutId);
+async function planTarget(ctx: PlanContext, id: string) {
+  const hit = (await ctx.world.handouts()).find((x) => x.id === id);
   if (!hit) {
-    ctx.issue(["handoutId"], NO_HANDOUT(handoutId));
+    ctx.issue(["id"], NO_HANDOUT(id));
     return null;
   }
   const shares = ctx.planned<PlannedShare>("handout-shares");
-  const sharedWith =
-    shares.findLast((x) => x.handoutId === handoutId)?.sharedWith ?? hit.sharedWith;
+  const sharedWith = shares.findLast((x) => x.id === id)?.sharedWith ?? hit.sharedWith;
   return { title: hit.title, sharedWith, shares };
 }
 
@@ -133,7 +132,7 @@ const handoutCreate = defineTool({
 
 const EditInput = z
   .strictObject({
-    handoutId: HandoutId,
+    id: HandoutId,
     title: HandoutTitle.optional(),
     body: HandoutBody.optional(),
     imageAssetIds: HandoutImages.optional(),
@@ -151,20 +150,20 @@ const handoutEdit = defineTool({
     "part. Players it is shared with see the change at once.",
   input: EditInput,
   write: true,
-  run: ({ caller }, { handoutId, ...set }) =>
+  run: ({ caller }, { id, ...set }) =>
     caller.ws({ write: true }, async (s) => {
       // FR-AGENT-17: the intent replaces everything, so unchanged fields go back as stored.
-      const now = await handoutOf(s, handoutId);
+      const now = await handoutOf(s, id);
       await s.intent("party.updateHandout", {
-        handoutId,
+        handoutId: id,
         title: set.title ?? now.title,
         body: set.body ?? now.body,
         imageAssetIds: set.imageAssetIds ?? now.imageAssetIds,
       });
-      return { campaign: s.campaign, handout: await handoutOf(s, handoutId) };
+      return { campaign: s.campaign, handout: await handoutOf(s, id) };
     }),
-  async plan(ctx, { handoutId, title, body, imageAssetIds }) {
-    const target = await planTarget(ctx, handoutId);
+  async plan(ctx, { id, title, body, imageAssetIds }) {
+    const target = await planTarget(ctx, id);
     if (!target) return "handout_edit: nothing (no such handout)";
     const changes = [
       ...(title === undefined ? [] : [`title "${title}"`]),
@@ -184,29 +183,29 @@ const handoutShare = defineTool({
     'those (list the ones who have it already too, or they lose it), {mode: "none", playerIds: []} ' +
     "unshares it. Players who newly get it see a notification; images someone already saw stay " +
     "theirs after an unshare.",
-  input: z.strictObject({ handoutId: HandoutId, sharedWith: SharedWith }),
+  input: z.strictObject({ id: HandoutId, sharedWith: SharedWith }),
   write: true,
-  run: ({ caller }, { handoutId, sharedWith }) =>
+  run: ({ caller }, { id, sharedWith }) =>
     caller.ws({ write: true }, async (s) => {
-      await s.intent("party.shareHandout", { handoutId, sharedWith });
-      const { body: _, ...handout } = await handoutOf(s, handoutId);
+      await s.intent("party.shareHandout", { handoutId: id, sharedWith });
+      const { body: _, ...handout } = await handoutOf(s, id);
       return { campaign: s.campaign, handout };
     }),
-  async plan(ctx, { handoutId, sharedWith }) {
-    const target = await planTarget(ctx, handoutId);
+  async plan(ctx, { id, sharedWith }) {
+    const target = await planTarget(ctx, id);
     const { players } = ctx.world;
-    const nameOf = (id: string) => players.find((p) => p.id === id)?.name;
-    for (const [i, id] of sharedWith.playerIds.entries()) {
-      if (nameOf(id) === undefined) ctx.issue(["sharedWith", "playerIds", i], `No player ${id}`);
+    const nameOf = (who: string) => players.find((p) => p.id === who)?.name;
+    for (const [i, who] of sharedWith.playerIds.entries()) {
+      if (nameOf(who) === undefined) ctx.issue(["sharedWith", "playerIds", i], `No player ${who}`);
     }
     if (!target) return "handout_share: nothing (no such handout)";
-    target.shares.push({ handoutId, sharedWith });
+    target.shares.push({ id, sharedWith });
     const label = ({ mode, playerIds }: SharedWith) =>
       mode === "none"
         ? "nobody"
         : mode === "all"
           ? "everyone"
-          : playerIds.map((id) => nameOf(id) ?? id).join(", ");
+          : playerIds.map((who) => nameOf(who) ?? who).join(", ");
     return `handout_share: "${target.title}": ${label(target.sharedWith)} → ${label(sharedWith)}`;
   },
 });
