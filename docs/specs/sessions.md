@@ -79,7 +79,7 @@ phase: post-mvp
 | FR-SESS-15 | A session has at most one **recap**: a Session note, written together as today. Anyone may press Write recap on a session players can see; two at once land in one note. A binned recap reads "No recap yet": Write recap then makes a new note, and the old one, if restored, goes to No session; restored before that, it is the recap again. A recap's category can't be changed: `invalid` "This note is a session's recap". |
 | FR-SESS-16 | The recap note's title **is** the session's name. Renaming the session renames the note, binned too, and its links; links are rewritten only when the session has a recap. In Notes, the DM's rename of it renames the session; a player's → `forbidden` "The DM names sessions". If another note has that title, the recap gets "Session 38 (2)". |
 | FR-SESS-17 | Session notes without a session are listed under **No session**. **Set session** (DM) makes one the recap of a session that has none: it takes the session's name, links follow, and its old title is kept as a heading at the top of the text unless it is only a date (over 32 KiB → refused). The dialog says so. **Take off session** puts a recap back under No session, title unchanged. This replaces a note's own date and `notes.setPlayedOn`. |
-| FR-SESS-18 | One **DM note** per session, upcoming ones too: plain text, ≤ 32 KiB, saved 1 s after typing stops. A save from an older version → `conflict`, the draft is kept with Copy my text. |
+| FR-SESS-18 | One **DM note** per session, upcoming ones too: plain text, ≤ 32 KiB, saved 1 s after typing stops, at least every 3 s while typing, and on leaving the page. A save from an older version → `conflict`, the draft is kept with Copy my text. |
 
 ### 6.5 The upgrade
 
