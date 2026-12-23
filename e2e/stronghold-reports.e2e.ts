@@ -55,6 +55,9 @@ test("FR-HREP-01 FR-HREP-02 FR-HREP-06 FR-HREP-35 cards, morale and staff for th
   await room(pWin, "Herb Beds").getByTestId("hold-facility-open").click();
   await expect(pWin.getByTestId("hold-card-rules")).toContainText("basket of fresh herbs");
   await expect(pWin.getByTestId("hold-card-image").locator("img")).toBeVisible();
+  await pWin.getByTestId("hold-card-image").click();
+  await expect(pWin.getByTestId("hold-card-image")).toHaveAttribute("data-zoom", "whole");
+  await pWin.getByTestId("hold-card-image").click();
   await expect(pWin.getByTestId("hold-card-edit")).toHaveCount(0);
   await p1.screenshot({ path: info.outputPath("player-card.png") });
 
@@ -65,7 +68,9 @@ test("FR-HREP-01 FR-HREP-02 FR-HREP-06 FR-HREP-35 cards, morale and staff for th
   await dm.locator('[data-testid="hold-facility-form-state-option"][data-value="built"]').click();
   await form.getByTestId("hold-facility-form-bonusPercent").fill("5");
   await form.getByTestId("hold-facility-form-rules").fill("Two baskets a month.");
-  await dm.screenshot({ path: info.outputPath("dm-form.png") });
+  await expect(form.getByTestId("hold-facility-form-save")).toBeEnabled();
+  await form.getByTestId("hold-facility-form-rules").blur();
+  await dm.screenshot({ path: info.outputPath("dm-form.png"), animations: "disabled" });
   await form.getByTestId("hold-facility-form-save").click();
   await expect(form).toHaveCount(0);
   await expect(pWin.getByTestId("hold-card-rules")).toHaveText("Two baskets a month.");

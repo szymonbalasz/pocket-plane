@@ -171,102 +171,106 @@ function StaffEditor({
         )}
         {changed && !gone && <p className="text-xs text-muted-foreground">{CHANGED_ELSEWHERE}</p>}
         <form
-          className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto pr-1"
+          className="flex flex-col gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
           }}
         >
-          {(
-            [
-              ["name", "Name", HOLD_NAME_MAX],
-              ["role", "Role", STAFF_ROLE_MAX],
-              ["wage", "Wage (gp a day)", 6],
-              ["notes", "Notes", STAFF_NOTES_MAX],
-            ] as const
-          ).map(([k, label, max]) => (
-            <div key={k} className="flex flex-col gap-1">
-              <Label htmlFor={f(k)} className="text-xs">
-                {label}
+          <div className="flex max-h-[55vh] flex-col gap-2 overflow-y-auto pr-1">
+            {(
+              [
+                ["name", "Name", HOLD_NAME_MAX],
+                ["role", "Role", STAFF_ROLE_MAX],
+                ["wage", "Wage (gp a day)", 6],
+                ["notes", "Notes", STAFF_NOTES_MAX],
+              ] as const
+            ).map(([k, label, max]) => (
+              <div key={k} className="flex flex-col gap-1">
+                <Label htmlFor={f(k)} className="text-xs">
+                  {label}
+                </Label>
+                <Input
+                  id={f(k)}
+                  data-testid={tid(k)}
+                  inputMode={k === "wage" ? "numeric" : undefined}
+                  maxLength={max}
+                  value={draft[k]}
+                  onChange={(e) => set(k, e.target.value)}
+                />
+                {errors[k] && (k !== "name" || draft.name !== "") && (
+                  <p className="text-xs text-destructive">{errors[k]}</p>
+                )}
+              </div>
+            ))}
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={f("works")} className="text-xs">
+                Works in
               </Label>
-              <Input
-                id={f(k)}
-                data-testid={tid(k)}
-                inputMode={k === "wage" ? "numeric" : undefined}
-                maxLength={max}
-                value={draft[k]}
-                onChange={(e) => set(k, e.target.value)}
+              <Select
+                value={draft.facilityId ?? NONE}
+                onValueChange={(v) => set("facilityId", v === NONE ? null : v)}
+              >
+                <SelectTrigger id={f("works")} data-testid={tid("facilityId")} className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Nowhere in particular</SelectItem>
+                  {parts.hold.facilities.map((x) => (
+                    <SelectItem key={x.id} value={x.id}>
+                      {x.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={f("about")} className="text-xs">
+                About
+              </Label>
+              <Textarea
+                id={f("about")}
+                data-testid={tid("about")}
+                rows={4}
+                disabled={!detail.draft}
+                value={detail.draft?.about ?? ""}
+                maxLength={STAFF_ABOUT_MAX}
+                onChange={(e) => detail.set({ about: e.target.value })}
               />
-              {errors[k] && (k !== "name" || draft.name !== "") && (
-                <p className="text-xs text-destructive">{errors[k]}</p>
+              {detailErrors.about && (
+                <p className="text-xs text-destructive">{detailErrors.about}</p>
+              )}
+              {!detail.draft && (
+                <p className="text-xs text-muted-foreground">
+                  {parts.details.state === "error" ? (
+                    <>
+                      Couldn't load this.{" "}
+                      <button type="button" className="underline" onClick={parts.details.retry}>
+                        Retry
+                      </button>
+                    </>
+                  ) : (
+                    "Loading…"
+                  )}
+                </p>
               )}
             </div>
-          ))}
-          <div className="flex flex-col gap-1">
-            <Label htmlFor={f("works")} className="text-xs">
-              Works in
-            </Label>
-            <Select
-              value={draft.facilityId ?? NONE}
-              onValueChange={(v) => set("facilityId", v === NONE ? null : v)}
-            >
-              <SelectTrigger id={f("works")} data-testid={tid("facilityId")} className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>Nowhere in particular</SelectItem>
-                {parts.hold.facilities.map((x) => (
-                  <SelectItem key={x.id} value={x.id}>
-                    {x.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor={f("about")} className="text-xs">
-              About
-            </Label>
-            <Textarea
-              id={f("about")}
-              data-testid={tid("about")}
-              rows={4}
+            <CreatureField
+              creatureId={detail.draft?.creatureId ?? null}
               disabled={!detail.draft}
-              value={detail.draft?.about ?? ""}
-              maxLength={STAFF_ABOUT_MAX}
-              onChange={(e) => detail.set({ about: e.target.value })}
+              onChange={(creatureId) => detail.set({ creatureId })}
             />
-            {detailErrors.about && <p className="text-xs text-destructive">{detailErrors.about}</p>}
-            {!detail.draft && (
-              <p className="text-xs text-muted-foreground">
-                {parts.details.state === "error" ? (
-                  <>
-                    Couldn't load this.{" "}
-                    <button type="button" className="underline" onClick={parts.details.retry}>
-                      Retry
-                    </button>
-                  </>
-                ) : (
-                  "Loading…"
-                )}
-              </p>
-            )}
-          </div>
-          <CreatureField
-            creatureId={detail.draft?.creatureId ?? null}
-            disabled={!detail.draft}
-            onChange={(creatureId) => detail.set({ creatureId })}
-          />
-          <div className="flex items-center gap-2">
-            <Switch
-              id={f("dm")}
-              data-testid={tid("dmOnly")}
-              checked={draft.dmOnly}
-              onCheckedChange={(v) => set("dmOnly", v)}
-            />
-            <Label htmlFor={f("dm")} className="text-sm">
-              DM only
-            </Label>
+            <div className="flex items-center gap-2">
+              <Switch
+                id={f("dm")}
+                data-testid={tid("dmOnly")}
+                checked={draft.dmOnly}
+                onCheckedChange={(v) => set("dmOnly", v)}
+              />
+              <Label htmlFor={f("dm")} className="text-sm">
+                DM only
+              </Label>
+            </div>
           </div>
           {intent.error && (
             <p

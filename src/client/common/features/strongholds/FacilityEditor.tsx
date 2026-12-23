@@ -179,244 +179,254 @@ export function FacilityEditor(p: FacilityEditorProps) {
         )}
         <form
           ref={form}
-          className="grid max-h-[60vh] grid-cols-2 gap-2 overflow-y-auto pr-1"
+          className="flex flex-col gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
           }}
         >
-          <div className="col-span-2">
-            <Field label="Name" id={f("name")} error={draft.name === "" ? undefined : errors.name}>
-              <Input
+          <div className="grid max-h-[55vh] grid-cols-2 gap-2 overflow-y-auto pr-1">
+            <div className="col-span-2">
+              <Field
+                label="Name"
                 id={f("name")}
-                data-testid={tid("name")}
-                value={draft.name}
-                maxLength={HOLD_NAME_MAX}
-                onChange={(e) => set("name", e.target.value)}
-              />
-            </Field>
-          </div>
-          <Field label="State" id={f("state")}>
-            <Select value={draft.state} onValueChange={(v) => set("state", v as FacilityState)}>
-              <SelectTrigger id={f("state")} data-testid={tid("state")} className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {FACILITY_STATES.map((s) => (
-                  <SelectItem key={s} value={s} data-testid={tid("state-option")} data-value={s}>
-                    {STATE_LABELS[s]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label="Replaces" id={f("replaces")} error={errors.replacesId}>
-            <Select
-              value={draft.replacesId ?? NONE}
-              onValueChange={(v) => set("replacesId", v === NONE ? null : v)}
-            >
-              <SelectTrigger id={f("replaces")} data-testid={tid("replacesId")} className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>Nothing</SelectItem>
-                {others.map((o) => (
-                  <SelectItem key={o.id} value={o.id}>
-                    {o.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          {(["cost", "buildDays", "upkeep"] as const).map((k) => (
-            <Field
-              key={k}
-              label={
-                k === "cost" ? "Cost (gp)" : k === "buildDays" ? "Build days" : "Upkeep (gp a day)"
-              }
-              id={f(k)}
-              error={errors[k]}
-            >
-              <Input
-                id={f(k)}
-                data-testid={tid(k)}
-                inputMode="numeric"
-                value={draft[k]}
-                onChange={(e) => set(k, e.target.value)}
-              />
-            </Field>
-          ))}
-          <Field label="Income dice" id={f("dice")} error={errors.incomeDice}>
-            <Input
-              id={f("dice")}
-              data-testid={tid("incomeDice")}
-              placeholder="e.g. 2d6"
-              value={draft.incomeDice}
-              onChange={(e) => set("incomeDice", e.target.value)}
-            />
-          </Field>
-          {(["incomeTimes", "incomeDays"] as const).map((k) => (
-            <Field
-              key={k}
-              label={k === "incomeTimes" ? "Income: dice × gp" : "Income: every … days"}
-              id={f(k)}
-              error={detailErrors[k]}
-            >
-              <Input
-                id={f(k)}
-                data-testid={tid(k)}
-                inputMode="numeric"
-                disabled={!detail.draft}
-                value={texts[k]}
-                onChange={(e) => setText(k, e.target.value)}
-              />
-            </Field>
-          ))}
-          <Field label="Gives income (+ %)" id={f("bonus")} error={detailErrors.bonus}>
-            <Input
-              id={f("bonus")}
-              data-testid={tid("bonusPercent")}
-              inputMode="numeric"
-              placeholder="none"
-              disabled={!detail.draft}
-              value={texts.bonusPercent}
-              onChange={(e) => setText("bonusPercent", e.target.value)}
-            />
-          </Field>
-          <Field label="… to" id={f("bonusFor")}>
-            <Select
-              value={texts.bonusFor ?? NONE}
-              disabled={!detail.draft || texts.bonusPercent.trim() === ""}
-              onValueChange={(v) => setText("bonusFor", v === NONE ? null : v)}
-            >
-              <SelectTrigger id={f("bonusFor")} data-testid={tid("bonusFor")} className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>Every room</SelectItem>
-                {others.map((o) => (
-                  <SelectItem key={o.id} value={o.id}>
-                    {o.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <div className="col-span-2">
-            <Field label="Order" id={f("order")} error={errors.order}>
-              <Input
-                id={f("order")}
-                data-testid={tid("order")}
-                list={f("orders")}
-                value={draft.order}
-                maxLength={FACILITY_ORDER_MAX}
-                onChange={(e) => set("order", e.target.value)}
-              />
-              <datalist id={f("orders")} data-testid="hold-facility-form-suggestions">
-                {p.suggestions.map((s) => (
-                  <option key={s} value={s} />
-                ))}
-              </datalist>
-            </Field>
-          </div>
-          <div className="col-span-2">
-            <Field label="In short (in the list)" id={f("effect")} error={errors.effect}>
-              <Textarea
-                id={f("effect")}
-                data-testid={tid("effect")}
-                rows={3}
-                value={draft.effect}
-                maxLength={FACILITY_EFFECT_MAX}
-                onChange={(e) => set("effect", e.target.value)}
-              />
-              <span className="self-end text-xs text-muted-foreground">
-                {draft.effect.length} / {FACILITY_EFFECT_MAX}
-              </span>
-            </Field>
-          </div>
-          {!detail.draft && (
-            <p className="col-span-2 text-xs text-muted-foreground" data-testid={tid("loading")}>
-              {p.details.state === "error" ? (
-                <>
-                  Couldn't load the room's card.{" "}
-                  <button type="button" className="underline" onClick={p.details.retry}>
-                    Retry
-                  </button>
-                </>
-              ) : (
-                "Loading the room's card…"
-              )}
-            </p>
-          )}
-          {CARD_TEXTS.map(([k, label, max, rows]) => (
-            <div key={k} className="col-span-2">
-              <Field label={label} id={f(k)} error={detailErrors[k]}>
-                <Textarea
-                  id={f(k)}
-                  data-testid={tid(k)}
-                  rows={rows}
-                  disabled={!detail.draft}
-                  value={texts[k]}
-                  maxLength={max}
-                  onChange={(e) => setText(k, e.target.value)}
+                error={draft.name === "" ? undefined : errors.name}
+              >
+                <Input
+                  id={f("name")}
+                  data-testid={tid("name")}
+                  value={draft.name}
+                  maxLength={HOLD_NAME_MAX}
+                  onChange={(e) => set("name", e.target.value)}
                 />
               </Field>
             </div>
-          ))}
-          <div className="col-span-2 flex flex-col gap-1.5" data-testid={tid("image")}>
-            <Label className="text-xs">Picture</Label>
-            {texts.imageAssetId !== null && (
-              <div className="relative self-start">
-                <AssetImg
-                  id={texts.imageAssetId}
-                  file="thumb"
-                  alt="Picture"
-                  className="size-16 rounded border"
+            <Field label="State" id={f("state")}>
+              <Select value={draft.state} onValueChange={(v) => set("state", v as FacilityState)}>
+                <SelectTrigger id={f("state")} data-testid={tid("state")} className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FACILITY_STATES.map((s) => (
+                    <SelectItem key={s} value={s} data-testid={tid("state-option")} data-value={s}>
+                      {STATE_LABELS[s]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Replaces" id={f("replaces")} error={errors.replacesId}>
+              <Select
+                value={draft.replacesId ?? NONE}
+                onValueChange={(v) => set("replacesId", v === NONE ? null : v)}
+              >
+                <SelectTrigger id={f("replaces")} data-testid={tid("replacesId")} className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Nothing</SelectItem>
+                  {others.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      {o.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            {(["cost", "buildDays", "upkeep"] as const).map((k) => (
+              <Field
+                key={k}
+                label={
+                  k === "cost"
+                    ? "Cost (gp)"
+                    : k === "buildDays"
+                      ? "Build days"
+                      : "Upkeep (gp a day)"
+                }
+                id={f(k)}
+                error={errors[k]}
+              >
+                <Input
+                  id={f(k)}
+                  data-testid={tid(k)}
+                  inputMode="numeric"
+                  value={draft[k]}
+                  onChange={(e) => set(k, e.target.value)}
                 />
-                <Tip content="Remove picture">
-                  <button
-                    type="button"
-                    data-testid={tid("image-remove")}
-                    aria-label="Remove picture"
-                    onClick={() => setText("imageAssetId", null)}
-                    className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full border bg-background text-muted-foreground hover:text-foreground"
-                  >
-                    <XIcon className="size-3" />
-                  </button>
-                </Tip>
-              </div>
+              </Field>
+            ))}
+            <Field label="Income dice" id={f("dice")} error={errors.incomeDice}>
+              <Input
+                id={f("dice")}
+                data-testid={tid("incomeDice")}
+                placeholder="e.g. 2d6"
+                value={draft.incomeDice}
+                onChange={(e) => set("incomeDice", e.target.value)}
+              />
+            </Field>
+            {(["incomeTimes", "incomeDays"] as const).map((k) => (
+              <Field
+                key={k}
+                label={k === "incomeTimes" ? "Income: dice × gp" : "Income: every … days"}
+                id={f(k)}
+                error={detailErrors[k]}
+              >
+                <Input
+                  id={f(k)}
+                  data-testid={tid(k)}
+                  inputMode="numeric"
+                  disabled={!detail.draft}
+                  value={texts[k]}
+                  onChange={(e) => setText(k, e.target.value)}
+                />
+              </Field>
+            ))}
+            <Field label="Gives income (+ %)" id={f("bonus")} error={detailErrors.bonus}>
+              <Input
+                id={f("bonus")}
+                data-testid={tid("bonusPercent")}
+                inputMode="numeric"
+                placeholder="none"
+                disabled={!detail.draft}
+                value={texts.bonusPercent}
+                onChange={(e) => setText("bonusPercent", e.target.value)}
+              />
+            </Field>
+            <Field label="… to" id={f("bonusFor")}>
+              <Select
+                value={texts.bonusFor ?? NONE}
+                disabled={!detail.draft || texts.bonusPercent.trim() === ""}
+                onValueChange={(v) => setText("bonusFor", v === NONE ? null : v)}
+              >
+                <SelectTrigger id={f("bonusFor")} data-testid={tid("bonusFor")} className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Every room</SelectItem>
+                  {others.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      {o.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <div className="col-span-2">
+              <Field label="Order" id={f("order")} error={errors.order}>
+                <Input
+                  id={f("order")}
+                  data-testid={tid("order")}
+                  list={f("orders")}
+                  value={draft.order}
+                  maxLength={FACILITY_ORDER_MAX}
+                  onChange={(e) => set("order", e.target.value)}
+                />
+                <datalist id={f("orders")} data-testid="hold-facility-form-suggestions">
+                  {p.suggestions.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+              </Field>
+            </div>
+            <div className="col-span-2">
+              <Field label="In short (in the list)" id={f("effect")} error={errors.effect}>
+                <Textarea
+                  id={f("effect")}
+                  data-testid={tid("effect")}
+                  rows={3}
+                  value={draft.effect}
+                  maxLength={FACILITY_EFFECT_MAX}
+                  onChange={(e) => set("effect", e.target.value)}
+                />
+                <span className="self-end text-xs text-muted-foreground">
+                  {draft.effect.length} / {FACILITY_EFFECT_MAX}
+                </span>
+              </Field>
+            </div>
+            {!detail.draft && (
+              <p className="col-span-2 text-xs text-muted-foreground" data-testid={tid("loading")}>
+                {p.details.state === "error" ? (
+                  <>
+                    Couldn't load the room's card.{" "}
+                    <button type="button" className="underline" onClick={p.details.retry}>
+                      Retry
+                    </button>
+                  </>
+                ) : (
+                  "Loading the room's card…"
+                )}
+              </p>
             )}
-            <ImageAttach
-              max={1}
-              count={texts.imageAssetId === null ? 0 : 1}
-              owner="hold-facility-form"
-              disabled={!detail.draft}
-              pasteTarget={form}
-              dropTarget={form}
-              onAdd={(image) => setText("imageAssetId", image)}
-            />
-          </div>
-          <div className="col-span-2 flex items-center gap-2">
-            <Switch
-              id={f("dm")}
-              data-testid={tid("dmOnly")}
-              checked={draft.dmOnly}
-              onCheckedChange={(v) => set("dmOnly", v)}
-            />
-            <Label htmlFor={f("dm")} className="text-sm">
-              DM only
-            </Label>
+            {CARD_TEXTS.map(([k, label, max, rows]) => (
+              <div key={k} className="col-span-2">
+                <Field label={label} id={f(k)} error={detailErrors[k]}>
+                  <Textarea
+                    id={f(k)}
+                    data-testid={tid(k)}
+                    rows={rows}
+                    disabled={!detail.draft}
+                    value={texts[k]}
+                    maxLength={max}
+                    onChange={(e) => setText(k, e.target.value)}
+                  />
+                </Field>
+              </div>
+            ))}
+            <div className="col-span-2 flex flex-col gap-1.5" data-testid={tid("image")}>
+              <Label className="text-xs">Picture</Label>
+              {texts.imageAssetId !== null && (
+                <div className="relative self-start">
+                  <AssetImg
+                    id={texts.imageAssetId}
+                    file="thumb"
+                    alt="Picture"
+                    className="size-16 rounded border"
+                  />
+                  <Tip content="Remove picture">
+                    <button
+                      type="button"
+                      data-testid={tid("image-remove")}
+                      aria-label="Remove picture"
+                      onClick={() => setText("imageAssetId", null)}
+                      className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full border bg-background text-muted-foreground hover:text-foreground"
+                    >
+                      <XIcon className="size-3" />
+                    </button>
+                  </Tip>
+                </div>
+              )}
+              <ImageAttach
+                max={1}
+                count={texts.imageAssetId === null ? 0 : 1}
+                owner="hold-facility-form"
+                disabled={!detail.draft}
+                pasteTarget={form}
+                dropTarget={form}
+                onAdd={(image) => setText("imageAssetId", image)}
+              />
+            </div>
+            <div className="col-span-2 flex items-center gap-2">
+              <Switch
+                id={f("dm")}
+                data-testid={tid("dmOnly")}
+                checked={draft.dmOnly}
+                onCheckedChange={(v) => set("dmOnly", v)}
+              />
+              <Label htmlFor={f("dm")} className="text-sm">
+                DM only
+              </Label>
+            </div>
           </div>
           {intent.error && (
             <p
               role="alert"
-              className="col-span-2 text-xs text-destructive"
+              className="text-xs text-destructive"
               data-testid="hold-facility-form-error"
             >
               {intent.error}
             </p>
           )}
-          <DialogFooter className="col-span-2">
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={() => p.onOpenChange(false)}>
               Cancel
             </Button>

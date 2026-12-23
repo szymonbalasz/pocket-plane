@@ -46,11 +46,11 @@ phase: post-mvp
 | ID | Requirement |
 |---|---|
 | FR-HREP-01 | **Room details**, all optional: `description` ≤ 600, `rules` ≤ 2,000, `requirements` ≤ 400, `staffing` ≤ 300 (plain text), one image, `incomeTimes` 1–999 (default 1), `incomeDays` 1–999 (default 30: one roll is worth 30 days), `bonus` (FR-HREP-05). The room's `effect` (≤ 600) stays as the short text in the list. |
-| FR-HREP-02 | **Staff details**, optional: `about` ≤ 2,000, seen by whoever sees the staff member; `creatureId`, a custom creature of the campaign, **DM only**: a button opens its stat block. No creature is ever needed or made. A deleted creature empties the link. |
+| FR-HREP-02 | **Staff details**, optional: `about` ≤ 2,000, seen by whoever sees the staff member; `creatureId`, a custom creature of the campaign, **DM only**: a button opens its sheet. No creature is ever needed or made. A deleted creature empties the link. |
 | FR-HREP-03 | Details are saved with their room or staff member in one transaction (`hold.saveFacility` / `hold.saveStaff` gain `detail?`; absent = unchanged) and deleted with it. |
 | FR-HREP-04 | **Income** reads "1d4 × 90 gp every 30 days". The multiplier is a field, not dice notation: [FR-DICE-01](dice-roll-log.md#6-functional-requirements) stays. The room's Income button ([FR-HOLD-33](strongholds.md#6-functional-requirements)) still only rolls; its label adds "× 90 gp". |
 | FR-HREP-05 | **Bonus** `{percent 1–200, facilityId \| null}`: null = every room with income, itself included; else that room only. It counts while the giving room is **built and not DM only**, for the DM too, so no sum can tell of a hidden room. Bonuses add up: 10 % + 10 % = 20 %. |
-| FR-HREP-06 | **Morale** = the sum of the bonuses for every room, shown in the header as "Morale +20 %", the giving rooms in its tooltip; none → not shown. Everyone sees the same number. A room with a bonus of its own reads "Income +50 %" in its row. |
+| FR-HREP-06 | **Morale** = the sum of the bonuses for every room, shown beside the totals as "Morale +20 %" (the DM's header has no room left on one line), the giving rooms in its tooltip; none → not shown. Everyone sees the same number. A room with a bonus of its own reads "Income +50 %" in its row. |
 | FR-HREP-07 | **Upkeep and wages are gp a day** (they had no unit before). Labels and totals say so: "Upkeep 6 gp a day · Wages 5 gp a day". Stored numbers aren't changed; the product update tells the DM to check them. |
 
 ### 6.2 Building and upgrading
@@ -126,7 +126,7 @@ Over the client's own intents ([ADR-0072](../architecture/adr/0072-agent-mcp-ser
 
 ```text
 ┌ Stronghold ───────────────────────────────────── – × ┐
-│ Greystone Keep   Defenders 12   Morale +20 %      [⋯] │
+│ Greystone Keep   Defenders 12                     [⋯] │
 │ Facilities  Staff  Reports  Stores  Reminders  Notes  │
 │ Report 3 · 30 days · 14 Deepfrost 1492         Draft  │
 │  Forge Hall   2d6 × 20       [Roll]                   │

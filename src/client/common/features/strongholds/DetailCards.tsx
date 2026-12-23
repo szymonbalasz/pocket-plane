@@ -4,8 +4,9 @@
 import { ENTITY_TYPE, type EntityRecord } from "@shared/entities/schemas";
 import type { FacilityDetailView, StaffDetailView } from "@shared/strongholds/details";
 import { ArrowLeftIcon, PencilIcon, ScrollTextIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "../../components/ui/button";
+import { Tip } from "../../components/ui/tip";
 import { useRecords } from "../../sync/store";
 import { AssetImg } from "../assets-pipeline/AssetImg";
 import { openSheetFor } from "../character-sheet/selection";
@@ -71,6 +72,32 @@ function Section({ title, text, testId }: { title?: string; text: string; testId
   );
 }
 
+/** A band across the card, so the text stays in sight; a click shows the whole picture. */
+function CardImage({ id, name }: { id: string; name: string }) {
+  const [whole, setWhole] = useState(false);
+  const label = whole ? "Show less of the picture" : "Show the whole picture";
+  return (
+    <Tip content={label}>
+      <button
+        type="button"
+        data-testid="hold-card-image"
+        data-record-id={id}
+        data-zoom={whole ? "whole" : "band"}
+        aria-label={label}
+        className="block w-full shrink-0 overflow-hidden rounded-md"
+        onClick={() => setWhole((w) => !w)}
+      >
+        <AssetImg
+          id={id}
+          file="display"
+          alt={name}
+          className={whole ? "h-auto min-h-24 w-full" : "h-44 w-full object-cover object-[50%_25%]"}
+        />
+      </button>
+    </Tip>
+  );
+}
+
 export function RoomCard({
   id,
   name,
@@ -100,14 +127,7 @@ export function RoomCard({
         {badge}
       </div>
       {detail.imageAssetId !== null && (
-        <div data-testid="hold-card-image" data-record-id={detail.imageAssetId}>
-          <AssetImg
-            id={detail.imageAssetId}
-            file="display"
-            alt={name}
-            className="h-auto min-h-24 w-full rounded-md"
-          />
-        </div>
+        <CardImage key={detail.imageAssetId} id={detail.imageAssetId} name={name} />
       )}
       <Section text={detail.description} testId="hold-card-description" />
       {lines.length > 0 && (

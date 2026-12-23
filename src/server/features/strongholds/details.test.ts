@@ -6,9 +6,15 @@ import {
   bonusSources,
   bonusSum,
   NO_FACILITY_DETAIL,
+  ROOM_DESCRIPTION_MAX,
+  ROOM_REQUIREMENTS_MAX,
+  ROOM_RULES_MAX,
+  ROOM_STAFFING_MAX,
+  STAFF_ABOUT_MAX,
   STRONGHOLD_DETAIL_TYPE,
   type StrongholdDetailRecord,
 } from "@shared/strongholds/details";
+import { FACILITIES_MAX, STAFF_MAX } from "@shared/strongholds/schemas";
 import { asset, assetSeqNext, strongholdDetail } from "../../db/schema";
 import type { Viewer } from "../../ws/records";
 import { assetUses } from "../assets-pipeline/manage";
@@ -211,5 +217,39 @@ describe("HREP §13 details", () => {
     ]);
     expect(bonusSum(sources)).toBe(35);
     expect(bonusSum(bonusSources(roomsOf(t, id), detailsOf(t.s.db, id), forge))).toBe(30);
+  });
+
+  test("FR-HREP-35 CON-44 sizes at the caps: a full load, and hiding sends a player only deletes", () => {
+    const { t, id, save, staff } = seedHold();
+    const x = (n: number) => "x".repeat(n);
+    const ids = [
+      ...Array.from({ length: FACILITIES_MAX }, (_, i) =>
+        save(
+          { name: `Room ${i}`, state: "built" },
+          {
+            description: x(ROOM_DESCRIPTION_MAX),
+            rules: x(ROOM_RULES_MAX),
+            requirements: x(ROOM_REQUIREMENTS_MAX),
+            staffing: x(ROOM_STAFFING_MAX),
+          },
+        ),
+      ),
+      ...Array.from({ length: STAFF_MAX }, (_, i) =>
+        staff({ name: `Staff ${i}` }, { about: x(STAFF_ABOUT_MAX) }),
+      ),
+    ];
+    const loadBytes = JSON.stringify(loadIds(t, t.dmV, ids)).length;
+    const n = t.events.length;
+    dm(t, "hold.update", { strongholdId: id, dmOnly: true });
+    const changes = (t.since(n)[0]?.event.changes ?? []).filter(
+      (c) => c.type === STRONGHOLD_DETAIL_TYPE,
+    );
+    const seen = t.s.records.filterChanges(changes, t.p1V).changes;
+    const hideBytes = JSON.stringify(seen).length;
+    console.log(`HREP details at caps: load ${loadBytes} B; hide, player ${hideBytes} B`);
+    expect(loadBytes).toBeLessThanOrEqual(190_000);
+    expect(hideBytes).toBeLessThanOrEqual(19_000);
+    expect(seen).toHaveLength(ids.length);
+    expect(seen.every((c) => c.op === "delete")).toBe(true);
   });
 });

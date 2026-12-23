@@ -111,6 +111,7 @@ Gate 1 #339 (ADRs 0064–0068).
 |---|---|---|---|
 | [Reminders](reminders.md) (party / character reminders with rolls, Party Manager tab, sheet tab) | REM | complete | spec-rs |
 | [Strongholds](strongholds.md) (staff, facilities, defenders, Stores, Stronghold window) | HOLD | complete | spec-rs |
+| [Stronghold reports](stronghold-reports.md) (room and staff cards, morale, upgrades, days, the steward's report) | HREP | in-review | spec-stronghold-reports |
 | [Session recap](session-recap.md) (on-demand recap, DM Share) | RECAP | complete | spec-sp |
 | [Play shell](play-shell.md) (window memory, Party Manager, command palette + shortcuts, stale-chunk reload, Stronghold window) | SHELL | complete | spec-pm, spec-fx, spec-rs, spec-sp |
 | [Party board](party-board.md) (Party Manager: Party status first, Companions section, 550 px; Reminders / Strongholds tabs) | PARTY | complete | spec-pm, spec-rs, spec-fx |
