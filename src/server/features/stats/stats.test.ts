@@ -13,7 +13,6 @@ import { GEM_ADJUST_INTENT, GEM_SPEND_INTENT } from "@shared/gems/schemas";
 import {
   ACK_MAX_BYTES,
   type DmFightRow,
-  SESSIONS_MAX,
   STATS_AWARDS_KIND,
   STATS_QUERY_INTENT,
   STATS_SHOW_AWARDS_INTENT,
@@ -252,7 +251,6 @@ describe("FR-STATS-13 sessions", () => {
     const list = t.sessions().sessions;
     expect(list).toHaveLength(2);
     // The older session's awards still come from its own facts.
-    const [today] = list;
     expect(
       awardOf(t.session(t.h.dm, t.sessionId).session?.awards ?? [], "most-dealt"),
     ).toMatchObject({
@@ -263,7 +261,6 @@ describe("FR-STATS-13 sessions", () => {
       value: 2,
       winners: [{ name: "Mira" }],
     });
-    expect(today?.fights).toBe(1);
   });
 
   test("FR-STATS-13 facts stamped after their line (1 ms later, the real clock) stay in its session", () => {
@@ -287,8 +284,7 @@ describe("FR-STATS-13 sessions", () => {
       const s = t.session(actor, day2).session;
       expect(awardOf(s?.awards ?? [], "biggest-hit")).toMatchObject({ value: 40 });
       expect(awardOf(s?.awards ?? [], "most-kills")).toMatchObject({ value: 1 });
-      // The list counts the fight for the same viewer.
-      expect(t.sessions(actor).sessions[0]).toMatchObject({ fromN: line?.n, fights: 1 });
+      expect(t.sessions(actor).sessions[0]).toMatchObject({ fromN: line?.n });
     }
   });
 
@@ -358,7 +354,7 @@ describe("FR-STATS-16 read path", () => {
     expect(JSON.stringify(t.s.db.select().from(hpChange).all())).toBe(digest);
   });
 
-  test("FR-STATS-16 rate limit coalesces, per viewer (FR-STATS-69: role + player, all their tabs): ≤ 4 computed answers a second; the excess gets the memo, else `conflict` (not coalesced)", () => {
+  test("FR-STATS-16 rate limit, per viewer (FR-STATS-69: role + player, all their tabs): ≤ 4 computed answers a second; the excess is a `conflict`, never an out-of-date answer", () => {
     const t = statsSetup();
     t.hp("Goblin", "damage", 3, { from: "Thorn" });
     const gate = t.memory().gate;
@@ -368,21 +364,21 @@ describe("FR-STATS-16 read path", () => {
     // Same input and version: free (memo).
     for (let i = 0; i < 10; i++) q();
     expect(gate.computed).toBe(before);
-    // Changes stale it: 4 more computations this second, then the excess is coalesced.
-    for (let i = 0; i < 6; i++) {
+    // Changes stale it: 3 more computations this second, then the excess is refused, though the last
+    // answer is still there; while nothing changes that one is current, and free.
+    for (let i = 0; i < 3; i++) {
       t.hp("Goblin 2", "damage", 1, { from: "Thorn" });
-      q();
+      expect(rowOf(q().fight.rows, "Thorn")?.dealt).toBe(4 + i);
     }
+    expect(rowOf(q().fight.rows, "Thorn")?.dealt).toBe(6);
+    for (let i = 0; i < 3; i++) t.hp("Goblin 2", "damage", 1, { from: "Thorn" });
+    expect(t.err(q).code).toBe("conflict");
     expect(gate.computed).toBe(before + 3);
-    const coalesced = q();
-    expect(rowOf(coalesced.fight.rows, "Thorn")?.dealt).toBe(6);
     expect(rowOf(first.fight.rows, "Thorn")?.dealt).toBe(3);
     // A new second: the next query computes the current numbers.
     t.clock.advance(1000);
     expect(rowOf(q().fight.rows, "Thorn")?.dealt).toBe(9);
     // An input with no answer yet while over the rate → conflict.
-    for (let i = 0; i < 4; i++) t.query({ scope: "sessions" }, t.p1);
-    t.hp("Goblin 2", "damage", 1, { from: "Thorn" });
     for (let i = 0; i < 4; i++) {
       t.hp("Goblin 2", "damage", 1, { from: "Mira" });
       t.query({ scope: "fight" }, t.p2);
@@ -392,17 +388,12 @@ describe("FR-STATS-16 read path", () => {
     expect(err.code).toBe("conflict");
   });
 
-  test("FR-STATS-25 limits: sessions ≤ 200 newest; the worst ack stays ≤ 64 KB", () => {
+  test("FR-STATS-25 limits: the worst ack stays ≤ 64 KB", () => {
     const t = statsSetup();
-    for (let i = 0; i < SESSIONS_MAX + 5; i++) {
+    for (let i = 0; i < 205; i++) {
       t.hp("Goblin", "damage", 1, { from: i % 2 ? "Thorn" : "Mira" });
       t.clock.advance(7 * HOUR);
     }
-    const list = t.sessions().sessions;
-    expect(list).toHaveLength(SESSIONS_MAX);
-    // Newest first: the oldest five (the start's session included) are cut.
-    expect((list[0]?.fromN as number) > (list[1]?.fromN as number)).toBe(true);
-    expect(JSON.stringify(list).length).toBeLessThan(ACK_MAX_BYTES);
     expect(JSON.stringify(t.fight()).length).toBeLessThan(ACK_MAX_BYTES);
     expect(JSON.stringify(t.session()).length).toBeLessThan(ACK_MAX_BYTES);
   });

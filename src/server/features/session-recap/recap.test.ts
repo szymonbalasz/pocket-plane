@@ -348,7 +348,7 @@ describe("FR-RECAP-12–16 sections", () => {
 });
 
 describe("FR-RECAP-05 rate limit and FR-RECAP-29 memo", () => {
-  test("FR-RECAP-05 rate limit coalesces: ≤ 2 computes per actor a second; the excess gets the last answer, else conflict", () => {
+  test("FR-RECAP-05 rate limit: ≤ 2 computes per actor a second; the excess is a conflict, never an out-of-date answer", () => {
     const t = recapSetup();
     const keys: string[] = [];
     for (let i = 0; i < 3; i++) {
@@ -362,10 +362,12 @@ describe("FR-RECAP-05 rate limit and FR-RECAP-29 memo", () => {
     ask(keys[1]);
     // A third computed answer in the same second, with no memo for it: refused.
     expect(t.err(() => ask(keys[2])).code).toBe("conflict");
-    // A stale memo: coalesced into the last answer (no compute).
-    t.gate().bump(t.h.campaignId);
+    // A current memo is free, over the limit too; an out-of-date one is refused, so the client asks
+    // again and never keeps old numbers for the answer.
     const computed = t.gate().computed;
     expect(ask(keys[0])).toBeTruthy();
+    t.gate().bump(t.h.campaignId);
+    expect(t.err(() => ask(keys[0])).code).toBe("conflict");
     expect(t.gate().computed).toBe(computed);
     // Another actor has its own budget.
     expect(t.run(RECAP_QUERY_INTENT, { sessionId: keys[2] }, t.p1)).toBeTruthy();

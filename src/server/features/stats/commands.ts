@@ -21,7 +21,7 @@ import { campaignFeatures } from "../campaign-management/features";
 import type { StatsViewer } from "../dice-roll-log/stats-read";
 import { notify } from "../notifications";
 import type { SessionSources } from "../sessions/build";
-import type { QueryGate, SessionCache } from "./cache";
+import type { QueryGate } from "./cache";
 import {
   awardsPayload,
   campaignStats,
@@ -29,7 +29,6 @@ import {
   luckStats,
   type StatsRead,
   sessionStats,
-  sessionsStats,
   shareable,
   trophiesStats,
 } from "./compute";
@@ -62,12 +61,7 @@ const isPending = (x: unknown): boolean => {
   return v.luck?.pending === true || v.trophies?.pending === true || v.campaign?.pending === true;
 };
 
-export function statsCommands(
-  cache: SessionCache,
-  gate: QueryGate,
-  partials: Partials,
-  sources: () => SessionSources,
-) {
+export function statsCommands(gate: QueryGate, partials: Partials, sources: () => SessionSources) {
   const stored = (r: StatsRead, env: CommandEnv) =>
     new SessionsRead(sources(), r, dayOf(env.ctx.clock.iso()));
 
@@ -99,9 +93,7 @@ export function statsCommands(
                   ? luckStats(r, sessions, partials, input)
                   : input.scope === "trophies"
                     ? trophiesStats(r, sessions, partials, input.characterId, env.actor.playerId)
-                    : input.scope === "campaign"
-                      ? campaignStats(r, sessions, partials)
-                      : sessionsStats(r, cache.sessions(r.db, r.campaignId));
+                    : campaignStats(r, sessions, partials);
           // FR-STATS-05: the role's strict schema; a field it lacks is a bug, never sent.
           return role === "dm" ? DmStatsResult.parse(result) : PlayerStatsResult.parse(result);
         },

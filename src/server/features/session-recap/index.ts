@@ -10,7 +10,6 @@ import { SESSION_TYPE } from "@shared/sessions/schemas";
 import type { RecordChange } from "../../events/types";
 import type { Feature, Services } from "../../services";
 import { sessionsOf } from "../sessions";
-import { statsMemory } from "../stats";
 import { recapCommands } from "./commands";
 import { RecapGate } from "./memo";
 
@@ -59,12 +58,7 @@ export const sessionRecap: Feature = {
     const s = r.services;
     const gate = new RecapGate();
     memory.set(s, gate);
-    // Stats' session boundary cache (FR-RECAP-02: stats' sessions); stats registers first.
-    const { query, share } = recapCommands(
-      () => statsMemory(s).cache,
-      () => sessionsOf(s).sources,
-      gate,
-    );
+    const { query, share } = recapCommands(() => sessionsOf(s).sources, gate);
     r.command(query, { intent: true });
     r.command(share, { intent: true });
     // FR-RECAP-29: before any listener (CON-23), so a client re-querying on the frame never gets

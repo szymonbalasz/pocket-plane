@@ -83,7 +83,7 @@ export const stats: Feature = {
       onError: (err) => s.log.debug(`stats partials build stopped: ${(err as Error).message}`),
     });
     memory.set(s, { cache, gate, partials });
-    const { query, showAwards } = statsCommands(cache, gate, partials, () => sessionsOf(s).sources);
+    const { query, showAwards } = statsCommands(gate, partials, () => sessionsOf(s).sources);
     r.command(query, { intent: true });
     r.command(showAwards, { intent: true });
     // FR-STATS-16: a commit touching a fact stales the campaign's memoised answers (CON-23 order:

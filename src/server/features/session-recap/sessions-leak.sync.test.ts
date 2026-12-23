@@ -168,8 +168,6 @@ test("FR-SESS-05 FR-SESS-13 the DM adds the day of hidden rolls and moves the fi
 
   const fight = db.select().from(encounter).get()?.id as string;
   await ok(dm, SESSIONS_INTENTS.relink, { fight, sessionId: three });
-  // FR-RECAP-29: a third question in a second gets the last answer; clients ask again after it.
-  await Bun.sleep(1000);
   expect(await recap(p1, three)).toMatchObject({
     played: true,
     fights: [{ key: fight, label: "Fight 1 · Session 3" }],

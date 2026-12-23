@@ -2,12 +2,12 @@
 // Elite hidden) started, with helpers to apply, roll and query as the DM or a player.
 import { dayOf } from "@shared/session-timeline/days";
 import { type SaveSessionResult, SESSIONS_INTENTS } from "@shared/sessions/schemas";
+import { visibleSpan } from "@shared/stats/rules";
 import {
   type DmFightResult,
   type DmLuckResult,
   type PlayerFightResult,
   type SessionResult,
-  type SessionsResult,
   STATS_QUERY_INTENT,
   type StatsQueryInput,
   type TrophiesResult,
@@ -106,7 +106,17 @@ export function statsSetup() {
     new SessionsRead(sessionsOf(t.s).sources, read(role), dayOf(clock.iso()));
   const session = (actor: Actor = t.h.dm, id?: string) =>
     fresh<SessionResult>({ scope: "session", ...(id ? { sessionId: id } : {}) }, actor);
-  const sessions = (actor: Actor = t.h.dm) => fresh<SessionsResult>({ scope: "sessions" }, actor);
+  /** The stretches a role sees a line in, newest first (FR-STATS-13), their times clipped to it. */
+  const sessions = (actor: Actor = t.h.dm) => ({
+    sessions: memory()
+      .cache.sessions(t.s.db, t.h.campaignId)
+      .flatMap(({ fromN, toN, ...s }) => {
+        const { viewer } = read(actor.role === "dm" ? "dm" : "player");
+        const span = visibleSpan({ fromN, toN, ...s }, viewer.role, viewer.features);
+        return span ? [{ fromN, toN, from: span.from, to: span.to }] : [];
+      })
+      .reverse(),
+  });
   /** Sprint 8: luck of a session (absent = the newest with play) or the campaign. */
   const luck = (actor: Actor = t.h.dm, o: { sessionId?: string; campaign?: true } = {}) =>
     fresh<DmLuckResult>({ scope: "luck", ...o }, actor).luck;

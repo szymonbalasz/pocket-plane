@@ -1,6 +1,6 @@
 // TLINE §13 leak check over real sockets on the `sessions` bundle (DM, player-1, player-2): raw
 // player frames and acks hold no row, time or day of the prep night and nothing of the hidden
-// stronghold's Crown; `table` times equal the player's own; a recap note's date and the two note
+// stronghold's Crown; a recap note's date and the two note
 // commands reach everyone. After a reconnect and a hard restart too.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { loadBundle } from "@fixtures/index";
@@ -8,13 +8,14 @@ import { TLINE, TLINE_AGO } from "@fixtures/units/session-timeline/tline";
 import { NOTE_TYPE, type NoteRecord, type WriteRecapResult } from "@shared/linked-notes/schemas";
 import { PARTY_ITEM_TYPE } from "@shared/party-board/schemas";
 import type { Credential } from "@shared/protocol/frames";
+import { recordsOf } from "@shared/protocol/store";
 import {
   type DmRecapResult,
   type PlayerRecapResult,
   RECAP_QUERY_INTENT,
 } from "@shared/session-recap/schemas";
 import { dayOf } from "@shared/session-timeline/days";
-import { PlayerSessionsResult, SessionsResult, STATS_QUERY_INTENT } from "@shared/stats/schemas";
+import { SESSION_TYPE, type SessionView } from "@shared/sessions/schemas";
 import { FIXTURE_INSTANT, fixedClock } from "../../commands/context";
 import { closeDb, type Db } from "../../db/client";
 import { gameLogEntry, lootEntry, partyItem, player } from "../../db/schema";
@@ -112,15 +113,18 @@ function secrets(): string[] {
 }
 const leaks = (c: TestClient) => secrets().filter((x) => c.raw().includes(x));
 
-/** Everything the timeline asks for: the list, every session's recap, notes and party items. */
+/** Everything the timeline asks for: the sessions, every session's recap, notes and party items. */
 async function look(c: TestClient) {
   h.clock.advance(1_050);
-  const list = await result<SessionsResult>(c, STATS_QUERY_INTENT, { scope: "sessions" });
+  await lazy(c, SESSION_TYPE);
+  const list = recordsOf<SessionView>(c.store, SESSION_TYPE).sort((a, b) =>
+    a.date < b.date ? 1 : -1,
+  );
   const recaps = [];
-  for (const s of list.sessions) {
+  for (const s of list) {
     h.clock.advance(1_050);
     recaps.push(
-      await result<DmRecapResult | PlayerRecapResult>(c, RECAP_QUERY_INTENT, { n: s.fromN }),
+      await result<DmRecapResult | PlayerRecapResult>(c, RECAP_QUERY_INTENT, { sessionId: s.id }),
     );
   }
   await lazy(c, NOTE_TYPE);
@@ -129,12 +133,11 @@ async function look(c: TestClient) {
 }
 
 describe("the sessions bundle over real sockets", () => {
-  test("FR-TLINE-01 FR-TLINE-02 leak check: players get the three table sessions with their own times, never the prep night or the Crown", async () => {
+  test("FR-TLINE-01 FR-TLINE-02 leak check: players get the three sessions with their own lines, never the prep night or the Crown", async () => {
     const dm = await h.live(DM);
     const seen = await look(dm);
-    expect(SessionsResult.parse(seen.list).sessions.map((s) => s.table?.day ?? null)).toEqual([
+    expect(seen.list.map((s) => s.date)).toEqual([
       dayOf(ago(TLINE_AGO.last.open)),
-      null,
       dayOf(ago(TLINE_AGO.ledger.open)),
       dayOf(ago(TLINE_AGO.first.open)),
     ]);
@@ -144,11 +147,9 @@ describe("the sessions bundle over real sockets", () => {
     const check = async (cred: Credential) => {
       const c = await h.live(cred);
       const { list, recaps } = await look(c);
-      const rows = PlayerSessionsResult.parse(list).sessions;
-      expect(rows.map((s) => s.table)).toEqual(
-        seen.list.sessions.flatMap((s) => (s.table ? [s.table] : [])),
+      expect(list.map((s) => [s.id, s.play.length])).toEqual(
+        seen.list.map((s) => [s.id, s.play.length]),
       );
-      for (const s of rows) expect([s.from, s.to]).toEqual([s.table.from, s.table.to]);
       expect(leaks(c)).toEqual([]);
       c.close();
       return { list, recaps };

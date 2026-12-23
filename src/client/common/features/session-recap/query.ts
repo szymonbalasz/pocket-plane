@@ -80,7 +80,7 @@ export function createRecapQuery<I, R>(opts: {
         done(id, input, () => {
           const e = err as { code?: unknown; message?: unknown };
           const code = typeof e?.code === "string" ? e.code : "error";
-          // FR-RECAP-05: coalesced by the rate limit → keep the last result, ask once more.
+          // FR-RECAP-05: refused by the rate limit → keep the last result, ask once more.
           if (code === "conflict" && !retrying) {
             retrying = true;
             if (state.result !== null) emit({ status: "ok" });

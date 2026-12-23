@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
-import { tableSessions } from "@shared/session-timeline/table-sessions";
-import { extendSessions, type SessionBounds } from "@shared/stats/rules";
 import { firstRunDayOf, firstRunOf, morningAfter } from "./first-run";
-import { lastSessionOf, sinceSession } from "./last-session";
+import { sinceSession } from "./last-session";
 import { copiedText, rowsInRange, tickedAtFirst } from "./ranges";
 import { shownText } from "./schemas";
 
@@ -11,48 +9,6 @@ const DAY = 24 * HOUR;
 /** 20:00 where the test runs, so "the same evening" crosses its midnight. */
 const T0 = new Date(2026, 11, 14, 20, 0, 0).getTime();
 const iso = (ms: number) => new Date(ms).toISOString();
-
-/** [hours after T0, players see it] → the last session as of `now` (hours after T0). */
-function last(lines: [number, boolean][], now: number) {
-  const sessions: SessionBounds[] = [];
-  extendSessions(
-    sessions,
-    lines.map(([h, pub], i) => ({ n: i + 1, at: iso(T0 + h * HOUR), public: pub, feature: null })),
-  );
-  const s = lastSessionOf(tableSessions(sessions, []), T0 + now * HOUR);
-  return (
-    s && { day: s.day, from: (Date.parse(s.from) - T0) / HOUR, to: (Date.parse(s.to) - T0) / HOUR }
-  );
-}
-
-test("FR-UPD-09 last session: the newest table session of an hour, finished 6 h ago", () => {
-  const evening: [number, boolean][] = [
-    [0, true],
-    [3, true],
-  ];
-  expect(last([], 10)).toBeNull();
-  expect(last(evening, 8.9)).toBeNull(); // still going on
-  expect(last(evening, 9)).toEqual({ day: "2026-12-14", from: 0, to: 3 });
-  // Under an hour, or lines only the DM sees: not a session; the one before counts.
-  expect(last([...evening, [30, true], [30.9, true]], 100)?.from).toBe(0);
-  expect(last([...evening, [30, false], [33, false]], 100)?.from).toBe(0);
-  // The next evening while it is still going on doesn't move it; finished, it does.
-  const two: [number, boolean][] = [...evening, [168, true], [171, true]];
-  expect(last(two, 172)?.from).toBe(0);
-  expect(last(two, 177)).toEqual({ day: "2026-12-21", from: 168, to: 171 });
-  // Hidden lines after the last one players saw don't lengthen it, nor keep it going.
-  expect(last([...evening, [6, false]], 9)).toEqual({ day: "2026-12-14", from: 0, to: 3 });
-  // Across midnight it keeps the day it started.
-  expect(
-    last(
-      [
-        [0, true],
-        [5.5, true],
-      ],
-      24,
-    ),
-  ).toEqual({ day: "2026-12-14", from: 0, to: 5.5 });
-});
 
 test("FR-SESS-20 What's new counts from the newest session before today: its last line players saw 6 h ago, or none and the end of its date", () => {
   const s = (name: string, date: string, seen: number | null) => ({

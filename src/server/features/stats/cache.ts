@@ -1,6 +1,6 @@
 // Stats server memory (ADR-0059 §4): the session boundary cache (FR-STATS-14: append-only, extended
 // from the last `n`, warmed at server start; a hide or reveal drops it) and the query gate (FR-STATS-16: ≤ 4 computed answers
-// per connection per second; the excess is coalesced into the last answer). Never persisted.
+// per connection per second; the excess is refused). Never persisted.
 
 import { getLogKind } from "@shared/dice-roll-log/kinds";
 import { extendSessions, type SessionBounds, sessionOf } from "@shared/stats/rules";
@@ -109,7 +109,8 @@ const MEMO_MAX = 256;
  * FR-STATS-16. Answers are memoised per (campaign, viewer class, input) and stamped with the
  * campaign's fact version (bumped by a listener on every commit touching a fact or a name): a
  * fresh memo is free; otherwise an actor computes at most 4 answers a second. An excess query is
- * coalesced into the last answer for the same input; with none yet it is refused (`conflict`).
+ * refused (`conflict`), an out-of-date answer never passed off as the current one: clients keep what
+ * they show and ask again once after 1 s.
  * Keyed by actor (role + player): commands see no connection, and one actor's tabs share it.
  */
 export class QueryGate {
@@ -138,10 +139,8 @@ export class QueryGate {
     if (m && m.version === version) return m.result as T;
     const recent = (this.times.get(o.actorKey) ?? []).filter((t) => o.now - t < WINDOW_MS);
     this.times.set(o.actorKey, recent);
-    if (recent.length >= QUERIES_PER_SECOND) {
-      if (m) return m.result as T;
+    if (recent.length >= QUERIES_PER_SECOND)
       throw conflict("Too many stats queries, try again in a moment");
-    }
     recent.push(o.now);
     const result = o.compute();
     this.computed += 1;
