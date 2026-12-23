@@ -17,12 +17,18 @@ import {
   type RecapSection,
   SECTION_TITLE,
   SESSION_RECAP_KIND,
-  SessionRecapPayload,
+  StoredRecapPayload,
 } from "@shared/session-recap/schemas";
 import { feedText } from "@shared/stats/feed";
-import { AWARD_TITLE, type SessionSummary } from "@shared/stats/schemas";
+import { AWARD_TITLE } from "@shared/stats/schemas";
 import { NOTIFICATION_TYPE } from "../notifications/logic";
-import { awardDetailText, awardValueText, durationText, winnerText } from "../stats/logic";
+import {
+  awardDetailText,
+  awardValueText,
+  durationText,
+  sessionsMoved,
+  winnerText,
+} from "../stats/logic";
 
 export { RECAP_WINDOW_KIND } from "@shared/session-recap/schemas";
 
@@ -38,57 +44,27 @@ export type Recap = DmRecap | PlayerRecap;
 type Frame = Pick<EventFrame, "cause" | "changes">;
 
 /**
- * FR-RECAP-06: a live `game-log-entry` or `loot-entry` upsert re-queries the window while it shows
- * the newest session (older sessions re-query only after a snapshot or a picker change).
+ * FR-RECAP-06: a live log line re-queries a recap while it shows the newest session (an older one
+ * gets no more lines); loot and sessions can change for any of them (FR-SESS-13).
  */
 export const refreshes = (frame: Frame, newest: boolean): boolean =>
-  newest &&
+  sessionsMoved(frame) ||
+  frame.changes.some((c) => c.type === LOOT_ENTRY_TYPE) ||
   // FR-DICE-102: a hidden line reaches players as a delete, so no upsert would say so.
-  (frame.cause.name === LogEntryHiddenSet.type ||
-    frame.changes.some(
-      (c) => (c.type === GAME_LOG_ENTRY_TYPE || c.type === LOOT_ENTRY_TYPE) && c.op === "upsert",
-    ));
-
-/**
- * FR-RECAP-11: the picker's sessions, newest first: stats' list, plus the shown session while the
- * list predates it (a new derived session started while the window was open, RC5), so the picker
- * never goes blank and a pick is always a listed session.
- */
-export function pickerSessions(
-  list: readonly SessionSummary[],
-  recap: Recap | null,
-): SessionSummary[] {
-  if (!recap || list.some((s) => s.fromN === recap.fromN)) return [...list];
-  const shown: SessionSummary = {
-    fromN: recap.fromN,
-    toN: recap.toN,
-    from: recap.from,
-    to: recap.to,
-    fights: recap.fights.length + (recap.fightsMore ?? 0),
-  };
-  return [...list, shown].sort((a, b) => b.fromN - a.fromN);
-}
-
-/**
- * RC5: stats' session list is behind the recap just answered: the shown session is missing from
- * it, or its span has grown (a new session starts, or the newest one gets a line). Ask it again.
- */
-export function listBehind(list: readonly SessionSummary[] | null, recap: Recap | null): boolean {
-  if (!list || !recap) return false;
-  const s = list.find((x) => x.fromN === recap.fromN);
-  return !s || s.toN !== recap.toN;
-}
+  (newest &&
+    (frame.cause.name === LogEntryHiddenSet.type ||
+      frame.changes.some((c) => c.type === GAME_LOG_ENTRY_TYPE && c.op === "upsert")));
 
 /** FR-RECAP-21: the session a live frame's new `session-recap` notification opens; else null. */
 export function shareOpenOf(
   frame: Frame,
-): (SessionRecapPayload & { notificationId: string }) | null {
+): (StoredRecapPayload & { notificationId: string }) | null {
   if (frame.cause.name !== NotificationCreated.type) return null;
   for (const c of frame.changes) {
     if (c.type !== NOTIFICATION_TYPE || c.op !== "upsert") continue;
     const n = c.data as NotificationRecord | undefined;
     if (n?.kind !== SESSION_RECAP_KIND) continue;
-    const p = SessionRecapPayload.safeParse(n.payload);
+    const p = StoredRecapPayload.safeParse(n.payload);
     if (p.success) return { ...p.data, notificationId: n.id };
   }
   return null;
@@ -99,17 +75,26 @@ export type SectionState = "shown" | "hidden-from-players";
 export const sectionState = (recap: Recap, key: RecapSection): SectionState =>
   recap.shared?.omit.includes(key as OmittableSection) ? "hidden-from-players" : "shown";
 
-/** FR-RECAP-11: the header's times line, "19:02–23:41 · 4 h 39 min · 3 fights" (local time). */
-export function headerText(recap: Pick<Recap, "from" | "to" | "fights" | "fightsMore">): string {
+/**
+ * FR-RECAP-11: the header's times line, "19:02–23:41 · 4 h 39 min · 3 fights" (local time); play on
+ * several evenings has no one span: "3 fights".
+ */
+export function headerText(recap: Pick<Recap, "span" | "fights" | "fightsMore">): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   const hhmm = (iso: string) => {
     const d = new Date(iso);
     return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
   const n = recap.fights.length + (recap.fightsMore ?? 0);
-  const span = Date.parse(recap.to) - Date.parse(recap.from);
-  return `${hhmm(recap.from)}–${hhmm(recap.to)} · ${durationText(span)} · ${n} fight${n === 1 ? "" : "s"}`;
+  const fights = `${n} fight${n === 1 ? "" : "s"}`;
+  if (!recap.span) return fights;
+  const { from, to } = recap.span;
+  return `${hhmm(from)}–${hhmm(to)} · ${durationText(Date.parse(to) - Date.parse(from))} · ${fights}`;
 }
+
+/** FR-SESS-06: a fight that began in an earlier session: "Old Crypt · continued". */
+export const fightTitle = (f: Recap["fights"][number]): string =>
+  f.continued ? `${f.label} · continued` : f.label;
 
 /** FR-RECAP-12: "3 rounds · 12 min" / "running". */
 export const fightMeta = (f: Recap["fights"][number]): string =>
@@ -145,6 +130,9 @@ export const holderText = (r: RecapLootRow): string =>
 export const rollText = (r: { name: string; natural: 20 | 1; label: string }) =>
   [r.name, `nat ${r.natural}`, r.label].filter((x) => x !== "").join(" · ");
 
+/** FR-SESS-23: a session without play. */
+export const NOT_PLAYED = "Nothing was rolled this session";
+
 /** FR-RECAP-17: nothing at all happened yet (no fight, row, loot, roll or award). */
 export function isEmptyRecap(r: Recap): boolean {
   return (
@@ -177,16 +165,16 @@ const hiddenMark = (x: object) => ("hidden" in x && x.hidden === true ? " (hidde
 export function recapMarkdown(r: Recap, role: "dm" | "player"): string {
   const out: string[] = [`## Session recap · ${r.label}`];
   if (r.shared?.note) out.push("", `> ${r.shared.note}`);
-  out.push("", headerText(r));
+  out.push("", r.played ? headerText(r) : NOT_PLAYED);
   for (const k of visibleSections(r)) {
-    if (k === "header") continue;
+    if (k === "header" || (k === "fights" && !r.played)) continue;
     const dmHidden = role === "dm" && sectionState(r, k) !== "shown";
     out.push("", `### ${SECTION_TITLE[k]}${dmHidden ? " (hidden from players)" : ""}`);
     if (k === "fights") {
       if (r.fights.length === 0) out.push("- No fights this session");
       for (const f of r.fights) {
         const mvp = mvpText(f);
-        out.push(`- **${f.label}** · ${fightMeta(f)}${mvp ? ` · MVP ${mvp}` : ""}`);
+        out.push(`- **${fightTitle(f)}** · ${fightMeta(f)}${mvp ? ` · MVP ${mvp}` : ""}`);
         if (f.kills.events.length)
           out.push(`  - Kills: ${f.kills.events.map((e) => feedText(e)).join("; ")}`);
         if (f.downed.events.length)

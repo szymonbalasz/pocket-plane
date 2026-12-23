@@ -2,15 +2,18 @@
 // recap (FR-RECAP-08: the player schema has no field for a hidden number, name or roll) and the
 // `session-recap` notification payload (FR-RECAP-23). Nothing here is a record type.
 import { cleanText } from "@shared/notifications/schemas";
+import { Day } from "@shared/session-timeline/days";
 import {
   Award,
   DmFellEvent,
   DmHighlightStat,
   FELL_LIST_MAX,
+  oldNoticeFields,
   PlayerFellEvent,
   PlayerHighlightStat,
   StandingSide,
 } from "@shared/stats/schemas";
+import { SESSION_LABEL_MAX, sessionRefFields } from "@shared/stats/session-ref";
 import { z } from "zod";
 
 export const RECAP_QUERY_INTENT = "recap.query";
@@ -33,7 +36,7 @@ export const RECAP_NOTE_MAX = 280;
 export const RECAP_ACK_MAX_BYTES = 64 * 1024;
 /** FR-RECAP-23: one share row's payload. */
 export const RECAP_PAYLOAD_MAX_BYTES = 2048;
-/** FR-RECAP-23: the row's text, "Session recap: Tue 20 Oct". */
+/** FR-RECAP-23: the row's text, "Session recap: Session 38 · 6 Dec". */
 export const recapShareText = (label: string) => `Session recap: ${label}`;
 
 /** FR-RECAP-11–16: the sections, in display order (`recap-section` `data-record-id`). */
@@ -56,7 +59,8 @@ export const SECTION_TITLE: Record<RecapSection, string> = {
 const Id = z.string().min(1).max(64);
 const Name = z.string().max(120);
 const Count = z.int().min(0);
-const Label = z.string().max(80);
+/** A fight label, as stats' (a session's name in it). */
+const Label = z.string().max(280);
 const Iso = z.string().max(40);
 const Key = z.int().min(1);
 /** A cleaned note: ≤ 280 code points (≤ 560 UTF-16 units). */
@@ -76,13 +80,16 @@ const Omit = z
 
 // ---------- inputs ----------
 
-/** FR-RECAP-01, -02: `n` inside a session the viewer can list; absent = the newest. */
-export const RecapQueryInput = z.strictObject({ n: Key.optional() });
+/**
+ * FR-RECAP-01, -02: the session (absent: the newest with play). `n` = a line of a derived session, for
+ * the Sessions tab until it reads stored ones (SESS §9 takes it away).
+ */
+export const RecapQueryInput = z.strictObject({ ...sessionRefFields, n: Key.optional() });
 export type RecapQueryInput = z.infer<typeof RecapQueryInput>;
 
-/** FR-RECAP-20: `fromN` = a session key. An empty note is no note. */
+/** FR-RECAP-20. An empty note is no note. */
 export const RecapShareInput = z.strictObject({
-  fromN: Key,
+  sessionId: Id,
   note: RecapNote.optional(),
   omit: Omit.optional(),
 });
@@ -100,17 +107,24 @@ export const RecapShared = z.strictObject({
 });
 export type RecapShared = z.infer<typeof RecapShared>;
 
-/** FR-RECAP-23: player-safe (times = what players see, as `stats-awards`'s `awardsPayload`). */
-export const SessionRecapPayload = z.strictObject({
-  fromN: Key,
-  toN: Key,
-  from: Iso,
-  to: Iso,
-  label: z.string().min(1).max(40),
+const sharedFields = {
   note: NoteText.min(1).optional(),
   omit: z.array(OmittableSection).max(OMITTABLE_SECTIONS.length),
+};
+/** FR-RECAP-23: player-safe: the session, its date and label (as `stats-awards`), what was shared. */
+export const SessionRecapPayload = z.strictObject({
+  sessionId: Id,
+  day: Day,
+  label: z.string().min(1).max(SESSION_LABEL_MAX),
+  ...sharedFields,
 });
 export type SessionRecapPayload = z.infer<typeof SessionRecapPayload>;
+/** Any stored row's payload: shares from before sessions were stored too. */
+export const StoredRecapPayload = z.union([
+  SessionRecapPayload,
+  z.strictObject({ ...oldNoticeFields, ...sharedFields }),
+]);
+export type StoredRecapPayload = z.infer<typeof StoredRecapPayload>;
 
 // ---------- sections ----------
 
@@ -119,7 +133,8 @@ const fellListOf = <E extends z.ZodType>(event: E) =>
 
 /**
  * FR-RECAP-12: one fight with a counted fact the viewer sees in the session. `label`: the DM's
- * encounter name, a player's "Fight N · Tue 20 Oct"; `duration` ms Start → End, null = running.
+ * encounter name, a player's "Fight N · Session 37"; `duration` ms Start → End, null = running. Kills,
+ * downs and MVP are this session's part, rounds and duration the whole fight's (FR-SESS-06).
  */
 const fightFields = {
   key: Id,
@@ -127,6 +142,8 @@ const fightFields = {
   status: z.enum(["started", "ended"]),
   rounds: Count,
   duration: Count.nullable(),
+  /** It began in an earlier session, by the facts this viewer sees. */
+  continued: z.literal(true).optional(),
 };
 export const PlayerRecapFight = z.strictObject({
   ...fightFields,
@@ -216,13 +233,14 @@ const rollsOf = <R extends z.ZodType>(roll: R) =>
 // ---------- the recap ----------
 
 const headerFields = {
-  /** The session key and the unclipped last `n`. */
-  fromN: Key,
-  toN: Key,
-  /** The viewer's clipped span (FR-STATS-13) and its date label ("Tue 20 Oct"). */
-  from: Iso,
-  to: Iso,
-  label: z.string().min(1).max(40),
+  /** Absent only in an answer to `n`. */
+  sessionId: Id.optional(),
+  /** "Session 38 · 6 Dec" (FR-SESS-20). */
+  label: z.string().min(1).max(SESSION_LABEL_MAX),
+  /** False = nothing of its play is seen by this viewer: "Nothing was rolled" (FR-SESS-23). */
+  played: z.boolean(),
+  /** The viewer's first and last line (FR-STATS-13); null = none, or play on several evenings. */
+  span: z.strictObject({ from: Iso, to: Iso }).nullable(),
   fightsMore: z.int().min(1).optional(),
   shared: RecapShared.nullable(),
 };
@@ -252,7 +270,7 @@ export const DmRecap = z.strictObject({
 });
 export type DmRecap = z.infer<typeof DmRecap>;
 
-/** `recap` null = no session the viewer can list yet (FR-RECAP-17). */
+/** `recap` null = no session with play yet (FR-RECAP-17). */
 export const PlayerRecapResult = z.strictObject({ recap: PlayerRecap.nullable() });
 export const DmRecapResult = z.strictObject({ recap: DmRecap.nullable() });
 export type PlayerRecapResult = z.infer<typeof PlayerRecapResult>;

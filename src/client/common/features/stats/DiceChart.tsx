@@ -3,14 +3,14 @@
 // campaign; everyone or one row of the Luck ack. Opened from the Luck tab, on its scope. Refreshes
 // as the Luck tab does (FR-STATS-41); a player's ack holds public rolls only (FR-STATS-37).
 import type { You } from "@shared/protocol/frames";
+import type { SessionView } from "@shared/sessions/schemas";
 import {
   type DmLuckResult,
   DmLuckResult as DmLuckSchema,
   type PlayerLuckResult,
   PlayerLuckResult as PlayerLuckSchema,
-  type SessionsResult,
-  SessionsResult as SessionsSchema,
 } from "@shared/stats/schemas";
+import { useCallback } from "react";
 import { useStore } from "zustand";
 import { ToggleGroup, ToggleGroupItem } from "../../components/ui/controls";
 import {
@@ -37,8 +37,9 @@ import {
 } from "./dice-chart";
 import { CAMPAIGN, LuckScopeSelect, luckInput, luckScopeValue } from "./Luck";
 import { avgText, refreshes } from "./logic";
-import { useStatsQuery } from "./query";
+import { useDropMissing, useStatsQuery } from "./query";
 import type { QueryState } from "./refresh";
+import { usePickableSessions } from "./SessionSelect";
 import { Empty, LoadError, SkeletonRows } from "./states";
 import { viewKey } from "./view";
 
@@ -51,34 +52,31 @@ export function DiceChartWindow() {
   const key = you ? viewKey(you) : null;
   const view = useStore(diceChartViews, (s) => chartViewOf(s.views, key));
   const live = useSync((s) => s.state === "live");
-  const list = useStatsQuery<SessionsResult>({ scope: "sessions" }, SessionsSchema.parse, (f) =>
-    refreshes(f, { tab: "session", pickedFight: null }),
-  );
+  const sessions = usePickableSessions();
   const luck = useStatsQuery<LuckResult>(
     luckInput(view.scope),
     you?.role === "dm" ? DmLuckSchema.parse : PlayerLuckSchema.parse,
     (f) => refreshes(f, { tab: "luck", pickedFight: null }),
     (r) => r.luck.pending === true,
   );
+  const drop = useCallback(() => setChartView(key, { scope: null }), [key]);
+  useDropMissing(luck.state, view.scope !== null && view.scope !== CAMPAIGN, drop);
   return (
     <DiceChartBody
-      list={list.state}
+      sessions={sessions}
       luck={luck.state}
       live={live}
       view={view}
-      onScope={(v) => setChartView(key, { scope: v === CAMPAIGN ? CAMPAIGN : Number(v) })}
+      onScope={(v) => setChartView(key, { scope: v })}
       onWho={(who) => setChartView(key, { who })}
       onMode={(mode) => setChartView(key, { mode })}
-      retry={() => {
-        list.retry();
-        luck.retry();
-      }}
+      retry={luck.retry}
     />
   );
 }
 
 export function DiceChartBody({
-  list,
+  sessions,
   luck,
   live,
   view,
@@ -86,9 +84,9 @@ export function DiceChartBody({
   onWho,
   onMode,
   retry,
-  now,
+  year,
 }: {
-  list: Pick<QueryState<unknown, SessionsResult>, "status" | "result">;
+  sessions: readonly SessionView[];
   luck: Pick<QueryState<unknown, LuckResult>, "status" | "result">;
   live: boolean;
   view: ChartView;
@@ -96,12 +94,12 @@ export function DiceChartBody({
   onWho(key: string): void;
   onMode(mode: ChartMode): void;
   retry(): void;
-  /** "Today" in the picker (tests pin it). */
-  now?: Date;
+  /** This year (tests pin it). */
+  year?: number;
 }) {
   const r = luck.result?.luck ?? null;
   const rows = r?.rows ?? [];
-  const failed = live && (list.status === "error" || luck.status === "error");
+  const failed = live && luck.status === "error";
   // A pick with no row in this scope reads as Everyone, which the picker then says.
   const who = rows.some((x) => x.key === view.who) ? view.who : EVERYONE;
   const model = chartModel(facesOf(rows, who), view.mode);
@@ -116,10 +114,10 @@ export function DiceChartBody({
           prefix="stats-dice"
           className="min-w-0 flex-1"
           value={luckScopeValue(r)}
-          sessions={list.result?.sessions ?? []}
+          sessions={sessions}
           live={live}
           onPick={onScope}
-          now={now}
+          year={year}
         />
         <Select value={who} onValueChange={onWho} disabled={!live}>
           <SelectTrigger

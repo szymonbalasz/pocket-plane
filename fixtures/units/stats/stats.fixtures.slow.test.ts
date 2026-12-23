@@ -160,7 +160,7 @@ describe("STATS §13 fixtures", () => {
   test("stats bundle: the session awards per role (header)", async () => {
     const t = await loaded("stats");
     const dm = t.q<SessionResult>({ scope: "session" }, t.dm).session;
-    expect(dm?.fights).toBe(2);
+    expect(dm?.played).toBe(true);
     expect(awardsOf(dm?.awards ?? [])).toEqual({
       "biggest-hit": [30, "Thorn"],
       "biggest-overkill": [23, "Thorn"],
@@ -173,7 +173,7 @@ describe("STATS §13 fixtures", () => {
       "most-downed": [1, "Brakka", "Mira"],
     });
     const p = t.q<SessionResult>({ scope: "session" }, t.as("Player 2")).session;
-    expect(p?.fromN).toBe(dm?.fromN);
+    expect(p?.sessionId).toBe(dm?.sessionId);
     // BL-111 / BL-121: Mira's late 11 on the hidden Goblin 2 (dealt), the hidden Elite's 9 on
     // Thorn (taken) and the DM's hidden nat 20 as Thorn (rolled) leave one card, the same as the
     // DM's.
@@ -204,7 +204,6 @@ describe("STATS §13 fixtures", () => {
     // The crypt's facts are in the session (FU's units may add the ambush's own); the crypt is
     // the first fight players list.
     const s = t.q<SessionResult>({ scope: "session" }, t.as("Player 1")).session;
-    expect(s?.fights).toBeGreaterThanOrEqual(1);
     const overkill = s?.awards.find((a) => a.key === "biggest-overkill");
     expect(overkill).toMatchObject({ value: 30, detail: { to: "Skeleton" } });
     expect(overkill?.detail?.fight).toMatch(/^Fight 1 · /);

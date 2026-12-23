@@ -3,8 +3,9 @@
 // from facts: built at server start (and after a drop-all) in yielding 5-session chunks; the
 // newest session is always recomputed. A commit touching an entry / fact drops its session's
 // partials; a combatant's owner / kind change or a feature switch drops all. Unsure → drop all.
-// Sprint 10 T3 (FR-STATS-81–84): a partial also keeps the session's award winners, its fights and
-// its monster kills, for the Campaign tab.
+// Sprint 10 T3 (FR-STATS-81–84): a partial also keeps its fights and its monster kills, for the
+// Campaign tab. "Session" here is a stretch (SESS §6.1). The awards won are counted per stored session
+// (FR-SESS-29), so they have a memo of their own beside the partials, built and dropped with them.
 import { COMBATANT_TYPE, HP_CHANGE_TYPE } from "@shared/combat-tracker/schemas";
 import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
 import { ENTITY_TYPE } from "@shared/entities/schemas";
@@ -14,7 +15,6 @@ import {
   isKill,
   type SessionBounds,
   type StatsCharacter,
-  sessionAwards,
   sessionOf,
   type UnseenKind,
 } from "@shared/stats/rules";
@@ -31,7 +31,18 @@ import type { Tx } from "../../db/client";
 import { gameLogEntry } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
 import { type CombatFact, combatFacts } from "../combat-tracker/stats-read";
-import { hiddenPartyRolls, luckRolls, rolledUnseen, type StatsRead, seenFacts } from "./compute";
+import type { SessionPlay } from "../sessions/play";
+import {
+  awardsOf,
+  hiddenPartyRolls,
+  luckRolls,
+  type PlayScope,
+  rolledUnseen,
+  type StatsRead,
+  scopeNumbers,
+  seenFacts,
+} from "./compute";
+import { playStamp, type SessionsRead } from "./sessions-read";
 
 type Read = Pick<Tx, "select" | "all">;
 
@@ -39,8 +50,6 @@ type Read = Pick<Tx, "select" | "all">;
 export interface SessionPartial {
   luck: Map<string, LuckTally>;
   trophies: Map<string, TrophyTally>;
-  /** The session's awards (FR-STATS-12) won per character (FR-STATS-84). */
-  wins: AwardWins;
   /** Encounters with a counted fact the viewer sees (FR-STATS-81's fights). */
   fights: Set<string>;
   /** Monster kills the viewer sees, whoever the attacker (FR-STATS-81's monsters slain). */
@@ -55,7 +64,6 @@ export interface SessionPartial {
 const emptyPartial = (): SessionPartial => ({
   luck: new Map(),
   trophies: new Map(),
-  wins: new Map(),
   fights: new Set(),
   slain: 0,
   unseen: new Set(),
@@ -129,22 +137,6 @@ export function computePartials(
       p.fights.add(f.encounterId);
       if (isKill(f)) p.slain += 1;
     }
-    // FR-STATS-84: the Session tab's awards for this session (winners only: no labels needed).
-    if (sf.length > 0 || sr.length > 0) {
-      addWins(
-        p.wins,
-        sessionAwards({
-          role: r.viewer.role,
-          facts: sf,
-          rolls: sr,
-          characters,
-          fightLabel: () => "",
-          // BL-111 / BL-121: an award players' cards leave out isn't counted as won either
-          // (FR-STATS-84).
-          unseen: p.unseen,
-        }),
-      );
-    }
   }
   return out;
 }
@@ -167,7 +159,18 @@ function runsOf(all: readonly SessionBounds[], pick: readonly SessionBounds[]): 
 
 const yieldTick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+/** One stored session's award winners for one viewer class. */
+interface SessionWins {
+  /** `playStamp`: another date, day or fight moved in or out makes it stale by itself. */
+  stamp: string;
+  /** Where its numbers come from, to drop it when one of them changes. */
+  play: PlayScope;
+  wins: AwardWins;
+}
+
 interface CampaignMemo {
+  /** classKey → session ID → its winners. */
+  wins: Map<string, Map<string, SessionWins>>;
   /** classKey → session `fromN` → partial. */
   byClass: Map<string, Map<number, SessionPartial>>;
   /** Bumped by a drop-all: a running build of an older generation starts over. */
@@ -182,6 +185,8 @@ export interface BuildEnv {
   /** The viewers to build for (both roles, current features). */
   reads(campaignId: string): StatsRead[];
   characters(campaignId: string): ReadonlyMap<string, StatsCharacter>;
+  /** The stored sessions as a viewer sees them now. */
+  stored(r: StatsRead): SessionsRead;
   /** Called after a drop-all (the owner schedules a rebuild). */
   onDropAll?(campaignId: string): void;
   /**
@@ -204,7 +209,7 @@ export class Partials {
   private memo(campaignId: string): CampaignMemo {
     let m = this.campaigns.get(campaignId);
     if (!m) {
-      m = { byClass: new Map(), generation: 0 };
+      m = { byClass: new Map(), wins: new Map(), generation: 0 };
       this.campaigns.set(campaignId, m);
     }
     return m;
@@ -267,6 +272,17 @@ export class Partials {
           this.longestBlockMs = Math.max(this.longestBlockMs, performance.now() - t0);
           await yieldTick();
         }
+        // FR-SESS-29: then the awards won, a session at a time.
+        for (;;) {
+          if (m.generation !== generation) continue restart;
+          const t0 = performance.now();
+          const stored = this.env.stored(r);
+          const next = this.missingWins(r, stored)[0];
+          if (!next) break;
+          this.storeWins(r, next, this.env.characters(campaignId));
+          this.longestBlockMs = Math.max(this.longestBlockMs, performance.now() - t0);
+          await yieldTick();
+        }
       }
       return;
     }
@@ -296,7 +312,6 @@ export class Partials {
     const merge = (p: SessionPartial) => {
       mergeLuck(all.luck, p.luck);
       mergeTrophies(all.trophies, p.trophies);
-      mergeWins(all.wins, p.wins);
       for (const e of p.fights) all.fights.add(e);
       all.slain += p.slain;
       for (const k of p.unseen) all.unseen.add(k);
@@ -314,19 +329,77 @@ export class Partials {
     return all;
   }
 
+  private missingWins(r: StatsRead, stored: SessionsRead): SessionPlay[] {
+    const have = this.memo(r.campaignId).wins.get(classKeyOf(r));
+    return stored.list.filter((s) => have?.get(s.id)?.stamp !== playStamp(s, true));
+  }
+
+  private storeWins(
+    r: StatsRead,
+    s: SessionPlay,
+    characters: ReadonlyMap<string, StatsCharacter>,
+  ): void {
+    const { wins: byClass } = this.memo(r.campaignId);
+    const key = classKeyOf(r);
+    const have = byClass.get(key) ?? new Map<string, SessionWins>();
+    byClass.set(key, have);
+    const wins: AwardWins = new Map();
+    // Winners only: no labels needed.
+    addWins(
+      wins,
+      awardsOf(r, scopeNumbers(r, s, characters), characters, () => ""),
+    );
+    have.set(s.id, { stamp: playStamp(s, true), play: s, wins });
+  }
+
+  /**
+   * FR-SESS-29: the awards won over the stored sessions, each counted as its Session tab shows them.
+   * More than 5 to work out → null (pending; a build is started).
+   */
+  wins(
+    r: StatsRead,
+    stored: SessionsRead,
+    characters: ReadonlyMap<string, StatsCharacter>,
+  ): AwardWins | null {
+    const missing = this.missingWins(r, stored);
+    if (missing.length > UNCACHED_MAX) {
+      if (!this.running.has(r.campaignId)) setTimeout(() => void this.build(r.campaignId), 0);
+      return null;
+    }
+    for (const s of missing) this.storeWins(r, s, characters);
+    const have = this.memo(r.campaignId).wins.get(classKeyOf(r));
+    // A session that is gone leaves the memo with the next answer.
+    const live = new Set(stored.list.map((s) => s.id));
+    for (const id of have?.keys() ?? []) if (!live.has(id)) have?.delete(id);
+    const all: AwardWins = new Map();
+    for (const x of have?.values() ?? []) mergeWins(all, x.wins);
+    return all;
+  }
+
   /** Drops every partial of the campaign; a running build stops; the owner rebuilds. */
   dropAll(campaignId: string): void {
     const m = this.campaigns.get(campaignId);
     if (!m) return;
     m.byClass.clear();
+    m.wins.clear();
     m.generation += 1;
     this.env.onDropAll?.(campaignId);
   }
 
   /** Drops the partials of the sessions holding `ns` (every viewer class). */
-  dropSessions(campaignId: string, ns: Iterable<number>): void {
+  dropSessions(campaignId: string, ns: readonly number[]): void {
     const m = this.campaigns.get(campaignId);
-    if (!m || m.byClass.size === 0) return;
+    if (!m || ns.length === 0) return;
+    for (const have of m.wins.values()) {
+      for (const [id, x] of have) {
+        // A fight moved in has its lines anywhere.
+        const holds =
+          x.play.fightsIn.size > 0 ||
+          x.play.stretches.some((s) => ns.some((n) => s.fromN <= n && n <= s.toN));
+        if (holds) have.delete(id);
+      }
+    }
+    if (m.byClass.size === 0) return;
     const sessions = this.env.sessions(campaignId);
     for (const n of ns) {
       const s = sessionOf(sessions, n);
@@ -341,7 +414,7 @@ export class Partials {
    */
   invalidate(campaignId: string, changes: readonly RecordChange[]): void {
     const m = this.campaigns.get(campaignId);
-    if (!m || (m.byClass.size === 0 && !this.running.has(campaignId))) return;
+    if (!m || (m.byClass.size === 0 && m.wins.size === 0 && !this.running.has(campaignId))) return;
     const ns: number[] = [];
     const entryIds: string[] = [];
     for (const c of changes) {

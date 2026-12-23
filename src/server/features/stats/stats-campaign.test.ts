@@ -36,7 +36,7 @@ function twoSittings() {
   t.roll("Thorn", 20, { actor: t.p2 });
   t.roll("Thorn", 20, { public: false });
   t.run(CBT_INTENTS.end, { encounterId: t.enc.id });
-  t.clock.advance(7 * HOUR);
+  const second = t.nextDay();
   const b = t.createAmbush();
   t.run(startCommand.name, { encounterId: b.id, sceneId: t.sceneId });
   const id = (name: string) => t.byName(b.id)[name]?.id as string;
@@ -54,7 +54,7 @@ function twoSittings() {
   hp("Thorn", "heal", 12, "Mira");
   t.roll("Mira", 1, { actor: t.p1 });
   t.run(CBT_INTENTS.end, { encounterId: b.id });
-  return { ...t, fightB: b };
+  return { ...t, fightB: b, second };
 }
 
 function campaignOf(t: T, actor: Actor = t.h.dm): CampaignStats {
@@ -150,13 +150,12 @@ describe("FR-STATS-81 Campaign scope", () => {
 
   test("FR-STATS-84 BL-111 players' awards won leave out Most damage dealt for a session that withholds the card; the DM keeps it", () => {
     const t = twoSittings();
-    const [newest, oldest] = t.sessions(t.p1).sessions;
-    const cards = (actor: Actor, fromN: number) =>
-      (t.session(actor, fromN).session as NonNullable<SessionResult["session"]>).awards.map(
+    const cards = (actor: Actor, sessionId: string) =>
+      (t.session(actor, sessionId).session as NonNullable<SessionResult["session"]>).awards.map(
         (a) => a.key,
       );
-    expect(cards(t.p1, oldest?.fromN as number)).not.toContain("most-dealt");
-    expect(cards(t.p1, newest?.fromN as number)).toContain("most-dealt");
+    expect(cards(t.p1, t.sessionId)).not.toContain("most-dealt");
+    expect(cards(t.p1, t.second)).toContain("most-dealt");
     const won = (c: CampaignStats, name: string) =>
       c.awards.find((a) => a.name === name)?.won.find((w) => w.key === "most-dealt")?.count ?? 0;
     const p = campaignOf(t, t.p1);
@@ -166,12 +165,12 @@ describe("FR-STATS-81 Campaign scope", () => {
     expect(JSON.stringify(p)).not.toContain('"most-dealt","count":2');
   });
 
-  test("FR-STATS-84 awards won = the Session tab's winners summed over the listed sessions, per role", () => {
+  test("FR-STATS-84 awards won = the Session tab's winners summed over the stored sessions, per role", () => {
     const t = twoSittings();
     for (const actor of [t.h.dm, t.p1]) {
       const won = new Map<string, number>();
-      for (const s of t.sessions(actor).sessions) {
-        const one = t.session(actor, s.fromN).session as NonNullable<SessionResult["session"]>;
+      for (const id of [t.sessionId, t.second]) {
+        const one = t.session(actor, id).session as NonNullable<SessionResult["session"]>;
         for (const a of one.awards) {
           for (const w of a.winners) won.set(w.name, (won.get(w.name) ?? 0) + 1);
         }
@@ -180,7 +179,7 @@ describe("FR-STATS-81 Campaign scope", () => {
       expect(Object.fromEntries(c.awards.map((a) => [a.name, a.total]))).toEqual(
         Object.fromEntries(won),
       );
-      expect(c.sessions).toBe((t.sessions(actor) as SessionsResult).sessions.length);
+      expect(c.sessions).toBe(2);
     }
   });
 

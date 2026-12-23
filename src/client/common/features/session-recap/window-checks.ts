@@ -44,7 +44,7 @@ export function recapOnDefaults(registry: WindowRegistry, vp: { w: number; h: nu
   };
 }
 
-/** FR-RECAP-21 / FR-STATS-79 / FR-RECAP-28: `openRecap(7, by)` on a closed, a minimised and an open window. */
+/** FR-RECAP-21 / FR-STATS-79 / FR-RECAP-28: `openRecap(…, by)` on a closed, a minimised and an open window. */
 export function openRecapRuns(registry: WindowRegistry, you: You, by: OpenBy) {
   const vp = { w: 1440, h: 900 };
   const ctx = { registry, viewport: vp, available: new Set(registry.defs.map((d) => d.kind)) };
@@ -62,15 +62,18 @@ export function openRecapRuns(registry: WindowRegistry, you: You, by: OpenBy) {
     const views = createRecapViews();
     let next = ws;
     const calls: { kind: string; by: string | undefined }[] = [];
-    openRecap(7, {
-      you,
-      views,
-      by,
-      open: (kind, instance, opts) => {
-        calls.push({ kind, by: opts?.by });
-        next = reduce(next, { type: "open", kind, instance, by: opts?.by }, ctx);
+    openRecap(
+      { sessionId: "s7" },
+      {
+        you,
+        views,
+        by,
+        open: (kind, instance, opts) => {
+          calls.push({ kind, by: opts?.by });
+          next = reduce(next, { type: "open", kind, instance, by: opts?.by }, ctx);
+        },
       },
-    });
+    );
     const win = next.find((w) => w.kind === RECAP_WINDOW_KIND);
     return {
       before,

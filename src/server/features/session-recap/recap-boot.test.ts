@@ -66,7 +66,7 @@ test("FR-STATS-78 recap seam: the recap's compose over stats-b equals the Stats 
       if (!recap) throw new Error("no recap");
       const session = b.run<SessionResult>(STATS_QUERY_INTENT, { scope: "session" }, actor);
       expect(recap.awards).toEqual(session.session?.awards ?? []);
-      expect(recap.fromN).toBe(session.session?.fromN as number);
+      expect(recap.sessionId).toBe(session.session?.sessionId as string);
       const luck = b.run<DmLuckResult>(STATS_QUERY_INTENT, { scope: "luck" }, actor).luck.rows;
       for (const row of recap.party) {
         const l = luck.find((x) => x.key === row.characterId);

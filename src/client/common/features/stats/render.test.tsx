@@ -5,6 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import type { You } from "@shared/protocol/frames";
 import { emptyStore } from "@shared/protocol/store";
+import type { SessionView } from "@shared/sessions/schemas";
 import {
   AWARD_KEYS,
   type Award,
@@ -13,7 +14,6 @@ import {
   type PlayerFightResult,
   type PlayerLuckResult,
   type SessionResult,
-  type SessionsResult,
 } from "@shared/stats/schemas";
 import { TooltipProvider } from "@ui/components/ui/overlays";
 import { SyncContext, type SyncState } from "@ui/sync/store";
@@ -21,9 +21,11 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createStore } from "zustand";
 import { recapOpener } from "../session-recap/open";
+import { PLAYER_RECAP } from "../session-recap/test-acks";
 import { LuckView } from "./Luck";
 import type { QueryStatus } from "./refresh";
-import { FightView, SessionView, StatsWindow } from "./StatsWindow";
+import { pickable } from "./SessionSelect";
+import { FightView, SessionTab, StatsWindow } from "./StatsWindow";
 import {
   DM_HIGHLIGHTS,
   EMPTY_DM_HIGHLIGHTS,
@@ -235,29 +237,20 @@ const award = (key: Award["key"], over: Partial<Award> = {}): Award => ({
   winners: [],
   ...over,
 });
-const SESSIONS: SessionsResult = {
-  sessions: [
-    {
-      fromN: 50,
-      toN: 60,
-      from: "2026-10-21T18:00:00.000Z",
-      to: "2026-10-21T19:00:00.000Z",
-      fights: 1,
-      table: null,
-    },
-    {
-      fromN: 1,
-      toN: 40,
-      from: "2026-10-20T18:02:00.000Z",
-      to: "2026-10-20T22:41:00.000Z",
-      fights: 3,
-      table: null,
-    },
-  ],
-};
+const stored = (id: string, date: string): SessionView => ({
+  id,
+  name: `Session ${id.slice(1)}`,
+  date,
+  recapNoteId: null,
+  days: [{ day: date, startsAt: `${date}T00:00:00.000Z` }],
+  movedLoot: [],
+  play: [{ fromN: 1, toN: null }],
+});
+const SESSIONS = [stored("s38", "2026-10-21"), stored("s37", "2026-10-20")];
 const SESSION: SessionResult = {
   session: {
-    ...SESSIONS.sessions[1]!,
+    sessionId: "s37",
+    played: true,
     awards: AWARD_KEYS.map((k) =>
       k === "biggest-hit"
         ? award(k, {
@@ -274,40 +267,49 @@ const SESSION: SessionResult = {
     ),
   },
 };
+/** The recap answer that goes with a session's (its fights, party and loot). */
+const recapFor = (r: SessionResult | null) =>
+  ok({
+    recap: r?.session
+      ? { ...PLAYER_RECAP, sessionId: r.session.sessionId, played: r.session.played }
+      : null,
+  });
 const sessionHtml = (
   you: You,
   session: { status: QueryStatus; result: SessionResult | null } = ok(SESSION),
-  list: { status: QueryStatus; result: SessionsResult | null } = ok(SESSIONS),
+  sessions: SessionView[] = SESSIONS,
   live = true,
 ) =>
   wrap(
     you,
-    <SessionView
+    <SessionTab
       role={you.role === "dm" ? "dm" : "player"}
-      list={list}
+      sessions={sessions}
+      recap={recapFor(session.result)}
       session={session}
       live={live}
       onPick={() => {}}
       onShowAwards={() => {}}
       retry={() => {}}
-      now={new Date("2026-10-21T19:30:00.000Z")}
+      year={2026}
     />,
   );
 
 describe("FR-STATS-79 recap button", () => {
-  const withRecap = (you: You, onRecap?: (fromN: number) => void) =>
+  const withRecap = (you: You, onRecap?: (sessionId: string) => void) =>
     wrap(
       you,
-      <SessionView
+      <SessionTab
         role={you.role === "dm" ? "dm" : "player"}
-        list={ok(SESSIONS)}
+        sessions={SESSIONS}
         session={ok(SESSION)}
+        recap={recapFor(SESSION)}
         live
         onPick={() => {}}
         onShowAwards={() => {}}
         {...(onRecap ? { onRecap } : {})}
         retry={() => {}}
-        now={new Date("2026-10-21T19:30:00.000Z")}
+        year={2026}
       />,
     );
 
@@ -322,10 +324,11 @@ describe("FR-STATS-79 recap button", () => {
     expect(dm.indexOf("stats-show-awards")).toBeLessThan(dm.indexOf("stats-session-recap"));
     const none = wrap(
       DM,
-      <SessionView
+      <SessionTab
         role={DM.role === "dm" ? "dm" : "player"}
-        list={ok({ sessions: [] })}
+        sessions={[]}
         session={ok({ session: null })}
+        recap={ok({ recap: null })}
         live
         onPick={() => {}}
         onShowAwards={() => {}}
@@ -338,28 +341,27 @@ describe("FR-STATS-79 recap button", () => {
 
   test("FR-STATS-79 the Recap runtime publishes the opener the button uses; it opens recap.session by the user on the picked session", () => {
     const calls: unknown[] = [];
-    recapOpener.setState({ open: (fromN, by) => calls.push([fromN, by]) });
-    recapOpener.getState().open?.(SESSION.session?.fromN ?? 0, "user");
-    expect(calls).toEqual([[SESSION.session?.fromN, "user"]]);
+    recapOpener.setState({ open: (ref, by) => calls.push([ref, by]) });
+    recapOpener.getState().open?.({ sessionId: "s37" }, "user");
+    expect(calls).toEqual([[{ sessionId: "s37" }, "user"]]);
     recapOpener.setState({ open: null });
   });
 });
 
 describe("FR-STATS-19 session cards", () => {
-  test("FR-STATS-19 session cards: 9 stats-award cards in award order (data-record-id = key) holding stats-award-value; winners in the player colour; companion roll-up; detail; empty line for nobody", () => {
+  test("FR-STATS-19 FR-SESS-22 session cards: one per award with a value, in award order (data-record-id = key) holding stats-award-value; winners in the player colour; companion roll-up; detail", () => {
     const html = sessionHtml(PLAYER);
     const keys = [...html.matchAll(/data-testid="stats-award" data-record-id="([^"]+)"/g)].map(
       (m) => m[1],
     );
-    expect(keys).toEqual([...AWARD_KEYS]);
-    expect(count(html, "stats-award-value")).toBe(9);
+    expect(keys).toEqual(["biggest-hit", "most-dealt"]);
+    expect(count(html, "stats-award-value")).toBe(2);
     expect(html).toContain(">30 damage<");
     expect(html).toContain("Thorn → Goblin 1, 30, Fight 2 · Tue 20 Oct");
     expect(html).toContain("Mira + Owlbear");
     expect(html).toMatch(/data-record-id="thorn"[^>]*style="color:#5b8ff0"/);
     expect(html).toMatch(/data-record-id="mira"[^>]*style="color:#e08ab8"/);
     expect(count(html, "stats-award-winner")).toBe(2);
-    expect(html.split(">—<").length - 1).toBe(7);
     expect(html).toContain('data-testid="stats-session-picker"');
     // FR-STATS-67 (amends FR-STATS-19's columns): a container query on the board (the window
     // body less its 24 px padding): 3 ≥ 600 px of body, 2 ≥ 380, else 1; text wraps, never cut.
@@ -373,9 +375,41 @@ describe("FR-STATS-19 session cards", () => {
     expect(count(sessionHtml(DM), "stats-show-awards")).toBe(1);
     expect(disabled(sessionHtml(DM), "stats-show-awards")).toBe(false);
     expect(count(sessionHtml(PLAYER), "stats-show-awards")).toBe(0);
-    const none = sessionHtml(DM, ok({ session: null }), ok({ sessions: [] }));
+    const none = sessionHtml(DM, ok({ session: null }), []);
     expect(none).toContain("No sessions yet");
     expect(disabled(none, "stats-show-awards")).toBe(true);
+  });
+
+  test("FR-SESS-23 Fights, Party and Loot above the awards, as the recap has them; not the recap's own awards", () => {
+    const html = sessionHtml(PLAYER);
+    expect(
+      [...html.matchAll(/data-testid="recap-section" data-record-id="(\w+)"/g)].map((m) => m[1]),
+    ).toEqual(["fights", "party", "loot"]);
+    expect(html.indexOf("recap-section")).toBeLessThan(html.indexOf('data-testid="stats-awards"'));
+    expect(count(html, "recap-award")).toBe(0);
+  });
+
+  test("FR-SESS-22 FR-SESS-23 no award with a value → 'No awards this session'; no play → 'Nothing was rolled this session' and its loot", () => {
+    const awards = AWARD_KEYS.map((k) => award(k));
+    const none = sessionHtml(PLAYER, ok({ session: { ...SESSION.session!, awards } }));
+    expect(none).toContain("No awards this session");
+    expect(count(none, "stats-award")).toBe(0);
+    const unplayed = sessionHtml(
+      PLAYER,
+      ok({ session: { sessionId: "s38", played: false, awards } }),
+    );
+    expect(unplayed).toContain("Nothing was rolled this session");
+    expect(unplayed).not.toContain("No awards this session");
+    expect(count(unplayed, "recap-loot-row")).toBeGreaterThan(0);
+  });
+
+  test("FR-SESS-20 FR-SESS-21 the picker reads 'Session 37 · 20 Oct', cut with '…' on one line", () => {
+    const html = sessionHtml(PLAYER);
+    expect(html).toContain("Session 37 · 20 Oct");
+    expect(html).toMatch(/data-testid="stats-session-picker"[^>]*><span class="min-w-0 truncate">/);
+    expect(pickable([{ ...stored("s39", "2026-12-24"), upcoming: true }, ...SESSIONS])).toEqual(
+      SESSIONS,
+    );
   });
 
   test("FR-STATS-24 session states: skeleton while loading, error + Retry, offline muted with pickers off", () => {
@@ -384,7 +418,7 @@ describe("FR-STATS-19 session cards", () => {
     );
     const err = sessionHtml(PLAYER, { status: "error", result: null });
     expect(err).toContain("Couldn&#x27;t load stats");
-    const off = sessionHtml(DM, { status: "error", result: SESSION }, ok(SESSIONS), false);
+    const off = sessionHtml(DM, { status: "error", result: SESSION }, SESSIONS, false);
     expect(off).toContain("opacity-60");
     expect(off).not.toContain("Couldn&#x27;t load stats");
     expect(disabled(off, "stats-session-picker")).toBe(true);
@@ -421,11 +455,11 @@ describe("Stats window", () => {
     expect(html).not.toContain('data-testid="stats-fight"');
     statsViews().set(viewKey(PLAYER), { tab: "fight" });
     expect(wrap(PLAYER, <StatsWindow />)).toContain('data-testid="stats-fight"');
-    statsViews().set(viewKey(PLAYER), { tab: "session", sessionFromN: 1 });
+    statsViews().set(viewKey(PLAYER), { tab: "session", session: { sessionId: "s37" } });
     const after = wrap(PLAYER, <StatsWindow />);
     expect(after).toContain('data-testid="stats-session"');
     expect(after).not.toContain('data-testid="stats-fight"');
-    statsViews().set(viewKey(PLAYER), { tab: "campaign", sessionFromN: null });
+    statsViews().set(viewKey(PLAYER), { tab: "campaign", session: null });
   });
 });
 
@@ -528,7 +562,7 @@ const PLAYER_LUCK: PlayerLuckResult = {
 const DM_LUCK: DmLuckResult = {
   luck: {
     scope: "session",
-    fromN: 1,
+    sessionId: "s37",
     rows: [...PLAYER_LUCK.luck.rows, luckRow("dm-dice", "DM dice")],
   },
 };
@@ -540,12 +574,12 @@ const luckHtml = (
   wrap(
     you,
     <LuckView
-      list={ok(SESSIONS)}
+      sessions={SESSIONS}
       luck={luck}
       live={live}
       onPick={() => {}}
       retry={() => {}}
-      now={new Date("2026-10-22T12:00:00")}
+      year={2026}
     />,
   );
 const luckRows = (html: string) =>
@@ -556,7 +590,7 @@ describe("FR-STATS-41 Luck tab", () => {
     const withChart = wrap(
       PLAYER,
       <LuckView
-        list={ok(SESSIONS)}
+        sessions={SESSIONS}
         luck={ok(PLAYER_LUCK)}
         live={true}
         onPick={() => {}}

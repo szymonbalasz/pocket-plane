@@ -1,6 +1,8 @@
 // stats commands (STATS §9): `stats.query` (DM, player) is read-only: no write, event, log row or
 // `seq`, so the hub answers it in frame order (FR-STATS-16). `stats.showAwards` (DM) notifies all
 // (FR-STATS-20, FR-NOTE-48). Results parse with the viewer's role schema (FR-STATS-05).
+
+import { dayOf } from "@shared/session-timeline/days";
 import {
   DmStatsResult,
   PlayerStatsResult,
@@ -12,11 +14,12 @@ import {
   StatsQueryInput,
 } from "@shared/stats/schemas";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
-import { conflict, notFound } from "../../commands/errors";
+import { conflict } from "../../commands/errors";
 import { activeCampaign } from "../campaign-management/commands";
 import { campaignFeatures } from "../campaign-management/features";
 import type { StatsViewer } from "../dice-roll-log/stats-read";
 import { notify } from "../notifications";
+import type { SessionSources } from "../sessions/build";
 import type { QueryGate, SessionCache } from "./cache";
 import {
   awardsPayload,
@@ -26,9 +29,11 @@ import {
   type StatsRead,
   sessionStats,
   sessionsStats,
+  shareable,
   trophiesStats,
 } from "./compute";
 import type { Partials } from "./partials";
+import { SessionsRead } from "./sessions-read";
 
 /** The actor's campaign (WS: the connection's; REST / system: the active one). */
 function campaignOf(env: CommandEnv): string {
@@ -56,7 +61,15 @@ const isPending = (x: unknown): boolean => {
   return v.luck?.pending === true || v.trophies?.pending === true || v.campaign?.pending === true;
 };
 
-export function statsCommands(cache: SessionCache, gate: QueryGate, partials: Partials) {
+export function statsCommands(
+  cache: SessionCache,
+  gate: QueryGate,
+  partials: Partials,
+  sources: () => SessionSources,
+) {
+  const stored = (r: StatsRead, env: CommandEnv) =>
+    new SessionsRead(sources(), r, dayOf(env.ctx.clock.iso()));
+
   const query = defineCommand({
     name: STATS_QUERY_INTENT,
     input: StatsQueryInput,
@@ -75,19 +88,19 @@ export function statsCommands(cache: SessionCache, gate: QueryGate, partials: Pa
         now: env.ctx.clock.now(),
         keep: (x) => !isPending(x),
         compute: () => {
-          const sessions = () => cache.sessions(r.db, r.campaignId);
+          const sessions = stored(r, env);
           const result =
             input.scope === "fight"
-              ? fightStats(r, input.encounterId)
+              ? fightStats(r, sessions, input.encounterId)
               : input.scope === "session"
-                ? sessionStats(r, sessions(), input.n)
+                ? sessionStats(r, sessions, input)
                 : input.scope === "luck"
-                  ? luckStats(r, sessions(), partials, input)
+                  ? luckStats(r, sessions, partials, input)
                   : input.scope === "trophies"
-                    ? trophiesStats(r, partials, input.characterId, env.actor.playerId)
+                    ? trophiesStats(r, sessions, partials, input.characterId, env.actor.playerId)
                     : input.scope === "campaign"
-                      ? campaignStats(r, sessions(), partials)
-                      : sessionsStats(r, sessions());
+                      ? campaignStats(r, sessions, partials)
+                      : sessionsStats(r, cache.sessions(r.db, r.campaignId));
           // FR-STATS-05: the role's strict schema; a field it lacks is a bug, never sent.
           return role === "dm" ? DmStatsResult.parse(result) : PlayerStatsResult.parse(result);
         },
@@ -98,11 +111,10 @@ export function statsCommands(cache: SessionCache, gate: QueryGate, partials: Pa
   const showAwards = defineCommand({
     name: STATS_SHOW_AWARDS_INTENT,
     input: ShowAwardsInput,
-    execute({ fromN }, env): ShowAwardsResult {
+    execute({ sessionId }, env): ShowAwardsResult {
       const r = readOf(env);
-      const s = cache.sessions(r.db, r.campaignId).find((x) => x.fromN === fromN);
-      if (!s) throw notFound("Session not found");
-      const payload = awardsPayload(s, r.viewer.features);
+      const sessions = stored(r, env);
+      const payload = awardsPayload(shareable(sessions, sessionId), sessions.thisYear);
       const notificationId = notify(env, {
         kind: STATS_AWARDS_KIND,
         audience: "all",

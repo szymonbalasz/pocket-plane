@@ -18,7 +18,6 @@ import {
   highlightsOpenByDefault,
   noDamageYet,
   refreshes,
-  sessionLabel,
   summaryOpenOf,
   winnerText,
 } from "./logic";
@@ -103,6 +102,19 @@ describe("FR-STATS-17 refresh", () => {
     expect(refreshes(outside, { tab: "session", pickedFight: null })).toBe(true);
   });
 
+  test("FR-SESS-13 FR-SESS-20 a session's change re-queries every tab: a record, or a moved fight's event without one", () => {
+    for (const tab of ["campaign", "fight", "session", "luck"] as const) {
+      const view = { tab, pickedFight: "e1" };
+      const renamed = {
+        cause: { name: "SessionSaved" },
+        changes: [{ type: "session", id: "s1", op: "upsert" as const, data: {} }],
+      };
+      expect(refreshes(renamed, view)).toBe(true);
+      expect(refreshes({ cause: { name: "SessionRelinked" }, changes: [] }, view)).toBe(true);
+      expect(refreshes({ cause: { name: "SessionDmNoteSaved" }, changes: [] }, view)).toBe(false);
+    }
+  });
+
   test("FR-STATS-17 refresh: only game-log-entry upserts count (a delete, other types, an empty frame → no)", () => {
     const del: Frame = {
       cause: { name: "X" },
@@ -126,13 +138,7 @@ describe("FR-SHELL-94 awards open", () => {
     op: "upsert" as const,
     data: { id: "n1", kind, payload },
   });
-  const payload = {
-    fromN: 1,
-    toN: 40,
-    from: "2026-10-20T19:02:00.000Z",
-    to: "2026-10-20T23:41:00.000Z",
-    label: "Tue 20 Oct",
-  };
+  const payload = { sessionId: "s37", day: "2026-10-20", label: "Session 37 · 20 Oct" };
 
   test("FR-SHELL-94 a live NotificationCreated frame with a stats-awards row → its session; anything else → null", () => {
     const created: Frame = {
@@ -158,17 +164,7 @@ describe("FR-SHELL-94 awards open", () => {
   });
 });
 
-describe("FR-STATS-19 labels", () => {
-  test("FR-STATS-19 session picker label 'Tue 20 Oct · 19:02–23:41 · 3 fights' (local time); today's says Today; 1 fight", () => {
-    const from = new Date(2026, 9, 20, 19, 2).toISOString();
-    const to = new Date(2026, 9, 20, 23, 41).toISOString();
-    const s = { fromN: 1, toN: 9, from, to, fights: 3 };
-    expect(sessionLabel(s, new Date(2026, 9, 21, 12))).toBe("Tue 20 Oct · 19:02–23:41 · 3 fights");
-    expect(sessionLabel({ ...s, fights: 1 }, new Date(2026, 9, 20, 23, 50))).toBe(
-      "Today · 19:02–23:41 · 1 fight",
-    );
-  });
-
+describe("FR-STATS-12 texts", () => {
   test("FR-STATS-12 award texts: value with its unit, '—' for nobody, companion roll-up 'Mira + Owlbear', detail line", () => {
     const a: Award = {
       key: "biggest-hit",

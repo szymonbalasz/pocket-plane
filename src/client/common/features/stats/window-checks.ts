@@ -71,7 +71,7 @@ function openRuns(registry: WindowRegistry, you: You, run: Opener) {
 
 /** FR-SHELL-94: `openStatsAwards(7)` on a closed, a minimised and an open window. */
 export const openStatsAwardsRuns = (registry: WindowRegistry, you: You) =>
-  openRuns(registry, you, (deps) => openStatsAwards(7, deps));
+  openRuns(registry, you, (deps) => openStatsAwards({ sessionId: "s7" }, deps));
 
 /** FR-STATS-34: `openStatsFight("enc-9")` (the End summary) on a closed, a minimised and an open window. */
 export const openStatsFightRuns = (registry: WindowRegistry, you: You) =>

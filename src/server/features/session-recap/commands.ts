@@ -13,16 +13,19 @@ import {
   recapShareText,
   SESSION_RECAP_KIND,
 } from "@shared/session-recap/schemas";
+import { dayOf } from "@shared/session-timeline/days";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
-import { conflict, notFound } from "../../commands/errors";
+import { conflict } from "../../commands/errors";
 import { activeCampaign } from "../campaign-management/commands";
 import { campaignFeatures } from "../campaign-management/features";
 import type { StatsViewer } from "../dice-roll-log/stats-read";
 import { notify } from "../notifications";
 import { lootHighWater } from "../party-loot/recap-read";
+import type { SessionSources } from "../sessions/build";
 import type { SessionCache } from "../stats/cache";
-import { awardsPayload, pickSession, type StatsRead } from "../stats/compute";
-import { lootRange, recapBody, recapFor, recapHeader, sharedOf } from "./compose";
+import { awardsPayload, type StatsRead, shareable } from "../stats/compute";
+import { playStamp, SessionsRead } from "../stats/sessions-read";
+import { recapBody, recapFor, recapOfLine, recapOfSession, sharedOf } from "./compose";
 import type { RecapGate } from "./memo";
 
 /** The actor's campaign (WS: the connection's; REST / system: the active one). */
@@ -36,29 +39,38 @@ function readOf(env: CommandEnv): StatsRead {
   return { db: env.tx, viewer, campaignId };
 }
 
-export function recapCommands(sessions: () => SessionCache, gate: RecapGate) {
+export function recapCommands(
+  cache: () => SessionCache,
+  sources: () => SessionSources,
+  gate: RecapGate,
+) {
+  const stored = (r: StatsRead, env: CommandEnv) =>
+    new SessionsRead(sources(), r, dayOf(env.ctx.clock.iso()));
+
   const query = defineCommand({
     name: RECAP_QUERY_INTENT,
     input: RecapQueryInput,
     roles: ["dm", "player"],
-    execute(input, env): DmRecapResult | PlayerRecapResult {
+    execute({ n, ...ref }, env): DmRecapResult | PlayerRecapResult {
       const r = readOf(env);
-      const all = sessions().sessions(r.db, r.campaignId);
-      // FR-RECAP-02: stats' rule (listable sessions; absent `n` = the newest; else `not_found`).
-      const hit = pickSession(r, all, input.n);
-      if (!hit) return { recap: null };
-      const range = lootRange(all, hit.s, r.viewer.features);
+      const sessions = stored(r, env);
+      const s = n === undefined ? sessions.resolve(ref) : null;
+      if (n === undefined && !s) return { recap: null };
+      const of = s
+        ? recapOfSession(sessions, s)
+        : recapOfLine(r, cache().sessions(r.db, r.campaignId), n as number);
       const body = gate.answer({
         campaignId: r.campaignId,
         actorKey: `${r.campaignId}|${env.actor.role}|${env.actor.playerId ?? ""}`,
         // FR-RECAP-29: every player shares one entry (FR-RECAP-03).
-        memoKey: `${hit.s.fromN}|${r.viewer.role}|${r.viewer.features.join(",")}`,
-        loot: range ? lootHighWater(r.db, r.campaignId, range.fromAt, range.toAt) : "",
+        memoKey: `${s?.id ?? n}|${r.viewer.role}|${r.viewer.features.join(",")}`,
+        // A new line that isn't a roll can still bring a stretch into the session, or out of it.
+        stamp: `${lootHighWater(r.db, r.campaignId, of.loot)}|${s ? playStamp(s) : ""}`,
         now: env.ctx.clock.now(),
-        compute: () => recapBody(r, all, hit.s),
+        compute: () => recapBody(sessions, of),
       });
-      const shared = sharedOf(r.db, r.campaignId, hit.s.fromN);
-      return { recap: recapFor(r.viewer.role, recapHeader(hit), body, shared) } as
+      const shared = s ? sharedOf(sessions, s) : null;
+      return { recap: recapFor(r.viewer.role, of.header, body, shared) } as
         | DmRecapResult
         | PlayerRecapResult;
     },
@@ -67,14 +79,10 @@ export function recapCommands(sessions: () => SessionCache, gate: RecapGate) {
   const share = defineCommand({
     name: RECAP_SHARE_INTENT,
     input: RecapShareInput,
-    execute({ fromN, note, omit }, env): RecapShareResult {
-      const r = readOf(env);
-      const s = sessions()
-        .sessions(r.db, r.campaignId)
-        .find((x) => x.fromN === fromN);
-      if (!s) throw notFound("Session not found");
+    execute({ sessionId, note, omit }, env): RecapShareResult {
+      const sessions = stored(readOf(env), env);
       const payload = {
-        ...awardsPayload(s, r.viewer.features),
+        ...awardsPayload(shareable(sessions, sessionId), sessions.thisYear),
         ...(note ? { note } : {}),
         omit: omit ?? [],
       };
