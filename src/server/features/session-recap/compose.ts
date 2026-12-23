@@ -19,11 +19,8 @@ import {
   SESSION_RECAP_KIND,
   StoredRecapPayload,
 } from "@shared/session-recap/schemas";
-import { lootRanges } from "@shared/session-timeline/loot-ranges";
-import { tableSessions } from "@shared/session-timeline/table-sessions";
 import { lootAnchors } from "@shared/sessions/rules";
-import { SESSION_NOT_FOUND } from "@shared/sessions/schemas";
-import { dayLabel, type SessionBounds, sessionOf, visibleSpan } from "@shared/stats/rules";
+import { type SessionBounds, visibleSpan } from "@shared/stats/rules";
 import {
   addLuck,
   addTrophies,
@@ -36,7 +33,6 @@ import {
 import { type Award, DM_DICE_KEY, type DmHighlights } from "@shared/stats/schemas";
 import { noticeOf, sessionLabel } from "@shared/stats/session-ref";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { notFound } from "../../commands/errors";
 import { gameLogEntry, notification, roll } from "../../db/schema";
 import { type CombatFact, type FightRow, standingOf } from "../combat-tracker/stats-read";
 import type { RollFact } from "../dice-roll-log/stats-read";
@@ -50,19 +46,18 @@ import {
   type StatsRead,
   scopeNumbers,
   seenFacts,
-  stretchScope,
 } from "../stats/compute";
 import type { SessionsRead } from "../stats/sessions-read";
 
 // ---------- what a recap is of ----------
 
-/** One recap's subject: a stored session, or (`n`) a derived session alone. */
+/** One recap's subject. */
 export interface RecapOf {
   scope: PlayScope;
   loot: LootScope;
-  session: SessionPlay | null;
+  session: SessionPlay;
   header: {
-    sessionId?: string;
+    sessionId: string;
     label: string;
     played: boolean;
     span: { from: string; to: string } | null;
@@ -86,22 +81,6 @@ export const recapOfSession = (sessions: SessionsRead, s: SessionPlay): RecapOf 
     span: spanOf(sessions.r, s.stretches),
   },
 });
-
-/** The derived session holding line `n`, as the Sessions tab lists them; one it doesn't: `not_found`. */
-export function recapOfLine(r: StatsRead, all: readonly SessionBounds[], n: number): RecapOf {
-  const s = sessionOf(all, n);
-  const span = s ? spanOf(r, [s]) : null;
-  if (!s || !span) throw notFound(SESSION_NOT_FOUND);
-  const range = lootRanges(tableSessions(all, r.viewer.features)).find(
-    (x) => x.session.fromN === s.fromN,
-  );
-  return {
-    scope: stretchScope(s),
-    loot: { sessionId: null, ranges: range ? [range] : [] },
-    session: null,
-    header: { label: dayLabel(span.from), played: true, span },
-  };
-}
 
 /**
  * FR-SESS-05: a session's loot, by the same rule the clients label loot with: from each of its days
@@ -339,7 +318,7 @@ export function recapBody(sessions: SessionsRead, of: RecapOf): RecapBody {
   const inSession = fights.listed.filter((f) => here.has(f.id));
   const headOf = (f: FightRow) => ({
     label: fights.name(f.id),
-    continued: of.session !== null && sessions.placeOf(f).listedIn.indexOf(of.session.id) > 0,
+    continued: sessions.placeOf(f).listedIn.indexOf(of.session.id) > 0,
   });
   const trophies = new Map<string, TrophyTally>();
   addTrophies(trophies, facts, chars, r.viewer.role);

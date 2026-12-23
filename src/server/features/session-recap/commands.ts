@@ -23,10 +23,9 @@ import type { StatsViewer } from "../dice-roll-log/stats-read";
 import { notify } from "../notifications";
 import { lootHighWater } from "../party-loot/recap-read";
 import type { SessionSources } from "../sessions/build";
-import type { SessionCache } from "../stats/cache";
 import { awardsPayload, type StatsRead, shareable } from "../stats/compute";
 import { playStamp, SessionsRead } from "../stats/sessions-read";
-import { recapBody, recapFor, recapOfLine, recapOfSession, sharedOf } from "./compose";
+import { recapBody, recapFor, recapOfSession, sharedOf } from "./compose";
 import type { RecapGate } from "./memo";
 
 /** The actor's campaign (WS: the connection's; REST / system: the active one). */
@@ -40,11 +39,7 @@ function readOf(env: CommandEnv): StatsRead {
   return { db: env.tx, viewer, campaignId };
 }
 
-export function recapCommands(
-  cache: () => SessionCache,
-  sources: () => SessionSources,
-  gate: RecapGate,
-) {
+export function recapCommands(sources: () => SessionSources, gate: RecapGate) {
   const stored = (r: StatsRead, env: CommandEnv) =>
     new SessionsRead(sources(), r, dayOf(env.ctx.clock.iso()));
 
@@ -52,25 +47,23 @@ export function recapCommands(
     name: RECAP_QUERY_INTENT,
     input: RecapQueryInput,
     roles: ["dm", "player"],
-    execute({ n, ...ref }, env): DmRecapResult | PlayerRecapResult {
+    execute(ref, env): DmRecapResult | PlayerRecapResult {
       const r = readOf(env);
       const sessions = stored(r, env);
-      const s = n === undefined ? sessions.resolve(ref) : null;
-      if (n === undefined && !s) return { recap: null };
-      const of = s
-        ? recapOfSession(sessions, s)
-        : recapOfLine(r, cache().sessions(r.db, r.campaignId), n as number);
+      const s = sessions.resolve(ref);
+      if (!s) return { recap: null };
+      const of = recapOfSession(sessions, s);
       const body = gate.answer({
         campaignId: r.campaignId,
         actorKey: `${r.campaignId}|${env.actor.role}|${env.actor.playerId ?? ""}`,
         // FR-RECAP-29: every player shares one entry (FR-RECAP-03).
-        memoKey: `${s?.id ?? n}|${r.viewer.role}|${r.viewer.features.join(",")}`,
+        memoKey: `${s.id}|${r.viewer.role}|${r.viewer.features.join(",")}`,
         // A new line that isn't a roll can still bring a stretch into the session, or out of it.
-        stamp: `${lootHighWater(r.db, r.campaignId, of.loot)}|${s ? playStamp(s) : ""}`,
+        stamp: `${lootHighWater(r.db, r.campaignId, of.loot)}|${playStamp(s)}`,
         now: env.ctx.clock.now(),
         compute: () => recapBody(sessions, of),
       });
-      const shared = s ? sharedOf(sessions, s) : null;
+      const shared = sharedOf(sessions, s);
       return { recap: recapFor(r.viewer.role, of.header, body, shared) } as
         | DmRecapResult
         | PlayerRecapResult;

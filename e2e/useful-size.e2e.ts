@@ -426,7 +426,8 @@ test("FR-STATS-66 Stats useful size FR-STATS-67 award grid fits: at 400 × 360 t
     }
     await win.locator('[data-testid="stats-tab"][data-value="session"]').click();
     const cards = win.getByTestId("stats-award");
-    await expect(cards).toHaveCount(9);
+    // Only awards with a value have a card (FR-SESS-22); two columns need two.
+    await expect(cards.nth(1)).toBeVisible();
     for (const [w, cols] of [
       [400, 2],
       [320, 1],

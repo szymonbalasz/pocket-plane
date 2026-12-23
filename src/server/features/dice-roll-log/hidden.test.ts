@@ -15,7 +15,7 @@ import {
   RECAP_QUERY_INTENT,
 } from "@shared/session-recap/schemas";
 import { SESSIONS_INTENTS } from "@shared/sessions/schemas";
-import { SessionsResult, STATS_QUERY_INTENT } from "@shared/stats/schemas";
+import { SessionResult, STATS_QUERY_INTENT } from "@shared/stats/schemas";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { defineCommand } from "../../commands/commands";
@@ -258,11 +258,13 @@ describe("FR-DICE-101 a rerolled chain moves together", () => {
 });
 
 describe("FR-DICE-102 the reads on top follow a hide at once", () => {
-  test("FR-DICE-102 a session of hidden lines leaves the players session list, and comes back on a reveal; the DM keeps it", () => {
+  test("FR-DICE-102 a session of hidden lines has no play for players, and has it again on a reveal; the DM keeps it", () => {
     const x = setup();
+    x.run(SESSIONS_INTENTS.save, { name: "Tonight" });
     const { entryId } = x.roll({}, x.t.p1Actor);
+    // The default: the newest session with play the viewer sees.
     const sessions = (actor: Actor) =>
-      SessionsResult.parse(x.run(STATS_QUERY_INTENT, { scope: "sessions" }, actor)).sessions.length;
+      SessionResult.parse(x.run(STATS_QUERY_INTENT, { scope: "session" }, actor)).session ? 1 : 0;
     expect(sessions(x.t.p1Actor)).toBe(1);
     x.hide(entryId);
     expect(sessions(x.t.p1Actor)).toBe(0);

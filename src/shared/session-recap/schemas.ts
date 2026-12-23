@@ -23,7 +23,7 @@ export const SESSION_RECAP_KIND = "session-recap";
 /** FR-RECAP-10: the window kind (both clients, instance `main`). */
 export const RECAP_WINDOW_KIND = "recap.session";
 
-/** FR-RECAP-05: computed answers per actor per second; the excess is coalesced. */
+/** FR-RECAP-05: computed answers per actor per second; the excess is refused. */
 export const RECAP_QUERIES_PER_SECOND = 2;
 /** FR-RECAP-12, -15: listed lines, then "+N more". */
 export const RECAP_FIGHTS_MAX = 12;
@@ -62,7 +62,6 @@ const Count = z.int().min(0);
 /** A fight label, as stats' (a session's name in it). */
 const Label = z.string().max(280);
 const Iso = z.string().max(40);
-const Key = z.int().min(1);
 /** A cleaned note: ≤ 280 code points (≤ 560 UTF-16 units). */
 const NoteText = z.string().max(2 * RECAP_NOTE_MAX);
 
@@ -80,11 +79,8 @@ const Omit = z
 
 // ---------- inputs ----------
 
-/**
- * FR-RECAP-01, -02: the session (absent: the newest with play). `n` = a line of a derived session, for
- * the Sessions tab until it reads stored ones (SESS §9 takes it away).
- */
-export const RecapQueryInput = z.strictObject({ ...sessionRefFields, n: Key.optional() });
+/** FR-RECAP-01, -02: the session (absent: the newest with play). */
+export const RecapQueryInput = z.strictObject(sessionRefFields);
 export type RecapQueryInput = z.infer<typeof RecapQueryInput>;
 
 /** FR-RECAP-20. An empty note is no note. */
@@ -232,8 +228,7 @@ const rollsOf = <R extends z.ZodType>(roll: R) =>
 // ---------- the recap ----------
 
 const headerFields = {
-  /** Absent only in an answer to `n`. */
-  sessionId: Id.optional(),
+  sessionId: Id,
   /** "Session 38 · 6 Dec" (FR-SESS-20). */
   label: z.string().min(1).max(SESSION_LABEL_MAX),
   /** False = nothing of its play is seen by this viewer: "Nothing was rolled" (FR-SESS-23). */

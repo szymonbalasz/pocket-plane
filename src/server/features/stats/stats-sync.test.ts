@@ -12,7 +12,6 @@ import { recordsOf } from "@shared/protocol/store";
 import {
   PlayerFightResult,
   SessionResult,
-  SessionsResult,
   STATS_AWARDS_KIND,
   STATS_QUERY_INTENT,
   STATS_SHOW_AWARDS_INTENT,
@@ -129,9 +128,8 @@ async function playerAnswers(c: TestClient) {
       ),
     );
   }
-  const sessions = SessionsResult.parse(await result(c, STATS_QUERY_INTENT, { scope: "sessions" }));
   const session = SessionResult.parse(await result(c, STATS_QUERY_INTENT, { scope: "session" }));
-  return { fight, fights, sessions, session };
+  return { fight, fights, session };
 }
 
 /** Past the per-viewer rate window (FR-STATS-16, -69) between query rounds: the clock moves on. */

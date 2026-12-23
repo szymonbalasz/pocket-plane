@@ -248,3 +248,4 @@ Spec shorthand: SYNC = live-sync, CAMP = campaign-management, FIX = fixtures-ada
 | 221 | Area spells (build/area-spells) | [061-area-templates-and-spells](061-area-templates-and-spells.md) |
 | 222 | In-game calendar (build/calendar) | [222-calendar](222-calendar.md) |
 | 223 | Sessions (build/sessions) | [223-sessions](223-sessions.md) |
+| 224 | Sessions in stats and recap (build/sessions-stats) | [224-sessions-in-stats-and-recap](224-sessions-in-stats-and-recap.md) |

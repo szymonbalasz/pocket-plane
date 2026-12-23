@@ -475,7 +475,8 @@ export function RecapSections({
 function PartyTable({ rows }: { rows: NonNullable<Recap["party"]> }) {
   const colorOf = useTextColorOf();
   return (
-    <Table className="text-xs">
+    // Eight columns in Stats' and the Recap's smallest windows: tighter cells there.
+    <Table className="text-xs @max-[20rem]:[&_:is(th,td)]:px-1">
       <TableHeader>
         <TableRow>
           <TableHead>Name</TableHead>
