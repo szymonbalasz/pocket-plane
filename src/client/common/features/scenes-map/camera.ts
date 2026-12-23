@@ -1657,6 +1657,14 @@ export function createSettledRefit(
   };
 }
 
+/**
+ * FR-MAP-12: whether a wheel event zooms. A sideways one doesn't (a mouse's thumb wheel, a sideways
+ * trackpad swipe, Shift + wheel on macOS): its `deltaY` is 0 or noise, with no zoom direction in it.
+ */
+export function wheelZooms(e: Pick<WheelEvent, "deltaX" | "deltaY">): boolean {
+  return Math.abs(e.deltaY) > Math.abs(e.deltaX);
+}
+
 /** Wheel zoom about the pointer (screen px): the map point under it stays put. */
 export function zoomAt(cam: Camera, pointer: { x: number; y: number }, deltaY: number): Camera {
   const scale = clampScale(deltaY < 0 ? cam.scale * ZOOM_STEP : cam.scale / ZOOM_STEP);

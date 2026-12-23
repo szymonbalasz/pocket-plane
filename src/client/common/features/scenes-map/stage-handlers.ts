@@ -5,7 +5,7 @@ import { pxToCell } from "@shared/scenes-map/geometry";
 import { MAP_SIGNALS, type TokenView } from "@shared/scenes-map/schemas";
 import type Konva from "konva";
 import type { RefObject } from "react";
-import { type Camera, type CameraEvent, zoomAt } from "./camera";
+import { type Camera, type CameraEvent, wheelZooms, zoomAt } from "./camera";
 import type { CanvasContextValue } from "./canvas-context";
 import { canvasLayers } from "./canvas-layers";
 import type { CanvasNow, Presses } from "./canvas-now";
@@ -212,7 +212,9 @@ export function stageHandlers(input: StageHandlerInput, now: CanvasNow, presses:
   };
 
   const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
+    // Sideways too: it would otherwise be the browser's back / forward swipe.
     e.evt.preventDefault();
+    if (!wheelZooms(e.evt)) return;
     const p = stageRef.current?.getPointerPosition();
     if (!p) return;
     setCam((c) => zoomAt(c, p, e.evt.deltaY));

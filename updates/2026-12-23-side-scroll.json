@@ -1,0 +1,6 @@
+{
+  "title": "Side scroll no longer zooms the map",
+  "text": "Scrolling sideways with a mouse's thumb wheel or a trackpad now leaves the map where it is. The normal wheel zooms as before.",
+  "kind": "changed",
+  "audience": "all"
+}

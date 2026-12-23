@@ -1,6 +1,8 @@
-// FR-MAP-12, -32: which left presses on empty canvas start the DM's box select instead of a pan.
+// FR-MAP-12, -32: which left presses on empty canvas start the DM's box select instead of a pan;
+// which wheel events zoom.
 import { describe, expect, test } from "bun:test";
 import type Konva from "konva";
+import type { Camera } from "./camera";
 import type { CanvasNow, Presses } from "./canvas-now";
 import { createPointerStore } from "./pointers";
 import { type StageHandlerInput, stageHandlers } from "./stage-handlers";
@@ -55,5 +57,50 @@ describe("FR-MAP-32 box select", () => {
 
   test("FR-MAP-32 a client without box select (a player) pans with any key", () => {
     expect(press({ metaKey: true, ctrlKey: true, shiftKey: true }, undefined).boxing).toBe(false);
+  });
+});
+
+/** A wheel event with the pointer at (100, 100), from a camera at 100 %. */
+function wheel(deltaX: number, deltaY: number) {
+  let cam: Camera = { x: 0, y: 0, scale: 1 };
+  let prevented = false;
+  const gestures: string[] = [];
+  const input = {
+    ctx: { client: "dm", tool: "select" },
+    tokens: [],
+    setCam: (next: (c: Camera) => Camera) => {
+      cam = next(cam);
+    },
+    onCamera: (e: string) => gestures.push(e),
+    reveal: { gesture: () => gestures.push("reveal") },
+  };
+  const now = { stageRef: { current: { getPointerPosition: () => ({ x: 100, y: 100 }) } } };
+  stageHandlers(
+    input as unknown as StageHandlerInput,
+    now as unknown as CanvasNow,
+    {} as unknown as Presses,
+  ).onWheel({
+    evt: {
+      deltaX,
+      deltaY,
+      preventDefault: () => {
+        prevented = true;
+      },
+    },
+  } as unknown as Konva.KonvaEventObject<WheelEvent>);
+  return { scale: cam.scale, prevented, gestures };
+}
+
+describe("FR-MAP-12 wheel zoom", () => {
+  test("FR-MAP-12 wheel up zooms in, wheel down zooms out", () => {
+    expect(wheel(0, -100).scale).toBeGreaterThan(1);
+    expect(wheel(0, 100).scale).toBeLessThan(1);
+    expect(wheel(0, 100).gestures).toEqual(["reveal", "zoom"]);
+  });
+
+  test("FR-MAP-12 a side scroll leaves the camera alone, and the browser doesn't get it", () => {
+    for (const deltaX of [-100, 100]) {
+      expect(wheel(deltaX, 0)).toEqual({ scale: 1, prevented: true, gestures: [] });
+    }
   });
 });
