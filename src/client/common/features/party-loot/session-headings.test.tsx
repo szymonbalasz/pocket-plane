@@ -94,7 +94,12 @@ describe("Loot by session", () => {
     ]);
   });
 
-  const render = (node: React.ReactNode, records = {}, loaded = false) => {
+  const render = (
+    node: React.ReactNode,
+    records = {},
+    loaded = false,
+    role: "dm" | "player" = "player",
+  ) => {
     const lazy = lazyAfterSnapshot(1);
     const sync = createStore<SyncState>()(
       () =>
@@ -102,7 +107,7 @@ describe("Loot by session", () => {
           state: "live",
           store: {
             ...emptyStore(),
-            you: { campaignId: "c1", role: "player", playerId: "p1" },
+            you: { campaignId: "c1", role, playerId: role === "dm" ? null : "p1" },
             records,
           },
           lazy: loaded ? { ...lazy, loaded: markLoaded(lazy.loaded, SESSION_TYPE) } : lazy,
@@ -145,6 +150,22 @@ describe("Loot by session", () => {
     expect([...(html.match(/data-testid="loot-session" data-record-id="[^"]+"/g) ?? [])]).toEqual(
       ["s2", "s1", "earlier"].map((id) => `data-testid="loot-session" data-record-id="${id}"`),
     );
+  });
+
+  test("FR-SESS-13 Move to session… is the DM's, and only on loot players can see", () => {
+    const hidden = entry("gem", "2026-12-12T20:00", { itemHidden: true });
+    const rows = Object.fromEntries([...ENTRIES, hidden].map((e) => [e.id, e]));
+    const buttons = (role: "dm" | "player") => {
+      const node = (
+        <ShellProvider registry={createWindowRegistry(role, [])}>
+          <LootLog />
+        </ShellProvider>
+      );
+      const html = render(node, { [LOOT_ENTRY_TYPE]: rows }, true, role);
+      return html.split('data-testid="sess-move-loot"').length - 1;
+    };
+    // `ENTRIES` holds one move from the world to the party, visible too.
+    expect([buttons("dm"), buttons("player")]).toEqual([ENTRIES.length, 0]);
   });
 
   test("FR-SESS-20 Earlier isn't a link", () => {

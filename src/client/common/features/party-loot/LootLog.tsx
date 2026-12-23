@@ -22,8 +22,9 @@ import {
   type WalletRecord,
   ZERO_COINS,
 } from "@shared/party-loot/schemas";
+import { lootEntryVisibility } from "@shared/party-loot/visibility";
 import { STRONGHOLD_INDEX_TYPE, type StrongholdIndexRecord } from "@shared/strongholds/schemas";
-import { EyeOffIcon, PencilIcon } from "lucide-react";
+import { CalendarClockIcon, EyeOffIcon, PencilIcon } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "../../components/ui/button";
@@ -49,6 +50,7 @@ import { cn } from "../../lib/utils";
 import { useHasType, useRecords, useSync } from "../../sync/store";
 import { CompendiumNameLinks, LinkedName } from "../compendium/name-links";
 import { timeOf } from "../notifications/parts";
+import { MoveDialog } from "../sessions/dialogs";
 import { type SessionLabel, useSessionLabels } from "../sessions/labels";
 import { SessionLabelText } from "../sessions/SessionLabelText";
 import { useOpenStronghold } from "../strongholds/memory";
@@ -692,12 +694,15 @@ function EntryRow({
   strongholdName,
   canEdit,
   onEdit,
+  onMoveSession,
 }: {
   entry: LootEntryRecord;
   nameOf(id: string): string | undefined;
   strongholdName(id: string): string | undefined;
   canEdit: boolean;
   onEdit?: () => void;
+  /** FR-SESS-13: the DM's, on loot players can see. */
+  onMoveSession?: () => void;
 }) {
   const isMove = entry.kind === "move";
   const edited = entry.editedAt !== null;
@@ -773,6 +778,21 @@ function EntryRow({
           </Button>
         </Tip>
       )}
+      {onMoveSession && (
+        <Tip content="Move to session…" off={!canEdit}>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-6"
+            aria-label="Move to session…"
+            data-testid="sess-move-loot"
+            disabled={!canEdit}
+            onClick={onMoveSession}
+          >
+            <CalendarClockIcon className="size-3.5" />
+          </Button>
+        </Tip>
+      )}
     </li>
   );
 }
@@ -796,12 +816,14 @@ export function LootLog() {
   const holdNames = useMemo(() => new Map(stores.map((s) => [s.id, s.name])), [stores]);
   const [editing, setEditing] = useState<string | null>(null);
   const [splitting, setSplitting] = useState(false);
+  const [moving, setMoving] = useState<string | null>(null);
   const campaignId = you?.campaignId ?? null;
   // A campaign switch discards the open edit (FR-LOOT-17) and closes the Split… dialog.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on campaign change only
   useEffect(() => {
     setEditing(null);
     setSplitting(false);
+    setMoving(null);
   }, [campaignId]);
 
   if (!you || !loaded) {
@@ -818,6 +840,7 @@ export function LootLog() {
   const ownCount = rows.filter((r) => r.own).length;
   const sorted = newestFirst(entries);
   const editingEntry = editing ? entries.find((e) => e.id === editing) : undefined;
+  const movingEntry = moving ? entries.find((e) => e.id === moving) : undefined;
   const potCoins = pot ? coinsOf(pot) : ZERO_COINS;
   const row = (e: LootEntryRecord) =>
     editingEntry?.id === e.id ? (
@@ -830,6 +853,11 @@ export function LootLog() {
         strongholdName={(id) => holdNames.get(id)}
         canEdit={live}
         onEdit={isDm && e.kind === "loot" ? () => setEditing(e.id) : undefined}
+        onMoveSession={
+          isDm && labels.ready && lootEntryVisibility(e, { role: "player" }) !== "hidden"
+            ? () => setMoving(e.id)
+            : undefined
+        }
       />
     );
   // FR-TLINE-20: one flat list, headings between the rows, so a row being edited keeps its typing
@@ -912,6 +940,14 @@ export function LootLog() {
             <CompendiumNameLinks client={you.role} names={itemNames(sorted)}>
               <ul className="flex flex-col divide-y">{log}</ul>
             </CompendiumNameLinks>
+          )}
+          {isDm && movingEntry && (
+            <MoveDialog
+              open
+              onOpenChange={() => setMoving(null)}
+              target={{ loot: movingEntry.id }}
+              current={movingEntry.sessionId ?? null}
+            />
           )}
         </section>
       </div>

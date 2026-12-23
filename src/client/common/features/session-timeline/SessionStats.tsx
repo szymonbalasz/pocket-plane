@@ -8,6 +8,7 @@ import {
   PlayerRecapResult,
   type RecapQueryInput,
 } from "@shared/session-recap/schemas";
+import { SessionRelinked } from "@shared/sessions/events";
 import { SESSION_TYPE, type SessionView } from "@shared/sessions/schemas";
 import { ChevronRightIcon } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -103,6 +104,7 @@ function Stats({
       refreshes(f, newest) ||
       lootIn(f, list, session.id) ||
       // A fight or a day moved, another session's date changed: this one's numbers can too.
+      f.cause.name === SessionRelinked.type ||
       f.changes.some((c) => c.type === SESSION_TYPE),
     undefined,
     { inView },
