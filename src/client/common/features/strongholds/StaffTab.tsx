@@ -3,7 +3,7 @@
 // Works in Select), Move up / down, Remove (inline confirm). FR-HREP-02: a name with more to read
 // opens the staff card; the editor adds About and the DM-only creature link.
 import { ENTITY_TYPE, type EntityRecord } from "@shared/entities/schemas";
-import { STAFF_ABOUT_MAX } from "@shared/strongholds/details";
+import { countOf, hasStaffCard, STAFF_ABOUT_MAX } from "@shared/strongholds/details";
 import {
   HOLD_INTENTS,
   HOLD_NAME_MAX,
@@ -47,9 +47,11 @@ import {
   staffDetail,
   staffDetailDraft,
   staffDetailErrors,
+  staffDetailPayload,
 } from "./detail-logic";
 import {
   CHANGED_ELSEWHERE,
+  headLabel,
   isDmOnly,
   NEW_STAFF,
   STAFF_REMOVED,
@@ -59,6 +61,7 @@ import {
   staffDraft,
   staffErrors,
   staffPayload,
+  wageLine,
 } from "./logic";
 import type { HoldParts } from "./StrongholdWindow";
 import { useHoldIntent, useLive } from "./send";
@@ -162,7 +165,7 @@ function StaffEditor({
     const r = await intent.send(HOLD_INTENTS.saveStaff, {
       strongholdId: parts.hold.id,
       staff: staffPayload(draft, id),
-      ...(detail.draft && detail.dirty ? { detail: detail.draft } : {}),
+      ...(detail.draft && detail.dirty ? { detail: staffDetailPayload(detail.draft) } : {}),
     });
     if (r) onOpenChange(false);
   };
@@ -188,7 +191,7 @@ function StaffEditor({
               [
                 ["name", "Name", HOLD_NAME_MAX],
                 ["role", "Role", STAFF_ROLE_MAX],
-                ["wage", "Wage (gp a day)", 6],
+                ["wage", "Wage (gp a day, each)", 6],
                 ["notes", "Notes", STAFF_NOTES_MAX],
               ] as const
             ).map(([k, label, max]) => (
@@ -209,6 +212,22 @@ function StaffEditor({
                 )}
               </div>
             ))}
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={f("count")} className="text-xs">
+                How many (for a group, such as guards)
+              </Label>
+              <Input
+                id={f("count")}
+                data-testid={tid("count")}
+                inputMode="numeric"
+                disabled={!detail.draft}
+                value={detail.draft?.count ?? ""}
+                onChange={(e) => detail.set({ count: e.target.value })}
+              />
+              {detailErrors.count && (
+                <p className="text-xs text-destructive">{detailErrors.count}</p>
+              )}
+            </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor={f("works")} className="text-xs">
                 Works in
@@ -332,6 +351,9 @@ function StaffRow({
   const intent = useHoldIntent();
   const [confirming, setConfirming] = useState(false);
   const dmOnly = isDmOnly(m);
+  const heads = countOf(parts.details.rows, m.id);
+  const detail = staffDetail(parts.details, m.id);
+  const label = headLabel(m.name, heads);
   const moveTo = (to: number) =>
     void intent.send(HOLD_INTENTS.moveRow, {
       strongholdId: parts.hold.id,
@@ -351,7 +373,7 @@ function StaffRow({
         <div className="flex flex-wrap items-center gap-x-1.5">
           {dmOnly && <EyeOffIcon className="size-3.5 text-muted-foreground" aria-label="DM only" />}
           <span className="font-medium [overflow-wrap:anywhere]" data-testid="hold-staff-name">
-            {staffDetail(parts.details, m.id) ? (
+            {detail && hasStaffCard(detail) ? (
               <button
                 type="button"
                 data-testid="hold-staff-open"
@@ -359,14 +381,14 @@ function StaffRow({
                 className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
                 onClick={() => onOpen(m)}
               >
-                {m.name}
+                {label}
               </button>
             ) : (
-              m.name
+              label
             )}
           </span>
           {m.role && <span className="[overflow-wrap:anywhere]">{m.role}</span>}
-          {m.wage !== null && <span data-testid="hold-staff-wage">{m.wage} gp a day</span>}
+          {m.wage !== null && <span data-testid="hold-staff-wage">{wageLine(m.wage, heads)}</span>}
         </div>
         {works && <p className="text-xs [overflow-wrap:anywhere]">works in {works}</p>}
         {m.notes && (
@@ -473,22 +495,26 @@ export function StaffTab({ parts }: { parts: HoldParts }) {
   const { staff, facilities } = parts.hold;
   const names = new Map(facilities.map((f) => [f.id, f.name]));
   const [editing, setEditing] = useState<{ m: StaffView | null } | null>(null);
+  const cardOf = (id: string) => {
+    const d = staffDetail(parts.details, id);
+    return d && hasStaffCard(d) ? d : undefined;
+  };
   const cards = useCard(
-    (id) => staff.some((m) => m.id === id) && staffDetail(parts.details, id) !== undefined,
+    (id) => staff.some((m) => m.id === id) && cardOf(id) !== undefined,
     parts.details.state === "ready",
   );
   const card = staff.find((m) => m.id === cards.cardId);
-  const cardDetail = card && staffDetail(parts.details, card.id);
+  const cardDetail = card && cardOf(card.id);
   const cardWorks = card?.facilityId ? names.get(card.facilityId) : undefined;
   return (
     <div ref={cards.root} className="flex flex-col gap-1.5">
       {card && cardDetail ? (
         <StaffCard
           id={card.id}
-          name={card.name}
+          name={headLabel(card.name, cardDetail.count)}
           lines={[
             ...(card.role ? [card.role] : []),
-            ...(card.wage === null ? [] : [`${card.wage} gp a day`]),
+            ...(card.wage === null ? [] : [wageLine(card.wage, cardDetail.count)]),
             ...(cardWorks ? [`works in ${cardWorks}`] : []),
             ...(card.notes ? [card.notes] : []),
           ]}

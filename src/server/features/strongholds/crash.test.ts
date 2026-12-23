@@ -14,7 +14,7 @@ import { campaign, entity, partyItem, reminder, stronghold } from "../../db/sche
 import { silentLogger } from "../../log";
 import { createServices } from "../../services";
 import { createTestServices, DM_ACTOR } from "../../testing/services";
-import { partyPot } from "../party-loot/rows";
+import { partyPot, storesCoinOf } from "../party-loot/rows";
 import { coinConservation } from "./testing";
 
 afterEach(() => armCrashHook(null));
@@ -135,6 +135,31 @@ test("FR-HOLD-39 crash: hold.delete (reminders, Stores moves, row) commits whole
       expect(held).toEqual(outside);
       // Entities untouched (sanity: the delete writes no character data).
       expect(b.db.select().from(entity).all().length).toBeGreaterThan(0);
+    },
+  );
+}, 120_000);
+
+test("FR-HREP-10 crash: a room's start and its payment commit together or not at all", async () => {
+  const room = (b: Boot) =>
+    holdByName(b, GREYSTONE.name)?.facilities.find((f) => f.name === "Map Room");
+  const stores = (b: Boot) =>
+    storesCoinOf(b.db, cid(b), holdByName(b, GREYSTONE.name)?.id as string)?.gp;
+  await crashBoth(
+    "hold.startWork",
+    (b) =>
+      b.s.commands.run(
+        "hold.startWork",
+        {
+          strongholdId: holdByName(b, GREYSTONE.name)?.id,
+          facilityId: room(b)?.id,
+          pay: { from: "stores", gp: 50 },
+        },
+        dm(b),
+      ),
+    (b, committed) => {
+      expect([room(b)?.state, stores(b)]).toEqual(committed ? ["building", 70] : ["planned", 120]);
+      const [held, outside] = coinConservation(b.db, cid(b));
+      expect(held).toEqual(outside);
     },
   );
 }, 120_000);

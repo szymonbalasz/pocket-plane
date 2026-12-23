@@ -14,7 +14,8 @@ import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { invalid, notFound, zodIssues } from "../../commands/errors";
 import { saveReminder } from "../reminders/commands";
 import { campaignOf } from "../scenes-map/rows";
-import { saveFacilityIn, saveStaffIn } from "./commands";
+import { emitUpdated, loadHold, saveFacilityIn, saveStaffIn } from "./commands";
+import { putDaysDone } from "./details";
 import { getStronghold } from "./rows";
 
 const Id = z.string().min(1).max(64);
@@ -75,6 +76,21 @@ export const saveFacilityDetailByName = defineCommand({
         ? { ...detail.bonus, facilityId: facilityIdByName(env, strongholdId, bonusFor) }
         : detail.bonus;
     return saveFacilityIn(env, strongholdId, facility, { ...detail, bonus });
+  },
+});
+
+/** FR-HREP-10: days of work done on a building room; nothing but passing days writes them. */
+export const saveDaysDoneByName = defineCommand({
+  name: "hold.saveDaysDoneByName",
+  input: z.strictObject({ strongholdId: Id, room: z.string().min(1), daysDone: z.int().min(0) }),
+  execute({ strongholdId, room, daysDone }, env) {
+    const facilityId = facilityIdByName(env, strongholdId, room);
+    const hold = loadHold(env, campaignOf(env.actor), strongholdId);
+    emitUpdated(
+      env,
+      { strongholdId, part: "facility", facilityId },
+      putDaysDone(env, hold, facilityId, daysDone),
+    );
   },
 });
 

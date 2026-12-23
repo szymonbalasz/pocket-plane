@@ -81,13 +81,14 @@ export function RenameDialog({
   );
 }
 
-/** A destructive confirm whose action may be rejected (message shown inline, dialog kept). */
+/** A confirm (destructive unless told otherwise) whose action may be rejected (message shown inline, dialog kept). */
 export function ConfirmDialog({
   open,
   onOpenChange,
   title,
   summary,
   action,
+  destructive = true,
   testId,
   onConfirm,
   busy,
@@ -98,6 +99,7 @@ export function ConfirmDialog({
   title: string;
   summary: ReactNode;
   action: string;
+  destructive?: boolean;
   testId: string;
   onConfirm(): void;
   busy: boolean;
@@ -119,7 +121,7 @@ export function ConfirmDialog({
             Cancel
           </Button>
           <Button
-            variant="destructive"
+            variant={destructive ? "destructive" : "default"}
             data-testid={`${testId}-confirm`}
             disabled={!live || busy}
             onClick={onConfirm}

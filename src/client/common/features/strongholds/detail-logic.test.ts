@@ -11,6 +11,8 @@ import {
   roomDetailErrors,
   roomDetailPayload,
   staffDetailDraft,
+  staffDetailErrors,
+  staffDetailPayload,
 } from "./detail-logic";
 import { mergeKept } from "./kept";
 
@@ -20,6 +22,7 @@ const detail = (more: Partial<FacilityDetailInput> = {}): FacilityDetailView => 
   campaignId: "c",
   strongholdId: "s",
   kind: "facility",
+  daysDone: null,
   ...more,
 });
 
@@ -72,7 +75,15 @@ describe("room and staff details", () => {
       incomeTimes: "A whole number, 1 to 999",
       bonus: "A whole number, 1 to 200",
     });
-    expect(staffDetailDraft()).toEqual({ about: "", creatureId: null });
+    expect(staffDetailDraft()).toEqual({ about: "", creatureId: null, count: "1" });
+  });
+
+  test("FR-HREP-44 how many: a whole number; a new row starts at 1, an emptied field isn't one person", () => {
+    const draft = staffDetailDraft();
+    expect(staffDetailPayload(draft)).toMatchObject({ count: 1 });
+    expect(staffDetailPayload({ ...draft, count: "10" })).toMatchObject({ count: 10 });
+    for (const count of ["ten", "", " ", "0", "1e2", "1000"])
+      expect(staffDetailErrors({ ...draft, count })).toEqual({ count: "A whole number, 1 to 999" });
   });
 
   test("FR-HREP-03 the editor says which fields keep Save off", () => {

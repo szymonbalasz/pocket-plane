@@ -5,12 +5,16 @@ import type { DiceRollIntent } from "@shared/dice-roll-log/schemas";
 import { formatCoins } from "@shared/party-loot/format";
 import { COINS, type Coins, ZERO_COINS } from "@shared/party-loot/schemas";
 import { REMINDER_SOURCE_MAX } from "@shared/reminders/schemas";
+import { replacedRoom } from "@shared/strongholds/building";
 import {
+  COST_MAX,
   FACILITY_STATES,
+  type Facility,
   FacilityInput,
   type FacilityState,
   StaffInput,
   type StrongholdIndexRecord,
+  type StrongholdRecord,
   type StrongholdView,
 } from "@shared/strongholds/schemas";
 import type { RollRequest } from "../dice-roll-log/roll-control";
@@ -73,44 +77,85 @@ export function stateSummary(facilities: readonly { state: FacilityState }[]): s
 const thousands = (n: number) => n.toLocaleString("en-US").replace(/,/g, " ");
 
 /** FR-HOLD-25, FR-HREP-07: "Cost 500 gp · 20 days · Upkeep 5 gp a day", empty parts left out. */
-export function figuresLine(f: Pick<FacilityView, "cost" | "buildDays" | "upkeep">): string {
+export function figuresLine(
+  f: Pick<FacilityView, "cost" | "buildDays" | "upkeep">,
+  /** FR-HREP-11: days of work done, while building: "5 of 12 days". */
+  daysDone: number | null = null,
+): string {
   const parts: string[] = [];
   if (f.cost !== null) parts.push(`Cost ${thousands(f.cost)} gp`);
-  if (f.buildDays !== null) parts.push(`${f.buildDays} ${f.buildDays === 1 ? "day" : "days"}`);
+  if (f.buildDays !== null) {
+    const done = daysDone === null ? "" : `${Math.min(daysDone, f.buildDays)} of `;
+    parts.push(`${done}${f.buildDays} ${f.buildDays === 1 ? "day" : "days"}`);
+  }
   if (f.upkeep !== null) parts.push(`Upkeep ${thousands(f.upkeep)} gp a day`);
   return parts.join(" · ");
 }
 
-/** FR-HOLD-25: "Replaced by ‹name›" per facility id (the replacing ones the viewer receives). */
+/** Of several rooms meant for one place: the one that took it, then the one in work. */
+const SUCCESSOR_RANK: Record<FacilityState, number> = {
+  built: 0,
+  replaced: 1,
+  building: 2,
+  planned: 3,
+};
+
+/**
+ * FR-HOLD-25: the successor's name per facility id. A replaced room names only one that was
+ * finished: when that one is hidden from the viewer, another that is just planned didn't do it.
+ */
 export function replacedBy(facilities: readonly FacilityView[]): Map<string, string> {
   const out = new Map<string, string>();
-  for (const f of facilities) {
-    if (f.replacesId !== null && !out.has(f.replacesId)) out.set(f.replacesId, f.name);
+  for (const old of facilities) {
+    const [next] = facilities
+      .filter(
+        (f) =>
+          f.replacesId === old.id &&
+          (old.state !== "replaced" || f.state === "built" || f.state === "replaced"),
+      )
+      .sort((a, b) => SUCCESSOR_RANK[a.state] - SUCCESSOR_RANK[b.state]);
+    if (next) out.set(old.id, next.name);
   }
   return out;
 }
 
+/** FR-HREP-44: "Guards ×10"; one person is just the name. */
+export const headLabel = (name: string, count: number) => (count > 1 ? `${name} ×${count}` : name);
+
+/** "1 gp a day", for more than one person "1 gp a day each". */
+export const wageLine = (wage: number, count: number) =>
+  `${thousands(wage)} gp a day${count > 1 ? " each" : ""}`;
+
 /** FR-HOLD-25: staff names per facility id, in the DM's staff order. */
-export function staffByFacility(staff: readonly StaffView[]): Map<string, string[]> {
+export function staffByFacility(
+  staff: readonly StaffView[],
+  counts: (id: string) => number = () => 1,
+): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const m of staff) {
     if (m.facilityId === null) continue;
-    out.set(m.facilityId, [...(out.get(m.facilityId) ?? []), m.name]);
+    out.set(m.facilityId, [...(out.get(m.facilityId) ?? []), headLabel(m.name, counts(m.id))]);
   }
   return out;
 }
 
 /**
- * FR-HOLD-31, FR-HREP-07: "Upkeep 15 gp a day · Wages 6 gp a day" over the rows the viewer receives; the DM's line adds
- * "(incl. DM only)" when a DM-only row adds to either sum.
+ * FR-HOLD-31, FR-HREP-07: "Upkeep 15 gp a day · Wages 6 gp a day" over the rows the viewer receives:
+ * the rooms that are built, every head of the staff (`counts` null = not known yet). The DM's line
+ * adds "(incl. DM only)" when a DM-only row adds to either sum.
  */
-export function totalsLine(r: Pick<StrongholdView, "facilities" | "staff">): string {
-  const upkeep = r.facilities.reduce((n, f) => n + (f.upkeep ?? 0), 0);
-  const wages = r.staff.reduce((n, m) => n + (m.wage ?? 0), 0);
+export function totalsLine(
+  r: Pick<StrongholdView, "facilities" | "staff">,
+  counts: ((id: string) => number) | null = () => 1,
+): string {
+  const built = r.facilities.filter((f) => f.state === "built");
+  const upkeep = built.reduce((n, f) => n + (f.upkeep ?? 0), 0);
+  const wages = counts && r.staff.reduce((n, m) => n + (m.wage ?? 0) * counts(m.id), 0);
   const hidden =
-    r.facilities.some((f) => isDmOnly(f) && (f.upkeep ?? 0) > 0) ||
+    built.some((f) => isDmOnly(f) && (f.upkeep ?? 0) > 0) ||
     r.staff.some((m) => isDmOnly(m) && (m.wage ?? 0) > 0);
-  const line = `Upkeep ${thousands(upkeep)} gp a day · Wages ${thousands(wages)} gp a day`;
+  const paid = wages === null ? "…" : `${thousands(wages)} gp a day`;
+  const line = `Upkeep ${thousands(upkeep)} gp a day · Wages ${paid}`;
   return hidden ? `${line} (incl. DM only)` : line;
 }
 
@@ -289,6 +334,66 @@ function fieldMessage(k: string, message: string): string {
 /** The incomeDice live check (FR-HOLD-26): the notation's message or null. */
 export function diceError(d: FacilityDraft): string | null {
   return facilityErrors(d).incomeDice ?? null;
+}
+
+// ---- Building and upgrading (HREP §6.2, DM) ----
+
+/** Digits only, else NaN: "1e3" and "0x10" are slips, not amounts. */
+export const wholeNumber = (text: string): number =>
+  /^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN;
+
+/** "120" or "−18". */
+export const signed = (n: number) => `${n < 0 ? "−" : ""}${thousands(Math.abs(n))}`;
+
+/** The amount typed in the Build dialog: 1 to the cost bound, else null. */
+export function payAmount(text: string): number | null {
+  const n = wholeNumber(text);
+  return n >= 1 && n <= COST_MAX ? n : null;
+}
+
+/** What `gp` leaves there when that is below zero ("−300"), else null (FR-HREP-09: it only warns). */
+export const belowZero = (has: number, gp: number): string | null =>
+  has - gp < 0 ? `−${thousands(gp - has)}` : null;
+
+/** A DM-only room that takes the place of one the players see: what they will notice. */
+export function secretSuccessor(
+  hold: Pick<StrongholdRecord, "dmOnly" | "facilities">,
+  f: Facility,
+): string | null {
+  const old = replacedRoom(hold.facilities, f);
+  if (!f.dmOnly || hold.dmOnly || !old || old.dmOnly) return null;
+  return `${f.name} is DM only: when it is finished, players see ${old.name} replaced, but not by what.`;
+}
+
+/** The Finish now confirm. */
+export function finishBody(
+  hold: Pick<StrongholdRecord, "dmOnly" | "facilities" | "staff">,
+  f: Facility,
+): string {
+  const old = replacedRoom(hold.facilities, f);
+  const movers = old ? hold.staff.filter((m) => m.facilityId === old.id).map((m) => m.name) : [];
+  return [
+    `${f.name} is built from now on.`,
+    old && `It replaces ${old.name}.`,
+    movers.length > 0 && `${movers.join(", ")} will work there.`,
+    secretSuccessor(hold, f),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** FR-HOLD-25: "Replaces ‹old›" and "Replaced by ‹new›"; until it is done, "Upgrade: ‹new›". */
+export function replacesLine(
+  f: Pick<FacilityView, "state">,
+  replaces: string | undefined,
+  replacer: string | undefined,
+): string {
+  return [
+    replaces && `Replaces ${replaces}`,
+    replacer && `${f.state === "replaced" ? "Replaced by" : "Upgrade:"} ${replacer}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export interface StaffDraft {

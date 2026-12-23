@@ -68,7 +68,8 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 | Share / unshare a handout | `handout_share` | `{id, sharedWith: {mode: "none" \| "all" \| "players", playerIds}}`, only when the DM asks (§4.4) |
 | A stronghold: new, or its name, notes, defenders, shown to players | `stronghold_save` | `{id?, name?, notes?, defenders?, dmOnly?, …}`; a new one is DM only (§4.5) |
 | A stronghold's room | `stronghold_put_room` | `{id, room: {id?, name, state, …}}`; what you leave out stays (§4.5) |
-| Its staff | `stronghold_put_staff` | `{id, staff: {id?, name, role?, wage?, about?, facilityId?, …}}` (§4.5) |
+| Its staff | `stronghold_put_staff` | `{id, staff: {id?, name, role?, wage?, count?, about?, facilityId?, …}}` (§4.5) |
+| Start or finish building a room, upgrades too | `stronghold_build` | `{id, facilityId, action: "start" \| "finish", pay?: {from: "stores" \| "party", gp}}`; only when the DM asks (§4.5) |
 | A room's benefit the players should remember | `stronghold_put_reminder` | `{id, reminderId?, facilityId?, characterId?, text, rolls?}` (§4.5) |
 | Gold or items in or out of its Stores | `stronghold_stores` | `{id, from, to, coins \| item, text?}` (§4.5) |
 | A scene's map variants (Day, Night, Roofs off) | `scene_variants_put` | `{sceneId, variants: [{id?, name, assetId}]}`: the whole list (§4.2) |
@@ -168,7 +169,9 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 - **Income** "1d4 × 90 gp every 30 days" = `incomeDice: "1d4"`, `incomeTimes: 90`, `incomeDays: 30`. No tool rolls it: a player does, at the table.
 - **"+10 % to all rooms"** = `bonus: {percent: 10, facilityId: null}`; for one other room, that room's id. It counts while the room is built and shown to players.
 - `upkeep` and `wage` are gp **a day**. "30 gp a month" → 1.
-- **Upgrade:** the new room has `replacesId` = the old one's id; when it is finished, set the new one to `built` and the old one to `replaced`.
+- **Upgrade:** the new room is `planned` with `replacesId` = the old one's id. `stronghold_build` starts it (the old one works on) and finishes it: the old one is replaced, its staff and bonuses move along. Setting `state` by hand does none of that.
+- **Paying for a room:** leave `pay` out when it is already paid. With it the gold moves and players read "‹Room›: building" in the loot log; not possible for a DM-only room, nor from the party pot for a DM-only stronghold.
+- **A group in one row:** `count: 10` on a staff row ("Guards ×10"); `wage` is each one's. Don't count people twice who have a row of their own.
 - Staff need no creature. Link one with `creatureId` only if the DM has it already. `notes` and `about` are read by players: secrets go in the DM's own notes, or make the person `dmOnly`.
 - Players see changes at once, unless the stronghold, room or person is `dmOnly`. Showing a hidden one: only when the DM asks.
 - **Stores moves aren't repeatable:** each `stronghold_stores` call moves the gold again. After an error, read `stronghold_get` before trying once more.

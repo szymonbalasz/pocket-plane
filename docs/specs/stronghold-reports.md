@@ -47,21 +47,23 @@ phase: post-mvp
 |---|---|
 | FR-HREP-01 | **Room details**, all optional: `description` ≤ 600, `rules` ≤ 2,000, `requirements` ≤ 400, `staffing` ≤ 300 (plain text), one image, `incomeTimes` 1–999 (default 1), `incomeDays` 1–999 (default 30: one roll is worth 30 days), `bonus` (FR-HREP-05). The room's `effect` (≤ 600) stays as the short text in the list. |
 | FR-HREP-02 | **Staff details**, optional: `about` ≤ 2,000, seen by whoever sees the staff member; `creatureId`, a custom creature of the campaign, **DM only**: a button opens its sheet. No creature is ever needed or made. A deleted creature empties the link. |
+| FR-HREP-44 | **Head count:** a staff row may stand for several people, `count` 1–999 (default 1): "Porters ×10", "1 gp a day each". The totals count every head. (DM, 2026-12-23) |
+| FR-HREP-45 | **Pictures in the list:** once a room of the list has a picture, each row starts with a small one; a click opens the card. A room without one gets a stand-in, so the names line up. (DM, 2026-12-23) |
 | FR-HREP-03 | Details are saved with their room or staff member in one transaction (`hold.saveFacility` / `hold.saveStaff` gain `detail?`; absent = unchanged) and deleted with it. What the DM typed in an editor outlives a reconnect and a click beside it; beside a Save that is off stand the fields to check. |
 | FR-HREP-04 | **Income** reads "1d4 × 90 gp every 30 days". The multiplier is a field, not dice notation: [FR-DICE-01](dice-roll-log.md#6-functional-requirements) stays. The room's Income button ([FR-HOLD-33](strongholds.md#6-functional-requirements)) still only rolls; its label adds "× 90 gp". |
 | FR-HREP-05 | **Bonus** `{percent 1–200, facilityId \| null}`: null = every room with income, itself included; else that room only. It counts while the giving room is **built and not DM only**, for the DM too, so no sum can tell of a hidden room. Bonuses add up: 10 % + 10 % = 20 %. |
 | FR-HREP-06 | **Morale** = the sum of the bonuses for every room, shown beside the totals as "Morale +20 %" (the DM's header has no room left on one line), the giving rooms in its tooltip; none → not shown. Everyone sees the same number. A room with a bonus of its own reads "Income +50 %" in its row. |
-| FR-HREP-07 | **Upkeep and wages are gp a day** (they had no unit before). Labels and totals say so: "Upkeep 6 gp a day · Wages 5 gp a day". Stored numbers aren't changed; the product update tells the DM to check them. |
+| FR-HREP-07 | **Upkeep and wages are gp a day** (they had no unit before). Labels and totals say so: "Upkeep 6 gp a day · Wages 5 gp a day". Stored numbers aren't changed; the product update tells the DM to check them. Only **built** rooms count in the upkeep total: a planned upgrade costs nothing yet, a replaced room no longer. |
 
 ### 6.2 Building and upgrading
 
 | ID | Requirement |
 |---|---|
-| FR-HREP-08 | **Build…** on a planned room, **Upgrade…** on a built one (DM). Upgrade lists the planned rooms that replace this one, and **New room…**, which opens the editor with Replaces filled in. |
-| FR-HREP-09 | The dialog shows cost, days, requirements and staffing, and **Paid from**: **Already paid** (the start value, moves no gold) · the Stores · the party pot. The amount starts at the room's cost and can be changed. Below zero it warns but allows, as every coin move ([#150](../decisions-log.md)). Requirements are text: the DM judges them. A DM-only room offers only Already paid: a ledger entry would name it. |
-| FR-HREP-10 | `hold.startWork`: the room becomes `building` with 0 days done; paid from the Stores or the pot → one ledger entry to Outside, "‹Room›: building". Only a `planned` room; one that replaces another needs that one `built`, else `conflict` "Build ‹Room› first". One successor in work per room → `conflict`. |
+| FR-HREP-08 | **Build…** on a planned room, **Upgrade…** on a built one (DM). Upgrade lists the planned rooms that replace this one, and **New room…**, which opens the editor with Replaces filled in; while one is in work, only that is said. |
+| FR-HREP-09 | The dialog shows cost, days, requirements and staffing, and **Paid from**: **Already paid** (the start value, moves no gold) · the Stores · the party pot. The amount starts at the room's cost and can be changed. Below zero it warns but allows, as every coin move ([#150](../decisions-log.md)). Requirements are text: the DM judges them. A DM-only room offers only Already paid: a ledger entry would name it. A DM-only stronghold doesn't offer the party pot, for the same reason; a payment from its Stores stays the DM's, also once it is shown. |
+| FR-HREP-10 | `hold.startWork`: the room becomes `building` with 0 days done; paid from the Stores → one ledger entry to Outside, "‹Room›: building"; from the pot → one negative loot entry with that text (the pot has no move to Outside, [FR-LOOT-06](party-loot.md#6-functional-requirements)). Only a `planned` room; one that replaces another needs that one `built`, else `conflict` "Build ‹Room› first". One successor in work per room → `conflict`. |
 | FR-HREP-11 | While building, the row reads "5 of 12 days". **Finish now** (`hold.finishWork`, asks once) ends it at once. A room without build days waits for Finish now; 0 days is done at the start. |
-| FR-HREP-12 | **Finished:** the room is `built`, and the room it replaces becomes `replaced` in the same transaction. Until then the old one keeps its income, upkeep and bonus. Its staff, and any bonus aimed at it, move to the new room. |
+| FR-HREP-12 | **Finished:** the room is `built`, and the room it replaces becomes `replaced` in the same transaction. Until then the old one keeps its income, upkeep and bonus. Its staff, and any bonus aimed at it, move to the new room (the new room's own bonus for the old one is then for itself). A **DM-only** new room isn't shown by finishing: players see the old one replaced, not by what, and the dialogs say so. |
 | FR-HREP-13 | The editor may still set any state by hand, as today; that pays nothing and replaces nothing. |
 
 ### 6.3 Days passing
@@ -155,7 +157,8 @@ New tables only; the `stronghold` record keeps its shape and its 48 KB bound ([p
 | | description, rules, requirements, staffing / about | text | FR-HREP-01, -02 |
 | | imageAssetId, creatureId | text \| null | |
 | | incomeTimes, incomeDays, bonus | integer ×2, JSON leaf | |
-| | daysDone | integer \| null | Work so far |
+| | daysDone | integer \| null | Work so far; null = 0 while building. The server's own: no editor or tool writes it |
+| | count | integer \| null | Staff: heads; null = 1 |
 | | hidden | boolean | FR-HREP-35 |
 | **Stronghold plan** | id | text | The stronghold's ID |
 | | reportEvery, sharePercent | integer | 0 = none |
@@ -235,7 +238,7 @@ Estimates; slices 1 and 3 measure them (CON-44).
 
 ## 13. Test plan
 
-**Bundle `stronghold-reports`** (`reminders-strongholds` + `calendar` + a plan and details; rooms are the fixtures' own, no published names): report every 30 days with 25 counted; Herb Beds building, 10 of 20 days; Forge Hall `2d6` × 20; Steam Rooms give +10 % to every room; a planned Great Forge (15 days) replaces Forge Hall; the DM-only vault earns, costs and has a bonus of +50 %. E2E alias `hrep-e2e`.
+**Bundle `stronghold-reports`** (`reminders-strongholds` + `calendar` + a plan and details; rooms are the fixtures' own, no published names): report every 30 days with 25 counted; Herb Beds building, 10 of 20 days; Forge Hall `2d6` × 20; Steam Rooms give +10 % to every room; a planned Great Forge (15 days) replaces Forge Hall; ten porters in one staff row; the DM-only vault earns, costs and has a bonus of +50 %. E2E alias `hrep-e2e`.
 
 | Level | What |
 |---|---|

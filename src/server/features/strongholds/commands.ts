@@ -69,7 +69,7 @@ import { getStronghold, listStrongholds, strongholdCount } from "./rows";
 
 const PARTY = { kind: "party" } as const;
 
-function loadHold(env: CommandEnv, cid: string, id: string): StrongholdRecord {
+export function loadHold(env: CommandEnv, cid: string, id: string): StrongholdRecord {
   const h = getStronghold(env.tx, cid, id);
   if (!h) throw notFound(STRONGHOLD_NOT_FOUND);
   return h;
@@ -85,7 +85,7 @@ function assertNameFree(env: CommandEnv, cid: string, name: string, exceptId?: s
 type HoldFields = Partial<Omit<StrongholdRecord, "id" | "campaignId" | "seq" | "createdAt">>;
 
 /** Writes the fields and `updatedAt`; the record after. */
-function writeHold(env: CommandEnv, h: StrongholdRecord, set: HoldFields): StrongholdRecord {
+export function writeHold(env: CommandEnv, h: StrongholdRecord, set: HoldFields): StrongholdRecord {
   env.tx
     .update(stronghold)
     .set({ ...set, updatedAt: env.ctx.clock.iso() })
@@ -94,7 +94,7 @@ function writeHold(env: CommandEnv, h: StrongholdRecord, set: HoldFields): Stron
   return loadHold(env, h.campaignId, h.id);
 }
 
-const holdChange = (before: StrongholdRecord | null, after: StrongholdRecord | null) =>
+export const holdChange = (before: StrongholdRecord | null, after: StrongholdRecord | null) =>
   ({
     type: STRONGHOLD_TYPE,
     id: (after ?? before)?.id as string,
@@ -110,13 +110,14 @@ const indexChange = (before: StrongholdRecord | null, after: StrongholdRecord | 
     after: after && indexOf(after),
   }) satisfies RecordChange;
 
-function emitUpdated(
+export function emitUpdated(
   env: CommandEnv,
   payload: {
     strongholdId: string;
     part: "header" | "facility" | "staff" | "order";
     facilityId?: string;
     staffId?: string;
+    entryId?: string;
   },
   changes: RecordChange[],
 ): void {

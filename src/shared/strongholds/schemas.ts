@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { CanonicalNotation } from "../reminders/schemas";
 import { cleanLine, cleanMultiline } from "../reminders/text";
+import { PAY_SOURCES } from "./building";
 import { FacilityDetailInput, StaffDetailInput } from "./details";
 
 export const STRONGHOLD_TYPE = "stronghold";
@@ -19,6 +20,8 @@ export const HOLD_INTENTS = {
   removeStaff: "hold.removeStaff",
   removeFacility: "hold.removeFacility",
   delete: "hold.delete",
+  startWork: "hold.startWork",
+  finishWork: "hold.finishWork",
 } as const;
 
 /** FR-HOLD-02 caps. */
@@ -138,6 +141,22 @@ export const RemoveFacilityIntent = z.strictObject({ strongholdId: Id, facilityI
 export type RemoveFacilityIntent = z.input<typeof RemoveFacilityIntent>;
 export const DeleteStrongholdIntent = z.strictObject({ strongholdId: Id });
 export type DeleteStrongholdIntent = z.input<typeof DeleteStrongholdIntent>;
+
+const PAY_GP = `A whole number, 1 to ${COST_MAX}`;
+/** `hold.startWork` (FR-HREP-10); without `pay` no gold moves ("Already paid"). */
+export const StartWorkIntent = z.strictObject({
+  strongholdId: Id,
+  facilityId: Id,
+  pay: z
+    .strictObject({
+      from: z.enum(PAY_SOURCES),
+      gp: z.int(PAY_GP).min(1, PAY_GP).max(COST_MAX, PAY_GP),
+    })
+    .optional(),
+});
+export type StartWorkIntent = z.input<typeof StartWorkIntent>;
+export const FinishWorkIntent = z.strictObject({ strongholdId: Id, facilityId: Id });
+export type FinishWorkIntent = z.input<typeof FinishWorkIntent>;
 
 export const StrongholdResult = z.strictObject({ strongholdId: z.string() });
 export type StrongholdResult = z.infer<typeof StrongholdResult>;

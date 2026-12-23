@@ -17,6 +17,7 @@ export const INCOME_DAYS_MAX = 999;
 export const INCOME_DAYS_DEFAULT = 30;
 export const BONUS_MAX = 200;
 export const STAFF_ABOUT_MAX = 2_000;
+export const STAFF_COUNT_MAX = 999;
 
 const Id = z.string().min(1).max(64);
 /** 1 to `max`, with a message a DM or an agent can act on. */
@@ -50,6 +51,8 @@ export type FacilityDetailInput = z.output<typeof FacilityDetailInput>;
 export const StaffDetailInput = z.strictObject({
   about: cleanMultiline(0, STAFF_ABOUT_MAX, "About").default(""),
   creatureId: Id.nullable().default(null),
+  /** FR-HREP-44: how many the row stands for ("Guards ×10"); the wage is each one's. */
+  count: whole(STAFF_COUNT_MAX).default(1),
 });
 export type StaffDetailInput = z.output<typeof StaffDetailInput>;
 
@@ -68,8 +71,10 @@ const facilityFields = {
   incomeTimes: z.int(),
   incomeDays: z.int(),
   bonus: IncomeBonus.nullable(),
+  /** FR-HREP-10: days of work done; the server's own (no input takes it). null = 0 while building. */
+  daysDone: z.int().nullable(),
 };
-const staffFields = { kind: z.literal("staff"), about: z.string() };
+const staffFields = { kind: z.literal("staff"), about: z.string(), count: z.int() };
 
 /**
  * The DM's record. `hidden` = the stronghold or the row itself is DM only, `bonusHidden` = the
@@ -113,7 +118,10 @@ export function detailVisibility(
   if (v.role === "dm") return "full";
   if (r.hidden) return "hidden";
   const seen: Record<string, unknown> = { ...redactDetail(r) };
-  const none = r.kind === "staff" ? { about: NO_STAFF_DETAIL.about } : NO_FACILITY_DETAIL;
+  const none =
+    r.kind === "staff"
+      ? { about: NO_STAFF_DETAIL.about, count: NO_STAFF_DETAIL.count }
+      : { ...NO_FACILITY_DETAIL, daysDone: null };
   return Object.entries(none).some(([k, v]) => seen[k] !== v) ? "redacted" : "hidden";
 }
 
@@ -126,6 +134,25 @@ export function redactDetail(r: StrongholdDetailRecord): PlayerDetailRecord {
   const { hidden: _h, bonusHidden, ...rest } = r;
   return bonusHidden ? { ...rest, bonus: null } : rest;
 }
+
+/** The days of work done on a room: null unless it is building. */
+export const daysDoneOf = (
+  f: { state: FacilityState },
+  d: Pick<FacilityDetailView, "daysDone"> | undefined,
+): number | null => (f.state === "building" ? (d?.daysDone ?? 0) : null);
+
+/** How many people the staff row `id` stands for; no row = 1. */
+export const countOf = (details: readonly StrongholdDetailView[], id: string): number => {
+  const d = details.find((x) => x.id === id);
+  return d?.kind === "staff" ? d.count : 1;
+};
+
+/** A room has a card when it has details of its own; days of work done alone are none. */
+export const hasCard = (d: FacilityDetailView): boolean =>
+  Object.entries(NO_FACILITY_DETAIL).some(([k, v]) => d[k as keyof FacilityDetailInput] !== v);
+/** A staff member has one when there is more to read; a head count alone stands in the list. */
+export const hasStaffCard = (d: StaffDetailView): boolean =>
+  d.about !== "" || ("creatureId" in d && d.creatureId !== null);
 
 // ---- Morale (FR-HREP-05, -06) ----
 

@@ -2,6 +2,7 @@
 // in the snapshot), the `hold.*` intents (DM). Stores live in party-loot / party-board (the
 // `stores` holder, ADR-0066); `stores-coin` is party-loot's record type.
 import type { Feature } from "../../services";
+import { finishWork, startWork } from "./building";
 import {
   createStronghold,
   deleteStronghold,
@@ -13,6 +14,7 @@ import {
   updateStronghold,
 } from "./commands";
 import {
+  saveDaysDoneByName,
   saveFacilityByName,
   saveFacilityDetailByName,
   saveReminderByName,
@@ -35,11 +37,14 @@ export const strongholds: Feature = {
     r.command(removeStaff, { intent: true });
     r.command(removeFacility, { intent: true });
     r.command(deleteStronghold, { intent: true });
+    r.command(startWork, { intent: true });
+    r.command(finishWork, { intent: true });
     // Internal: fixture loader only. No route, no WS intent.
     r.command(saveFacilityByName);
     r.command(saveStaffByName);
     r.command(saveFacilityDetailByName);
     r.command(saveStaffDetailByName);
+    r.command(saveDaysDoneByName);
     r.command(saveReminderByName);
   },
 };

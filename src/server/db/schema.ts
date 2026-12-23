@@ -2123,9 +2123,13 @@ export const strongholdDetail = sqliteTable(
     about: text("about").notNull(),
     imageAssetId: text("image_asset_id"),
     creatureId: text("creature_id"),
+    /** FR-HREP-44: how many people the staff row stands for; null = 1. Added later: nullable. */
+    count: integer("head_count"),
     incomeTimes: integer("income_times").notNull(),
     incomeDays: integer("income_days").notNull(),
     bonus: text("bonus", { mode: "json" }).$type<IncomeBonus | null>(),
+    /** FR-HREP-10: days of building work done; null = 0 while building. Added later: nullable. */
+    daysDone: integer("days_done"),
     hidden: integer("hidden", { mode: "boolean" }).notNull(),
     bonusHidden: integer("bonus_hidden", { mode: "boolean" }).notNull(),
   },

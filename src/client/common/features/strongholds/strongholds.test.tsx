@@ -33,10 +33,13 @@ import { draftError } from "../reminders/logic";
 import { prefillDraft } from "./HoldReminders";
 import { RemindersWithLinks } from "./links";
 import {
+  belowZero,
   deleteBody,
+  type FacilityView,
   facilityDraft,
   facilityErrors,
   figuresLine,
+  finishBody,
   HOLD_GONE,
   HOLD_WINDOW_KIND,
   holdTabVisible,
@@ -44,11 +47,15 @@ import {
   NEW_FACILITY,
   NEW_STAFF,
   orderSuggestions,
+  payAmount,
   reminderGroups,
   reminderPrefill,
   removeFacilityBody,
   replacedBy,
+  replacesLine,
   sameDraft,
+  secretSuccessor,
+  signed,
   staffByFacility,
   staffErrors,
   stateSummary,
@@ -103,7 +110,7 @@ const GREY: StrongholdRecord = {
     fac("forge", "Forge Hall", { upkeep: 5, incomeDice: "2d6", order: "Craft: arrows" }),
     fac("herb", "Herb Beds", { state: "building", cost: 500, buildDays: 20 }),
     fac("map", "Map Room", { state: "planned", cost: 1000, buildDays: 30 }),
-    fac("bath", "Old Bathhouse", { state: "replaced" }),
+    fac("bath", "Old Bathhouse", { state: "replaced", incomeDice: "1d4" }),
     fac("steam", "Steam Rooms", { upkeep: 3, replacesId: "bath" }),
     fac("vault", "HOLD-SECRET-VAULT", {
       effect: "HOLD-SECRET-VAULT keeps the old ledger.",
@@ -398,13 +405,17 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
       "false",
       "true",
     ]);
-    expect(html).toContain("Cost 500 gp · 20 days");
+    expect(html).toContain("Cost 500 gp · 0 of 20 days");
+    expect(html).toContain("Cost 1 000 gp · 30 days");
     expect(html).toContain("Income 2d6");
     expect(html).toContain("Order: Craft: arrows");
+    // A replaced room earns nothing: no button to roll its income.
+    expect(attrs(html, "hold-facility-income", "data-record-id")).toEqual(["forge"]);
     expect(html).toContain("Replaces Old Bathhouse");
     expect(html).toContain("Replaced by Steam Rooms");
     expect(html).toContain(">Brenna<");
-    expect(html).toContain("Upkeep 8 gp a day · Wages 8 gp a day (incl. DM only)");
+    // The head counts aren't loaded in a static render: the wages aren't known yet.
+    expect(html).toContain("Upkeep 8 gp a day · Wages … (incl. DM only)");
     expect(html).toContain('data-testid="hold-facility-add"');
     expect(html).toContain('data-testid="hold-facility-menu"');
   });
@@ -420,7 +431,7 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
       "steam",
     ]);
     expect(attrs(html, "hold-defenders", "data-value")).toEqual(["12"]);
-    expect(html).toContain("Upkeep 8 gp a day · Wages 3 gp a day");
+    expect(html).toContain("Upkeep 8 gp a day · Wages …");
     expect(html).toContain("Income 2d6");
     for (const forbidden of [
       "HOLD-SECRET",
@@ -477,19 +488,69 @@ describe("Pure rules (FR-HOLD-17, -19, -25, -26, -27, -29, -31, -32, -33)", () =
       "Cost 1 000 gp · 1 day · Upkeep 5 gp a day",
     );
     expect(figuresLine({ cost: null, buildDays: null, upkeep: null })).toBe("");
+    // FR-HREP-11: while building; more days than it takes (the days were lowered) read as all.
+    const works = { cost: null, buildDays: 12, upkeep: null };
+    expect(figuresLine(works, 5)).toBe("5 of 12 days");
+    expect(figuresLine(works, 20)).toBe("12 of 12 days");
     expect(replacedBy(GREY.facilities).get("bath")).toBe("Steam Rooms");
+    // Several rooms for one place: whatever the order, the one in work, then the one that took it.
+    const next = (id: string, state: FacilityView["state"]) =>
+      fac(id, id, { state, replacesId: "old" });
+    const named = (old: FacilityView["state"], ...rooms: FacilityView[]) =>
+      replacedBy([...rooms, fac("old", "Old", { state: old })]).get("old");
+    expect(named("built", next("twin", "planned"), next("great", "building"))).toBe("great");
+    expect(named("replaced", next("twin", "planned"), next("great", "built"))).toBe("great");
+    expect(named("replaced", next("twin", "building"), next("great", "replaced"))).toBe("great");
+    // The one that took it is hidden from players: they aren't told a wrong one.
+    expect(named("replaced", next("twin", "planned"))).toBeUndefined();
+    expect(replacesLine({ state: "replaced" }, undefined, "Steam Rooms")).toBe(
+      "Replaced by Steam Rooms",
+    );
+    expect(replacesLine({ state: "built" }, "Hut", "Great Forge")).toBe(
+      "Replaces Hut · Upgrade: Great Forge",
+    );
     expect(staffByFacility(GREY.staff).get("forge")).toEqual(["Brenna"]);
   });
 
   test("FR-HOLD-31 totals over the rows the viewer receives", () => {
     expect(totalsLine(GREY)).toBe("Upkeep 8 gp a day · Wages 8 gp a day (incl. DM only)");
     expect(totalsLine(redactStronghold(GREY))).toBe("Upkeep 8 gp a day · Wages 3 gp a day");
+    // Only built rooms cost upkeep: a planned upgrade doesn't yet, a replaced room no longer.
+    const upgraded = {
+      ...GREY,
+      facilities: GREY.facilities.map((f) =>
+        f.id === "map" || f.id === "bath" ? { ...f, upkeep: 50 } : f,
+      ),
+    };
+    expect(totalsLine(upgraded)).toStartWith("Upkeep 8 gp a day");
+    // FR-HREP-44: every head is paid; not loaded yet = not known.
+    const heads = (id: string) => (id === "tobin" ? 10 : 1);
+    expect(totalsLine(redactStronghold(GREY), heads)).toBe("Upkeep 8 gp a day · Wages 12 gp a day");
+    expect(totalsLine(redactStronghold(GREY), null)).toBe("Upkeep 8 gp a day · Wages …");
     // H9: Tobin DM-only → players' wages 2 gp.
     const tobinHidden = {
       ...GREY,
       staff: GREY.staff.map((m) => (m.id === "tobin" ? { ...m, dmOnly: true } : m)),
     };
     expect(totalsLine(redactStronghold(tobinHidden))).toBe("Upkeep 8 gp a day · Wages 2 gp a day");
+  });
+
+  test("FR-HREP-09 FR-HREP-11 the amount, what goes below zero, and what finishing does", () => {
+    expect(["900", " 5 "].map(payAmount)).toEqual([900, 5]);
+    for (const slip of ["", "0", "1.5", "x", "1e3", "0x10", "-5"])
+      expect(payAmount(slip)).toBeNull();
+    expect([signed(120), signed(-1018)]).toEqual(["120", "−1 018"]);
+    expect([belowZero(200, 1500), belowZero(200, 200)]).toEqual(["−1 300", null]);
+    const next = fac("great", "Great Forge", { state: "building", replacesId: "forge" });
+    const hold = { ...GREY, facilities: [...GREY.facilities, next] };
+    expect(finishBody(hold, next)).toBe(
+      "Great Forge is built from now on. It replaces Forge Hall. Brenna will work there.",
+    );
+    const hidden = { ...next, dmOnly: true };
+    expect(secretSuccessor(hold, next)).toBeNull();
+    expect(secretSuccessor(hold, hidden)).toContain("players see Forge Hall replaced");
+    // Nothing for players to notice while the whole stronghold is hidden.
+    expect(secretSuccessor({ ...hold, dmOnly: true }, hidden)).toBeNull();
   });
 
   test("FR-HOLD-32 order suggestions: distinct, most used first, ≤ 20, no built-in list", () => {
