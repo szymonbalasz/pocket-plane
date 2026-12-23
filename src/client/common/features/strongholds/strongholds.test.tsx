@@ -35,6 +35,7 @@ import { RemindersWithLinks } from "./links";
 import {
   belowZero,
   deleteBody,
+  type FacilityView,
   facilityDraft,
   facilityErrors,
   figuresLine,
@@ -54,6 +55,7 @@ import {
   replacesLine,
   sameDraft,
   secretSuccessor,
+  signed,
   staffByFacility,
   staffErrors,
   stateSummary,
@@ -108,7 +110,7 @@ const GREY: StrongholdRecord = {
     fac("forge", "Forge Hall", { upkeep: 5, incomeDice: "2d6", order: "Craft: arrows" }),
     fac("herb", "Herb Beds", { state: "building", cost: 500, buildDays: 20 }),
     fac("map", "Map Room", { state: "planned", cost: 1000, buildDays: 30 }),
-    fac("bath", "Old Bathhouse", { state: "replaced" }),
+    fac("bath", "Old Bathhouse", { state: "replaced", incomeDice: "1d4" }),
     fac("steam", "Steam Rooms", { upkeep: 3, replacesId: "bath" }),
     fac("vault", "HOLD-SECRET-VAULT", {
       effect: "HOLD-SECRET-VAULT keeps the old ledger.",
@@ -407,6 +409,8 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
     expect(html).toContain("Cost 1 000 gp · 30 days");
     expect(html).toContain("Income 2d6");
     expect(html).toContain("Order: Craft: arrows");
+    // A replaced room earns nothing: no button to roll its income.
+    expect(attrs(html, "hold-facility-income", "data-record-id")).toEqual(["forge"]);
     expect(html).toContain("Replaces Old Bathhouse");
     expect(html).toContain("Replaced by Steam Rooms");
     expect(html).toContain(">Brenna<");
@@ -489,6 +493,16 @@ describe("Pure rules (FR-HOLD-17, -19, -25, -26, -27, -29, -31, -32, -33)", () =
     expect(figuresLine(works, 5)).toBe("5 of 12 days");
     expect(figuresLine(works, 20)).toBe("12 of 12 days");
     expect(replacedBy(GREY.facilities).get("bath")).toBe("Steam Rooms");
+    // Several rooms for one place: whatever the order, the one in work, then the one that took it.
+    const next = (id: string, state: FacilityView["state"]) =>
+      fac(id, id, { state, replacesId: "old" });
+    const named = (old: FacilityView["state"], ...rooms: FacilityView[]) =>
+      replacedBy([...rooms, fac("old", "Old", { state: old })]).get("old");
+    expect(named("built", next("twin", "planned"), next("great", "building"))).toBe("great");
+    expect(named("replaced", next("twin", "planned"), next("great", "built"))).toBe("great");
+    expect(named("replaced", next("twin", "building"), next("great", "replaced"))).toBe("great");
+    // The one that took it is hidden from players: they aren't told a wrong one.
+    expect(named("replaced", next("twin", "planned"))).toBeUndefined();
     expect(replacesLine({ state: "replaced" }, undefined, "Steam Rooms")).toBe(
       "Replaced by Steam Rooms",
     );
@@ -522,14 +536,10 @@ describe("Pure rules (FR-HOLD-17, -19, -25, -26, -27, -29, -31, -32, -33)", () =
   });
 
   test("FR-HREP-09 FR-HREP-11 the amount, what goes below zero, and what finishing does", () => {
-    expect(["900", " 5 ", "", "0", "1.5", "x"].map(payAmount)).toEqual([
-      900,
-      5,
-      null,
-      null,
-      null,
-      null,
-    ]);
+    expect(["900", " 5 "].map(payAmount)).toEqual([900, 5]);
+    for (const slip of ["", "0", "1.5", "x", "1e3", "0x10", "-5"])
+      expect(payAmount(slip)).toBeNull();
+    expect([signed(120), signed(-1018)]).toEqual(["120", "−1 018"]);
     expect([belowZero(200, 1500), belowZero(200, 200)]).toEqual(["−1 300", null]);
     const next = fac("great", "Great Forge", { state: "building", replacesId: "forge" });
     const hold = { ...GREY, facilities: [...GREY.facilities, next] };

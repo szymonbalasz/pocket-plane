@@ -59,7 +59,7 @@ phase: post-mvp
 
 | ID | Requirement |
 |---|---|
-| FR-HREP-08 | **Build…** on a planned room, **Upgrade…** on a built one (DM). Upgrade lists the planned rooms that replace this one, and **New room…**, which opens the editor with Replaces filled in. |
+| FR-HREP-08 | **Build…** on a planned room, **Upgrade…** on a built one (DM). Upgrade lists the planned rooms that replace this one, and **New room…**, which opens the editor with Replaces filled in; while one is in work, only that is said. |
 | FR-HREP-09 | The dialog shows cost, days, requirements and staffing, and **Paid from**: **Already paid** (the start value, moves no gold) · the Stores · the party pot. The amount starts at the room's cost and can be changed. Below zero it warns but allows, as every coin move ([#150](../decisions-log.md)). Requirements are text: the DM judges them. A DM-only room offers only Already paid: a ledger entry would name it. A DM-only stronghold doesn't offer the party pot, for the same reason; a payment from its Stores stays the DM's, also once it is shown. |
 | FR-HREP-10 | `hold.startWork`: the room becomes `building` with 0 days done; paid from the Stores → one ledger entry to Outside, "‹Room›: building"; from the pot → one negative loot entry with that text (the pot has no move to Outside, [FR-LOOT-06](party-loot.md#6-functional-requirements)). Only a `planned` room; one that replaces another needs that one `built`, else `conflict` "Build ‹Room› first". One successor in work per room → `conflict`. |
 | FR-HREP-11 | While building, the row reads "5 of 12 days". **Finish now** (`hold.finishWork`, asks once) ends it at once. A room without build days waits for Finish now; 0 days is done at the start. |

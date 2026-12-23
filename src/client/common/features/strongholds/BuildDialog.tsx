@@ -39,7 +39,7 @@ import { Input, Label } from "../../components/ui/primitives";
 import { useRecords } from "../../sync/store";
 import { keepTyped, roomDetail } from "./detail-logic";
 import { ConfirmDialog } from "./dialogs";
-import { belowZero, figuresLine, finishBody, payAmount, secretSuccessor } from "./logic";
+import { belowZero, figuresLine, finishBody, payAmount, secretSuccessor, signed } from "./logic";
 import type { HoldParts } from "./StrongholdWindow";
 import { useHoldIntent, useLive } from "./send";
 
@@ -73,7 +73,9 @@ function BuildForm({
   const hold = parts.hold as StrongholdRecord;
   const gold = useGold(hold.id);
   const [from, setFrom] = useState<PaySource | typeof PAID>(PAID);
-  const [gp, setGp] = useState(f.cost === null ? "" : String(f.cost));
+  // Until an amount is typed it follows the cost, also when that changes meanwhile.
+  const [typed, setTyped] = useState<string | null>(null);
+  const gp = typed ?? (f.cost === null ? "" : String(f.cost));
   const detail = roomDetail(parts.details, f.id);
   const old = replacedRoom(hold.facilities, f);
   const problem = startProblem(hold.facilities, f);
@@ -100,7 +102,7 @@ function BuildForm({
       }}
     >
       <DialogDescription data-testid="hold-build-lines">
-        {[figuresLine(f), old && `${old.name} keeps working until it is done`]
+        {[figuresLine(f), old?.state === "built" && `${old.name} keeps working until it is done`]
           .filter(Boolean)
           .join(" · ")}
       </DialogDescription>
@@ -136,7 +138,7 @@ function BuildForm({
               </SelectItem>
               {sources.map((s) => (
                 <SelectItem key={s} value={s} data-testid="hold-build-from-option" data-value={s}>
-                  {s === "stores" ? "The Stores" : "Party pot"} ({gold[s]} gp)
+                  {s === "stores" ? "The Stores" : "Party pot"} ({signed(gold[s])} gp)
                 </SelectItem>
               ))}
             </SelectContent>
@@ -152,7 +154,7 @@ function BuildForm({
               data-testid="hold-build-gp"
               inputMode="numeric"
               value={gp}
-              onChange={(e) => setGp(e.target.value)}
+              onChange={(e) => setTyped(e.target.value)}
             />
           </div>
         )}
@@ -236,15 +238,17 @@ function UpgradeList({
             <span className="text-xs text-muted-foreground">{figuresLine(r)}</span>
           </Button>
         ))}
-      <Button
-        variant="outline"
-        className="self-start"
-        data-testid="hold-build-new"
-        disabled={!live}
-        onClick={onNew}
-      >
-        <PlusIcon className="size-3.5" /> New room…
-      </Button>
+      {!working && (
+        <Button
+          variant="outline"
+          className="self-start"
+          data-testid="hold-build-new"
+          disabled={!live}
+          onClick={onNew}
+        >
+          <PlusIcon className="size-3.5" /> New room…
+        </Button>
+      )}
     </div>
   );
 }

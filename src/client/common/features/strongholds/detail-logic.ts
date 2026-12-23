@@ -10,7 +10,7 @@ import {
   type StrongholdDetailView,
 } from "@shared/strongholds/details";
 import type { FacilityState } from "@shared/strongholds/schemas";
-import { fieldErrorsOf } from "./logic";
+import { fieldErrorsOf, wholeNumber } from "./logic";
 
 /** The details of the open stronghold's rooms and staff, by their id. */
 export interface HoldDetails {
@@ -158,7 +158,8 @@ export const staffDetailDraft = (d?: StaffDetailView): StaffDetailDraft => ({
 });
 export const staffDetailPayload = (d: StaffDetailDraft) => ({
   ...d,
-  count: numberOr(d.count, 1),
+  // The field starts at 1; emptied, it is a slip and not one person.
+  count: wholeNumber(d.count),
 });
 export const staffDetailErrors = (d: StaffDetailDraft) =>
   fieldErrorsOf(StaffDetailInput.safeParse(staffDetailPayload(d)));

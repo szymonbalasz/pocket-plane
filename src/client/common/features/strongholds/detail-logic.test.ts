@@ -78,13 +78,12 @@ describe("room and staff details", () => {
     expect(staffDetailDraft()).toEqual({ about: "", creatureId: null, count: "1" });
   });
 
-  test("FR-HREP-44 how many: a whole number, empty = 1", () => {
+  test("FR-HREP-44 how many: a whole number; a new row starts at 1, an emptied field isn't one person", () => {
     const draft = staffDetailDraft();
-    expect(staffDetailPayload({ ...draft, count: " " })).toMatchObject({ count: 1 });
+    expect(staffDetailPayload(draft)).toMatchObject({ count: 1 });
     expect(staffDetailPayload({ ...draft, count: "10" })).toMatchObject({ count: 10 });
-    expect(staffDetailErrors({ ...draft, count: "ten" })).toEqual({
-      count: "A whole number, 1 to 999",
-    });
+    for (const count of ["ten", "", " ", "0", "1e2", "1000"])
+      expect(staffDetailErrors({ ...draft, count })).toEqual({ count: "A whole number, 1 to 999" });
   });
 
   test("FR-HREP-03 the editor says which fields keep Save off", () => {

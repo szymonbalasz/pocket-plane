@@ -236,7 +236,7 @@ function FacilityRow({
               {STATE_LABELS[f.state]}
             </Badge>
           </div>
-          {f.incomeDice !== null && (
+          {f.incomeDice !== null && f.state !== "replaced" && (
             <IncomeButton f={{ ...f, incomeDice: f.incomeDice }} times={detail?.incomeTimes ?? 1} />
           )}
           {parts.dm && (

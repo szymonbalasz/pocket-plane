@@ -92,11 +92,29 @@ export function figuresLine(
   return parts.join(" · ");
 }
 
-/** FR-HOLD-25: "Replaced by ‹name›" per facility id (the replacing ones the viewer receives). */
+/** Of several rooms meant for one place: the one that took it, then the one in work. */
+const SUCCESSOR_RANK: Record<FacilityState, number> = {
+  built: 0,
+  replaced: 1,
+  building: 2,
+  planned: 3,
+};
+
+/**
+ * FR-HOLD-25: the successor's name per facility id. A replaced room names only one that was
+ * finished: when that one is hidden from the viewer, another that is just planned didn't do it.
+ */
 export function replacedBy(facilities: readonly FacilityView[]): Map<string, string> {
   const out = new Map<string, string>();
-  for (const f of facilities) {
-    if (f.replacesId !== null && !out.has(f.replacesId)) out.set(f.replacesId, f.name);
+  for (const old of facilities) {
+    const [next] = facilities
+      .filter(
+        (f) =>
+          f.replacesId === old.id &&
+          (old.state !== "replaced" || f.state === "built" || f.state === "replaced"),
+      )
+      .sort((a, b) => SUCCESSOR_RANK[a.state] - SUCCESSOR_RANK[b.state]);
+    if (next) out.set(old.id, next.name);
   }
   return out;
 }
@@ -320,10 +338,17 @@ export function diceError(d: FacilityDraft): string | null {
 
 // ---- Building and upgrading (HREP §6.2, DM) ----
 
+/** Digits only, else NaN: "1e3" and "0x10" are slips, not amounts. */
+export const wholeNumber = (text: string): number =>
+  /^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN;
+
+/** "120" or "−18". */
+export const signed = (n: number) => `${n < 0 ? "−" : ""}${thousands(Math.abs(n))}`;
+
 /** The amount typed in the Build dialog: 1 to the cost bound, else null. */
 export function payAmount(text: string): number | null {
-  const n = Number(text.trim());
-  return text.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= COST_MAX ? n : null;
+  const n = wholeNumber(text);
+  return n >= 1 && n <= COST_MAX ? n : null;
 }
 
 /** What `gp` leaves there when that is below zero ("−300"), else null (FR-HREP-09: it only warns). */
