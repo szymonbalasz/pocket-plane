@@ -2,14 +2,17 @@
 import { describe, expect, test } from "bun:test";
 import { FacilityDetailInput, type FacilityDetailView } from "@shared/strongholds/details";
 import {
+  blockedLine,
   bonusLine,
   incomeLine,
   moraleTip,
+  ROOM_FIELDS,
   roomDetailDraft,
   roomDetailErrors,
   roomDetailPayload,
   staffDetailDraft,
 } from "./detail-logic";
+import { mergeKept } from "./kept";
 
 const detail = (more: Partial<FacilityDetailInput> = {}): FacilityDetailView => ({
   ...FacilityDetailInput.parse({}),
@@ -37,6 +40,10 @@ describe("room and staff details", () => {
     expect(bonusLine(all, "built", names)).toBe("+10 % income for every room");
     expect(bonusLine(all, "building", names)).toBe("+10 % income for every room once built");
     expect(bonusLine(all, "replaced", names)).toBeNull();
+    // The vault's own row (DM): it never counts while hidden.
+    expect(bonusLine(all, "built", names, true)).toBe(
+      "+10 % income for every room once shown to players",
+    );
     const one = detail({ bonus: { percent: 30, facilityId: "ale" } });
     expect(bonusLine(one, "built", names)).toBe("+30 % income for Ale Hall");
     expect(bonusLine(one, "built", new Map())).toBeNull();
@@ -66,5 +73,26 @@ describe("room and staff details", () => {
       bonus: "A whole number, 1 to 200",
     });
     expect(staffDetailDraft()).toEqual({ about: "", creatureId: null });
+  });
+
+  test("FR-HREP-03 the editor says which fields keep Save off", () => {
+    const errors = roomDetailErrors({ ...roomDetailDraft(), incomeDays: "0", bonusPercent: "201" });
+    expect(blockedLine({ name: "x", ...errors }, ROOM_FIELDS)).toBe(
+      "To save, check: Name, Income: every … days, Gives income",
+    );
+  });
+
+  test("FR-HOLD-34 while a reload is under way the kept rows fill in; a loaded one wins", () => {
+    const old = [
+      { id: "a", v: 1 },
+      { id: "b", v: 1 },
+    ];
+    expect(mergeKept([], old, true)).toEqual(old);
+    expect(mergeKept([{ id: "a", v: 2 }], old, true)).toEqual([
+      { id: "a", v: 2 },
+      { id: "b", v: 1 },
+    ]);
+    // Loaded: what is gone is gone.
+    expect(mergeKept([{ id: "a", v: 2 }], old, false)).toEqual([{ id: "a", v: 2 }]);
   });
 });

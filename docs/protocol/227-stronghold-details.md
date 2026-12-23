@@ -30,5 +30,6 @@ From [stronghold-reports](../specs/stronghold-reports.md) FR-HREP-01 – -07, -3
 - **Edits** read first and send the fields not given as stored: the intents replace whole rows. A concurrent edit between the two loses, as with the editors.
 - **Items:** in from outside, or between the Stores and the party inventory (out to a character too). Out of the campaign, or off a sheet: in the app.
 - **`plan_check`:** `PlanWorld.strongholds()`, `reminders()`, `partyItems()` (`sync.load`, cached). It doesn't check images.
-- **Test IDs:** `hold-morale` + `data-value`; `hold-facility-open`, `hold-staff-open`; `hold-card` + `data-record-id`, `hold-card-*` (`back`, `edit`, `name`, `image` + `data-zoom`, `lines`, `description`, `effect`, `rules`, `requirements`, `staffing`, `about`, `creature`); `hold-facility-form-*` and `hold-staff-form-*` for the new fields.
+- **Reconnect:** the DM's window keeps its last rows until the reload is in, so an open editor stays; a player's never does ([FR-SYNC-37](../specs/live-sync.md)).
+- **Test IDs:** `hold-morale` + `data-value`; `hold-facility-open`, `hold-staff-open`; `hold-card` + `data-record-id`, `hold-card-*` (`back`, `edit`, `name`, `image` + `data-zoom`, `lines`, `description`, `effect`, `rules`, `requirements`, `staffing`, `about`, `creature`); `hold-facility-form-*` and `hold-staff-form-*` for the new fields and `blocked`.
 - **Fixtures / E2E:** unit `hold-greystone-details`, bundle `stronghold-reports`; `stronghold-reports.e2e.ts` (`hrep-e2e`).

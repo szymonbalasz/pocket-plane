@@ -41,12 +41,15 @@ export function bonusLine(
   d: FacilityDetailView | undefined,
   state: FacilityState,
   names: ReadonlyMap<string, string>,
+  dmOnly = false,
 ): string | null {
   if (!d?.bonus || state === "replaced") return null;
   const target = d.bonus.facilityId;
   const whom = target === null ? "every room" : names.get(target);
   if (whom === undefined) return null;
-  return `+${d.bonus.percent} % income for ${whom}${state === "built" ? "" : " once built"}`;
+  // FR-HREP-05: a hidden room's bonus never counts.
+  const when = dmOnly ? " once shown to players" : state === "built" ? "" : " once built";
+  return `+${d.bonus.percent} % income for ${whom}${when}`;
 }
 
 /** The morale tooltip: "Steam Rooms +10 %, Long Table +25 %". */
@@ -54,6 +57,41 @@ export const moraleTip = (from: readonly BonusSource[]) =>
   `More income in every room: ${from.map((s) => `${s.name} +${s.percent} %`).join(", ")}`;
 
 // ---- Editors ----
+
+/** The editors' fields by their error key, as the forms call them. */
+export const ROOM_FIELDS: Record<string, string> = {
+  name: "Name",
+  replacesId: "Replaces",
+  cost: "Cost",
+  buildDays: "Build days",
+  upkeep: "Upkeep",
+  incomeDice: "Income dice",
+  incomeTimes: "Income: dice × gp",
+  incomeDays: "Income: every … days",
+  bonus: "Gives income",
+  order: "Order",
+  effect: "In short",
+};
+export const STAFF_FIELDS: Record<string, string> = {
+  name: "Name",
+  role: "Role",
+  wage: "Wage",
+  notes: "Notes",
+  about: "About",
+};
+
+/** Why Save is off, beside it: the field's own error may be scrolled out of sight. */
+export const blockedLine = (
+  errors: Partial<Record<string, string>>,
+  fields: Record<string, string>,
+) =>
+  `To save, check: ${Object.keys(errors)
+    .map((k) => fields[k] ?? k)
+    .join(", ")}`;
+
+/** A click beside the dialog closes it only while nothing was typed; Cancel, × and Escape always. */
+export const keepTyped = (dirty: boolean) =>
+  dirty ? { onInteractOutside: (e: { preventDefault(): void }) => e.preventDefault() } : {};
 
 /** The facility editor's detail fields: numbers as typed. */
 export interface RoomDetailDraft {
@@ -98,17 +136,8 @@ export function roomDetailPayload(d: RoomDetailDraft) {
   };
 }
 
-const RANGES: Record<string, string> = {
-  incomeTimes: "A whole number, 1 to 999",
-  incomeDays: "A whole number, 1 to 999",
-  bonus: "A whole number, 1 to 200",
-};
-
-export function roomDetailErrors(d: RoomDetailDraft): Partial<Record<string, string>> {
-  const errors = fieldErrorsOf(FacilityDetailInput.safeParse(roomDetailPayload(d)));
-  for (const k of Object.keys(errors)) errors[k] = RANGES[k] ?? errors[k];
-  return errors;
-}
+export const roomDetailErrors = (d: RoomDetailDraft) =>
+  fieldErrorsOf(FacilityDetailInput.safeParse(roomDetailPayload(d)));
 
 export interface StaffDetailDraft {
   about: string;

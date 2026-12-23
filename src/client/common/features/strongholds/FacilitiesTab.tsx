@@ -17,6 +17,7 @@ import {
 } from "../../components/ui/menus";
 import { Badge } from "../../components/ui/primitives";
 import { Tip } from "../../components/ui/tip";
+import { cn } from "../../lib/utils";
 import { useSync } from "../../sync/store";
 import { toastIntentError } from "../combat-tracker/store";
 import { RollButton, useRollControl } from "../dice-roll-log/roll-control";
@@ -39,6 +40,10 @@ import {
 } from "./logic";
 import type { HoldParts } from "./StrongholdWindow";
 import { useHoldIntent, useLive } from "./send";
+import { useCard } from "./use-card";
+
+/** The name of a replaced room that opens a card: a button doesn't inherit the struck line. */
+const STRUCK_LINK = "[text-decoration-line:underline_line-through]";
 
 const STATE_CLASS: Record<FacilityView["state"], string> = {
   planned: "border-border bg-transparent text-muted-foreground",
@@ -96,7 +101,7 @@ function roomLines(parts: HoldParts, f: FacilityView, names: Map<string, string>
     figuresLine(f),
     // While the details load, the multiplier and the days aren't known.
     f.incomeDice !== null && details.state === "ready" ? incomeLine(f.incomeDice, d, own) : "",
-    bonusLine(d, f.state, names) ?? "",
+    bonusLine(d, f.state, names, isDmOnly(f)) ?? "",
   ].filter((line) => line !== "");
 }
 
@@ -167,7 +172,10 @@ function FacilityRow({
                 type="button"
                 data-testid="hold-facility-open"
                 data-record-id={f.id}
-                className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                className={cn(
+                  "text-left underline-offset-2 hover:decoration-solid",
+                  f.state === "replaced" ? STRUCK_LINK : "underline decoration-dotted",
+                )}
                 onClick={() => onOpen(f)}
               >
                 {f.name}
@@ -321,12 +329,15 @@ export function FacilitiesTab({
   const replacers = replacedBy(facilities);
   const workers = staffByFacility(staff);
   const [editing, setEditing] = useState<{ facility: FacilityView | null } | null>(null);
-  const [cardId, setCardId] = useState<string | null>(null);
   // Removed, hidden from this player, or its details emptied: back to the list by itself.
-  const card = facilities.find((f) => f.id === cardId);
+  const cards = useCard(
+    (id) => facilities.some((f) => f.id === id) && roomDetail(parts.details, id) !== undefined,
+    parts.details.state === "ready",
+  );
+  const card = facilities.find((f) => f.id === cards.cardId);
   const cardDetail = card && roomDetail(parts.details, card.id);
   return (
-    <div className="flex flex-col gap-1.5">
+    <div ref={cards.root} className="flex flex-col gap-1.5">
       {card && cardDetail ? (
         <RoomCard
           id={card.id}
@@ -334,11 +345,12 @@ export function FacilitiesTab({
           badge={<Badge className={STATE_CLASS[card.state]}>{STATE_LABELS[card.state]}</Badge>}
           lines={[
             ...roomLines(parts, card, names),
+            ...(card.order === "" ? [] : [`Order: ${card.order}`]),
             ...(workers.has(card.id) ? [`Staff: ${workers.get(card.id)?.join(", ")}`] : []),
           ]}
           effect={card.effect}
           detail={cardDetail}
-          onBack={() => setCardId(null)}
+          onBack={cards.close}
           onEdit={parts.dm ? () => setEditing({ facility: card }) : undefined}
         />
       ) : facilities.length === 0 ? (
@@ -359,7 +371,7 @@ export function FacilitiesTab({
               reminders={reminders}
               parts={parts}
               onEdit={(facility) => setEditing({ facility })}
-              onOpen={(room) => setCardId(room.id)}
+              onOpen={(room) => cards.open(room.id)}
               onMakeReminder={onMakeReminder}
             />
           ))}

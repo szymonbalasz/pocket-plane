@@ -87,6 +87,8 @@ test("FR-HREP-01 FR-HREP-02 FR-HREP-06 FR-HREP-35 cards, morale and staff for th
   await dm.getByTestId("hold-facility-edit").click();
   await form.getByTestId("hold-facility-form-rules").fill("Closed since the spring flood.");
   await form.getByTestId("hold-facility-form-save").click();
+  await expect(room(pWin, "Old Bathhouse").getByTestId("hold-facility-open")).toBeVisible();
+  await p1.screenshot({ path: info.outputPath("player-rooms.png") });
   await room(pWin, "Old Bathhouse").getByTestId("hold-facility-open").click();
   await expect(pWin.getByTestId("hold-card-rules")).toHaveText("Closed since the spring flood.");
 
@@ -115,4 +117,65 @@ test("FR-HREP-01 FR-HREP-02 FR-HREP-06 FR-HREP-35 cards, morale and staff for th
   await room(dmWin, "HOLD-SECRET-VAULT").getByTestId("hold-facility-open").click();
   await expect(dmWin.getByTestId("hold-card-rules")).toContainText("HOLD-SECRET-RULES");
   expect(await p1.content()).not.toContain("HOLD-SECRET");
+});
+
+test("FR-HREP-03 FR-HOLD-34 typed text survives a dropped connection and a click beside the editor", async ({
+  browser,
+}) => {
+  const dm = await rolePage(browser);
+  const drops: (() => Promise<void>)[] = [];
+  await dm.routeWebSocket(/\/ws/, (ws) => {
+    ws.connectToServer();
+    drops.push(() => ws.close());
+  });
+  // Low enough for the room list to scroll.
+  await dm.setViewportSize({ width: 1600, height: 620 });
+  await loginDm(dm, e2eEnv().secret);
+  await live(dm);
+  const win = await openGreystone(dm);
+
+  // Back returns to where the list was.
+  const list = win.locator('[data-slot="scroll-area-viewport"]').filter({ visible: true }).first();
+  const top = () => list.evaluate((el) => el.scrollTop);
+  await list.evaluate((el) => {
+    el.scrollTop = 60;
+  });
+  await win.getByTestId("hold-facility-open").last().click();
+  await expect(win.getByTestId("hold-card")).toBeVisible();
+  expect(await top()).toBe(0);
+  await win.getByTestId("hold-card-back").click();
+  await expect.poll(top).toBeGreaterThan(0);
+
+  await room(win, "Forge Hall").getByTestId("hold-facility-menu").click();
+  await dm.getByTestId("hold-facility-edit").click();
+  const form = dm.getByTestId("hold-facility-form");
+  const rules = form.getByTestId("hold-facility-form-rules");
+  await rules.fill("Half typed");
+  await dm.mouse.click(5, 300);
+  await expect(rules).toHaveValue("Half typed");
+
+  const before = drops.length;
+  await drops[before - 1]?.();
+  await expect.poll(() => drops.length).toBeGreaterThan(before);
+  await live(dm);
+  await expect(rules).toHaveValue("Half typed");
+
+  // A field out of sight keeps Save off: the reason stands beside the button.
+  await form.getByTestId("hold-facility-form-incomeDays").fill("0");
+  await expect(form.getByTestId("hold-facility-form-save")).toBeDisabled();
+  await expect(form.getByTestId("hold-facility-form-blocked")).toContainText("every … days");
+  await form.getByTestId("hold-facility-form-incomeDays").fill("30");
+  await form.getByTestId("hold-facility-form-save").click();
+  await expect(form).toHaveCount(0);
+
+  // Nothing typed: a click beside it closes it.
+  await room(win, "Forge Hall").getByTestId("hold-facility-menu").click();
+  await dm.getByTestId("hold-facility-edit").click();
+  await expect(form.getByTestId("hold-facility-form-rules")).toHaveValue("Half typed");
+  await expect(form.getByTestId("hold-facility-form-save")).toBeDisabled();
+  // The dialog listens for outside clicks a moment after it is drawn.
+  await expect(async () => {
+    await dm.mouse.click(5, 300);
+    await expect(form).toHaveCount(0, { timeout: 500 });
+  }).toPass();
 });

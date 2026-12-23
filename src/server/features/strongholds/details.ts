@@ -1,6 +1,7 @@
 // Room and staff details (HREP §6.1, §6.5): rows ↔ records, and the writes the HOLD commands make in
 // their own transaction. Nothing here emits: the changes ride on the caller's event.
 import {
+  BONUS_ROOM_GONE,
   type FacilityDetail,
   type FacilityDetailInput,
   NO_FACILITY_DETAIL,
@@ -10,7 +11,7 @@ import {
   type StaffDetailInput,
   type StrongholdDetailRecord,
 } from "@shared/strongholds/details";
-import { FACILITY_GONE, type StrongholdRecord } from "@shared/strongholds/schemas";
+import type { StrongholdRecord } from "@shared/strongholds/schemas";
 import { and, eq, inArray } from "drizzle-orm";
 import type { CommandEnv } from "../../commands/commands";
 import { notFound } from "../../commands/errors";
@@ -132,7 +133,7 @@ export function saveFacilityDetail(
   if (input.imageAssetId !== null) requireAsset(env, input.imageAssetId);
   const target = input.bonus?.facilityId ?? null;
   if (target !== null && !hold.facilities.some((f) => f.id === target))
-    throw notFound(FACILITY_GONE);
+    throw notFound(BONUS_ROOM_GONE);
   const { description, rules, requirements, staffing } = input;
   const { imageAssetId, incomeTimes, incomeDays, bonus } = input;
   const after: FacilityDetail = {

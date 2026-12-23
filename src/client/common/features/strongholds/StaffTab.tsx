@@ -40,6 +40,9 @@ import { CreatureLookup } from "../combat-tracker/parts";
 import { Textarea } from "../party-board/controls";
 import { StaffCard } from "./DetailCards";
 import {
+  blockedLine,
+  keepTyped,
+  STAFF_FIELDS,
   type StaffDetailDraft,
   staffDetail,
   staffDetailDraft,
@@ -59,6 +62,7 @@ import {
 } from "./logic";
 import type { HoldParts } from "./StrongholdWindow";
 import { useHoldIntent, useLive } from "./send";
+import { useCard } from "./use-card";
 import { useDetailDraft } from "./use-detail-draft";
 
 const NONE = "__none";
@@ -148,6 +152,8 @@ function StaffEditor({
   const changed =
     current !== undefined && (!sameDraft(staffDraft(current), base) || detail.changedElsewhere);
   const errors = staffErrors(draft, id);
+  const invalid = Object.keys(errors).length > 0 || Object.keys(detailErrors).length > 0;
+  const dirty = !sameDraft(draft, base) || detail.dirty;
   const set = <K extends keyof StaffDraft>(k: K, v: StaffDraft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
   const f = (n: string) => `${uid}-${n}`;
@@ -162,7 +168,7 @@ function StaffEditor({
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm" data-testid="hold-staff-form">
+      <DialogContent className="max-w-sm" data-testid="hold-staff-form" {...keepTyped(dirty)}>
         <DialogTitle>{editing ? `Edit ${editing.name}` : "Add staff"}</DialogTitle>
         {gone && (
           <p role="alert" className="text-sm text-destructive" data-testid="hold-staff-form-gone">
@@ -281,6 +287,11 @@ function StaffEditor({
               {intent.error}
             </p>
           )}
+          {invalid && dirty && (
+            <p className="text-xs text-destructive" data-testid="hold-staff-form-blocked">
+              {blockedLine({ ...errors, ...detailErrors }, STAFF_FIELDS)}
+            </p>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
@@ -288,14 +299,7 @@ function StaffEditor({
             <Button
               type="submit"
               data-testid="hold-staff-form-save"
-              disabled={
-                !live ||
-                intent.busy ||
-                gone ||
-                Object.keys(errors).length > 0 ||
-                Object.keys(detailErrors).length > 0 ||
-                (editing !== null && sameDraft(draft, base) && !detail.dirty)
-              }
+              disabled={!live || intent.busy || gone || invalid || (editing !== null && !dirty)}
             >
               Save
             </Button>
@@ -469,12 +473,15 @@ export function StaffTab({ parts }: { parts: HoldParts }) {
   const { staff, facilities } = parts.hold;
   const names = new Map(facilities.map((f) => [f.id, f.name]));
   const [editing, setEditing] = useState<{ m: StaffView | null } | null>(null);
-  const [cardId, setCardId] = useState<string | null>(null);
-  const card = staff.find((m) => m.id === cardId);
+  const cards = useCard(
+    (id) => staff.some((m) => m.id === id) && staffDetail(parts.details, id) !== undefined,
+    parts.details.state === "ready",
+  );
+  const card = staff.find((m) => m.id === cards.cardId);
   const cardDetail = card && staffDetail(parts.details, card.id);
   const cardWorks = card?.facilityId ? names.get(card.facilityId) : undefined;
   return (
-    <div className="flex flex-col gap-1.5">
+    <div ref={cards.root} className="flex flex-col gap-1.5">
       {card && cardDetail ? (
         <StaffCard
           id={card.id}
@@ -486,7 +493,7 @@ export function StaffTab({ parts }: { parts: HoldParts }) {
             ...(card.notes ? [card.notes] : []),
           ]}
           detail={cardDetail}
-          onBack={() => setCardId(null)}
+          onBack={cards.close}
           onEdit={parts.dm ? () => setEditing({ m: card }) : undefined}
         />
       ) : staff.length === 0 ? (
@@ -504,7 +511,7 @@ export function StaffTab({ parts }: { parts: HoldParts }) {
               works={m.facilityId !== null ? names.get(m.facilityId) : undefined}
               parts={parts}
               onEdit={(x) => setEditing({ m: x })}
-              onOpen={(x) => setCardId(x.id)}
+              onOpen={(x) => cards.open(x.id)}
             />
           ))}
         </ul>

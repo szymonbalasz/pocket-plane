@@ -46,6 +46,7 @@ import { type HoldDetails, moraleTip } from "./detail-logic";
 import { DeleteDialog, RenameDialog } from "./dialogs";
 import { FacilitiesTab } from "./FacilitiesTab";
 import { HoldReminderEditor, HoldReminders, prefillDraft } from "./HoldReminders";
+import { useKeptRows } from "./kept";
 import {
   HOLD_GONE,
   HOLD_PARTY_TAB,
@@ -272,11 +273,12 @@ function Loaded({
   reminders: readonly ReminderView[];
 }) {
   // A room or staff member added later joins the ids; no row = no details.
-  const details = useLazyRecords<StrongholdDetailView>(
+  const loaded = useLazyRecords<StrongholdDetailView>(
     STRONGHOLD_DETAIL_TYPE,
     [...given.hold.facilities, ...given.hold.staff].map((r) => r.id),
   );
-  const parts: HoldParts = { ...given, details };
+  const rows = useKeptRows(loaded, given.dm);
+  const parts: HoldParts = { ...given, details: { ...loaded, rows } };
   const sel = useHoldSelection();
   const openTab = useOpenPartyTab();
   const tabs = visibleTabs({ role: parts.dm ? "dm" : "player" }, parts.hold);
@@ -377,8 +379,9 @@ export function StrongholdWindow(_: WindowProps) {
   const index = useRecords<StrongholdIndexRecord>(STRONGHOLD_INDEX_TYPE);
   const holds = useLazyRecords<StrongholdView>(STRONGHOLD_TYPE);
   const reminders = useLazyRecords<ReminderView>(REMINDER_TYPE);
+  const all = useKeptRows(holds, dm);
   const row = strongholdId ? index.find((r) => r.id === strongholdId) : undefined;
-  const hold = row ? holds.rows.find((r) => r.id === row.id) : undefined;
+  const hold = row ? all.find((r) => r.id === row.id) : undefined;
   let body: React.ReactNode;
   if (!row) {
     body = (
@@ -387,7 +390,7 @@ export function StrongholdWindow(_: WindowProps) {
       </p>
     );
   } else if (hold) {
-    body = <Loaded parts={{ hold, dm }} all={holds.rows} reminders={reminders.rows} />;
+    body = <Loaded parts={{ hold, dm }} all={all} reminders={reminders.rows} />;
   } else if (holds.state === "error") {
     body = (
       <div className="flex flex-col items-start gap-2 text-sm">

@@ -19,10 +19,17 @@ export const BONUS_MAX = 200;
 export const STAFF_ABOUT_MAX = 2_000;
 
 const Id = z.string().min(1).max(64);
+/** 1 to `max`, with a message a DM or an agent can act on. */
+const whole = (max: number) => {
+  const message = `A whole number, 1 to ${max}`;
+  return z.int(message).min(1, message).max(max, message);
+};
+/** The room a bonus is for isn't one of this stronghold's. */
+export const BONUS_ROOM_GONE = "The room this bonus is for isn't in this stronghold";
 
 /** FR-HREP-05: `facilityId` null = every room with income. */
 export const IncomeBonus = z.strictObject({
-  percent: z.int().min(1).max(BONUS_MAX),
+  percent: whole(BONUS_MAX),
   facilityId: Id.nullable(),
 });
 export type IncomeBonus = z.infer<typeof IncomeBonus>;
@@ -34,8 +41,8 @@ export const FacilityDetailInput = z.strictObject({
   requirements: cleanMultiline(0, ROOM_REQUIREMENTS_MAX, "Requirements").default(""),
   staffing: cleanMultiline(0, ROOM_STAFFING_MAX, "Staffing").default(""),
   imageAssetId: Id.nullable().default(null),
-  incomeTimes: z.int().min(1).max(INCOME_TIMES_MAX).default(1),
-  incomeDays: z.int().min(1).max(INCOME_DAYS_MAX).default(INCOME_DAYS_DEFAULT),
+  incomeTimes: whole(INCOME_TIMES_MAX).default(1),
+  incomeDays: whole(INCOME_DAYS_MAX).default(INCOME_DAYS_DEFAULT),
   bonus: IncomeBonus.nullable().default(null),
 });
 export type FacilityDetailInput = z.output<typeof FacilityDetailInput>;

@@ -40,7 +40,10 @@ import { AssetImg } from "../assets-pipeline/AssetImg";
 import { ImageAttach } from "../assets-pipeline/attach/ImageAttach";
 import { Textarea } from "../party-board/controls";
 import {
+  blockedLine,
   type HoldDetails,
+  keepTyped,
+  ROOM_FIELDS,
   type RoomDetailDraft,
   roomDetail,
   roomDetailDraft,
@@ -146,6 +149,7 @@ export function FacilityEditor(p: FacilityEditorProps) {
     (!sameDraft(facilityDraft(p.current), base) || detail.changedElsewhere);
   const errors = facilityErrors(draft, id);
   const invalid = Object.keys(errors).length > 0 || Object.keys(detailErrors).length > 0;
+  const dirty = !sameDraft(draft, base) || detail.dirty;
   const set = <K extends keyof FacilityDraft>(k: K, v: FacilityDraft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
   const save = async () => {
@@ -161,7 +165,7 @@ export function FacilityEditor(p: FacilityEditorProps) {
   const tid = (name: string) => `hold-facility-form-${name}`;
   return (
     <Dialog open={p.open} onOpenChange={p.onOpenChange}>
-      <DialogContent className="max-w-md" data-testid="hold-facility-form">
+      <DialogContent className="max-w-md" data-testid="hold-facility-form" {...keepTyped(dirty)}>
         <DialogTitle>{p.editing ? `Edit ${p.editing.name}` : "Add facility"}</DialogTitle>
         {gone && (
           <p
@@ -426,6 +430,11 @@ export function FacilityEditor(p: FacilityEditorProps) {
               {intent.error}
             </p>
           )}
+          {invalid && dirty && (
+            <p className="text-xs text-destructive" data-testid="hold-facility-form-blocked">
+              {blockedLine({ ...errors, ...detailErrors }, ROOM_FIELDS)}
+            </p>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => p.onOpenChange(false)}>
               Cancel
@@ -433,13 +442,7 @@ export function FacilityEditor(p: FacilityEditorProps) {
             <Button
               type="submit"
               data-testid="hold-facility-form-save"
-              disabled={
-                !live ||
-                intent.busy ||
-                invalid ||
-                gone ||
-                (p.editing !== null && sameDraft(draft, base) && !detail.dirty)
-              }
+              disabled={!live || intent.busy || invalid || gone || (p.editing !== null && !dirty)}
             >
               Save
             </Button>
