@@ -19,6 +19,7 @@ import {
 import type { SheetRowList } from "@shared/events/character-sheet";
 import type { Issue } from "@shared/protocol/codes";
 import { SCENE_TYPE, SceneRecord } from "@shared/scenes-map/schemas";
+import { SESSION_TYPE, SessionView } from "@shared/sessions/schemas";
 import { z } from "zod";
 import type { Caller, WsSession } from "./client";
 import { defineTool, type ToolDef } from "./tools/registry";
@@ -57,6 +58,8 @@ export interface PlanWorld {
   scenes: SceneRecord[];
   /** Every `rule-trigger` of the campaign (a lazy type: `sync.load`, cached). */
   triggers(): Promise<RuleTriggerRecord[]>;
+  /** Every session, the DM's view (a lazy type: `sync.load`, cached). */
+  sessions(): Promise<SessionView[]>;
   /** An imported definition by id (`sync.load`, cached); null = none. */
   imported(id: string): Promise<ImportedEntityRecord | null>;
 }
@@ -178,6 +181,7 @@ export async function checkPlan(
 export function worldOf(s: WsSession): PlanWorld {
   const cache = new Map<string, ImportedEntityRecord | null>();
   let triggers: RuleTriggerRecord[] | undefined;
+  let sessions: SessionView[] | undefined;
   return {
     campaign: s.campaign,
     entities: s.records(ENTITY_TYPE, EntityRecord),
@@ -188,6 +192,10 @@ export function worldOf(s: WsSession): PlanWorld {
     async triggers() {
       triggers ??= await s.load(RULE_TRIGGER_TYPE, RuleTriggerRecord);
       return triggers;
+    },
+    async sessions() {
+      sessions ??= await s.load(SESSION_TYPE, SessionView);
+      return sessions;
     },
     async imported(id) {
       if (!cache.has(id)) {

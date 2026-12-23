@@ -2,8 +2,14 @@
 // intents with the DM secret, one WS per call, nothing kept between calls but the auth latch.
 import { CampaignRecord } from "@shared/campaign-management/schemas";
 import { CloseCode } from "@shared/protocol/codes";
-import { ServerFrame, type SnapshotFrame, WS_PATH } from "@shared/protocol/frames";
+import {
+  MAX_CLIENT_FRAME_BYTES,
+  ServerFrame,
+  type SnapshotFrame,
+  WS_PATH,
+} from "@shared/protocol/frames";
 import { LoadResult, SYNC_LOAD } from "@shared/protocol/lazy";
+import { SESSIONS_INTENTS } from "@shared/sessions/schemas";
 import { z } from "zod";
 import {
   AgentError,
@@ -49,6 +55,13 @@ export const ALLOWED_INTENTS = [
   "map.putVariants",
   "map.showVariant",
   "map.setPlayerSwitches",
+  // sessions §6.8 (FR-SESS-24 – -26): a recap is written as any DM editor writes it.
+  SESSIONS_INTENTS.save,
+  SESSIONS_INTENTS.saveDmNote,
+  "notes.writeRecap",
+  "notes.open",
+  "notes.push",
+  "notes.close",
 ] as const;
 export type AllowedIntent = (typeof ALLOWED_INTENTS)[number];
 
@@ -234,8 +247,13 @@ export class Caller {
           throw new AgentError("internal", `Intent not allowed: ${name}`);
         }
         const intentId = `mcp-${++n}`;
+        const frame = { type: "intent", intentId, name, payload };
+        // The hub closes the connection on a bigger frame, which would read as "server stopped".
+        if (Buffer.byteLength(JSON.stringify(frame), "utf8") > MAX_CLIENT_FRAME_BYTES) {
+          throw new AgentError("invalid", "Too much for one call: send less text at once");
+        }
         this.opts.trace?.(`intent ${name}`);
-        conn.send({ type: "intent", intentId, name, payload });
+        conn.send(frame);
         const r = await conn.wait(
           (f) => (f.type === "ack" || f.type === "reject") && f.intentId === intentId,
         );

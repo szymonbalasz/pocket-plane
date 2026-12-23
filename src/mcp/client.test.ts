@@ -249,6 +249,12 @@ describe("FR-AGENT-14 allow-list", () => {
       "mod.putPreset",
       "mod.putTrigger",
       "mod.toggle",
+      "notes.close",
+      "notes.open",
+      "notes.push",
+      "notes.writeRecap",
+      "sessions.save",
+      "sessions.saveDmNote",
       "sync.load",
     ]);
     expect(ALLOWED_INTENTS.filter((i) => /delete/i.test(i))).toEqual([]);

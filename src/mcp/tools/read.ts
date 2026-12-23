@@ -34,20 +34,25 @@ export const ListInput = z.strictObject({
 });
 export type ListInput = z.infer<typeof ListInput>;
 
+const byName = (a: { name: string }, b: { name: string }) =>
+  entityNameKey(a.name).localeCompare(entityNameKey(b.name));
+
 /**
- * FR-AGENT-12: the shared matcher's name tiers (as the Creatures window filter), then name, id;
- * no `q` lists by name. ≤ 50 per page.
+ * FR-AGENT-12: the shared matcher's name tiers (as the Creatures window filter), then `order`
+ * (default: name), then id. ≤ 50 per page.
  */
-export function page<T extends { id: string; name: string }>(rows: readonly T[], input: ListInput) {
+export function page<T extends { id: string; name: string }>(
+  rows: readonly T[],
+  input: ListInput,
+  order: (a: T, b: T) => number = byName,
+) {
   const words = queryWords(input.q ?? "");
   const ranked = rows
     .map((r) => ({ r, tier: words.length === 0 ? 0 : nameTier(r.name, words) }))
     .filter((x) => x.tier !== null)
     .sort(
       (a, b) =>
-        (a.tier as number) - (b.tier as number) ||
-        entityNameKey(a.r.name).localeCompare(entityNameKey(b.r.name)) ||
-        a.r.id.localeCompare(b.r.id),
+        (a.tier as number) - (b.tier as number) || order(a.r, b.r) || a.r.id.localeCompare(b.r.id),
     );
   const from = Number(input.cursor ?? "0");
   const items = ranked.slice(from, from + LIST_PAGE).map((x) => x.r);

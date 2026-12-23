@@ -224,6 +224,7 @@ describe("FR-AGENT-19 plan_check frame", () => {
     effects: [],
     scenes: [],
     triggers: async () => [],
+    sessions: async () => [],
     imported: async (id) => (id === "imp-goblin" ? ({ id, name: "Goblin" } as never) : null),
   };
   // A stand-in write tool (slice 2's creature tools register the real ones).
@@ -360,6 +361,8 @@ describe("FR-AGENT-01 list-tools", () => {
       "scene_player_switches",
       "scene_show_variant",
       "scene_variants_put",
+      "session_save",
+      "session_write",
     ];
     expect(tools.map((t) => t.name).sort()).toEqual([
       "asset_upload",
@@ -391,6 +394,10 @@ describe("FR-AGENT-01 list-tools", () => {
       "scene_show_variant",
       "scene_variants_put",
       "scenes_list",
+      "session_get",
+      "session_save",
+      "session_write",
+      "sessions_list",
     ]);
     for (const t of tools) {
       expect(t.annotations?.readOnlyHint).toBe(!writes.includes(t.name));
@@ -457,6 +464,9 @@ describe("FR-AGENT-01 list-tools", () => {
     // FR-AGENT-42 / -46: one flat object (exactly one of path / svg is a refinement).
     expect(props("asset_upload")).toEqual(["context", "listed", "name", "path", "svg"]);
     expect(props("assets_list")).toEqual(["cursor", "q", "tag"]);
+    // FR-SESS-24 – -26.
+    expect(props("session_save")).toEqual(["date", "id", "name"]);
+    expect(props("session_write")).toEqual(["id", "mode", "part", "text", "version"]);
     expect(
       allTools()
         .filter((t) => t.write)
