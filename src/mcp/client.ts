@@ -25,8 +25,8 @@ import {
 import { findServer, type LockReader } from "./lock";
 
 /**
- * FR-AGENT-14: every route / intent a tool may reach (spec §9). One delete: a custom creature
- * (FR-ENT-14, DM 2026-12-19), refused while used.
+ * FR-AGENT-14: every route / intent a tool may reach (spec §9). Two deletes: a custom creature
+ * (FR-ENT-14, DM 2026-12-19), refused while used, and a session (`sessions.delete`, FR-SESS-25).
  */
 export const ALLOWED_ROUTES = [
   "POST /api/dm/login",

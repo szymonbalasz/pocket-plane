@@ -30,7 +30,7 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 | Existing art (portraits, tokens, items) | `assets_list {q?, tag?}` (library only; item attachments aren't listed) |
 | Scenes, their map variants and player switches | `scenes_list {q?}` |
 | Sessions, upcoming ones too; Session notes that belong to none | `sessions_list {q?}` |
-| A session's recap and DM note, with their versions | `session_get {id}` |
+| A session's recap and DM note (with versions), its fights and loot rows (with ids) | `session_get {id}` |
 
 - Names are unique per kind, case-insensitive (creatures; homebrew per kind). Pick a new name if taken.
 - Lists return ≤ 50; pass `nextCursor` back as `cursor`.

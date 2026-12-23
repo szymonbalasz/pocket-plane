@@ -262,13 +262,24 @@ describe("FR-SESS-25 session_save", () => {
     expect((await refused("session_save", { date: "2026-02-30" }))[0]).toBe("invalid");
   });
 
-  test("FR-SESS-08 an upcoming session and a DM note made by the tools reach no player", async () => {
+  test("FR-SESS-08 an upcoming session and a DM note made by the tools reach no player, connected or reconnected", async () => {
     const id = (await ok("session_save", { name: "SECRET-PLAN", date: "2098-05-01" })).session.id;
     await ok("session_write", { id, part: "dmNote", mode: "append", text: "SECRET-TEXT" });
     await ok("session_get", { id });
-    for (const p of players) {
+    const back = await Promise.all(
+      db
+        .select()
+        .from(player)
+        .all()
+        .map((p) => h.live({ role: "player", token: p.linkToken })),
+    );
+    expect(back).toHaveLength(players.length);
+    for (const p of [...players, ...back]) {
       p.load("session");
-      await Bun.sleep(50);
+      await p.next("ack");
+      // The DM note's own type is refused, naming nothing.
+      p.load("session-dm-note", [id]);
+      expect((await p.next("reject")).code).toBe("forbidden");
       for (const word of ["SECRET-PLAN", "SECRET-TEXT", "2098-05-01", SESS.next, SESS.note]) {
         expect(p.raw()).not.toContain(word);
       }
