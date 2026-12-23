@@ -1,5 +1,5 @@
-// Days of the session timeline (TLINE §8): a day is `YYYY-MM-DD`, a recap note's `playedOn` and a
-// table session's date. Only `dayOf` reads a time, in the server's local time zone (FR-TLINE-02);
+// Days of the session timeline (TLINE §8): a day is `YYYY-MM-DD`, a
+// session's date. Only `dayOf` reads a time, in the server's local time zone (FR-TLINE-02);
 // everything shown is formatted from the string's own parts, so a browser in another zone never
 // shifts a day.
 import { z } from "zod";
@@ -54,5 +54,5 @@ export function dayText(day: string, thisYear: number): string {
   return p.year === thisYear ? `${p.date} ${MONTHS[p.month - 1]}` : dayWithYear(day);
 }
 
-/** FR-TLINE-12: the title Write recap gives, "Session 12 Dec 2026". */
+/** The title a recap note got before stored sessions, "Session 12 Dec 2026" (read by FR-SESS-19). */
 export const recapTitle = (day: string): string => `Session ${dayWithYear(day)}`;

@@ -16,6 +16,7 @@ export default defineBundle({
     "tline-first-close",
     "tline-ledger-open",
     "tline-ledger-close",
+    "tline-ledger-old",
     "tline-prep",
     "tline-last-open",
     "tline-last-close",

@@ -178,6 +178,7 @@ import tlineLastClose from "./session-timeline/tline-last-close";
 import tlineLastOpen from "./session-timeline/tline-last-open";
 import tlineLastSession from "./session-timeline/tline-last-session";
 import tlineLedgerClose from "./session-timeline/tline-ledger-close";
+import tlineLedgerOld from "./session-timeline/tline-ledger-old";
 import tlineLedgerOpen from "./session-timeline/tline-ledger-open";
 import tlineLedgerSession from "./session-timeline/tline-ledger-session";
 import tlineOldShape from "./session-timeline/tline-old-shape";
@@ -462,6 +463,7 @@ export const units: readonly Fixture[] = [
   tlineFirstJob,
   tlineFirstSession,
   tlineLedgerSession,
+  tlineLedgerOld,
   tlineLastSession,
   tlineOldShape,
   // Product updates (build/product-updates)

@@ -29,7 +29,7 @@ From [session-recap](../specs/session-recap.md#6-functional-requirements) FR-REC
 
 ## 217. Session timeline (build/session-timeline)
 
-From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, -13, -15 – -19 (#491). **Built by `build/session-timeline` slice 1: server part and client seams; no UI.** Two intents, one changed answer, one new `NoteChanged` value; no record type, event, signal or snapshot byte. Column: [data model §166](../data-model/127-sessions-and-recap.md#166-session-timeline-buildsession-timeline).
+From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, -13, -15 – -19 (#491). **Built by `build/session-timeline` slice 1: server part and client seams; no UI.** One changed answer; no record type, event, signal or snapshot byte. Column: [data model §166](../data-model/127-sessions-and-recap.md#166-session-timeline-buildsession-timeline).
 
 **Shared rules** (`src/shared/session-timeline/`, pure): the one place each is written.
 
@@ -51,13 +51,9 @@ From [session-timeline](../specs/session-timeline.md) FR-TLINE-01 – -04, -12, 
 
 **`recap.query`** (amends §159): the Loot section reads the session's loot range over every table session, and is empty for a DM-only session. The memo's loot stamp = highest `seq`, newest `editedAt` **and the number of rows** in range. Shape unchanged.
 
-| Intent (DM and players) | Payload → result | Rule | FR |
-|---|---|---|---|
-| `notes.setPlayedOn` | `{noteId, playedOn: day \| null}` | A live Session note. Another category → `invalid` "Only Session notes have a date"; binned or another campaign's → `not_found`; the same date → ack, no event. Moves `updatedAt` / `updatedBy` | FR-TLINE-13 |
-| `notes.writeRecap` | `{playedOn: day}` → `{noteId, created}` | The oldest live Session note of that date (`created: false`, no event); else a new Session note "Session 12 Dec 2026". Title held by an undated Session note → that note gets the date (`created: false`); by any other live note → "… (2)", "(3)". 1,000 live notes → `conflict` as `notes.create`, only when one would be made | FR-TLINE-12, -15 |
+**Removed by [§223](223-sessions.md#223-sessions-buildsessions):** `notes.setPlayedOn` (now `unknown_intent`), `notes.writeRecap {playedOn}` (now by session), `playedOn` on the `note` record, `dated` in `NoteChanged`. The column stays, read by the first-start upgrade only.
 
-- **Record `note`** gains `playedOn` (day or null), for everyone; meaningless while the category isn't Session (`recapDay`). **`NoteChanged`** gains `dated` (not logged; no backlinks refresh).
-- **Fixtures** ([ADR-0068](../architecture/adr/0068-fixture-load-clock.md), amended): `agoMinutes` on a fixture = its clock is the load's instant − that; `refs.day()` = that instant as a day. A fixture that writes a log line or loot entry older than its campaign's newest is refused (by the fixtures' clocks: loot's stored times are always pushed forward). The cache's entry key holds the time zone. Bundle `sessions` ([spec §13](../specs/session-timeline.md#13-test-plan)): units `tline-first-open` / `-close` (14 days ago; "Potion of healing" ×2, "Crown" in a DM-only Stores), `tline-ledger-open` / `-close` (7 days ago; one fight, 420 gp, potion ×1, recap note "The burnt ledger"), `tline-prep` (3 days ago, one hidden roll), `tline-last-open` / `-close` (1 day ago), `tline-first-job` (undated Session note). Names and times: `tline.ts`.
+- **Fixtures** ([ADR-0068](../architecture/adr/0068-fixture-load-clock.md), amended): `agoMinutes` on a fixture = its clock is the load's instant − that; `refs.day()` = that instant as a day. A fixture that writes a log line or loot entry older than its campaign's newest is refused (by the fixtures' clocks: loot's stored times are always pushed forward). The cache's entry key holds the time zone. Bundle `sessions` ([spec §13](../specs/session-timeline.md#13-test-plan)): units `tline-first-open` / `-close` (14 days ago; "Potion of healing" ×2, "Crown" in a DM-only Stores), `tline-ledger-open` / `-close` (7 days ago; one fight, 420 gp, potion ×1, Session note "The burnt ledger"), `tline-prep` (3 days ago, one hidden roll), `tline-last-open` / `-close` (1 day ago), `tline-first-job` (a Session note in no session). Names and times: `tline.ts`.
 
 **Client seams** (`src/client/common/features/session-timeline/`, for the Sessions tab, Loot, Inventory and Stores)
 
