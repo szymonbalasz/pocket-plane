@@ -1,6 +1,6 @@
 // linked-notes (NOTES): record type `note` (lazy, ADR-0045); the not-logged events `NoteChanged`,
 // `NoteEdited`, `NotesHereChanged`; the intents create / rename / delete / restore (N1),
-// setCategory (N8), setPlayedOn / writeRecap (TLINE) and open / push / close (N2, ADR-0078); the server signals `notes.updates` / `notes.here` /
+// setCategory (N8), writeRecap (FR-SESS-15) and open / push / close (N2, ADR-0078); the server signals `notes.updates` / `notes.here` /
 // `notes.closed` and the client signal `notes.cursor`. `notes.seedBody` is a fixtures command.
 import { CampaignActivated } from "@shared/events/campaign-management";
 import { NoteChanged, NoteEdited, NotesHereChanged } from "@shared/linked-notes/events";
@@ -16,7 +16,6 @@ import {
   restoreNote,
   seedNoteBody,
   setNoteCategory,
-  setNotePlayedOn,
 } from "./commands";
 import { rebuildLinks } from "./links";
 import { type RecapSessions, writeRecap } from "./recap";
@@ -54,7 +53,6 @@ export const linkedNotes: Feature = {
     r.command(setNoteCategory(recaps), { intent: true });
     r.command(deleteNote, { intent: true });
     r.command(restoreNote(recaps), { intent: true });
-    r.command(setNotePlayedOn, { intent: true });
     r.command(writeRecap(recaps), { intent: true });
     r.command(seedNoteBody);
     r.command(openNote(rt), { intent: true });

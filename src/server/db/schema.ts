@@ -2130,7 +2130,7 @@ export const note = sqliteTable(
     bodyFold: text("body_fold").notNull().default(""),
     bodyVersion: integer("body_version").notNull().default(0),
     version: integer("version").notNull().default(0),
-    /** FR-TLINE-13: `YYYY-MM-DD`, a recap note's date; ignored while the category isn't Session. */
+    /** `YYYY-MM-DD`, a recap note's date from before stored sessions: only the upgrade reads it (FR-SESS-19). */
     playedOn: text("played_on"),
   },
   (t) => [index("note_campaign_title").on(t.campaignId, t.titleFold)],

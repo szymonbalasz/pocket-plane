@@ -12,7 +12,7 @@ const actor = (role: "dm" | "player", playerId: string | null): NoteActor => ({
   playerId: role === "dm" ? null : playerId,
 });
 
-/** §8.2: `{id, campaignId, title, category, createdBy, updatedAt, updatedBy, deletedAt, deletedBy, playedOn}`. */
+/** §8.2: `{id, campaignId, title, category, createdBy, updatedAt, updatedBy, deletedAt, deletedBy}`. */
 export function toNoteRecord(r: NoteRow): NoteRecord {
   return {
     id: r.id,
@@ -27,7 +27,6 @@ export function toNoteRecord(r: NoteRow): NoteRecord {
       r.deletedAt === null || r.deletedByRole === null
         ? null
         : actor(r.deletedByRole, r.deletedByPlayerId),
-    playedOn: r.playedOn,
   };
 }
 
@@ -80,23 +79,5 @@ export function liveNoteByFold(
         ...(exceptId === undefined ? [] : [ne(note.id, exceptId)]),
       ),
     )
-    .get();
-}
-
-/** FR-TLINE-15: the oldest live Session note of campaign `cid` dated `day`, else undefined. */
-export function recapNoteOf(db: Reader, cid: string, day: string): NoteRow | undefined {
-  return db
-    .select()
-    .from(note)
-    .where(
-      and(
-        eq(note.campaignId, cid),
-        eq(note.playedOn, day),
-        eq(note.category, "session"),
-        isNull(note.deletedAt),
-      ),
-    )
-    .orderBy(asc(note.createdAt), asc(note.id))
-    .limit(1)
     .get();
 }

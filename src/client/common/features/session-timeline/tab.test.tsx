@@ -28,7 +28,6 @@ const note = (id: string, title: string): NoteRecord => ({
   campaignId: "c1",
   title,
   category: "session",
-  playedOn: null,
   createdBy: by,
   updatedAt: "2026-12-20T00:00:00.000Z",
   updatedBy: by,

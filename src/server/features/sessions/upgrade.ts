@@ -2,7 +2,7 @@
 // dated recap notes and its play days. One transaction per campaign, marked done in the same one, so a
 // crash or a failure leaves nothing half made; it is tried again at the next start.
 import { titleFold } from "@shared/linked-notes/titles";
-import { dayWithYear, recapTitle } from "@shared/session-timeline/days";
+import { Day, dayWithYear, recapTitle } from "@shared/session-timeline/days";
 import { SessionsMade } from "@shared/sessions/events";
 import { freeName } from "@shared/sessions/names";
 import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
@@ -128,12 +128,16 @@ export const makeSessionsCommand = (src: SessionSources) =>
     },
   });
 
-/** Fixtures only: the campaign as one from before stored sessions, so a server's start upgrades it. */
+/**
+ * Fixtures only: the campaign as one from before stored sessions, so a server's start upgrades it, with
+ * `noteId` a recap note dated `playedOn`. Nothing else writes that column any more.
+ */
 export const seedOldShape = defineCommand({
   name: SEED_OLD_SHAPE,
-  input: z.strictObject({}),
-  execute(_input, env): void {
+  input: z.strictObject({ noteId: z.string(), playedOn: Day }),
+  execute({ noteId, playedOn }, env): void {
     if (env.ctx.fixtureKey === undefined) throw forbidden("Fixtures only");
+    env.tx.update(note).set({ playedOn }).where(eq(note.id, noteId)).run();
     env.tx
       .update(campaign)
       .set({ sessionsMadeAt: null })

@@ -14,7 +14,7 @@ import {
   type SessionView,
 } from "@shared/sessions/schemas";
 import { closeDb, type Db } from "../../db/client";
-import { encounter, player } from "../../db/schema";
+import { encounter, lootEntry, player } from "../../db/schema";
 import {
   startTestServer,
   TEST_SECRET,
@@ -188,6 +188,37 @@ test("FR-SESS-14 a moved fight changes no record, but everyone gets a frame that
     }
   }
   expectClean(p1);
+});
+
+test("SESS §8 hiding a stronghold takes the time of loot moved out of its Stores off everyone's session, showing it brings it back", async () => {
+  const { strongholdId } = await ok<{ strongholdId: string }>(dm, "hold.create", { name: "Keep" });
+  await ok(dm, "hold.update", { strongholdId, dmOnly: false });
+  const holder = { kind: "stores", strongholdId };
+  await ok(dm, "party.addItem", { name: "Orb", qty: 1, notes: "", holder });
+  const entry = db
+    .select()
+    .from(lootEntry)
+    .all()
+    .find((e) => e.text === "Orb");
+  const id = named(dm, SESS.one).id;
+  const at = entry?.createdAt as string;
+  const times = (c: TestClient) => list(c).find((x) => x.id === id)?.movedLoot;
+  await ok(dm, SESSIONS_INTENTS.relink, { loot: entry?.id, sessionId: id });
+  for (const c of [dm, p1]) await until(() => times(c)?.includes(at) === true);
+
+  await ok(dm, "hold.update", { strongholdId, dmOnly: true });
+  for (const c of [dm, p1]) await until(() => times(c)?.length === 0);
+  // A page opened now never gets the time, nor what was stored.
+  const later = await h.live(as("Player 2"));
+  await reply(later, later.load(SESSION_TYPE));
+  expect(times(later)).toEqual([]);
+  expect(later.raw()).not.toContain(at);
+  expect(later.raw()).not.toContain("Orb");
+  expectClean(later);
+
+  await ok(dm, "hold.update", { strongholdId, dmOnly: false });
+  for (const c of [dm, p1, later]) await until(() => times(c)?.includes(at) === true);
+  await ok(dm, SESSIONS_INTENTS.relink, { loot: entry?.id, sessionId: null });
 });
 
 test("SESS §13 a merge, a session moved to the future and a delete leave nothing of it with a player", async () => {
