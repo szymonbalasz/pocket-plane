@@ -15,6 +15,11 @@ import { Day, dayOf, dayText } from "@shared/session-timeline/days";
 import { suggestedName } from "@shared/sessions/names";
 import {
   dateTaken,
+  FIGHT_NOT_STARTED,
+  HIDDEN_LOOT,
+  hasRecap,
+  MERGE_INTO_ITSELF,
+  NOTE_IS_OTHERS_RECAP,
   notPlayedYet,
   type RelinkSessionInput,
   SaveSessionIntent,
@@ -221,6 +226,8 @@ async function planSessions(ctx: PlanContext) {
 }
 
 const todayHere = () => dayOf(new Date().toISOString());
+/** "6 Dec", with the year when it isn't this one, as the server's refusals write it. */
+const shownDay = (day: string) => dayText(day, Number(todayHere().slice(0, 4)));
 
 // ---- writes ----
 
@@ -251,7 +258,7 @@ const sessionSave = defineTool({
     const date = input.date ?? was?.date ?? today;
     const name = input.name ?? was?.name ?? suggestedName(now, date);
     const held = others.find((x) => x.date === date);
-    if (held) ctx.issue(["date"], dateTaken(held.name, dayText(date, Number(today.slice(0, 4)))));
+    if (held) ctx.issue(["date"], dateTaken(held.name, shownDay(date)));
     if (others.some((x) => titleFold(x.name) === titleFold(name))) {
       ctx.issue(["name"], SESSION_NAME_CLASH);
     }
@@ -286,8 +293,6 @@ const summaryOf = async (s: WsSession, id: string) => {
   return { ...summary(session, []), recapNoteId: await recapNoteOf(s, session) };
 };
 
-export const MERGE_SELF = "A session can't be merged into itself";
-
 const sessionMerge = defineTool({
   name: "session_merge",
   description:
@@ -311,7 +316,7 @@ const sessionMerge = defineTool({
     if (!from || !into) return "session_merge: nothing (no such session)";
     if (from.name !== name) ctx.issue(["name"], wrongName(id, from.name, name));
     if (from === into) {
-      ctx.issue(["intoId"], MERGE_SELF);
+      ctx.issue(["intoId"], MERGE_INTO_ITSELF);
       return "session_merge: nothing (the same session)";
     }
     if (from.upcoming) ctx.issue(["id"], notPlayedYet(from.name));
@@ -422,25 +427,30 @@ const sessionRelink = defineTool({
     const edit = (change: (x: PlannedSession) => Partial<PlannedSession>) =>
       plan(now.map((x) => ({ ...x, ...change(x) })));
     if (what === "loot") {
-      // Older entries aren't in this read: the server checks those.
+      // Older entries and fights aren't in this read: the server checks those.
       const entry = ctx.world.loot.find((x) => x.id === id);
-      if (entry && lootEntryVisibility(entry, { role: "player" }) === "hidden") {
-        ctx.issue(["loot"], "Players can't see this loot: it can't be moved");
-      }
+      const hidden = entry && lootEntryVisibility(entry, { role: "player" }) === "hidden";
+      if (target && hidden) ctx.issue(["loot"], HIDDEN_LOOT);
       if (entry) label = `loot "${entry.text}"`;
+    } else if (what === "fight") {
+      const fight = ctx.world.encounters.find((x) => x.id === id);
+      if (target && fight?.status === "planned") ctx.issue(["fight"], FIGHT_NOT_STARTED);
+      if (fight) label = `fight "${fight.name}"`;
     } else if (what === "day") {
       const own = now.find((x) => x.date === id);
-      if (own) ctx.issue(["day"], `${id} is ${own.name}'s own date`);
+      if (own && own !== target) ctx.issue(["day"], dateTaken(own.name, shownDay(id)));
       edit((x) => {
         const linkedDays = x.linkedDays.filter((d) => d !== id);
-        return { linkedDays: x === target ? [...linkedDays, id] : linkedDays };
+        return { linkedDays: x === target && !own ? [...linkedDays, id] : linkedDays };
       });
     } else if (what === "note") {
       const note = (await ctx.world.notes()).find((n) => n.id === id);
       if (!note || (target && !isRecapNote(note))) ctx.issue(["note"], NO_NOTE(id));
       if (target?.recapNoteId && target.recapNoteId !== id) {
-        ctx.issue(["sessionId"], `${target.name} has a recap already`);
+        ctx.issue(["sessionId"], hasRecap(target.name));
       }
+      const holder = now.find((x) => x.recapNoteId === id);
+      if (target && holder && holder !== target) ctx.issue(["note"], NOTE_IS_OTHERS_RECAP);
       if (note) label = `note "${note.title}"`;
       edit((x) => {
         if (x === target) return { recapNoteId: id };

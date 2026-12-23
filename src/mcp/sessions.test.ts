@@ -500,12 +500,19 @@ describe("FR-SESS-25 plan_check on session tools", () => {
     const loot = db.select().from(lootEntry).where(eq(lootEntry.text, SESS.strongbox)).get()?.id;
     const date = (name: string) => rowOf(name).date;
     const [day] = (await ok("sessions_list")).daysWithoutSession.map((d: { day: string }) => d.day);
+    const fight = db.select().from(encounter).get()?.id;
+    const { id: planned } = run("cbt.createEncounter", {
+      name: "Not yet",
+      partyCharacterIds: null,
+      entries: [],
+    }) as { id: string };
     const before = eventCount();
     const good = await ok("plan_check", {
       calls: [
         { tool: "session_relink", input: { note: noteId, sessionId: three } },
         { tool: "session_relink", input: { loot, sessionId: one } },
         { tool: "session_relink", input: { day, sessionId: three } },
+        { tool: "session_relink", input: { fight, sessionId: two } },
         { tool: "session_merge", input: { id: one, name: SESS.one, intoId: two } },
         { tool: "session_delete", input: { id: two, name: SESS.two } },
         { tool: "session_save", input: { name: SESS.two, date: date(SESS.two) } },
@@ -517,6 +524,7 @@ describe("FR-SESS-25 plan_check on session tools", () => {
       `session_relink: note "The first job" → ${SESS.three}`,
       `session_relink: loot "${SESS.strongbox}" → ${SESS.one}`,
       `session_relink: day ${day} → ${SESS.three}`,
+      `session_relink: fight "${SESS.fight}" → ${SESS.two}`,
       `session_merge: ${SESS.one} (${date(SESS.one)}) into ${SESS.two} (${date(SESS.two)})`,
       `session_delete: ${SESS.two} (${date(SESS.two)}), its DM note is lost`,
       `session_save: new session "${SESS.two}" on ${date(SESS.two)}`,
@@ -532,6 +540,10 @@ describe("FR-SESS-25 plan_check on session tools", () => {
         { tool: "session_relink", input: { day: date(SESS.two), sessionId: three } },
         { tool: "session_delete", input: { id: three, name: SESS.three } },
         { tool: "session_relink", input: { day, sessionId: three } },
+        { tool: "session_relink", input: { note: rowOf(SESS.one).recapNoteId, sessionId: two } },
+        { tool: "session_relink", input: { fight: planned, sessionId: two } },
+        // Undoing is always allowed.
+        { tool: "session_relink", input: { fight: planned, sessionId: null } },
         { tool: "session_delete", input: { id: two, name: "x" } },
       ],
     });
@@ -544,7 +556,10 @@ describe("FR-SESS-25 plan_check on session tools", () => {
       [4, "sessionId"],
       [5, "day"],
       [7, "sessionId"],
-      [8, "name"],
+      [8, "sessionId"],
+      [8, "note"],
+      [9, "fight"],
+      [11, "name"],
     ]);
     expect(eventCount()).toBe(before);
   });

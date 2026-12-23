@@ -225,6 +225,7 @@ describe("FR-AGENT-19 plan_check frame", () => {
     scenes: [],
     triggers: async () => [],
     loot: [],
+    encounters: [],
     notes: async () => [],
     sessions: async () => [],
     imported: async (id) => (id === "imp-goblin" ? ({ id, name: "Goblin" } as never) : null),

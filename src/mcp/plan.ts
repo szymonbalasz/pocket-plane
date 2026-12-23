@@ -6,6 +6,7 @@ import {
   ROW_LIMITS,
 } from "@shared/character-sheet/sheet";
 import { EFFECT_TYPE, EffectRecord } from "@shared/combat-extras/schemas";
+import { ENCOUNTER_TYPE, EncounterRecord } from "@shared/combat-tracker/schemas";
 import { EFFECT_PRESET_TYPE, EffectPresetRecord } from "@shared/effect-modifiers/schemas";
 import { RULE_TRIGGER_TYPE, RuleTriggerRecord } from "@shared/effect-modifiers/trigger-records";
 import {
@@ -62,6 +63,8 @@ export interface PlanWorld {
   triggers(): Promise<RuleTriggerRecord[]>;
   /** The newest ledger rows (the snapshot's window, not all of them). */
   loot: LootEntryRecord[];
+  /** The newest fights and every planned or running one (the snapshot's window). */
+  encounters: EncounterRecord[];
   /** Every note, without its text (a lazy type: `sync.load`, cached). */
   notes(): Promise<NoteRecord[]>;
   /** Every session, the DM's view (a lazy type: `sync.load`, cached). */
@@ -201,6 +204,7 @@ export function worldOf(s: WsSession): PlanWorld {
       return triggers;
     },
     loot: s.records(LOOT_ENTRY_TYPE, LootEntryRecord),
+    encounters: s.records(ENCOUNTER_TYPE, EncounterRecord),
     async notes() {
       notes ??= await s.load(NOTE_TYPE, NoteRecord);
       return notes;
