@@ -127,7 +127,7 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 
 - **Source:** a file the DM names (absolute path; `.png` `.jpg` `.webp` `.svg`, ≤ 25 MB), or SVG text you write. A pasted image can't be handed to a tool: ask the DM to save it and give the path.
 - **No image given:** offer an SVG only for emblem-style art (a sigil, a silhouette, a rune), never as an illustration. Give it `width` / `height` (e.g. 512), keep it self-contained (no external `href`), show it to the DM before uploading.
-- **`context`:** item → `"compendium-item"` (an attachment: tagged Items, not in the library); spell / feature / rule → `"compendium"`; portrait → `"portrait"`; token → `"token"`. Portraits and tokens: try `assets_list` first.
+- **`context`:** item → `"compendium-item"` (an attachment: tagged Items, not in the library); spell / feature / rule → `"compendium"`; portrait → `"portrait"`; token → `"token"`; stronghold room → `"stronghold"` (tagged Strongholds, in the library). Portraits and tokens: try `assets_list` first.
 - **Where the id goes:** `homebrew_create` / `homebrew_edit` `imageAssetIds` (≤ 4, the first is the main image), `creature_edit` / `character_edit` `set.portraitAssetId`.
 - **Order:** uploads come first, once the DM said yes to the image; then `plan_check` the rest with the real ids (§5). The same image again returns the same id, so a rerun is free.
 
@@ -164,7 +164,7 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 ## 4.5 Strongholds
 
 - `strongholds_list` first: the stronghold is probably there. Then `stronghold_get` for its rooms' and staff's ids. In the tools `id` is the stronghold; the room's or person's own id sits inside `room` / `staff`.
-- **Room text goes in the right place:** `effect` is one or two lines for the list (≤ 600), `description` what it looks like, `rules` the whole rules text (≤ 2 000, line breaks kept), `requirements` and `staffing` their own lines. A picture: `asset_upload`, then `imageAssetId`.
+- **Room text goes in the right place:** `effect` is one or two lines for the list (≤ 600), `description` what it looks like, `rules` the whole rules text (≤ 2 000, line breaks kept), `requirements` and `staffing` their own lines. A picture: `asset_upload {path, context: "stronghold"}`, then `imageAssetId`.
 - **Income** "1d4 × 90 gp every 30 days" = `incomeDice: "1d4"`, `incomeTimes: 90`, `incomeDays: 30`. No tool rolls it: a player does, at the table.
 - **"+10 % to all rooms"** = `bonus: {percent: 10, facilityId: null}`; for one other room, that room's id. It counts while the room is built and shown to players.
 - `upkeep` and `wage` are gp **a day**. "30 gp a month" → 1.

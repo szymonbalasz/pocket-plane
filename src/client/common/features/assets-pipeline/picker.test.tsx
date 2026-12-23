@@ -155,8 +155,8 @@ describe("tag editor and Manage tags (FR-ASSET-47)", () => {
   test("FR-ASSET-47 built-ins have no Rename; a rejected intent's message shows inline", () => {
     expect(chips.tags.filter((c) => !c.builtIn).map((c) => c.label)).toEqual(["zz-lair-secret"]);
     expect(tagIntentError(new IntentRejected("invalid", "Built-in tag"))).toBe("Built-in tag");
-    expect(tagIntentError(new IntentRejected("conflict", "Too many tags (50)"))).toBe(
-      "Too many tags (50)",
+    expect(tagIntentError(new IntentRejected("conflict", "Too many tags (51)"))).toBe(
+      "Too many tags (51)",
     );
     expect(tagIntentError(new IntentRejected("offline", "Not connected"))).toMatch(/connection/);
   });
@@ -183,6 +183,7 @@ describe("context and upload tags (FR-ASSET-41, -48)", () => {
       ["handout", ["Handouts"]],
       ["compendium-item", ["Items"]],
       ["compendium", undefined],
+      ["stronghold", ["Strongholds"]],
       [undefined, undefined],
     ];
     for (const [ctx, tags] of cases) {
@@ -216,7 +217,7 @@ describe("context and upload tags (FR-ASSET-41, -48)", () => {
       "Tag Tokens not added: 8 tags on this image",
     );
     expect(droppedTagMessage({ tag: "Lair", reason: "campaign-full" })).toBe(
-      "Tag Lair not added: 50 tags in this campaign",
+      "Tag Lair not added: 51 tags in this campaign",
     );
   });
 });

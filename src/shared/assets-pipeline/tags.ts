@@ -7,10 +7,18 @@ import { z } from "zod";
 /** FR-ASSET-39: tag length (chars), tags per image, distinct tags per campaign (built-ins incl.). */
 export const TAG_MAX_LENGTH = 24;
 export const TAGS_PER_IMAGE_MAX = 8;
-export const CAMPAIGN_TAGS_MAX = 50;
+export const CAMPAIGN_TAGS_MAX = 51;
 
 /** FR-ASSET-40 (OQ-ASSET-21 A): built-in tags, in chip order. Never renamed. */
-export const IMAGE_TAGS = ["Tokens", "Portraits", "Maps", "Handouts", "Props", "Items"] as const;
+export const IMAGE_TAGS = [
+  "Tokens",
+  "Portraits",
+  "Maps",
+  "Handouts",
+  "Props",
+  "Items",
+  "Strongholds",
+] as const;
 export type BuiltInTag = (typeof IMAGE_TAGS)[number];
 
 /** FR-ASSET-48: where a picker or attach control is hosted; sets the upload's tag. */
@@ -22,6 +30,7 @@ export const ImageContext = z.enum([
   "handout",
   "compendium-item",
   "compendium",
+  "stronghold",
 ]);
 export type ImageContext = z.infer<typeof ImageContext>;
 
@@ -34,6 +43,7 @@ export const IMAGE_CONTEXT_TAG: Readonly<Record<ImageContext, BuiltInTag | null>
   handout: "Handouts",
   "compendium-item": "Items",
   compendium: null,
+  stronghold: "Strongholds",
 };
 
 /** FR-ASSET-39: tag identity. "tokens" and "Tokens" are one tag. */

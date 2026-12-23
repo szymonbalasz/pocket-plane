@@ -133,6 +133,20 @@ describe("agent-api image tools on a real server", () => {
     expect(again.json).toMatchObject({ assetId: itemImageId, outcome: "existing" });
   });
 
+  test("FR-AGENT-45 a stronghold room's picture → listed, tagged Strongholds; an untagged one gets the tag", async () => {
+    const p = file("Steam Rooms.png", await testPng(21));
+    const plain = await m.call("asset_upload", { path: p });
+    expect(plain.json).toMatchObject({ outcome: "created", tags: [] });
+    const r = await m.call("asset_upload", { path: p, context: "stronghold" });
+    expect(r.json).toMatchObject({
+      assetId: plain.json.assetId,
+      outcome: "existing",
+      tags: ["Strongholds"],
+    });
+    const list = await m.call("assets_list", { tag: "Strongholds" });
+    expect(list.json.assets.map((x: { id: string }) => x.id)).toEqual([plain.json.assetId]);
+  });
+
   test("FR-AGENT-46 an attachment isn't in assets_list; its display file is served", async () => {
     const list = await m.call("assets_list", { tag: "items" });
     expect(list.json.assets.map((a: { id: string }) => a.id)).not.toContain(itemImageId);

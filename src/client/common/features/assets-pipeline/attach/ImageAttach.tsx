@@ -44,6 +44,8 @@ export interface ImageAttachProps {
   disabled?: boolean;
   /** FR-ASSET-48: the host; sets the tag sent with uploads, drops and pastes (FR-ASSET-41). */
   context?: ImageContext;
+  /** Uploads go into the image library too (default: attachments, FR-ASSET-24). */
+  listed?: boolean;
   className?: string;
 }
 
@@ -90,17 +92,23 @@ function AttachControl({
   library = true,
   disabled = false,
   context,
+  listed = false,
   className,
   uploader,
   ...rest
 }: ImageAttachProps & { uploader: AttachUploader }) {
-  const latest = useRef({ max, count, disabled, context, onAdd: rest.onAdd });
-  latest.current = { max, count, disabled, context, onAdd: rest.onAdd };
+  const latest = useRef({ max, count, disabled, context, listed, onAdd: rest.onAdd });
+  latest.current = { max, count, disabled, context, listed, onAdd: rest.onAdd };
   const [status, setStatus] = useState(IDLE_STATUS);
   const [queue] = useState(
     () =>
       new AttachQueue({
-        upload: withContextTags(uploader, () => latest.current.context),
+        upload: (file, opts, h) =>
+          withContextTags(uploader, () => latest.current.context)(
+            file,
+            latest.current.listed ? { ...opts, listed: true } : opts,
+            h,
+          ),
         onAdd: (id) => latest.current.onAdd(id),
         onChange: setStatus,
       }),

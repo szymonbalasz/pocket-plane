@@ -101,7 +101,7 @@ function lastEvent(c: TestClient, name: string) {
   return f;
 }
 
-/** 44 DM tags on one image each: the campaign is then at the cap (6 built-ins + 44 = 50). */
+/** 44 DM tags on one image each: the campaign is then at the cap (7 built-ins + 44 = 51). */
 async function fillToCap(seedBase: number) {
   for (let i = 0; i < 44 / 4; i++) {
     const tags = [0, 1, 2, 3].map((k) => `dm-tag-${i * 4 + k}`);
@@ -121,7 +121,7 @@ describe("tag rules (FR-ASSET-39, -40)", () => {
     expect(tagsOf(b.id)).toEqual(["act 2", "Portraits"]);
   });
 
-  test("FR-ASSET-39 cap 50: the 6 built-ins always count; the 45th DM tag via setTags → conflict, nothing written", async () => {
+  test("FR-ASSET-39 cap 51: the 7 built-ins always count; the 45th DM tag via setTags → conflict, nothing written", async () => {
     await fillToCap(100);
     const target = await ingest(150, { tags: ["Maps"] });
     const before = allTags();
@@ -135,7 +135,7 @@ describe("tag rules (FR-ASSET-39, -40)", () => {
     // Built-ins and existing DM tags still go on (they don't grow the set).
     run(A.setTags, { assetId: target, tags: ["Maps", "Tokens", "DM-TAG-3"] });
     expect(tagsOf(target)).toEqual(["Maps", "Tokens", "dm-tag-3"]);
-    // Replacing the only holder of a DM tag with a new one keeps the count at 50.
+    // Replacing the only holder of a DM tag with a new one keeps the count at 51.
     const sole = await ingest(151, { tags: ["Maps"] });
     run(A.setTags, { assetId: target, tags: ["Maps"] });
     const only = allTags().find((r) => r.tags?.includes("dm-tag-0"))?.id as string;
