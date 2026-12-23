@@ -1,13 +1,13 @@
-// Stronghold details, slice 2 (HREP §8, data model §172): push adds the days of work done and the
-// head count to an older DB, a real campaign's included, with its rows and texts kept.
+// Stronghold details, slices 2 and 2b (HREP §8, data model §172): push adds the days of work done, the
+// head count, who can fight and the defences to an older DB, a real campaign's included, with its rows and texts kept.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { createSchema, pushSchema } from "./push";
 
 const AT = "2026-01-01T00:00:00.000Z";
-const NEW = ["days_done", "head_count"];
+const NEW = ["days_done", "head_count", "fights", "defences"];
 
-test("FR-HREP-10 FR-HREP-44 push adds the new columns empty and keeps every row", async () => {
+test("FR-HREP-10 FR-HREP-44 FR-HREP-48 push adds the new columns empty and keeps every row", async () => {
   const db = new Database(":memory:");
   await createSchema(db);
   for (const c of NEW) db.run(`ALTER TABLE stronghold_detail DROP COLUMN ${c}`);
@@ -28,7 +28,7 @@ test("FR-HREP-10 FR-HREP-44 push adds the new columns empty and keeps every row"
   expect(
     db
       .query(
-        "SELECT id, description, income_times, days_done, head_count FROM stronghold_detail ORDER BY id",
+        "SELECT id, description, income_times, days_done, head_count, fights, defences FROM stronghold_detail ORDER BY id",
       )
       .all(),
   ).toEqual(
@@ -38,6 +38,8 @@ test("FR-HREP-10 FR-HREP-44 push adds the new columns empty and keeps every row"
       income_times: 90,
       days_done: null,
       head_count: null,
+      fights: null,
+      defences: null,
     })),
   );
 });

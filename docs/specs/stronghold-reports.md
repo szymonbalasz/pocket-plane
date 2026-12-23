@@ -95,7 +95,7 @@ phase: post-mvp
 | FR-HREP-31 | Until approval the DM changes any amount or label, adds and removes lines, and may **Discard** (asks once). Later room edits don't change a draft, but one: **hiding a room or staff member takes their lines, work and name out** of every report not yet approved, in the same transaction. A stale edit (`rev`) → `conflict` "This report changed. Open it again". |
 | FR-HREP-32 | **Approve** is off while an income or cost line has no number. In one transaction: income Outside → Stores, costs with the share Stores → Outside (one entry each, none for 0), the report is locked and players may read it. A loss may leave the Stores below zero; the confirm says so. |
 | FR-HREP-33 | An approved report never changes, whatever happens to its rooms or staff: it holds finished text. A mistake is put right with an ordinary coin move. |
-| FR-HREP-34 | At most 120 reports a stronghold. At the limit no draft is made and the Reports tab says so; the DM can delete old ones. Deleting a report moves no gold. |
+| FR-HREP-34 | At most 120 reports a stronghold. At the limit no draft is made and the Money tab says so; the DM can delete old ones. Deleting a report moves no gold. |
 
 ### 6.5 Visibility
 
@@ -122,14 +122,27 @@ Over the client's own intents ([ADR-0072](../architecture/adr/0072-agent-mcp-ser
 | FR-HREP-42 | `calendar_get`, `calendar_pass_days {days, reason?, strongholds?}`, `calendar_put_event` | Date, months and events; days on, or back below 0; an event |
 | FR-HREP-43 | — | **No tool** removes a room, staff member, reminder, stronghold, report or event, rolls income, or sets up the months: the DM does that in the app |
 
+### 6.7 Money and Defence
+
+Asked for by the DM, 2026-12-23. Both tabs are for everyone, over what each may see.
+
+| ID | Requirement |
+|---|---|
+| FR-HREP-46 | **Money tab:** a table for **an average 30 days** in gp: per built room with income or upkeep, then per staff row with a wage: Income · Costs · Left, and a total. Income = the average roll × multiplier × (100 % + bonuses) for 30 days; under the name stands the roll, "1d4 × 90 gp, +20 %". Below: the costs of a day, and how many days the Stores pay for them without income (all coins at their worth in gp). The steward's share isn't in it. DM-only rows are in the DM's table only, with eye-off and "(incl. DM only)". It only calculates: nothing is rolled, stored or paid. |
+| FR-HREP-47 | **Planned rooms**, in work too: cost, days and **what the 30 days change by** once the room is built: its own income and upkeep, what its bonuses add to the others, less the room it replaces (all of them, for an upgrade of an upgrade). New staff's wages aren't known, and the tab says so. |
+| FR-HREP-48 | **Defence tab:** the DM's list of what defends the stronghold, ≤ 8: name ≤ 60, count 1–999, stats ≤ 160 and notes ≤ 160 (plain text), and optionally **better** `{facilityId, stats}`: those stats count while that room is built ("Improved by ‹Room›"), before that the row says what it would bring ("With ‹Room›: …"). A room that takes the other's place takes this over; a removed room ends it. DM: Add, Edit, Remove (asks once). No catalogue of weapons ([FR-HOLD-40](strongholds.md#6-functional-requirements)). |
+| FR-HREP-49 | **Who can fight:** a staff row has `fights` (off by default), "can fight" in its row. The Defence tab says "1 of 13: Brenna", every head counted, and the Defenders number of the header, which stays the DM's own and is left out while it is DM only. |
+| FR-HREP-50 | A defence may be **DM only**. Players get neither it nor a count or gap, and an improvement by a DM-only room as if there were none. A change they can't see sends them no frame. |
+| FR-HREP-51 | **MCP:** `stronghold_put_defence {id, defence}` adds, or changes by ID; `stronghold_get` gains `defences` (with `statsNow`) and `money`; `stronghold_put_staff` gains `fights`. No tool removes a defence (FR-HREP-43). |
+
 ## 7. UI/UX notes
 
-[Visual-direction](../design/visual-direction.md) and the kit only. The Stronghold window keeps its size and gains a sixth tab, **Reports**, after Staff.
+[Visual-direction](../design/visual-direction.md) and the kit only. The Stronghold window keeps its size and gains two tabs after Staff: **Money** and **Defence** (§6.7). **The reports stand in the Money tab** (DM, 2026-12-23), above its table; there is no Reports tab.
 
 ```text
 ┌ Stronghold ───────────────────────────────────── – × ┐
 │ Greystone Keep   Defenders 12                     [⋯] │
-│ Facilities  Staff  Reports  Stores  Reminders  Notes  │
+│ Facilities Staff Money Defence Stores Reminders Notes │
 │ Report 3 · 30 days · 14 Deepfrost 1492         Draft  │
 │  Forge Hall   2d6 × 20       [Roll]                   │
 │  Herb Beds    3 × 90 = 270, +20 %             324 gp  │
@@ -142,9 +155,9 @@ Over the client's own intents ([ADR-0072](../architecture/adr/0072-agent-mcp-ser
 
 - **Room card:** a click on a room's name opens its card in the window, with Back: picture, then the text. Without details the name isn't a link.
 - **DM view:** as drawn; ⋯ gains Report settings… and Make report…. "Next report in 12 days" stands above the list.
-- **Player view:** approved reports, newest first, and one with rolls asked for on top. Another player sees "Waiting for Mira's rolls". No reports → no tab.
+- **Player view:** approved reports, newest first, and one with rolls asked for on top. Another player sees "Waiting for Mira's rolls". No reports → only the table.
 - **States:** skeleton, Retry, "No reports yet" (DM), offline: readable, buttons disabled.
-- **Test IDs:** `hold-card-*`, `hold-build-*`, `hold-morale`, `hold-report-*`, `hold-plan-*`, `cal-pass-*`, `party-rest-day`.
+- **Test IDs:** `hold-card-*`, `hold-build-*`, `hold-morale`, `hold-report-*`, `hold-plan-*`, `cal-pass-*`, `party-rest-day`, `hold-money-*`, `hold-defence-*`.
 
 ## 8. Data model
 
@@ -152,13 +165,15 @@ New tables only; the `stronghold` record keeps its shape and its 48 KB bound ([p
 
 | Entity | Field | Type | Notes |
 |---|---|---|---|
-| **Stronghold detail** | id | text | The room's or staff member's ID |
-| | campaignId, strongholdId, kind | text | `facility` \| `staff` |
+| **Stronghold detail** | id | text | The room's or staff member's ID; the stronghold's for `hold` |
+| | campaignId, strongholdId, kind | text | `facility` \| `staff` \| `hold` |
 | | description, rules, requirements, staffing / about | text | FR-HREP-01, -02 |
 | | imageAssetId, creatureId | text \| null | |
 | | incomeTimes, incomeDays, bonus | integer ×2, JSON leaf | |
 | | daysDone | integer \| null | Work so far; null = 0 while building. The server's own: no editor or tool writes it |
 | | count | integer \| null | Staff: heads; null = 1 |
+| | fights | boolean \| null | Staff; null = no |
+| | defences | JSON leaf \| null | `hold`: `[{id, name, count, stats, notes, better, dmOnly, betterHidden}]`, ≤ 8 |
 | | hidden | boolean | FR-HREP-35 |
 | **Stronghold plan** | id | text | The stronghold's ID |
 | | reportEvery, sharePercent | integer | 0 = none |
@@ -186,6 +201,8 @@ No REST. DM only, but for `hold.rollIncome`.
 | `hold.saveFacility`, `hold.saveStaff` `{…, detail?}` | FR-HREP-01, -02; image and creature of this campaign | as before |
 | `hold.startWork {strongholdId, facilityId, pay?: {from: stores \| party, gp}}` | FR-HREP-10 | — |
 | `hold.finishWork {strongholdId, facilityId}` | `building`, else `conflict` | — |
+| `hold.saveDefence {strongholdId, defence}` | FR-HREP-48; the room is in this stronghold, else `not_found` | `{defenceId}` |
+| `hold.removeDefence {strongholdId, defenceId}` | — | — |
 | `hold.savePlan {strongholdId, …}` | FR-HREP-21 | — |
 | `hold.makeReport {strongholdId, days?}` | FR-HREP-23 | `{reportId}` |
 | `hold.saveReport {reportId, rev, lines, text}` | Not approved; FR-HREP-31 | `{rev}` |
@@ -232,18 +249,19 @@ Estimates; slices 1 and 3 measure them (CON-44).
 
 - **Snapshot:** 0 B. The `stronghold` record is unchanged, so ≤ 48 KB per edit and the ≤ 380 KB load hold.
 - **Details:** ≈ 1.5 KB a room, loaded when a stronghold opens: ≈ 15 KB for 10 rooms, ≤ 190 KB at 24 rooms and 40 staff with full texts.
-- **Show / hide:** showing sends each player every detail, loaded or not ([FR-SYNC-34](live-sync.md)): ≈ 15 KB for a real stronghold, 176 KB at the caps with every text full (measured). Hiding sends players deletes only, 6 KB at the caps; the DM gets the changed copies either way. On top of [FR-HOLD-12](strongholds.md#6-functional-requirements)'s frame.
+- **Show / hide:** showing sends each player every detail, loaded or not ([FR-SYNC-34](live-sync.md)): ≈ 15 KB for a real stronghold, 187 KB at the caps with every text and defence full (measured). Hiding sends players deletes only, 6 KB at the caps; the DM gets the changed copies either way. On top of [FR-HOLD-12](strongholds.md#6-functional-requirements)'s frame.
 - **Reports:** headers ≈ 250 B each, ≤ 240 KB at every cap. A body ≈ 3 KB, ≤ 20 KB at the caps.
 - **Passing days:** one frame with the changed rooms, ≈ 5 KB for a real stronghold.
 
 ## 13. Test plan
 
-**Bundle `stronghold-reports`** (`reminders-strongholds` + `calendar` + a plan and details; rooms are the fixtures' own, no published names): report every 30 days with 25 counted; Herb Beds building, 10 of 20 days; Forge Hall `2d6` × 20; Steam Rooms give +10 % to every room; a planned Great Forge (15 days) replaces Forge Hall; ten porters in one staff row; the DM-only vault earns, costs and has a bonus of +50 %. E2E alias `hrep-e2e`.
+**Bundle `stronghold-reports`** (`reminders-strongholds` + `calendar` + a plan and details; rooms are the fixtures' own, no published names): report every 30 days with 25 counted; Herb Beds building, 10 of 20 days; Forge Hall `2d6` × 20; Steam Rooms give +10 % to every room; a planned Great Forge (15 days) replaces Forge Hall; ten porters in one staff row; wall bows better with the Great Forge, a gate the vault improves, a DM-only pit; Brenna can fight; the DM-only vault has a bonus of +50 %, and earns and costs from slice 4 on. E2E alias `hrep-e2e`.
 
 | Level | What |
 |---|---|
 | Unit | `FR-HREP-05 bonuses` add up, stop while not built. `FR-HREP-14 days`: a jump over a finish and two reports = the same days one by one. `FR-HREP-15 back and on again`. `FR-HREP-24 days stood`, upgrade halfway. `FR-HREP-25 income`: rounding, 10 and 60 days on a 30-day roll. `FR-HREP-12 bonus follows an upgrade`. `FR-HREP-29 loss`: no share |
 | Integration | `FR-HREP-10 start`: payment, order of upgrades, a DM-only room with `pay` → `invalid`. `FR-HREP-12 finish replaces`. `FR-HREP-18 rest` with the calendar off, on, not set up. `FR-HREP-22 twelve`. `FR-HREP-27 once`, by the wrong player → `forbidden`. `FR-HREP-32 approve`: conservation ([FR-LOOT-39](party-loot.md#6-functional-requirements)), crash before and after commit. `upgrade:check` |
+| Money, defence | `FR-HREP-46 average`, kept dice included; `FR-HREP-47` an upgrade of an upgrade; `FR-HREP-48 better`, `FR-HREP-49` heads and names, `FR-HREP-50` rows, rooms and silent edits |
 | **Leak check** | Raw frames, acks and loads of a player: no vault, nor its +50 % in any sum, no draft, no settings, no `creatureId`, no image ID of a hidden room; none after show → hide. `FR-HREP-31 hidden after the draft`: a room, a staff member and the steward hidden between draft and approval are in no player frame |
 | MCP | `FR-HREP-38 – -43`: each tool, its checker, the allow-list ([FR-AGENT-14](agent-api.md#6-functional-requirements) unchanged) |
 | E2E | `stronghold-reports.e2e.ts`: pass 5 days → draft → player rolls → approve → Stores for both |
@@ -252,14 +270,15 @@ Estimates; slices 1 and 3 measure them (CON-44).
 
 1. A, B: open Greystone Keep → "Morale +10 %" for both, the vault in neither tooltip. B opens Herb Beds' card.
 2. A: Upgrade… on Forge Hall → Great Forge, Paid from the Stores → "0 of 15 days"; Forge Hall still built; the Stores are down by the cost for both.
-3. A: Calendar → Pass days… 5, "travel" → the log line for all; toast "Report 1 is ready"; B sees no Reports tab.
+3. A: Calendar → Pass days… 5, "travel" → the log line for all; toast "Report 1 is ready"; B sees no report in the Money tab.
 4. A: Ask for rolls, Mira → B gets the notification and sees income lines only. C sees "Waiting for Mira's rolls".
 5. B rolls → the sum matches FR-HREP-25 in the log and in A's draft; a second roll isn't offered.
 6. A: add a line and text, Approve… → B, C read the report; Stores and loot log agree.
 7. A: Pass days 10 → Great Forge and Herb Beds are built, Forge Hall is replaced. Go back 10, pass 10 → nothing counts twice.
 8. A: Rest the party…, Long rest, A day passes → one day on. Untick it → the date stays.
 9. Hard kill and restart → everything as before. Calendar off → Finish now and Make report… still work.
-10. Agent over `mcp:call`: read the stronghold, add a room, pass a day, write a report's text.
+10. A, B: Money → the same table but for the DM-only rows. Defence → A adds one, B sees it; A makes it DM only, it is gone for B.
+11. Agent over `mcp:call`: read the stronghold, add a room, pass a day, write a report's text.
 
 ## 14. Dependencies
 
@@ -278,6 +297,7 @@ Estimates; slices 1 and 3 measure them (CON-44).
 |---|---|---|
 | 1 | Details, morale, room card; MCP tools for strongholds, rooms, staff and Stores | The real stronghold can be entered |
 | 2 | Build, upgrade, Finish now, payment | Upgrades |
+| 2b | The Money and Defence tabs (§6.7) | What it earns, what defends it |
 | 3 | Days: calendar link, Pass days…, long rest; calendar MCP tools | Travel time counts |
 | 4 | Reports: settings, drafts, rolls, approval; their MCP tools | The monthly report |
 

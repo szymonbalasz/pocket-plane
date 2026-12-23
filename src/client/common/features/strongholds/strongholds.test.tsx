@@ -8,6 +8,8 @@ import type { You } from "@shared/protocol/frames";
 import { lazyAfterSnapshot, markLoaded } from "@shared/protocol/lazy";
 import { emptyStore, type RecordMap } from "@shared/protocol/store";
 import { REMINDER_TEXT_MAX } from "@shared/reminders/schemas";
+import { DEFENCES_MAX, type Defence } from "@shared/strongholds/defences";
+import { NO_FACILITY_DETAIL } from "@shared/strongholds/details";
 import {
   FACILITY_EFFECT_MAX,
   indexOf,
@@ -30,6 +32,7 @@ import { createWindowRegistry } from "../play-shell/registry";
 import { ShellProvider } from "../play-shell/ShellContext";
 import { BANDS, SIZE_TABLE } from "../play-shell/size-table";
 import { draftError } from "../reminders/logic";
+import { DefenceTab } from "./DefenceTab";
 import { prefillDraft } from "./HoldReminders";
 import { RemindersWithLinks } from "./links";
 import {
@@ -62,6 +65,7 @@ import {
   totalsLine,
   visibleTabs,
 } from "./logic";
+import { MoneyTab } from "./MoneyTab";
 import { createHoldMemory, holdKey, holdMemory, openStronghold } from "./memory";
 import { StrongholdsTab } from "./StrongholdsTab";
 import { StrongholdWindow } from "./StrongholdWindow";
@@ -366,7 +370,7 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
     expect(html).toContain("HOLD-SECRET-VAULT keeps the old ledger.");
   });
 
-  test("FR-HOLD-24 FR-HOLD-25 DM view: header (Shown switch, Defenders, menu, All strongholds), five tabs (RS3's Stores third), six facilities in the DM's order with states, figures, Income, order, replaces / replaced by, staff, eye-off on the vault; totals incl. DM only", () => {
+  test("FR-HOLD-24 FR-HOLD-25 DM view: header (Shown switch, Defenders, menu, All strongholds), seven tabs, six facilities in the DM's order with states, figures, Income, order, replaces / replaced by, staff, eye-off on the vault; totals incl. DM only", () => {
     select(DM, "grey");
     const html = render(<StrongholdWindow kind={HOLD_WINDOW_KIND} instance="main" />, { you: DM });
     expect(attrs(html, "hold-window", "data-record-id")).toEqual(["grey"]);
@@ -377,6 +381,8 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
     expect(attrs(html, "hold-tab", "data-value")).toEqual([
       "facilities",
       "staff",
+      "money",
+      "defence",
       "stores",
       "reminders",
       "notes",
@@ -478,6 +484,79 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
     select(P1, "grey");
     const r = redactStronghold({ ...GREY, defendersDmOnly: true });
     expect(r.defenders).toBeUndefined();
+  });
+
+  test("FR-HREP-49 Defence tab: every head counted, who can fight by name; a DM-only defenders count leaves no line", () => {
+    const head = { campaignId: "c", strongholdId: "grey", kind: "staff" as const, about: "" };
+    const rows = [
+      { ...head, id: "brenna", count: 1, fights: true },
+      { ...head, id: "tobin", count: 10, fights: false },
+    ];
+    const tab = (hold: StrongholdView) =>
+      render(
+        <DefenceTab parts={{ hold, dm: false, details: { state: "ready", rows, retry() {} } }} />,
+        { you: P1 },
+      );
+    const open = tab(redactStronghold(GREY));
+    expect(attrs(open, "hold-defence-fighters", "data-value")).toEqual(["1"]);
+    expect(open).toContain("1 of 11");
+    expect(open).toContain("Brenna");
+    expect(open).not.toContain("Tobin");
+    expect(open).toContain("hold-defence-defenders");
+    const closed = tab(redactStronghold({ ...GREY, defendersDmOnly: true }));
+    expect(closed).not.toContain("hold-defence-defenders");
+    expect(closed).not.toContain("Defenders");
+  });
+
+  test("FR-HREP-46 FR-HREP-48 FR-HREP-50 the DM's tabs mark what rests on DM-only rows, not a hidden stronghold; a full list says so", () => {
+    const more = { stats: "+5", notes: "", count: 1, dmOnly: false, betterHidden: true };
+    const bow = (id: string, facilityId: string) => ({
+      ...more,
+      id,
+      name: id,
+      better: { facilityId, stats: "+7" },
+    });
+    const head = { campaignId: "c", strongholdId: "grey", hidden: true };
+    const dmTab = (Tab: typeof DefenceTab, hold: StrongholdRecord, defences: Defence[]) =>
+      render(
+        <Tab
+          parts={{
+            hold,
+            dm: true,
+            details: {
+              state: "ready",
+              retry() {},
+              rows: [
+                { ...head, id: "grey", kind: "hold", defences },
+                {
+                  ...head,
+                  ...NO_FACILITY_DETAIL,
+                  id: "map",
+                  kind: "facility",
+                  daysDone: null,
+                  bonusHidden: true,
+                  bonus: { percent: 100, facilityId: "vault" },
+                },
+              ],
+            },
+          }}
+        />,
+        { you: DM },
+      );
+    const NOTE = "players see the stats without it";
+    const hidden = { ...GREY, dmOnly: true };
+    expect(dmTab(DefenceTab, hidden, [bow("a", "forge")])).not.toContain(NOTE);
+    expect(dmTab(DefenceTab, GREY, [bow("a", "vault")])).toContain(NOTE);
+    const eight = Array.from({ length: DEFENCES_MAX }, (_, i) => bow(`d${i}`, "forge"));
+    expect(dmTab(DefenceTab, GREY, eight)).toContain("hold-defence-full");
+    expect(dmTab(DefenceTab, GREY, eight.slice(1))).not.toContain("hold-defence-full");
+    // The Map Room's bonus is for the vault, which earns: only the DM's sum has it.
+    const earns = {
+      ...GREY,
+      facilities: GREY.facilities.map((f) => (f.id === "vault" ? { ...f, incomeDice: "2d6" } : f)),
+    };
+    expect(dmTab(MoneyTab, earns, [])).toContain("Incl. DM only");
+    expect(dmTab(MoneyTab, GREY, [])).not.toContain("Incl. DM only");
   });
 });
 

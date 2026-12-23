@@ -7,6 +7,7 @@ import {
   type SaveReminderIntent,
   SaveReminderIntent as SaveReminderSchema,
 } from "@shared/reminders/schemas";
+import { DefenceInput } from "@shared/strongholds/defences";
 import { FacilityDetailInput, StaffDetailInput } from "@shared/strongholds/details";
 import { FACILITY_GONE, FacilityInput, STAFF_GONE, StaffInput } from "@shared/strongholds/schemas";
 import { z } from "zod";
@@ -15,6 +16,7 @@ import { invalid, notFound, zodIssues } from "../../commands/errors";
 import { saveReminder } from "../reminders/commands";
 import { campaignOf } from "../scenes-map/rows";
 import { emitUpdated, loadHold, saveFacilityIn, saveStaffIn } from "./commands";
+import { saveDefenceIn } from "./defences";
 import { putDaysDone } from "./details";
 import { getStronghold } from "./rows";
 
@@ -103,6 +105,23 @@ export const saveStaffDetailByName = defineCommand({
     const staff = hold?.staff.find((m) => m.name === member);
     if (!staff) throw notFound(STAFF_GONE);
     return saveStaffIn(env, strongholdId, staff, detail);
+  },
+});
+
+/** `hold.saveDefence` with `betterWith` = the improving room's name and the stats it brings. */
+export const saveDefenceByName = defineCommand({
+  name: "hold.saveDefenceByName",
+  input: z.strictObject({
+    strongholdId: Id,
+    defence: DefenceInput,
+    betterWith: z.strictObject({ room: z.string().min(1), stats: z.string().min(1) }).optional(),
+  }),
+  execute({ strongholdId, defence, betterWith }, env) {
+    const better = betterWith && {
+      facilityId: facilityIdByName(env, strongholdId, betterWith.room),
+      stats: betterWith.stats,
+    };
+    return saveDefenceIn(env, strongholdId, better ? { ...defence, better } : defence);
   },
 });
 

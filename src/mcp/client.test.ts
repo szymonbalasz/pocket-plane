@@ -245,6 +245,7 @@ describe("FR-AGENT-14 allow-list", () => {
       "char.putRow",
       "hold.create",
       "hold.finishWork",
+      "hold.saveDefence",
       "hold.saveFacility",
       "hold.saveStaff",
       "hold.startWork",

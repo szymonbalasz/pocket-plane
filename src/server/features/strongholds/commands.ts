@@ -114,10 +114,11 @@ export function emitUpdated(
   env: CommandEnv,
   payload: {
     strongholdId: string;
-    part: "header" | "facility" | "staff" | "order";
+    part: "header" | "facility" | "staff" | "order" | "defence";
     facilityId?: string;
     staffId?: string;
     entryId?: string;
+    defenceId?: string;
   },
   changes: RecordChange[],
 ): void {

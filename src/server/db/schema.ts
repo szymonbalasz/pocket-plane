@@ -62,6 +62,7 @@ import {
 } from "@shared/scene-tools/schemas";
 import type { MapVariant, TokenTrail } from "@shared/scenes-map/schemas";
 import type { FxRecord } from "@shared/spell-fx/fx";
+import type { Defence } from "@shared/strongholds/defences";
 import type { IncomeBonus } from "@shared/strongholds/details";
 import type { Facility, Staff } from "@shared/strongholds/schemas";
 import type { TokenForm } from "@shared/token-forms/schemas";
@@ -2115,7 +2116,7 @@ export const strongholdDetail = sqliteTable(
     strongholdId: text("stronghold_id")
       .notNull()
       .references((): AnySQLiteColumn => stronghold.id),
-    kind: text("kind", { enum: ["facility", "staff"] }).notNull(),
+    kind: text("kind", { enum: ["facility", "staff", "hold"] }).notNull(),
     description: text("description").notNull(),
     rules: text("rules").notNull(),
     requirements: text("requirements").notNull(),
@@ -2125,6 +2126,10 @@ export const strongholdDetail = sqliteTable(
     creatureId: text("creature_id"),
     /** FR-HREP-44: how many people the staff row stands for; null = 1. Added later: nullable. */
     count: integer("head_count"),
+    /** FR-HREP-49: they can fight; null = no. Added later: nullable. */
+    fights: integer("fights", { mode: "boolean" }),
+    /** FR-HREP-48: the stronghold's own row (`kind` hold); null = none. Added later: nullable. */
+    defences: text("defences", { mode: "json" }).$type<Defence[] | null>(),
     incomeTimes: integer("income_times").notNull(),
     incomeDays: integer("income_days").notNull(),
     bonus: text("bonus", { mode: "json" }).$type<IncomeBonus | null>(),

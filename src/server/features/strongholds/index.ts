@@ -13,8 +13,10 @@ import {
   saveStaff,
   updateStronghold,
 } from "./commands";
+import { removeDefence, saveDefence } from "./defences";
 import {
   saveDaysDoneByName,
+  saveDefenceByName,
   saveFacilityByName,
   saveFacilityDetailByName,
   saveReminderByName,
@@ -39,12 +41,15 @@ export const strongholds: Feature = {
     r.command(deleteStronghold, { intent: true });
     r.command(startWork, { intent: true });
     r.command(finishWork, { intent: true });
+    r.command(saveDefence, { intent: true });
+    r.command(removeDefence, { intent: true });
     // Internal: fixture loader only. No route, no WS intent.
     r.command(saveFacilityByName);
     r.command(saveStaffByName);
     r.command(saveFacilityDetailByName);
     r.command(saveStaffDetailByName);
     r.command(saveDaysDoneByName);
+    r.command(saveDefenceByName);
     r.command(saveReminderByName);
   },
 };

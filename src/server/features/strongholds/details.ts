@@ -1,9 +1,11 @@
 // Room and staff details (HREP §6.1, §6.5): rows ↔ records, and the writes the HOLD commands make in
 // their own transaction. Nothing here emits: the changes ride on the caller's event.
+import type { Defence } from "@shared/strongholds/defences";
 import {
   BONUS_ROOM_GONE,
   type FacilityDetail,
   type FacilityDetailInput,
+  type HoldDetail,
   NO_FACILITY_DETAIL,
   NO_STAFF_DETAIL,
   STRONGHOLD_DETAIL_TYPE,
@@ -36,8 +38,11 @@ function toRecord(r: Row): StrongholdDetailRecord {
       about: r.about,
       creatureId: r.creatureId,
       count: r.count ?? NO_STAFF_DETAIL.count,
+      fights: r.fights ?? NO_STAFF_DETAIL.fights,
       hidden,
     };
+  if (r.kind === "hold")
+    return { id, campaignId, strongholdId, kind: "hold", defences: r.defences ?? [], hidden };
   return {
     id,
     campaignId,
@@ -106,15 +111,15 @@ const bonusHiddenIn = (hold: StrongholdRecord, d: Pick<FacilityDetail, "bonus">)
   !!d.bonus?.facilityId && hiddenIn(hold, "facilities", d.bonus.facilityId);
 
 const NO_ROOM = { ...NO_FACILITY_DETAIL, daysDone: null };
-const COLUMNS = { ...NO_ROOM, ...NO_STAFF_DETAIL };
+const EMPTY = { facility: NO_ROOM, staff: NO_STAFF_DETAIL, hold: { defences: [] } };
+const COLUMNS = { ...NO_ROOM, ...NO_STAFF_DETAIL, defences: null };
 
 /** Writes one detail; the defaults drop the row, so "no row" stays the one form of "no details". */
 function put(env: CommandEnv, after: StrongholdDetailRecord): RecordChange[] {
   const before = detailsByIds(env.tx, [after.id])[0] ?? null;
   const { id, campaignId, strongholdId, kind, hidden, ...rest } = after;
   const { bonusHidden = false, ...fields } = rest as typeof rest & { bonusHidden?: boolean };
-  const empty = same(fields, kind === "facility" ? NO_ROOM : NO_STAFF_DETAIL);
-  if (empty) {
+  if (same(fields, EMPTY[kind])) {
     if (!before) return [];
     env.tx.delete(strongholdDetail).where(eq(strongholdDetail.id, id)).run();
     return [change(before, null)];
@@ -168,7 +173,7 @@ export function saveStaffDetail(
   env: CommandEnv,
   hold: StrongholdRecord,
   id: string,
-  { about, creatureId, count }: StaffDetailInput,
+  { about, creatureId, count, fights }: StaffDetailInput,
 ): RecordChange[] {
   if (creatureId !== null) {
     const found = env.tx
@@ -192,6 +197,7 @@ export function saveStaffDetail(
     about,
     creatureId,
     count,
+    fights,
     hidden: hiddenIn(hold, "staff", id),
   };
   return put(env, after);
@@ -208,6 +214,7 @@ export function refreshDetails(
   moved?: { from: string; to: string },
 ): RecordChange[] {
   return detailsOf(env.tx, hold.id).flatMap((d) => {
+    if (d.kind === "hold") return putDefences(env, hold, d.defences, moved);
     const list = d.kind === "facility" ? "facilities" : "staff";
     if (!(hold[list] as { id: string }[]).some((r) => r.id === d.id)) {
       env.tx.delete(strongholdDetail).where(eq(strongholdDetail.id, d.id)).run();
@@ -223,6 +230,34 @@ export function refreshDetails(
     const daysDone = building ? d.daysDone : null;
     return put(env, { ...d, bonus, daysDone, hidden, bonusHidden: bonusHiddenIn(hold, { bonus }) });
   });
+}
+
+/**
+ * FR-HREP-48: the stronghold's defences, whole; the improving room must be there (one that went
+ * takes the improvement along), and players' copies follow it.
+ */
+export function putDefences(
+  env: CommandEnv,
+  hold: StrongholdRecord,
+  rows: readonly Omit<Defence, "betterHidden">[],
+  moved?: { from: string; to: string },
+): RecordChange[] {
+  const defences = rows.map(({ id, name, count, stats, notes, better: b, dmOnly }): Defence => {
+    const facilityId = b && moved && b.facilityId === moved.from ? moved.to : b?.facilityId;
+    const there = hold.facilities.some((f) => f.id === facilityId);
+    const better = b && facilityId && there ? { facilityId, stats: b.stats } : null;
+    const betterHidden = better !== null && hiddenIn(hold, "facilities", better.facilityId);
+    return { id, name, count, stats, notes, better, dmOnly, betterHidden };
+  });
+  const after: HoldDetail = {
+    id: hold.id,
+    campaignId: hold.campaignId,
+    strongholdId: hold.id,
+    kind: "hold",
+    defences,
+    hidden: hold.dmOnly,
+  };
+  return put(env, after);
 }
 
 /** The days of work done on a room that is building (FR-HREP-10); `hold` as it is now. */

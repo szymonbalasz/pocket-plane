@@ -200,6 +200,7 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 | `handout_create`, `handout_edit`, `handout_share` | `CreateHandoutIntent`, its fields all optional, `SharedWith` (`@shared/party-board/schemas`) | `party.createHandout`, `updateHandout`, `shareHandout` | only the players it is shared with (FR-PARTY-07) |
 | `strongholds_list`, `stronghold_get` | [FR-HREP-38](stronghold-reports.md#66-mcp) | `sync.load` `stronghold`, `stronghold-detail`, `reminder`, `party-item`; snapshot `stores-coin` | DM view, incl. DM only |
 | `stronghold_save`, `stronghold_put_room`, `stronghold_put_staff`, `stronghold_put_reminder` | [FR-HREP-39](stronghold-reports.md#66-mcp) | `hold.create`, `update`, `saveFacility`, `saveStaff`; `rem.save` | players: what is not DM only |
+| `stronghold_put_defence` | [FR-HREP-51](stronghold-reports.md#67-money-and-defence) | `hold.saveDefence` | as Add defence and Edit in the app |
 | `stronghold_build` | [FR-HREP-40](stronghold-reports.md#66-mcp) | `hold.startWork`, `hold.finishWork` | as Build… and Finish now in the app |
 | `stronghold_stores` | [FR-HREP-40](stronghold-reports.md#66-mcp) | `loot.move`, `party.addItem`, `party.moveItem` | as the same moves in the app |
 

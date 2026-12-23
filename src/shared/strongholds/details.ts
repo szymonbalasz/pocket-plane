@@ -3,6 +3,7 @@
 // the defaults. Also morale: what the rooms' bonuses add to other rooms' income.
 import { z } from "zod";
 import { cleanMultiline } from "../reminders/text";
+import { Defence, PlayerDefence, redactDefences } from "./defences";
 import type { FacilityState } from "./schemas";
 
 export const STRONGHOLD_DETAIL_TYPE = "stronghold-detail";
@@ -53,6 +54,8 @@ export const StaffDetailInput = z.strictObject({
   creatureId: Id.nullable().default(null),
   /** FR-HREP-44: how many the row stands for ("Guards ×10"); the wage is each one's. */
   count: whole(STAFF_COUNT_MAX).default(1),
+  /** FR-HREP-49: they can fight when the stronghold is attacked. */
+  fights: z.boolean().default(false),
 });
 export type StaffDetailInput = z.output<typeof StaffDetailInput>;
 
@@ -74,7 +77,12 @@ const facilityFields = {
   /** FR-HREP-10: days of work done; the server's own (no input takes it). null = 0 while building. */
   daysDone: z.int().nullable(),
 };
-const staffFields = { kind: z.literal("staff"), about: z.string(), count: z.int() };
+const staffFields = {
+  kind: z.literal("staff"),
+  about: z.string(),
+  count: z.int(),
+  fights: z.boolean(),
+};
 
 /**
  * The DM's record. `hidden` = the stronghold or the row itself is DM only, `bonusHidden` = the
@@ -94,18 +102,37 @@ export const StaffDetail = z.strictObject({
   hidden: z.boolean(),
 });
 export type StaffDetail = z.infer<typeof StaffDetail>;
-export const StrongholdDetailRecord = z.discriminatedUnion("kind", [FacilityDetail, StaffDetail]);
+/** FR-HREP-48: the stronghold's own row (id = the stronghold's): what defends it. */
+export const HoldDetail = z.strictObject({
+  ...head,
+  kind: z.literal("hold"),
+  defences: z.array(Defence),
+  hidden: z.boolean(),
+});
+export type HoldDetail = z.infer<typeof HoldDetail>;
+export const StrongholdDetailRecord = z.discriminatedUnion("kind", [
+  FacilityDetail,
+  StaffDetail,
+  HoldDetail,
+]);
 export type StrongholdDetailRecord = z.infer<typeof StrongholdDetailRecord>;
 
 export const PlayerFacilityDetail = z.strictObject({ ...head, ...facilityFields });
 export type PlayerFacilityDetail = z.infer<typeof PlayerFacilityDetail>;
 export const PlayerStaffDetail = z.strictObject({ ...head, ...staffFields });
 export type PlayerStaffDetail = z.infer<typeof PlayerStaffDetail>;
-export type PlayerDetailRecord = PlayerFacilityDetail | PlayerStaffDetail;
+export const PlayerHoldDetail = z.strictObject({
+  ...head,
+  kind: z.literal("hold"),
+  defences: z.array(PlayerDefence),
+});
+export type PlayerHoldDetail = z.infer<typeof PlayerHoldDetail>;
+export type PlayerDetailRecord = PlayerFacilityDetail | PlayerStaffDetail | PlayerHoldDetail;
 
 export type FacilityDetailView = FacilityDetail | PlayerFacilityDetail;
 export type StaffDetailView = StaffDetail | PlayerStaffDetail;
-export type StrongholdDetailView = FacilityDetailView | StaffDetailView;
+export type HoldDetailView = HoldDetail | PlayerHoldDetail;
+export type StrongholdDetailView = FacilityDetailView | StaffDetailView | HoldDetailView;
 
 /**
  * DM full; a player hidden with the stronghold or the row, and when nothing but a secret is left
@@ -117,10 +144,15 @@ export function detailVisibility(
 ): "full" | "redacted" | "hidden" {
   if (v.role === "dm") return "full";
   if (r.hidden) return "hidden";
+  if (r.kind === "hold") return redactDefences(r.defences).length > 0 ? "redacted" : "hidden";
   const seen: Record<string, unknown> = { ...redactDetail(r) };
   const none =
     r.kind === "staff"
-      ? { about: NO_STAFF_DETAIL.about, count: NO_STAFF_DETAIL.count }
+      ? {
+          about: NO_STAFF_DETAIL.about,
+          count: NO_STAFF_DETAIL.count,
+          fights: NO_STAFF_DETAIL.fights,
+        }
       : { ...NO_FACILITY_DETAIL, daysDone: null };
   return Object.entries(none).some(([k, v]) => seen[k] !== v) ? "redacted" : "hidden";
 }
@@ -130,6 +162,10 @@ export function redactDetail(r: StrongholdDetailRecord): PlayerDetailRecord {
   if (r.kind === "staff") {
     const { hidden: _h, creatureId: _c, ...rest } = r;
     return rest;
+  }
+  if (r.kind === "hold") {
+    const { hidden: _h, defences, ...rest } = r;
+    return { ...rest, defences: redactDefences(defences) };
   }
   const { hidden: _h, bonusHidden, ...rest } = r;
   return bonusHidden ? { ...rest, bonus: null } : rest;
@@ -145,6 +181,18 @@ export const daysDoneOf = (
 export const countOf = (details: readonly StrongholdDetailView[], id: string): number => {
   const d = details.find((x) => x.id === id);
   return d?.kind === "staff" ? d.count : 1;
+};
+
+/** Whether they can fight; no row = no. */
+export const fightsOf = (details: readonly StrongholdDetailView[], id: string): boolean => {
+  const d = details.find((x) => x.id === id);
+  return d?.kind === "staff" && d.fights;
+};
+
+/** What defends the stronghold `id`, as the viewer receives it. */
+export const defencesOf = (details: readonly StrongholdDetailView[], id: string) => {
+  const d = details.find((x) => x.id === id);
+  return d?.kind === "hold" ? d.defences : [];
 };
 
 /** A room has a card when it has details of its own; days of work done alone are none. */

@@ -4,6 +4,9 @@ import { FacilityDetailInput, type FacilityDetailView } from "@shared/stronghold
 import {
   blockedLine,
   bonusLine,
+  defenceDraft,
+  defenceErrors,
+  defencePayload,
   incomeLine,
   moraleTip,
   ROOM_FIELDS,
@@ -75,15 +78,42 @@ describe("room and staff details", () => {
       incomeTimes: "A whole number, 1 to 999",
       bonus: "A whole number, 1 to 200",
     });
-    expect(staffDetailDraft()).toEqual({ about: "", creatureId: null, count: "1" });
+    expect(staffDetailDraft()).toEqual({
+      about: "",
+      creatureId: null,
+      count: "1",
+      fights: false,
+    });
   });
 
   test("FR-HREP-44 how many: a whole number; a new row starts at 1, an emptied field isn't one person", () => {
     const draft = staffDetailDraft();
     expect(staffDetailPayload(draft)).toMatchObject({ count: 1 });
     expect(staffDetailPayload({ ...draft, count: "10" })).toMatchObject({ count: 10 });
+    expect(staffDetailPayload({ ...draft, fights: true })).toMatchObject({ fights: true });
     for (const count of ["ten", "", " ", "0", "1e2", "1000"])
       expect(staffDetailErrors({ ...draft, count })).toEqual({ count: "A whole number, 1 to 999" });
+  });
+
+  test("FR-HREP-48 a defence's draft goes there and back; a room needs the stats it brings", () => {
+    const d = {
+      id: "d",
+      name: "Wall bow",
+      count: 4,
+      stats: "+5 to hit",
+      notes: "On the north wall",
+      better: { facilityId: "forge", stats: "+7 to hit" },
+      dmOnly: true,
+      betterHidden: false,
+    };
+    const { betterHidden: _b, ...sent } = d;
+    expect(defencePayload(defenceDraft(d), "d")).toEqual(sent);
+    expect(defenceErrors(defenceDraft(d))).toEqual({});
+    expect(defenceErrors({ ...defenceDraft(d), betterStats: " " }).betterStats).toBeDefined();
+    expect(defenceErrors({ ...defenceDraft(null), count: "" })).toMatchObject({
+      name: expect.any(String),
+      count: "A whole number, 1 to 999",
+    });
   });
 
   test("FR-HREP-03 the editor says which fields keep Save off", () => {

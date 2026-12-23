@@ -31,6 +31,12 @@ import type { Issue } from "@shared/protocol/codes";
 import { REMINDER_TYPE, ReminderRecord } from "@shared/reminders/schemas";
 import { SCENE_TYPE, SceneRecord } from "@shared/scenes-map/schemas";
 import { SESSION_TYPE, SessionView } from "@shared/sessions/schemas";
+import type { DefenceView } from "@shared/strongholds/defences";
+import {
+  defencesOf,
+  STRONGHOLD_DETAIL_TYPE,
+  StrongholdDetailRecord,
+} from "@shared/strongholds/details";
 import { STRONGHOLD_TYPE, StrongholdRecord } from "@shared/strongholds/schemas";
 import { z } from "zod";
 import type { Caller, WsSession } from "./client";
@@ -83,6 +89,8 @@ export interface PlanWorld {
   handouts(): Promise<HandoutRecord[]>;
   /** Every stronghold, reminder and party or Stores item (lazy types: `sync.load`, cached). */
   strongholds(): Promise<StrongholdRecord[]>;
+  /** What defends one stronghold. */
+  defences(strongholdId: string): Promise<readonly DefenceView[]>;
   reminders(): Promise<ReminderRecord[]>;
   partyItems(): Promise<PartyItemRecord[]>;
   /** An imported definition by id (`sync.load`, cached); null = none. */
@@ -241,6 +249,9 @@ export function worldOf(s: WsSession): PlanWorld {
     async strongholds() {
       strongholds ??= await s.load(STRONGHOLD_TYPE, StrongholdRecord);
       return strongholds;
+    },
+    async defences(id) {
+      return defencesOf(await s.load(STRONGHOLD_DETAIL_TYPE, StrongholdDetailRecord, [id]), id);
     },
     async reminders() {
       reminders ??= await s.load(REMINDER_TYPE, ReminderRecord);

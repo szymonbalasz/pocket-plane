@@ -383,7 +383,15 @@ describe("Stores items (FR-LOOT-36, -37, FR-PARTY-77)", () => {
 
 describe("Stores tab (FR-HOLD-28)", () => {
   test("FR-HOLD-28 the Stronghold window's tabs: Facilities, Staff, Stores, Reminders, Notes; players see Stores too", () => {
-    expect(HOLD_TABS).toEqual(["facilities", "staff", "stores", "reminders", "notes"]);
+    expect(HOLD_TABS).toEqual([
+      "facilities",
+      "staff",
+      "money",
+      "defence",
+      "stores",
+      "reminders",
+      "notes",
+    ]);
     expect(visibleTabs({ role: "player" }, { notes: "" })).toContain("stores");
   });
 

@@ -82,6 +82,7 @@ export const ALLOWED_INTENTS = [
   HOLD_INTENTS.saveStaff,
   HOLD_INTENTS.startWork,
   HOLD_INTENTS.finishWork,
+  HOLD_INTENTS.saveDefence,
   REM_INTENTS.save,
   "loot.move",
   "party.addItem",

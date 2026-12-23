@@ -7,6 +7,10 @@ import os from "node:os";
 import path from "node:path";
 import { loadBundle } from "@fixtures/index";
 import {
+  HOLD_SECRET_BOLTS,
+  HOLD_SECRET_PIT,
+} from "@fixtures/units/strongholds/hold-greystone-defences";
+import {
   HOLD_SECRET_ABOUT,
   HOLD_SECRET_RULES,
 } from "@fixtures/units/strongholds/hold-greystone-details";
@@ -218,6 +222,46 @@ describe("stronghold tools", () => {
     const [seen] = await loadable(STRONGHOLD_DETAIL_TYPE, [id]);
     expect(seen).toMatchObject({ about: "Counts twice." });
     expect(Object.keys(seen ?? {})).not.toContain("creatureId");
+  });
+
+  test("FR-HREP-51 defences and money: read, add, change one field; players get no secret one", async () => {
+    const hold = await get();
+    const bow = named(hold.defences, "Wall bow");
+    expect(bow).toMatchObject({ count: 4, statsNow: "+5 to hit, 80/320 ft, 2d10 piercing" });
+    expect(named(hold.staff, "Brenna").fights).toBe(true);
+    const { averageIncome, costs, left, costsPerDay } = hold.money;
+    expect([left, costsPerDay * 30]).toEqual([averageIncome - costs, costs]);
+    const checked = await plan(
+      { tool: "stronghold_put_defence", input: { id: holdId, defence: { name: "Ram", count: 2 } } },
+      { tool: "stronghold_put_defence", input: { id: holdId, defence: { id: bow.id, count: 6 } } },
+      { tool: "stronghold_put_defence", input: { id: holdId, defence: { id: "x", count: 6 } } },
+    );
+    expect(checked.would.slice(0, 2)).toEqual([
+      'stronghold_put_defence: "Greystone Keep": new, Ram ×2',
+      'stronghold_put_defence: "Greystone Keep": Wall bow: count',
+    ]);
+    expect(checked.issues.map((i: { call: number }) => i.call)).toEqual([2]);
+    const more = await call("stronghold_put_defence", {
+      id: holdId,
+      defence: { id: bow.id, count: 6 },
+    });
+    expect(more.json.defence).toMatchObject({
+      name: "Wall bow",
+      count: 6,
+      notes: "On the north wall",
+      better: { facilityId: bow.better.facilityId },
+    });
+    const wrong = await call("stronghold_put_defence", { id: holdId, defence: { id: "x" } });
+    expect(wrong.json.code).toBe("not_found");
+    expect((await call("stronghold_put_defence", { id: holdId, defence: {} })).json.code).toBe(
+      "invalid",
+    );
+    const seen = JSON.stringify(await loadable(STRONGHOLD_DETAIL_TYPE, [holdId]));
+    expect(seen).toContain("Iron gate");
+    for (const secret of [HOLD_SECRET_BOLTS, HOLD_SECRET_PIT]) {
+      expect(seen).not.toContain(secret);
+      expect(p1.raw()).not.toContain(secret);
+    }
   });
 
   test("FR-HREP-39 put_reminder: source from the room; an edit keeps the rest", async () => {

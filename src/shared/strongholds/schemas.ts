@@ -6,6 +6,7 @@ import { z } from "zod";
 import { CanonicalNotation } from "../reminders/schemas";
 import { cleanLine, cleanMultiline } from "../reminders/text";
 import { PAY_SOURCES } from "./building";
+import { DefenceInput } from "./defences";
 import { FacilityDetailInput, StaffDetailInput } from "./details";
 
 export const STRONGHOLD_TYPE = "stronghold";
@@ -22,6 +23,8 @@ export const HOLD_INTENTS = {
   delete: "hold.delete",
   startWork: "hold.startWork",
   finishWork: "hold.finishWork",
+  saveDefence: "hold.saveDefence",
+  removeDefence: "hold.removeDefence",
 } as const;
 
 /** FR-HOLD-02 caps. */
@@ -52,6 +55,7 @@ export const limitMessage = (what: string, n: number) => `${what} limit reached 
 export const STRONGHOLD_NOT_FOUND = "Stronghold not found";
 export const FACILITY_GONE = "Facility is gone";
 export const STAFF_GONE = "Staff member is gone";
+export const DEFENCE_GONE = "This defence is gone";
 export const NAME_TAKEN = "A stronghold with that name exists";
 export const PARTY_FULL_ON_DELETE = "Party inventory is full (60) — move or remove items first";
 /** FR-LOOT-38: the delete's auto-move text (empty when the Stores was hidden, review ruling 3a). */
@@ -157,6 +161,14 @@ export const StartWorkIntent = z.strictObject({
 export type StartWorkIntent = z.input<typeof StartWorkIntent>;
 export const FinishWorkIntent = z.strictObject({ strongholdId: Id, facilityId: Id });
 export type FinishWorkIntent = z.input<typeof FinishWorkIntent>;
+
+/** `hold.saveDefence` (FR-HREP-48): append without `id`, else replace. */
+export const SaveDefenceIntent = z.strictObject({ strongholdId: Id, defence: DefenceInput });
+export type SaveDefenceIntent = z.input<typeof SaveDefenceIntent>;
+export const RemoveDefenceIntent = z.strictObject({ strongholdId: Id, defenceId: Id });
+export type RemoveDefenceIntent = z.input<typeof RemoveDefenceIntent>;
+export const DefenceResult = z.strictObject({ defenceId: z.string() });
+export type DefenceResult = z.infer<typeof DefenceResult>;
 
 export const StrongholdResult = z.strictObject({ strongholdId: z.string() });
 export type StrongholdResult = z.infer<typeof StrongholdResult>;

@@ -3,6 +3,12 @@
 // (image, creature) and what goes with a removed row or stronghold.
 import { describe, expect, test } from "bun:test";
 import {
+  DEFENCE_NAME_MAX,
+  DEFENCE_NOTES_MAX,
+  DEFENCE_STATS_MAX,
+  DEFENCES_MAX,
+} from "@shared/strongholds/defences";
+import {
   bonusSources,
   bonusSum,
   NO_FACILITY_DETAIL,
@@ -239,6 +245,18 @@ describe("HREP §13 details", () => {
         staff({ name: `Staff ${i}` }, { about: x(STAFF_ABOUT_MAX) }),
       ),
     ];
+    // FR-HREP-48: the stronghold's own row, full too.
+    for (let i = 0; i < DEFENCES_MAX; i++)
+      dm(t, "hold.saveDefence", {
+        strongholdId: id,
+        defence: {
+          name: x(DEFENCE_NAME_MAX),
+          stats: x(DEFENCE_STATS_MAX),
+          notes: x(DEFENCE_NOTES_MAX),
+          better: { facilityId: ids[0], stats: x(DEFENCE_STATS_MAX) },
+        },
+      });
+    ids.push(id);
     const loadBytes = JSON.stringify(loadIds(t, t.dmV, ids)).length;
     // FR-SYNC-34: a lazy row reaches whoever may see it, loaded or not, so showing sends them all.
     const flip = (dmOnly: boolean) => {

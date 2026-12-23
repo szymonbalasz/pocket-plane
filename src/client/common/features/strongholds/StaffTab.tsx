@@ -280,6 +280,18 @@ function StaffEditor({
                 </p>
               )}
             </div>
+            <div className="flex items-center gap-2">
+              <Switch
+                id={f("fights")}
+                data-testid={tid("fights")}
+                disabled={!detail.draft}
+                checked={detail.draft?.fights ?? false}
+                onCheckedChange={(fights) => detail.set({ fights })}
+              />
+              <Label htmlFor={f("fights")} className="text-sm">
+                Can fight
+              </Label>
+            </div>
             <CreatureField
               creatureId={detail.draft?.creatureId ?? null}
               disabled={!detail.draft}
@@ -388,6 +400,11 @@ function StaffRow({
             )}
           </span>
           {m.role && <span className="[overflow-wrap:anywhere]">{m.role}</span>}
+          {detail?.fights && (
+            <span className="text-muted-foreground" data-testid="hold-staff-fights">
+              can fight
+            </span>
+          )}
           {m.wage !== null && <span data-testid="hold-staff-wage">{wageLine(m.wage, heads)}</span>}
         </div>
         {works && <p className="text-xs [overflow-wrap:anywhere]">works in {works}</p>}
