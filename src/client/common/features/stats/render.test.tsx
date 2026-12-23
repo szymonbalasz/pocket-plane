@@ -381,8 +381,14 @@ describe("FR-STATS-19 session cards", () => {
     expect(disabled(none, "stats-show-awards")).toBe(true);
   });
 
-  test("FR-SESS-23 Fights, Party and Loot above the awards, as the recap has them; not the recap's own awards", () => {
+  test("FR-SESS-23 Fights, Party and Loot above the awards, as the recap has them, each under its heading; not the recap's own awards", () => {
     const html = sessionHtml(PLAYER);
+    expect([...html.matchAll(/data-slot="section-label"[^>]*>([^<]*)/g)].map((m) => m[1])).toEqual([
+      "Fights",
+      "Party",
+      "Loot",
+      "Awards",
+    ]);
     expect(
       [...html.matchAll(/data-testid="recap-section" data-record-id="(\w+)"/g)].map((m) => m[1]),
     ).toEqual(["fights", "party", "loot"]);
@@ -401,6 +407,7 @@ describe("FR-STATS-19 session cards", () => {
     );
     expect(unplayed).toContain("Nothing was rolled this session");
     expect(unplayed).not.toContain("No awards this session");
+    expect(unplayed).not.toContain(">Awards</h3>");
     expect(count(unplayed, "recap-loot-row")).toBeGreaterThan(0);
   });
 
