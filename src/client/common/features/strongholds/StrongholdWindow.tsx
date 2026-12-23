@@ -3,7 +3,7 @@
 // title comes from `stronghold-index`; no index row (gone, or hidden from this player) → "This
 // stronghold isn't available", no error toast. Header: name, DM "DM only" Badge + "Shown to
 // players" Switch, the Defenders chip (DM: click to edit, eye-off toggle), DM menu Rename /
-// Delete…, "All strongholds" (`openPartyTab("strongholds")`). Tabs Facilities, Staff, Stores,
+// Delete…, "All strongholds" (`openPartyTab("strongholds")`). Tabs Facilities, Staff, Money, Defence, Stores,
 // Reminders, Notes (tab per browser; visited tabs stay mounted, as FR-PARTY-50); totals under them
 // (FR-HOLD-31); a hidden tab knows it is out of view (FR-TLINE-04). Disconnected → last view, every action disabled (FR-HOLD-34).
 import { REMINDER_TYPE, type ReminderView } from "@shared/reminders/schemas";
@@ -42,6 +42,7 @@ import { TabChosen } from "../party-board/in-view";
 import { useOpenPartyTab } from "../party-board/open-tab";
 import type { WindowProps } from "../play-shell/registry";
 import type { ReminderDraft } from "../reminders/logic";
+import { DefenceTab } from "./DefenceTab";
 import { type HoldDetails, headCounts, moraleTip } from "./detail-logic";
 import { DeleteDialog, RenameDialog } from "./dialogs";
 import { FacilitiesTab } from "./FacilitiesTab";
@@ -56,6 +57,7 @@ import {
   totalsLine,
   visibleTabs,
 } from "./logic";
+import { MoneyTab } from "./MoneyTab";
 import { useHoldSelection } from "./memory";
 import { NotesTab } from "./NotesTab";
 import { StaffTab } from "./StaffTab";
@@ -275,7 +277,7 @@ function Loaded({
   // A room or staff member added later joins the ids; no row = no details.
   const loaded = useLazyRecords<StrongholdDetailView>(
     STRONGHOLD_DETAIL_TYPE,
-    [...given.hold.facilities, ...given.hold.staff].map((r) => r.id),
+    [given.hold, ...given.hold.facilities, ...given.hold.staff].map((r) => r.id),
   );
   const rows = useKeptRows(loaded, given.dm);
   const parts: HoldParts = { ...given, details: { ...loaded, rows } };
@@ -299,6 +301,10 @@ function Loaded({
         );
       case "staff":
         return <StaffTab parts={parts} />;
+      case "money":
+        return <MoneyTab parts={parts} />;
+      case "defence":
+        return <DefenceTab parts={parts} />;
       case "stores":
         return <StoresTab parts={parts} />;
       case "reminders":

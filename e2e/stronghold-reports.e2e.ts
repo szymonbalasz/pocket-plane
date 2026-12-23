@@ -205,6 +205,67 @@ test("FR-HREP-01 FR-ASSET-48 a picture uploaded in the room editor is in the lib
   await expect(picker.getByTestId("asset-picker-item")).toContainText("Map Room");
 });
 
+test("FR-HREP-46 FR-HREP-47 FR-HREP-48 FR-HREP-50 the money table and what defends the keep, for the DM and a player", async ({
+  browser,
+}, info) => {
+  const { page: dm, win: dmWin } = await open(browser);
+  const { page: p1, win: pWin } = await open(browser, "Player 1");
+  const tab = (win: Locator, value: string) =>
+    win.locator(`[data-testid="hold-tab"][data-value="${value}"]`).click();
+
+  for (const win of [dmWin, pWin]) await tab(win, "money");
+  const row = (win: Locator, name: string) =>
+    win.getByTestId("hold-money-row").filter({ hasText: name });
+  for (const win of [dmWin, pWin]) {
+    await expect(row(win, "Forge Hall")).toContainText("2d6 × 20 gp");
+    await expect(row(win, "Porters ×10")).toContainText("−300");
+    await expect(win.getByTestId("hold-money-day")).toContainText("The Stores pay for");
+    await expect(
+      win.getByTestId("hold-money-plan").filter({ hasText: "Great Forge" }),
+    ).toContainText("900");
+  }
+  await expect(dmWin.getByTestId("hold-money-total")).toContainText("incl. DM only");
+  await expect(pWin.getByTestId("hold-money-total")).not.toContainText("incl. DM only");
+  await dm.screenshot({ path: info.outputPath("dm-money.png") });
+  await p1.screenshot({ path: info.outputPath("player-money.png") });
+
+  for (const win of [dmWin, pWin]) await tab(win, "defence");
+  const defence = (win: Locator, name: string) =>
+    win.getByTestId("hold-defence").filter({ hasText: name });
+  for (const win of [dmWin, pWin]) {
+    await expect(defence(win, "Wall bow ×4")).toContainText("+5 to hit");
+    await expect(defence(win, "Wall bow").getByTestId("hold-defence-would")).toHaveText(
+      "With Great Forge: +7 to hit, 80/320 ft, 3d10 piercing",
+    );
+    await expect(win.getByTestId("hold-defence-fighters")).toContainText("Brenna");
+  }
+  await expect(pWin.getByTestId("hold-defence")).toHaveCount(2);
+  await expect(dmWin.getByTestId("hold-defence")).toHaveCount(3);
+  await expect(pWin.getByTestId("hold-defence-add")).toHaveCount(0);
+
+  // Added, changed and removed while the player looks on; one that is DM only stays unseen.
+  const form = dm.getByTestId("hold-defence-form");
+  await dmWin.getByTestId("hold-defence-add").click();
+  await form.getByTestId("hold-defence-form-name").fill("Oil cauldron");
+  await form.getByTestId("hold-defence-form-count").fill("");
+  await expect(form.getByTestId("hold-defence-form-save")).toBeDisabled();
+  await form.getByTestId("hold-defence-form-count").fill("2");
+  await dm.screenshot({ path: info.outputPath("dm-defence-form.png"), animations: "disabled" });
+  await form.getByTestId("hold-defence-form-save").click();
+  await expect(form).toHaveCount(0);
+  await expect(defence(pWin, "Oil cauldron ×2")).toBeVisible();
+  await dm.screenshot({ path: info.outputPath("dm-defence.png") });
+  await p1.screenshot({ path: info.outputPath("player-defence.png") });
+  await defence(dmWin, "Oil cauldron").getByTestId("hold-defence-edit").click();
+  await form.getByTestId("hold-defence-form-dmOnly").click();
+  await form.getByTestId("hold-defence-form-save").click();
+  await expect(defence(pWin, "Oil cauldron")).toHaveCount(0);
+  await defence(dmWin, "Oil cauldron").getByTestId("hold-defence-remove").click();
+  await dm.getByTestId("hold-defence-remove-confirm").click();
+  await expect(defence(dmWin, "Oil cauldron")).toHaveCount(0);
+  expect(await p1.content()).not.toContain("HOLD-SECRET");
+});
+
 test("FR-HREP-08 FR-HREP-10 FR-HREP-12 the DM upgrades a room from the Stores; the player follows it live", async ({
   browser,
 }, info) => {
@@ -260,6 +321,15 @@ test("FR-HREP-08 FR-HREP-10 FR-HREP-12 the DM upgrades a room from the Stores; t
     await expect(state(win, "Great Forge")).toHaveText("Built");
     await expect(state(win, "Forge Hall")).toHaveText("Replaced");
     await expect(room(win, "Great Forge").getByTestId("hold-facility-staff")).toHaveText("Brenna");
+  }
+
+  // The wall bows are better from now on (FR-HREP-48).
+  for (const win of [dmWin, pWin]) {
+    await win.locator('[data-testid="hold-tab"][data-value="defence"]').click();
+    await expect(win.getByTestId("hold-defence").filter({ hasText: "Wall bow" })).toContainText(
+      "Improved by Great Forge",
+    );
+    await win.locator('[data-testid="hold-tab"][data-value="facilities"]').click();
   }
 
   // New room… opens the editor with Replaces filled in, then the Build dialog for it.

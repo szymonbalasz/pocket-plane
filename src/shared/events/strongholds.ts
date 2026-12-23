@@ -5,7 +5,7 @@ import { defineEvent } from "./types";
 
 const Id = z.string().min(1).max(64);
 
-export const STRONGHOLD_PARTS = ["header", "facility", "staff", "order"] as const;
+export const STRONGHOLD_PARTS = ["header", "facility", "staff", "order", "defence"] as const;
 
 /** `hold.create` (FR-HOLD-11): changes = `stronghold`, `stronghold-index` (before null). */
 export const StrongholdCreated = defineEvent({
@@ -19,6 +19,7 @@ export const StrongholdCreated = defineEvent({
  * `hold.update` / `saveFacility` / `saveStaff` / `removeStaff` / `moveRow` (FR-HOLD-12–16),
  * `startWork` / `finishWork` (FR-HREP-10, -12; `entryId` = its payment in the loot log, with
  * `stores-coin` or `party-pot`):
+ * `saveDefence` / `removeDefence` (FR-HREP-48; changes = `stronghold-detail`):
  * changes = `stronghold`; a rename or `dmOnly` flip + `stronghold-index`; a flip also the linked
  * reminders, the Stores items, `stores-coin` and the loot entries inside the window.
  */
@@ -30,6 +31,7 @@ export const StrongholdUpdated = defineEvent({
     facilityId: Id.optional(),
     staffId: Id.optional(),
     entryId: Id.optional(),
+    defenceId: Id.optional(),
   }),
   logged: true,
   undoable: false,

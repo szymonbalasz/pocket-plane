@@ -203,6 +203,7 @@ import stAmbushFacts from "./stats/st-ambush-facts";
 import stPastCrypt from "./stats/st-past-crypt";
 import stSession from "./stats/st-session";
 import holdGreystone from "./strongholds/hold-greystone";
+import holdGreystoneDefences from "./strongholds/hold-greystone-defences";
 import holdGreystoneDetails from "./strongholds/hold-greystone-details";
 import holdGreystoneReminders from "./strongholds/hold-greystone-reminders";
 import holdGreystoneStores from "./strongholds/hold-greystone-stores";
@@ -492,4 +493,5 @@ export const units: readonly Fixture[] = [
   // Stronghold reports (build/stronghold-details): room and staff details
   holdGreystoneDetails,
   holdGreystoneUpgrade,
+  holdGreystoneDefences,
 ];

@@ -1,5 +1,6 @@
 // Pure rules of the room and staff cards and of their editors' detail fields (FR-HREP-01 – -07).
 
+import { DefenceInput, type DefenceView } from "@shared/strongholds/defences";
 import {
   type BonusSource,
   countOf,
@@ -84,6 +85,7 @@ export const STAFF_FIELDS: Record<string, string> = {
   notes: "Notes",
   count: "How many",
   about: "About",
+  fights: "Can fight",
 };
 
 /** Why Save is off, beside it: the field's own error may be scrolled out of sight. */
@@ -149,12 +151,14 @@ export interface StaffDetailDraft {
   about: string;
   creatureId: string | null;
   count: string;
+  fights: boolean;
 }
 
 export const staffDetailDraft = (d?: StaffDetailView): StaffDetailDraft => ({
   about: d?.about ?? "",
   creatureId: d && "creatureId" in d ? d.creatureId : null,
   count: String(d?.count ?? 1),
+  fights: d?.fights ?? false,
 });
 export const staffDetailPayload = (d: StaffDetailDraft) => ({
   ...d,
@@ -163,3 +167,40 @@ export const staffDetailPayload = (d: StaffDetailDraft) => ({
 });
 export const staffDetailErrors = (d: StaffDetailDraft) =>
   fieldErrorsOf(StaffDetailInput.safeParse(staffDetailPayload(d)));
+
+/** The defence editor's fields as typed (FR-HREP-48). */
+export interface DefenceDraft {
+  name: string;
+  count: string;
+  stats: string;
+  notes: string;
+  betterRoom: string | null;
+  betterStats: string;
+  dmOnly: boolean;
+}
+
+export const defenceDraft = (d: DefenceView | null): DefenceDraft => ({
+  name: d?.name ?? "",
+  count: String(d?.count ?? 1),
+  stats: d?.stats ?? "",
+  notes: d?.notes ?? "",
+  betterRoom: d?.better?.facilityId ?? null,
+  betterStats: d?.better?.stats ?? "",
+  dmOnly: d !== null && "dmOnly" in d && d.dmOnly,
+});
+
+export const defencePayload = (d: DefenceDraft, id?: string) => ({
+  ...(id === undefined ? {} : { id }),
+  name: d.name,
+  count: wholeNumber(d.count),
+  stats: d.stats,
+  notes: d.notes,
+  better: d.betterRoom === null ? null : { facilityId: d.betterRoom, stats: d.betterStats },
+  dmOnly: d.dmOnly,
+});
+
+/** By the form's field: what is wrong inside `better` can only be its stats. */
+export function defenceErrors(d: DefenceDraft): Partial<Record<keyof DefenceDraft, string>> {
+  const { better, ...rest } = fieldErrorsOf(DefenceInput.safeParse(defencePayload(d)));
+  return better === undefined ? rest : { ...rest, betterStats: better };
+}

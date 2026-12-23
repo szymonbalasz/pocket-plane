@@ -24,11 +24,21 @@ export const HOLD_WINDOW_KIND = "hold.stronghold";
 export const HOLD_PARTY_TAB = "strongholds";
 
 /** FR-HOLD-24's tabs in order (*(S9)* Stores: RS3, FR-HOLD-28). */
-export const HOLD_TABS = ["facilities", "staff", "stores", "reminders", "notes"] as const;
+export const HOLD_TABS = [
+  "facilities",
+  "staff",
+  "money",
+  "defence",
+  "stores",
+  "reminders",
+  "notes",
+] as const;
 export type HoldTab = (typeof HOLD_TABS)[number];
 export const HOLD_TAB_LABELS: Record<HoldTab, string> = {
   facilities: "Facilities",
   staff: "Staff",
+  money: "Money",
+  defence: "Defence",
   stores: "Stores",
   reminders: "Reminders",
   notes: "Notes",
@@ -74,7 +84,7 @@ export function stateSummary(facilities: readonly { state: FacilityState }[]): s
     .join(" · ");
 }
 
-const thousands = (n: number) => n.toLocaleString("en-US").replace(/,/g, " ");
+export const thousands = (n: number) => n.toLocaleString("en-US").replace(/,/g, " ");
 
 /** FR-HOLD-25, FR-HREP-07: "Cost 500 gp · 20 days · Upkeep 5 gp a day", empty parts left out. */
 export function figuresLine(
@@ -344,6 +354,9 @@ export const wholeNumber = (text: string): number =>
 
 /** "120" or "−18". */
 export const signed = (n: number) => `${n < 0 ? "−" : ""}${thousands(Math.abs(n))}`;
+
+/** A change of gold: "+253", "−90", "0". */
+export const signedGp = (n: number) => `${n > 0 ? "+" : ""}${signed(n)}`;
 
 /** The amount typed in the Build dialog: 1 to the cost bound, else null. */
 export function payAmount(text: string): number | null {

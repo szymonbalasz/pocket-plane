@@ -30,11 +30,13 @@ import {
   replacedRoom,
   startProblem,
 } from "@shared/strongholds/building";
+import { DEFENCES_MAX, DefenceInput, defenceStats } from "@shared/strongholds/defences";
 import {
   bonusSources,
   bonusSum,
   countOf,
   daysDoneOf,
+  defencesOf,
   FacilityDetailInput,
   NO_FACILITY_DETAIL,
   NO_STAFF_DETAIL,
@@ -42,7 +44,9 @@ import {
   StaffDetailInput,
   StrongholdDetailRecord,
 } from "@shared/strongholds/details";
+import { moneyOf } from "@shared/strongholds/money";
 import {
+  DefenceResult,
   FACILITIES_MAX,
   FacilityInput,
   FacilityResult,
@@ -68,6 +72,7 @@ const Id = z.string().min(1).max(64);
 const NO_HOLD = (id: string) => `No stronghold ${id}: find ids with strongholds_list`;
 const NO_ROOM = (id: string) => `No room ${id} in this stronghold: see stronghold_get`;
 const NO_STAFF = (id: string) => `No staff member ${id} in this stronghold: see stronghold_get`;
+const NO_DEFENCE = (id: string) => `No defence ${id} in this stronghold: see stronghold_get`;
 const NO_REMINDER = (id: string) => `No reminder ${id} on this stronghold: see stronghold_get`;
 
 /** Every field of a full-replacement input made optional, without its default: absent = as stored. */
@@ -138,6 +143,18 @@ function staffView(hold: StrongholdRecord, details: readonly StrongholdDetailRec
   return { ...member, ...NO_STAFF_DETAIL, ...own };
 }
 
+/** The defences as stored, with the stats in force now (an improving room may be built or not). */
+const defenceViews = (hold: StrongholdRecord, details: readonly StrongholdDetailRecord[]) =>
+  defencesOf(details, hold.id).map((d) => {
+    const { betterHidden: _b, ...own } = { betterHidden: false, ...d };
+    return { ...own, statsNow: defenceStats(d, hold.facilities).stats };
+  });
+
+function moneyView(hold: StrongholdRecord, details: readonly StrongholdDetailRecord[]) {
+  const { income, costs, costsPerDay } = moneyOf(hold, details);
+  return { averageIncome: income, costs, left: income - costs, costsPerDay };
+}
+
 const reminderView = (r: ReminderRecord) => ({
   id: r.id,
   facilityId: r.facilityId,
@@ -204,7 +221,9 @@ const strongholdGet = defineTool({
   name: "stronghold_get",
   description:
     "One stronghold whole: its header and notes, every room and staff member with their details, " +
-    "morale, what its Stores hold (coins, items) and the reminders linked to it.",
+    "morale, `money` (30 days: average income, upkeep and wages, what is left), `defences` " +
+    "(`statsNow` = the stats in force), what its Stores hold (coins, items) and the reminders " +
+    "linked to it.",
   input: z.strictObject({ id: Id }),
   write: false,
   run: ({ caller }, { id }) =>
@@ -212,7 +231,7 @@ const strongholdGet = defineTool({
       const hold = await holdOf(s, id);
       const details = await detailsFor(
         s,
-        [...hold.facilities, ...hold.staff].map((r) => r.id),
+        [hold, ...hold.facilities, ...hold.staff].map((r) => r.id),
       );
       const reminders = await s.load(REMINDER_TYPE, ReminderRecord);
       return {
@@ -222,6 +241,8 @@ const strongholdGet = defineTool({
           morale: moraleOf(hold, details),
           rooms: hold.facilities.map((f) => roomView(hold, details, f.id)),
           staff: hold.staff.map((m) => staffView(hold, details, m.id)),
+          money: moneyView(hold, details),
+          defences: defenceViews(hold, details),
           stores: { coins: coinsIn(s, id), items: await storesItems(s, id) },
           reminders: reminders.filter((r) => r.strongholdId === id).map(reminderView),
         },
@@ -409,7 +430,7 @@ const putStaff = defineTool({
   description:
     "Add someone to stronghold `id`'s staff, or change them (`staff.id`; what you leave out stays): " +
     "`name`, `role`, `count` (a group in one row: 10 guards), `wage` gp a day for each, `notes` (≤ 200, one line in the list), `about` (≤ 2 000, the " +
-    "whole text), `facilityId` the room they work in. They need no creature; `creatureId` links a " +
+    "whole text), `facilityId` the room they work in, `fights` (they can fight in its defence). They need no creature; `creatureId` links a " +
     "custom one, for the DM only. Players read name, role, wage, notes and about unless `dmOnly`: " +
     "secrets don't go there.",
   input: z.strictObject({ id: Id, staff: StaffPatch }),
@@ -455,6 +476,59 @@ const putStaff = defineTool({
     const was = hold.staff.find((m) => m.id === staff.id);
     if (!was) ctx.issue(["staff", "id"], NO_STAFF(staff.id));
     return `stronghold_put_staff: "${hold.name}": ${was?.name ?? staff.id}: ${changed(staff)}`;
+  },
+});
+
+const DefencePatch = z
+  .strictObject(patchOf(DefenceInput.shape))
+  .refine((v) => v.id !== undefined || v.name !== undefined, {
+    message: "A new defence needs a name",
+    path: ["name"],
+  });
+
+const putDefence = defineTool({
+  name: "stronghold_put_defence",
+  description:
+    "Add something that defends stronghold `id` (a ballista, a gate, a trap), or change it " +
+    "(`defence.id` from stronghold_get; what you leave out stays): `name`, `count`, `stats` (≤ 160: to " +
+    "hit, range, damage), `notes` (≤ 160), `better` {facilityId, stats} = the stats while that room " +
+    "is built (null = none). People aren't defences: they are staff, with `fights`. Players see it " +
+    "unless `dmOnly`.",
+  input: z.strictObject({ id: Id, defence: DefencePatch }),
+  write: true,
+  run: ({ caller }, { id, defence }) =>
+    caller.ws({ write: true }, async (s) => {
+      const hold = await holdOf(s, id);
+      const now = async () => defenceViews(hold, await detailsFor(s, [id]));
+      const stored =
+        defence.id === undefined ? undefined : (await now()).find((d) => d.id === defence.id);
+      if (defence.id !== undefined && !stored)
+        throw new AgentError("not_found", NO_DEFENCE(defence.id));
+      const { statsNow: _s, ...before } = stored ?? { statsNow: "" };
+      const { defenceId } = answer(
+        DefenceResult,
+        await s.intent("hold.saveDefence", {
+          strongholdId: id,
+          defence: { ...before, ...pick(defence, Object.keys(DefenceInput.shape)) },
+        }),
+        "hold.saveDefence",
+      );
+      return { campaign: s.campaign, defence: (await now()).find((d) => d.id === defenceId) };
+    }),
+  async plan(ctx, { id, defence }) {
+    const hold = await planHold(ctx, id);
+    if (!hold) return "stronghold_put_defence: nothing (no such stronghold)";
+    planRoom(ctx, hold, defence.better?.facilityId, ["defence", "better", "facilityId"]);
+    const stored = await ctx.world.defences(id);
+    const was = stored.find((d) => d.id === defence.id);
+    if (defence.id === undefined)
+      planCap(ctx, `defences:${id}`, stored.length, DEFENCES_MAX, "Defence");
+    else if (!was) ctx.issue(["defence", "id"], NO_DEFENCE(defence.id));
+    const what =
+      defence.id === undefined
+        ? `new, ${defence.name}${(defence.count ?? 1) > 1 ? ` ×${defence.count}` : ""}${defence.dmOnly ? ", DM only" : ""}`
+        : `${was?.name ?? defence.id}: ${changed(defence)}`;
+    return `stronghold_put_defence: "${hold.name}": ${what}`;
   },
 });
 
@@ -719,6 +793,7 @@ registerTools(
   strongholdSave,
   putRoom,
   putStaff,
+  putDefence,
   putReminder,
   strongholdBuild,
   strongholdStores,
