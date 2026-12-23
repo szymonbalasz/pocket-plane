@@ -20,7 +20,7 @@ import { TEST_SECRET } from "../../testing/services";
 import { loadText } from "./collab";
 import { NOTES_INTENTS as N } from "./commands";
 import { storedFolds } from "./links";
-import { SERVER_EDITOR } from "./rename";
+import { SERVER_EDITOR } from "./server-edit";
 import { Peer } from "./testing";
 
 const DM: Credential = { role: "dm", secret: TEST_SECRET };

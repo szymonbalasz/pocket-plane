@@ -51,7 +51,7 @@ phase: post-mvp
 | FR-SESS-02 | **Name:** free text under a note title's rules (1–100 characters, [FR-NOTES-02](linked-notes.md#6-functional-requirements)), unique in the campaign ignoring case. **Suggested name:** take the newest session whose name ends in a number that isn't part of a date; add 1 until the name is free ("Session 38" → "Session 39", "Ep. 04" → "Ep. 05"). None, or too long → the date, "10 Jan 2027", then "10 Jan 2027 (2)". |
 | FR-SESS-03 | **Stretch** = the derived session of [FR-STATS-13](stats.md#6-functional-requirements): log lines without a gap of 6 h. Its **play day** is the date of its first public line by a player, else of its first public line, else of its first line. So play past midnight stays on the day it began, and no date tells of a hidden roll. |
 | FR-SESS-04 | A session's **play** = the stretches whose play day is its date or a day linked to it (FR-SESS-11). A stretch without a player's line is left out when another stretch that day has one. All other stretches (the DM testing midweek) are in **no session**: they count in campaign totals, Luck's Campaign scope and Trophies, as today, but in no session's stats. |
-| FR-SESS-05 | **Loot** always has a session: the latest one whose date, or linked day, is on or before the loot's date. Loot from before the first one reads "Earlier". Upcoming sessions don't count. A linked day without a line players can see adds its rolls to the DM's stats only: it isn't in players' records and doesn't count for loot, for the DM either, so labels agree. |
+| FR-SESS-05 | **Loot** always has a session: the latest one whose date, or linked day, is on or before the loot's date. Loot from before the first one reads "Earlier". Upcoming sessions don't count. A linked day without a line players can see adds its rolls to the DM's stats only: it isn't in players' records and doesn't count for loot, for the DM either, so labels agree. The own date of a session players could see, linked by a merge, always counts: they knew it. |
 | FR-SESS-06 | A **fight** is listed in every session it has play in, from the second on marked "continued"; both go by the facts the viewer sees. Kills, downs, MVP and awards there count that session's part only; rounds and duration are the whole fight's. The Fight tab still shows the whole fight. A fight moved by hand is listed only in that session. |
 
 ### 6.2 Detection and upcoming
@@ -166,6 +166,7 @@ New tables and nullable columns only. IDs and times from `ctx`.
 | | dmNote, dmNoteVersion | text, integer | DM only |
 | Session day | campaignId, day | text | Key |
 | | sessionId | text \| null | Linked to that session; null = set aside |
+| | known | boolean | It was a visible session's own date when merged; later merges carry it along (FR-SESS-05) |
 | Loot entry, Encounter | sessionId | text \| null | Moved by hand; null = by date |
 | Campaign | sessionsMadeAt | text \| null | The upgrade ran (FR-SESS-19). Never on the `campaign` record, which players get in full |
 

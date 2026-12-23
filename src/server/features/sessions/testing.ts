@@ -1,14 +1,20 @@
 // Test support for sessions: party-loot's seed (two players, Mira and Thorn, a second campaign) with
 // a manual clock set to the local noon of a day.
 import type { NoteRecord, WriteRecapResult } from "@shared/linked-notes/schemas";
-import { SESSION_TYPE, SESSIONS_INTENTS, type SessionView } from "@shared/sessions/schemas";
+import {
+  SESSION_TYPE,
+  SESSIONS_INTENTS,
+  type SessionDaysResult,
+  type SessionView,
+} from "@shared/sessions/schemas";
 import { and, eq } from "drizzle-orm";
-import { manualClock } from "../../commands/context";
+import { manualClock, seededContext } from "../../commands/context";
 import { note, session, sessionDay } from "../../db/schema";
 import type { Actor } from "../../events/types";
 import { createTestServices } from "../../testing/services";
 import type { Viewer } from "../../ws/records";
 import { ROLL } from "../dice-roll-log/commands";
+import { loadText } from "../linked-notes/collab";
 import { NOTES_INTENTS } from "../linked-notes/commands";
 import { toNoteRecord } from "../linked-notes/rows";
 import { seedLoot } from "../party-loot/testing";
@@ -69,6 +75,29 @@ export function sessionsSetup(start = "2026-12-01") {
       .flatMap((e) => s.records.filterChanges(e.event.changes, v).changes)
       .filter((c) => c.type.startsWith("session"));
   };
+  const bodyOf = (id: string) =>
+    loadText(s.db, s.db.select().from(note).where(eq(note.id, id)).get() as never).toString();
+  /** A Session note with a text, as people write one. */
+  const sessionNote = (title: string, body = "") => {
+    const { noteId } = run<{ noteId: string }>(NOTES_INTENTS.create, {
+      title,
+      category: "session",
+    });
+    if (body !== "") setBody(noteId, body);
+    return noteId;
+  };
+  const setBody = (noteId: string, body: string) =>
+    s.commands.run(
+      "notes.seedBody",
+      { noteId, body },
+      { actor: t.dm, ctx: seededContext({ disposable: true, key: "sessions-test", clock }) },
+    );
+  const relink = (input: Record<string, unknown>, actor?: Actor) =>
+    run(SESSIONS_INTENTS.relink, input, actor);
+  const merge = (id: string, intoId: string) => run(SESSIONS_INTENTS.merge, { id, intoId });
+  const remove = (id: string) => run(SESSIONS_INTENTS.delete, { id });
+  const loose = () => run<SessionDaysResult>(SESSIONS_INTENTS.days, {}).days;
+  const loot = (text = "Sword") => run<{ entryId: string }>("loot.add", { text, gp: 1 }).entryId;
   const rt = sessionsOf(s);
   return {
     ...t,
@@ -83,6 +112,14 @@ export function sessionsSetup(start = "2026-12-01") {
     noteOf,
     list,
     names,
+    bodyOf,
+    setBody,
+    sessionNote,
+    relink,
+    merge,
+    remove,
+    loose,
+    loot,
     view,
     row,
     days,

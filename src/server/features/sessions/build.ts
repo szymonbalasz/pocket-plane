@@ -2,15 +2,17 @@
 // moved by hand. The only clock is `today`, handed in, so `upcoming` is fixed when a record is built
 // (SESS §9 Visibility). Both views come from one pass, so they can't disagree.
 
+import { getLogKind } from "@shared/dice-roll-log/kinds";
 import { lootEntryVisibility } from "@shared/party-loot/visibility";
 import { dayOf } from "@shared/session-timeline/days";
 import { isUpcoming, playDay, type SessionDay, stretchesOf } from "@shared/sessions/rules";
-import { SESSION_TYPE, type SessionRecord } from "@shared/sessions/schemas";
+import { type LooseDay, SESSION_TYPE, type SessionRecord } from "@shared/sessions/schemas";
 import { type SessionBounds, visibleSpan } from "@shared/stats/rules";
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull } from "drizzle-orm";
 import type { Tx } from "../../db/client";
-import { encounter, lootEntry, session, sessionDay } from "../../db/schema";
+import { encounter, gameLogEntry, lootEntry, session, sessionDay } from "../../db/schema";
 import type { RecordChange } from "../../events/types";
+import { entryVisible } from "../dice-roll-log/stats-read";
 import { toEntryRecord } from "../party-loot/rows";
 import type { StretchPlayers } from "../stats/cache";
 
@@ -67,9 +69,9 @@ export const sessionRows = (db: Read, campaignId: string): SessionRow[] =>
     .orderBy(asc(session.date))
     .all();
 
-/** Session → its linked days, oldest first. */
-function linkedDays(db: Read, campaignId: string): Map<string, string[]> {
-  const out = new Map<string, string[]>();
+/** Session → its linked days, oldest first. `known`: players saw a session on it (FR-SESS-05). */
+function linkedDays(db: Read, campaignId: string): Map<string, { day: string; known: boolean }[]> {
+  const out = new Map<string, { day: string; known: boolean }[]>();
   const rows = db
     .select()
     .from(sessionDay)
@@ -78,7 +80,7 @@ function linkedDays(db: Read, campaignId: string): Map<string, string[]> {
     .all();
   for (const r of rows) {
     if (r.sessionId === null) continue;
-    out.set(r.sessionId, [...(out.get(r.sessionId) ?? []), r.day]);
+    out.set(r.sessionId, [...(out.get(r.sessionId) ?? []), { day: r.day, known: r.known }]);
   }
   return out;
 }
@@ -135,9 +137,12 @@ export function buildSessions(
     const days: SessionDay[] = [
       { day: r.date, startsAt: startOfDay(r.date) },
       // FR-SESS-05: a linked day of DM-only lines counts for no loot, for the DM either.
-      ...links.map((day) => ({ day, startsAt: publicDays.has(day) ? startOfDay(day) : null })),
+      ...links.map(({ day, known }) => ({
+        day,
+        startsAt: known || publicDays.has(day) ? startOfDay(day) : null,
+      })),
     ];
-    const mine = stretchesOf(stretches, new Set([r.date, ...links]));
+    const mine = stretchesOf(stretches, new Set(days.map((d) => d.day)));
     const play = (role: "dm" | "player") =>
       mine.flatMap((s) => {
         const span = visibleSpan(s.bounds, role, features);
@@ -183,4 +188,44 @@ export function sessionChanges(
     const [b, a] = [was.get(id) ?? null, is.get(id) ?? null];
     return Bun.deepEquals(b, a, true) ? [] : [{ type: SESSION_TYPE, id, before: b, after: a }];
   });
+}
+
+/** The days with play the DM sees that are in no session, newest first (SESS §6.1, FR-SESS-04). */
+export function looseDays(src: SessionSources, db: Read, campaignId: string): LooseDay[] {
+  const held = new Set(sessionRows(db, campaignId).map((r) => r.date));
+  for (const days of linkedDays(db, campaignId).values()) for (const d of days) held.add(d.day);
+  const features = src.features(campaignId);
+  const loose = dayStretches(src, db, campaignId).filter(
+    (s) => !held.has(s.day) && visibleSpan(s.bounds, "dm", features) !== null,
+  );
+  const first = loose[0];
+  if (!first) return [];
+  const byDay = new Map<string, { lines: number; players: Set<string> }>();
+  const lines = db
+    .select({
+      n: gameLogEntry.n,
+      kind: gameLogEntry.kind,
+      public: gameLogEntry.public,
+      role: gameLogEntry.rollerRole,
+      playerId: gameLogEntry.rollerPlayerId,
+    })
+    .from(gameLogEntry)
+    .where(and(eq(gameLogEntry.campaignId, campaignId), gte(gameLogEntry.n, first.bounds.fromN)))
+    .orderBy(asc(gameLogEntry.n))
+    .all();
+  let i = 0;
+  for (const l of lines) {
+    while (i < loose.length && l.n > (loose[i] as DayStretch).bounds.toN) i++;
+    const s = loose[i];
+    if (!s) break;
+    if (l.n < s.bounds.fromN || getLogKind(l.kind)?.offSession) continue;
+    if (!entryVisible({ role: "dm", features }, l)) continue;
+    const had = byDay.get(s.day) ?? { lines: 0, players: new Set<string>() };
+    had.lines++;
+    if (l.public && l.role === "player" && l.playerId !== null) had.players.add(l.playerId);
+    byDay.set(s.day, had);
+  }
+  return [...byDay]
+    .map(([day, d]) => ({ day, lines: d.lines, players: d.players.size }))
+    .sort((a, b) => (a.day < b.day ? 1 : -1));
 }

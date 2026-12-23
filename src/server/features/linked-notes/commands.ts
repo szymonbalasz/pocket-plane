@@ -8,11 +8,13 @@ import {
   CreateNoteIntent,
   type CreateNoteResult,
   DeleteNoteIntent,
+  DM_NAMES_SESSIONS,
   NOTE_BIN_FULL,
   NOTE_BIN_MAX,
   NOTE_BODY_MAX_BYTES,
   NOTE_BODY_TOO_BIG,
   NOTE_DATE_SESSION_ONLY,
+  NOTE_IS_RECAP,
   NOTE_LIMIT_MESSAGE,
   NOTE_LIVE_MAX,
   NOTE_NOT_FOUND,
@@ -28,12 +30,14 @@ import {
 } from "@shared/linked-notes/schemas";
 import { restoredTitle, titleFold } from "@shared/linked-notes/titles";
 import { fold } from "@shared/search/match";
+import { freeName } from "@shared/sessions/names";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
 import { conflict, forbidden, invalid, notFound } from "../../commands/errors";
 import { note } from "../../db/schema";
 import { syncLinks } from "./links";
+import type { RecapSessions } from "./recap";
 import { rewriteLinks } from "./rename";
 import { getNoteRow, liveNoteByFold, type NoteRow, noteCount, toNoteRecord } from "./rows";
 
@@ -91,6 +95,10 @@ export function emitChanged(
     ],
   });
 }
+
+/** `name`, or "name (2)"… while another live note than `exceptId` holds it. */
+export const freeTitle = (env: CommandEnv, cid: string, name: string, exceptId?: string): string =>
+  freeName(name, (key) => liveNoteByFold(env.tx, cid, key, exceptId) !== undefined);
 
 /** A new empty note (its title is free), within the live cap (FR-NOTES-03); emits `created`. */
 export function insertNote(
@@ -154,65 +162,76 @@ export const createNote = defineCommand({
 /**
  * FR-NOTES-02: a live note's title. The same title → ack, no write. Another live note with the
  * folded title → `conflict` (the note itself may change case). A binned note → `not_found`.
+ * FR-SESS-16: a recap's title is its session's name, so the DM renames the session here.
  */
-export const renameNote = defineCommand({
-  name: NOTES_INTENTS.rename,
-  input: RenameNoteIntent,
-  roles: TABLE,
-  execute({ noteId, title }, env): void {
-    const cid = campaignOf(env);
-    const before = loadNote(env, cid, noteId);
-    if (before.deletedAt !== null) throw notFound(NOTE_NOT_FOUND);
-    if (before.title === title) return;
-    const titleKey = titleFold(title);
-    // A clash refuses before anything is written (FR-NOTES-02, -11).
-    if (liveNoteByFold(env.tx, cid, titleKey, noteId)) throw conflict(NOTE_TITLE_CLASH);
-    const by = byOf(env);
-    env.tx
-      .update(note)
-      .set({
-        title,
-        titleFold: titleKey,
-        updatedAt: env.ctx.clock.iso(),
-        updatedByRole: by.role,
-        updatedByPlayerId: by.playerId,
-      })
-      .where(eq(note.id, noteId))
-      .run();
-    emitChanged(env, cid, "renamed", before, noteId);
-    // FR-NOTES-11 (N6): links follow, in this same transaction. A case-only rename keeps the
-    // folded title, so its links still resolve and stay as typed.
-    if (titleKey !== before.titleFold) rewriteLinks(env, cid, before.titleFold, title);
-  },
-});
+export const renameNote = (sessions: RecapSessions) =>
+  defineCommand({
+    name: NOTES_INTENTS.rename,
+    input: RenameNoteIntent,
+    roles: TABLE,
+    execute({ noteId, title }, env): void {
+      const cid = campaignOf(env);
+      const before = loadNote(env, cid, noteId);
+      if (before.deletedAt !== null) throw notFound(NOTE_NOT_FOUND);
+      if (before.title === title) return;
+      const session = sessions.ofNote(env, noteId);
+      if (session) {
+        if (env.actor.role === "player") throw forbidden(DM_NAMES_SESSIONS);
+        sessions.rename(env, session.id, title);
+        return;
+      }
+      const titleKey = titleFold(title);
+      // A clash refuses before anything is written (FR-NOTES-02, -11).
+      if (liveNoteByFold(env.tx, cid, titleKey, noteId)) throw conflict(NOTE_TITLE_CLASH);
+      const by = byOf(env);
+      env.tx
+        .update(note)
+        .set({
+          title,
+          titleFold: titleKey,
+          updatedAt: env.ctx.clock.iso(),
+          updatedByRole: by.role,
+          updatedByPlayerId: by.playerId,
+        })
+        .where(eq(note.id, noteId))
+        .run();
+      emitChanged(env, cid, "renamed", before, noteId);
+      // FR-NOTES-11 (N6): links follow, in this same transaction. A case-only rename keeps the
+      // folded title, so its links still resolve and stay as typed.
+      if (titleKey !== before.titleFold) rewriteLinks(env, cid, before.titleFold, title);
+    },
+  });
 
 /**
  * FR-NOTES-25, -30 (N8): a live note's category, for anyone at the table; not logged. The same
- * category → ack, no write. A binned note → `not_found`. Moves "who · when" like a rename.
+ * category → ack, no write. A binned note → `not_found`. Moves "who · when" like a rename. A recap
+ * stays a Session note (FR-SESS-15).
  */
-export const setNoteCategory = defineCommand({
-  name: NOTES_INTENTS.setCategory,
-  input: SetNoteCategoryIntent,
-  roles: TABLE,
-  execute({ noteId, category }, env): void {
-    const cid = campaignOf(env);
-    const before = loadNote(env, cid, noteId);
-    if (before.deletedAt !== null) throw notFound(NOTE_NOT_FOUND);
-    if (before.category === category) return;
-    const by = byOf(env);
-    env.tx
-      .update(note)
-      .set({
-        category,
-        updatedAt: env.ctx.clock.iso(),
-        updatedByRole: by.role,
-        updatedByPlayerId: by.playerId,
-      })
-      .where(eq(note.id, noteId))
-      .run();
-    emitChanged(env, cid, "categorized", before, noteId);
-  },
-});
+export const setNoteCategory = (sessions: RecapSessions) =>
+  defineCommand({
+    name: NOTES_INTENTS.setCategory,
+    input: SetNoteCategoryIntent,
+    roles: TABLE,
+    execute({ noteId, category }, env): void {
+      const cid = campaignOf(env);
+      const before = loadNote(env, cid, noteId);
+      if (before.deletedAt !== null) throw notFound(NOTE_NOT_FOUND);
+      if (before.category === category) return;
+      if (sessions.ofNote(env, noteId)) throw invalid(NOTE_IS_RECAP);
+      const by = byOf(env);
+      env.tx
+        .update(note)
+        .set({
+          category,
+          updatedAt: env.ctx.clock.iso(),
+          updatedByRole: by.role,
+          updatedByPlayerId: by.playerId,
+        })
+        .where(eq(note.id, noteId))
+        .run();
+      emitChanged(env, cid, "categorized", before, noteId);
+    },
+  });
 
 /** Writes a live note's date; moves "who · when" as a category does (FR-TLINE-13). */
 export function datePlayed(
@@ -253,6 +272,22 @@ export const setNotePlayedOn = defineCommand({
   },
 });
 
+/** A live note to the Recycle bin, or `conflict` when that is full. */
+export function binNote(env: CommandEnv, cid: string, before: NoteRow): void {
+  if (noteCount(env.tx, cid, true) >= NOTE_BIN_MAX) throw conflict(NOTE_BIN_FULL);
+  const by = byOf(env);
+  env.tx
+    .update(note)
+    .set({
+      deletedAt: env.ctx.clock.iso(),
+      deletedByRole: by.role,
+      deletedByPlayerId: by.playerId,
+    })
+    .where(eq(note.id, before.id))
+    .run();
+  emitChanged(env, cid, "deleted", before, before.id);
+}
+
 /**
  * FR-NOTES-04, -06: to the Recycle bin (`deletedAt`, `deletedBy`); body and links stay in the DB.
  * Already binned → ack, no write (two deletes at once). 1,000 binned → `conflict`, the spec's text.
@@ -264,59 +299,52 @@ export const deleteNote = defineCommand({
   execute({ noteId }, env): void {
     const cid = campaignOf(env);
     const before = loadNote(env, cid, noteId);
-    if (before.deletedAt !== null) return;
-    if (noteCount(env.tx, cid, true) >= NOTE_BIN_MAX) throw conflict(NOTE_BIN_FULL);
-    const by = byOf(env);
-    env.tx
-      .update(note)
-      .set({
-        deletedAt: env.ctx.clock.iso(),
-        deletedByRole: by.role,
-        deletedByPlayerId: by.playerId,
-      })
-      .where(eq(note.id, noteId))
-      .run();
-    emitChanged(env, cid, "deleted", before, noteId);
+    if (before.deletedAt === null) binNote(env, cid, before);
   },
 });
 
 /**
  * FR-NOTES-05, -25: back from the bin with its text and category. A live note holding its folded title → "Title
  * (restored)", "(restored 2)"…, within 100 characters. Live already → ack, no write (two restores
- * at once). 1,000 live notes → `conflict`.
+ * at once). 1,000 live notes → `conflict`. A session's recap comes back under its name, "… (2)" on a
+ * clash (FR-SESS-16).
  */
-export const restoreNote = defineCommand({
-  name: NOTES_INTENTS.restore,
-  input: RestoreNoteIntent,
-  roles: TABLE,
-  execute({ noteId }, env): RestoreNoteResult {
-    const cid = campaignOf(env);
-    const before = loadNote(env, cid, noteId);
-    if (before.deletedAt === null) return { title: before.title };
-    if (noteCount(env.tx, cid, false) >= NOTE_LIVE_MAX) throw conflict(NOTE_LIMIT_MESSAGE);
-    const title = restoredTitle(
-      before.title,
-      (key) => liveNoteByFold(env.tx, cid, key, noteId) !== undefined,
-    );
-    const by = byOf(env);
-    env.tx
-      .update(note)
-      .set({
-        title,
-        titleFold: titleFold(title),
-        updatedAt: env.ctx.clock.iso(),
-        updatedByRole: by.role,
-        updatedByPlayerId: by.playerId,
-        deletedAt: null,
-        deletedByRole: null,
-        deletedByPlayerId: null,
-      })
-      .where(eq(note.id, noteId))
-      .run();
-    emitChanged(env, cid, "restored", before, noteId);
-    return { title };
-  },
-});
+export const restoreNote = (sessions: RecapSessions) =>
+  defineCommand({
+    name: NOTES_INTENTS.restore,
+    input: RestoreNoteIntent,
+    roles: TABLE,
+    execute({ noteId }, env): RestoreNoteResult {
+      const cid = campaignOf(env);
+      const before = loadNote(env, cid, noteId);
+      if (before.deletedAt === null) return { title: before.title };
+      if (noteCount(env.tx, cid, false) >= NOTE_LIVE_MAX) throw conflict(NOTE_LIMIT_MESSAGE);
+      const session = sessions.ofNote(env, noteId);
+      const title = session
+        ? freeTitle(env, cid, session.name, noteId)
+        : restoredTitle(
+            before.title,
+            (key) => liveNoteByFold(env.tx, cid, key, noteId) !== undefined,
+          );
+      const by = byOf(env);
+      env.tx
+        .update(note)
+        .set({
+          title,
+          titleFold: titleFold(title),
+          updatedAt: env.ctx.clock.iso(),
+          updatedByRole: by.role,
+          updatedByPlayerId: by.playerId,
+          deletedAt: null,
+          deletedByRole: null,
+          deletedByPlayerId: null,
+        })
+        .where(eq(note.id, noteId))
+        .run();
+      emitChanged(env, cid, "restored", before, noteId);
+      return { title };
+    },
+  });
 
 /**
  * Fixtures only (never a WS intent): sets a note's text as one folded change (`version` + 1,
