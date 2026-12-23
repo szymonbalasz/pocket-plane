@@ -222,6 +222,22 @@ describe("Sessions tab", () => {
     expect(ids(tab({ days: { days: [], upgradeFailed: true } }), "sess-upgrade-failed")).toBe(1);
   });
 
+  test("FR-SESS-20 a session named by its date shows it once", () => {
+    const dated = session("1", "12-22", { name: `22 Dec ${YEAR}` });
+    const s = text(tab({ sessions: [dated], notes: [], days: { days: [] } }));
+    expect(s.split("22 Dec")).toHaveLength(2);
+  });
+
+  test("SESS §7 a day a session holds by now is gone from No session at once, its count too", () => {
+    const made = session("9", "12-10");
+    const s = tab({ sessions: [...PLAYED, made], daysOpen: true });
+    expect(ids(s, "sess-day")).toBe(1);
+    expect(text(s)).toContain("Days in no session 1");
+    const [one] = PLAYED as [SessionView];
+    const linked = { ...one, days: DAYS.days.map(({ day }) => ({ day, startsAt: null })) };
+    expect(ids(tab({ sessions: [linked], daysOpen: true }), "sess-days")).toBe(0);
+  });
+
   test("SESS §7 what a day in no session says", () => {
     expect(DAYS.days.map(dayMeta)).toEqual(["14 lines, DM only", "1 line, 1 player"]);
     expect(dayMeta({ lines: 30, players: 2 })).toBe("30 lines, 2 players");

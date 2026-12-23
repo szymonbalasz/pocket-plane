@@ -3,7 +3,12 @@
 // fold is open; rate, retry and one-request-at-a-time are `createStatsQuery`'s.
 import { GAME_LOG_ENTRY_TYPE } from "@shared/dice-roll-log/schemas";
 import type { EventFrame } from "@shared/protocol/frames";
-import { SESSION_TYPE, SESSIONS_INTENTS, SessionDaysResult } from "@shared/sessions/schemas";
+import {
+  SESSION_TYPE,
+  SESSIONS_INTENTS,
+  SessionDaysResult,
+  type SessionView,
+} from "@shared/sessions/schemas";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEventFrame, useSync } from "../../sync/store";
 import { createStatsQuery, type QueryState, type StatsQuery } from "../stats/refresh";
@@ -15,6 +20,18 @@ export const movesDays = (frame: Pick<EventFrame, "changes">, foldOpen: boolean)
   frame.changes.some(
     (c) => c.type === SESSION_TYPE || (foldOpen && c.type === GAME_LOG_ENTRY_TYPE),
   );
+
+/**
+ * The answer without the days a session holds by now: its record is here at once, the next answer a
+ * second later. The server's own rule (its date, or a day linked to it).
+ */
+export function stillLoose(
+  result: SessionDaysResult,
+  sessions: readonly Pick<SessionView, "days">[],
+): SessionDaysResult {
+  const held = new Set(sessions.flatMap((s) => s.days.map((d) => d.day)));
+  return { ...result, days: result.days.filter((d) => !held.has(d.day)) };
+}
 
 export interface LooseDays {
   /** Null until the first answer; the last one stays while asking again. */

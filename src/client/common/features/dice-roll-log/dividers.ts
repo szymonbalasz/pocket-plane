@@ -26,10 +26,11 @@ export function logDividers(
       above.session !== id ||
       (id === null && at - above.at >= SESSION_GAP_MS)
     ) {
-      const date = dayText(dayOf(e.at), thisYear);
+      const day = dayOf(e.at);
+      const text = dayText(day, thisYear);
       out.set(
         e.id,
-        s ? labelOf(s, thisYear) : { key: `none-${e.id}`, text: date, date: null, sessionId: null },
+        s ? labelOf(s, thisYear) : { key: `none-${e.id}`, text, date: null, day, sessionId: null },
       );
     }
     above = { session: id, at };

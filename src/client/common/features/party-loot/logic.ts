@@ -45,8 +45,12 @@ export function newestFirst<T extends Pick<LootEntryRecord, "id" | "createdAt"> 
   });
 }
 
-/** FR-TLINE-20: the log under its sessions, in the entries' order; each session heads once. */
-export function bySession<E, L extends { key: string }>(
+/**
+ * FR-TLINE-20: the log under its sessions, each heading once: by the session's date, newest first, so
+ * an entry moved to an older one doesn't bring its heading up; loot from before the first is last.
+ * Under a heading: the entries' order.
+ */
+export function bySession<E, L extends { key: string; day: string | null }>(
   entries: readonly E[],
   labelOf: (entry: E) => L,
 ): { label: L; entries: E[] }[] {
@@ -57,7 +61,7 @@ export function bySession<E, L extends { key: string }>(
     if (group) group.entries.push(e);
     else out.set(label.key, { label, entries: [e] });
   }
-  return [...out.values()];
+  return [...out.values()].sort((a, b) => ((a.label.day ?? "") < (b.label.day ?? "") ? 1 : -1));
 }
 
 /** Characters by name; the viewer's own first (FR-LOOT-15). */
