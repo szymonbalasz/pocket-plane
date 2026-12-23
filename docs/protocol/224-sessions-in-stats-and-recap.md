@@ -17,7 +17,7 @@ From [sessions](../specs/sessions.md) §6.1, §6.6, §6.7, §9 ([ADR-0084](../ar
 - **Gone:** `stats.query {scope: "sessions"}` with `table` and `olderTo`; clients list the `session` records.
 - **Rate** (both queries): over it, an answer that is still current is given; an out-of-date one never: `conflict`. Clients keep what they show and ask once more after 1 s.
 - **Label** "Session 38 · 6 Dec" (`sessionLabel`, `@shared/stats/session-ref`), the year when it isn't this one. A name that is its own date stays alone.
-- **Fight labels:** players "Fight 2 · Session 37", the DM's lists "‹encounter› · Session 37": the session it began in; none → the date. In the DM's recap the plain encounter name.
+- **Fight labels:** players "Fight 2 · Session 37", the DM's lists "‹encounter› · Session 37": the session it began in; none → the date. In the DM's recap the plain encounter name. The page adds the session's date as a tooltip, from its `session` records (`FightText`, `@ui/features/stats/FightText`).
 
 | Notification | Payload | Text |
 |---|---|---|
@@ -25,7 +25,7 @@ From [sessions](../specs/sessions.md) §6.1, §6.6, §6.7, §9 ([ADR-0084](../ar
 | `session-recap` | `{sessionId, day, note?, omit}` | "Session recap: ‹label›" |
 
 - Rows from before hold `{fromN, …}` and still parse (`StoredAwardsPayload`, `StoredRecapPayload`).
-- **`notice`** `{sessionId?, day?, fromN?}` = what the notification says (`noticeOf(payload)`). The server finds that session, else the one that holds the day (of line `fromN` for old rows), else `not_found` "That day is in no session", which the window toasts before it shows the default. A session's share is the newest that resolves to it.
+- **`notice`** `{sessionId?, day?, fromN?}` = what the notification says (`noticeOf(payload)`). The server finds that session, else the one that holds the day (of line `fromN` for old rows), by the days and lines **that viewer** has (a player who guesses a linked day of DM-only lines gets the refusal of an empty day), else `not_found` "That day is in no session", which the window toasts before it shows the default. A session's share is the newest that resolves to it.
 
 **A session's numbers** (FR-SESS-06, -13): the facts and rolls in its stretches, without the fights moved out, plus every fact and roll of the fights moved in. A fight over two sessions counts its part in each; rounds and duration are the whole fight's.
 

@@ -87,6 +87,12 @@ test("FR-SESS-20 FR-SESS-21 session pickers at the smallest width: one line what
   await tab("session");
   await stats.getByTestId("stats-session-picker").click();
   await dm.locator(`[data-testid="stats-session-option"][data-record-id="${id}"]`).click();
+  // A fight's label has its session's date in the tooltip.
+  const detail = stats.getByTestId("stats-award-detail").first();
+  await expect(detail).toContainText("SESS-SECRET-CELLAR · Session 1");
+  await detail.hover();
+  await expect(dm.getByRole("tooltip")).toContainText(/^Session 1 · \d/);
+  await dm.mouse.move(0, 0);
   await stats.getByTestId("stats-session-recap").click();
   const recap = shellWindow(dm, "recap.session");
   await expect(recap.getByTestId("recap-window")).toHaveAttribute("data-state", "ok");
