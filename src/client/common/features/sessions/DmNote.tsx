@@ -1,5 +1,5 @@
-// The DM note of a session (FR-SESS-18), the DM's client only: plain text, saved 1 s after typing
-// stops. A player's page never mounts it (its load is refused for them).
+// The DM note of a session (FR-SESS-18), the DM's client only: plain text, saved while
+// it is typed (`dm-note.ts`). A player's page never mounts it (its load is refused for them).
 import {
   type SaveDmNoteResult,
   SESSION_DM_NOTE_TYPE,
