@@ -14,7 +14,7 @@ import {
   type SessionView,
 } from "@shared/sessions/schemas";
 import { closeDb, type Db } from "../../db/client";
-import { player } from "../../db/schema";
+import { encounter, player } from "../../db/schema";
 import {
   startTestServer,
   TEST_SECRET,
@@ -137,6 +137,29 @@ test("FR-SESS-08 FR-SESS-18 the upcoming session and its note never reach a play
   expectClean(p1);
 });
 
+test("FR-SESS-08 an upcoming session's whole life, and hidden rolls, send players no frame, not even an empty one", async () => {
+  await reply(p1, p1.load(SESSION_TYPE, ["none"]));
+  const n = p1.frames.length;
+  const { sessionId: id } = await ok<{ sessionId: string }>(dm, SESSIONS_INTENTS.save, {
+    name: "SESS-SECRET-PLAN",
+    date: "2099-03-01",
+  });
+  await ok(dm, SESSIONS_INTENTS.save, { id, name: "SESS-SECRET-PLAN-2", date: "2099-03-02" });
+  await ok(dm, SESSIONS_INTENTS.saveDmNote, { id, version: 0, text: "SESS-SECRET-TEXT" });
+  await ok(dm, SESSIONS_INTENTS.saveDmNote, { id: named(dm, SESS.one).id, version: 0, text: "x" });
+  await ok(dm, SESSIONS_INTENTS.delete, { id });
+  // Begins a stretch of its own on the server's real clock, long after the bundle's play.
+  const hidden = { expression: "1d20", category: "other", manual: { diceTotal: 9 }, public: false };
+  await ok(dm, ROLL, hidden);
+  const { days } = await ok<SessionDaysResult>(dm, SESSIONS_INTENTS.days, {});
+  const today = days.find((d) => d.players === 0)?.day;
+  await ok(dm, SESSIONS_INTENTS.relink, { day: today, sessionId: named(dm, SESS.three).id });
+  await ok(dm, SESSIONS_INTENTS.relink, { day: today, sessionId: null });
+  await p1.expectNoFrame(100);
+  expect(p1.frames.slice(n)).toEqual([]);
+  expectClean(p1);
+});
+
 test("FR-SESS-14 a rename reaches players, live and after a reconnect", async () => {
   const { id } = named(dm, SESS.three);
   await ok(dm, SESSIONS_INTENTS.save, { id, name: "The long talk" });
@@ -147,6 +170,24 @@ test("FR-SESS-14 a rename reaches players, live and after a reconnect", async ()
   await reply(again, again.load(SESSION_TYPE));
   expect(list(again)).toEqual(list(p1));
   for (const c of [p1, again]) expectClean(c);
+});
+
+test("FR-SESS-14 a moved fight changes no record, but everyone gets a frame that names the cause", async () => {
+  const fight = db.select().from(encounter).all()[0]?.id as string;
+  const to = named(dm, SESS.one).id;
+  const from = new Map([dm, p1].map((c) => [c, c.frames.length]));
+  const frames = (c: TestClient) =>
+    c.frames
+      .slice(from.get(c))
+      .filter((f) => f.type === "event" && f.cause.name === "SessionRelinked");
+  for (const [i, sessionId] of [to, null].entries()) {
+    await ok(dm, SESSIONS_INTENTS.relink, { fight, sessionId });
+    for (const c of [dm, p1]) {
+      await until(() => frames(c).length === i + 1);
+      expect(frames(c).at(-1)).toMatchObject({ changes: [] });
+    }
+  }
+  expectClean(p1);
 });
 
 test("SESS §13 a merge, a session moved to the future and a delete leave nothing of it with a player", async () => {
@@ -163,7 +204,8 @@ test("SESS §13 a merge, a session moved to the future and a delete leave nothin
   await until(() => !list(p1).some((s) => s.id === one));
   expect(list(p1).find((s) => s.id === two)?.play).toHaveLength(2);
   for (const c of [p1, again]) {
-    expect(JSON.stringify(list(c))).not.toContain(prep?.day as string);
+    expect(list(c).flatMap((x) => x.days.map((d) => d.day))).not.toContain(prep?.day as string);
+    expect(c.raw()).not.toContain(`"${prep?.day}"`);
     expectClean(c);
   }
 

@@ -146,6 +146,7 @@ import sessionSim18 from "./session-sim-18";
 import sessions from "./sessions";
 import sessionsLootE2e from "./sessions-loot-e2e";
 import sessionsManaged from "./sessions-managed";
+import sessionsOldShape from "./sessions-old-shape";
 import settings from "./settings";
 import settingsE2e from "./settings-e2e";
 import sheetLinks from "./sheet-links";
@@ -494,4 +495,5 @@ export const bundles: readonly Bundle[] = [
   calendarE2e,
   // Sessions (build/sessions)
   sessionsManaged,
+  sessionsOldShape,
 ];

@@ -17,6 +17,7 @@ import {
   SESSION_DM_NOTE_TYPE,
   SESSION_NAME_CLASH,
   SESSION_NOT_FOUND,
+  SESSION_TYPE,
   SESSIONS_INTENTS,
   type SessionRecord,
 } from "@shared/sessions/schemas";
@@ -43,23 +44,33 @@ export const todayOf = (env: CommandEnv): string => dayOf(env.ctx.clock.iso());
 
 /**
  * Runs `write`, then emits `type` with its payload, every `session` record it changed and the other
- * `changes` it names.
+ * `changes` it names. `touched` sessions' records go along unchanged too: an identical upsert reaches
+ * nobody, but an event without a change sends no frame, and open stats re-ask on the frame's cause.
  */
 export function changing<P>(
   src: SessionSources,
   env: CommandEnv,
   cid: string,
   type: string,
-  write: () => { payload: P; changes?: RecordChange[] },
+  write: () => { payload: P; changes?: RecordChange[]; touched?: readonly (string | null)[] },
 ): P {
   const now = () => buildSessions(src, env.tx, cid, todayOf(env));
   const before = now();
-  const { payload, changes = [] } = write();
+  const { payload, changes = [], touched = [] } = write();
+  const after = now();
+  const moved = sessionChanges(before, after);
+  const same = after.filter((s) => touched.includes(s.id) && !moved.some((c) => c.id === s.id));
   env.emit({
     type,
     campaignId: cid,
     payload,
-    changes: [...sessionChanges(before, now()), ...changes],
+    // Players hear nothing of what changes nothing for them (a linked day of the DM's rolls).
+    ...(touched.length === 0 ? { quietWhenUnchanged: true as const } : {}),
+    changes: [
+      ...moved,
+      ...same.map((s) => ({ type: SESSION_TYPE, id: s.id, before: s, after: s })),
+      ...changes,
+    ],
   });
   return payload;
 }
@@ -227,6 +238,8 @@ export const refreshSessions = (
         campaignId,
         payload: { sessionIds: changes.map((c) => c.id) },
         changes,
+        // Else an empty frame would tell players of a hidden roll.
+        quietWhenUnchanged: true,
       });
     },
   });

@@ -16,14 +16,22 @@ import { campaignFeatures } from "../campaign-management/features";
 import { statsMemory } from "../stats";
 import { buildSessions, type Read, type SessionSources } from "./build";
 import { REFRESH_SESSIONS } from "./commands";
+import { DETECT_SESSION, undetectedDay } from "./detect";
 
 export class SessionsRuntime {
   readonly sources: SessionSources;
   private known = new Map<string, SessionRecord[]>();
   /** What of the newest stretch decides days and plays: a line that leaves it alone costs no build. */
   private newest = new Map<string, string>();
+  /** The date `known` was worked out for (SESS §9 Midnight). */
+  private today: string;
+  /** FR-SESS-19: campaigns whose upgrade failed at this start. */
+  failed: ReadonlySet<string> = new Set();
+  /** FR-SESS-07: only a server that runs detects; a fixture load makes its sessions itself. */
+  private detecting = false;
 
   constructor(private readonly s: Services) {
+    this.today = dayOf(s.clock.iso());
     // Asked for when used: stats registers its memory on its own.
     const cache = () => statsMemory(s).cache;
     this.sources = {
@@ -48,31 +56,64 @@ export class SessionsRuntime {
     return { known: this.known.get(campaignId) ?? now, now };
   }
 
-  /** After a commit that changed `session` records: they are what clients hold now. */
+  /** Server start: a detection a crash lost, then one after every line. */
+  start(campaignId: string | null): void {
+    this.detecting = true;
+    if (campaignId === null) return;
+    this.warm(campaignId);
+    this.detect(campaignId);
+  }
+
+  /**
+   * After a commit that changed `session` records: clients hold those now. Only those: another whose
+   * derived part moved on meanwhile (its date came at midnight) is still to be sent.
+   */
   committed({ event }: DispatchedEvent): void {
     const cid = event.campaignId;
-    if (cid === null || !event.changes.some((c) => c.type === SESSION_TYPE)) return;
-    this.warm(cid);
+    const known = cid === null ? undefined : this.known.get(cid);
+    if (cid === null || !known) return;
+    const changed = event.changes.filter((c) => c.type === SESSION_TYPE);
+    if (changed.length === 0) return;
+    const ids = new Set(changed.map((c) => c.id));
+    const after = changed.flatMap((c) => (c.after === null ? [] : [c.after as SessionRecord]));
+    this.known.set(cid, [...known.filter((s) => !ids.has(s.id)), ...after]);
+  }
+
+  /**
+   * SESS §9 Midnight, every minute: on another date than the last one (a clock set back too) the
+   * sessions that start or stop being upcoming are sent. A failure is tried again a minute later.
+   */
+  tick(): void {
+    const today = dayOf(this.s.clock.iso());
+    if (today === this.today) return;
+    for (const cid of this.known.keys()) this.refresh(cid);
+    this.today = today;
   }
 
   listen({ event }: DispatchedEvent): void {
     if (event.type === CampaignActivated.type) {
+      // Every connection is closed by a switch: nobody holds the other campaigns' records.
+      this.known.clear();
       this.warm(CampaignActivated.payload.parse(event.payload).campaignId);
       return;
     }
     const cid = event.campaignId;
     if (cid === null) return;
-    if (!this.known.has(cid)) {
-      this.warm(cid);
-      return;
-    }
     const line = event.changes.some((c) => c.type === GAME_LOG_ENTRY_TYPE);
-    if (
+    if (!this.known.has(cid)) this.warm(cid);
+    else if (
       (line && this.stretchMoved(cid)) ||
       event.type === LogEntryHiddenSet.type ||
       moves(event.changes)
     )
       this.refresh(cid);
+    if (line && this.detecting) this.detect(cid);
+  }
+
+  private detect(campaignId: string): void {
+    if (undetectedDay(this.sources, this.s.db, campaignId) === null) return;
+    const actor = { role: "system" as const, playerId: null, campaignId };
+    this.s.commands.run(DETECT_SESSION, {}, { actor });
   }
 
   /** Sends what differs from what clients hold. */
