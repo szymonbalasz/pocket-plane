@@ -40,9 +40,8 @@ import { useLazyRecords, useRecords, useSync } from "../../sync/store";
 import { CompendiumNameLinks, LinkedName } from "../compendium/name-links";
 import { useStores } from "../party-loot/LootLog";
 import { submitEnabled } from "../party-loot/logic";
-import { type SessionLabel, useSessionLabels } from "../session-timeline/labels";
-import { SessionLabelText } from "../session-timeline/SessionLabelText";
-import { useInView } from "./in-view";
+import { type SessionLabel, useSessionLabels, withDate } from "../sessions/labels";
+import { SessionLabelText } from "../sessions/SessionLabelText";
 import {
   addPayload,
   canTakeOrGive,
@@ -561,7 +560,7 @@ function ItemSession({ itemId, labels }: { itemId: string; labels: SessionLabel[
   const every = (
     <span className="flex flex-col">
       {labels.map((l) => (
-        <span key={l.key}>{l.text}</span>
+        <span key={l.key}>{withDate(l)}</span>
       ))}
     </span>
   );
@@ -569,7 +568,7 @@ function ItemSession({ itemId, labels }: { itemId: string; labels: SessionLabel[
     <p
       data-testid="party-item-session"
       data-record-id={itemId}
-      data-day={latest.key}
+      data-session-id={latest.key}
       className="pb-1.5 text-xs text-muted-foreground"
     >
       <SessionLabelText label={latest} tip={every} />
@@ -615,7 +614,7 @@ export function InventoryTab({
     [sorted],
   );
   const stores = useStores();
-  const sessions = useSessionLabels({ inView: useInView() });
+  const sessions = useSessionLabels();
   const [open, setOpen] = useState<Open>(null);
   const campaignId = you?.campaignId ?? null;
   // A campaign switch closes any open form.
@@ -725,7 +724,9 @@ export function InventoryTab({
                 {i.notes}
               </p>
             )}
-            {sessions.ready && <ItemSession itemId={i.id} labels={sessions.of(awardTimes(i))} />}
+            {sessions.ready && (
+              <ItemSession itemId={i.id} labels={sessions.ofAwards(awardTimes(i))} />
+            )}
             {isOpen("take", i.id) && (
               <TakeForm
                 item={i}

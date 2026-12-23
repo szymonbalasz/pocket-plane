@@ -1,11 +1,11 @@
 // Recap server memory (FR-RECAP-05, -29): the memo and the per-actor rate limit. In memory only,
 // never persisted, dropped freely.
 //
-// Memo key: (campaign, session `fromN`, role, enabled features); all players share one entry
+// Memo key: (campaign, session, role, enabled features); all players share one entry
 // (FR-RECAP-03). An entry is fresh while its stamp equals now's: the campaign's fact version
 // (bumped after a commit that touches a counted fact: a rolled line, an `hp_change`, an undo or
 // supersede, a name, an owner, a switch; a line with no fact never bumps it) and the session's
-// loot high-water (`lootHighWater`).
+// own stamp: its loot high-water (`lootHighWater`) and what its play is (`playStamp`).
 import { RECAP_QUERIES_PER_SECOND } from "@shared/session-recap/schemas";
 import { conflict } from "../../commands/errors";
 
@@ -38,13 +38,13 @@ export class RecapGate {
     campaignId: string;
     actorKey: string;
     memoKey: string;
-    /** The loot high-water; joined with the fact version into the entry's stamp. */
-    loot: string;
+    /** Joined with the fact version into the entry's stamp. */
+    stamp: string;
     now: number;
     compute(): T;
   }): T {
     const key = `${o.campaignId}|${o.memoKey}`;
-    const stamp = `${this.version(o.campaignId)}|${o.loot}`;
+    const stamp = `${this.version(o.campaignId)}|${o.stamp}`;
     const m = this.memo.get(key);
     if (m && m.stamp === stamp) {
       // LRU: a hit is the newest use.

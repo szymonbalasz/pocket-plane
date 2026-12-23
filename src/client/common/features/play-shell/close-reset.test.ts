@@ -140,16 +140,16 @@ describe("FR-SHELL-200 close resets what the window shows", () => {
 
   test("FR-SHELL-200 FR-STATS-85 Stats: the default view", () => {
     const key = viewKey(you);
-    statsViews().set(key, { tab: "fight", fightKey: "f1", sessionFromN: 3 });
+    statsViews().set(key, { tab: "fight", fightKey: "f1", session: { sessionId: "s3" } });
     statsWindow.onClose?.(you);
     expect(statsViews().get(key)).toEqual(DEFAULT_VIEW);
   });
 
   test("FR-SHELL-200 Recap: the newest session", () => {
     const key = viewKey(you);
-    recapViews().set(key, { fromN: 4 });
+    recapViews().set(key, { session: { sessionId: "s4" } });
     recapWindow.onClose?.(you);
-    expect(recapViews().get(key)).toEqual({ fromN: null });
+    expect(recapViews().get(key)).toEqual({ session: null });
   });
 
   test("FR-SHELL-200 FR-HOLD-23 Stronghold: nothing selected, the first tab", () => {

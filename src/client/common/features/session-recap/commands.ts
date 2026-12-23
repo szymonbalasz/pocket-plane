@@ -1,5 +1,5 @@
 // The Recap's palette command (FR-RECAP-28, FR-SHELL-186): "Session recap" opens `recap.session` on
-// the newest session through the palette's shell (`by: "user"`). Both clients; no intent.
+// the newest session with play through the palette's shell (`by: "user"`). Both clients; no intent.
 import type { PaletteCommand } from "../play-shell/palette/types";
 import { openRecap } from "./open";
 

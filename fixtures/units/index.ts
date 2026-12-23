@@ -200,6 +200,7 @@ import sbLuckRolls from "./stats/sb-luck-rolls";
 import sbPastBandits from "./stats/sb-past-bandits";
 import stAmbushFacts from "./stats/st-ambush-facts";
 import stPastCrypt from "./stats/st-past-crypt";
+import stSession from "./stats/st-session";
 import holdGreystone from "./strongholds/hold-greystone";
 import holdGreystoneReminders from "./strongholds/hold-greystone-reminders";
 import holdGreystoneStores from "./strongholds/hold-greystone-stores";
@@ -328,6 +329,7 @@ export const units: readonly Fixture[] = [
   gemsRolls,
   // Sprint 7 track ST (fix/st-core): stats facts
   stPastCrypt,
+  stSession,
   stAmbushFacts,
   // Sprint 8 track SB (build/sb-core): tier-B stats facts
   sbFightFacts,

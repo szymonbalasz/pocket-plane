@@ -153,9 +153,9 @@ describe("session recap over real sockets (sp-s9)", () => {
     const p1 = await h.live(P1());
     const p2 = await h.live(P2());
     const dmRecap = DmRecapResult.parse(await result(dm, RECAP_QUERY_INTENT, {})).recap;
-    const fromN = dmRecap?.fromN as number;
+    const sessionId = dmRecap?.sessionId as string;
     await result(dm, RECAP_SHARE_INTENT, {
-      fromN,
+      sessionId,
       note: "Cleared the Bandit Camp",
       omit: ["rolls"],
     });
@@ -168,7 +168,7 @@ describe("session recap over real sockets (sp-s9)", () => {
       const n = shareOf(c)[0];
       expect(n).toMatchObject({ audience: "all", state: "info" });
       expect(SessionRecapPayload.parse(n?.payload)).toMatchObject({
-        fromN,
+        sessionId,
         note: "Cleared the Bandit Camp",
         omit: ["rolls"],
       });
@@ -183,7 +183,7 @@ describe("session recap over real sockets (sp-s9)", () => {
     expect(again?.shared?.omit).toEqual(["rolls"]);
     expect(again?.rolls.rows.length).toBeGreaterThan(0);
     // A player's share → forbidden.
-    const r = await reply(p1, RECAP_SHARE_INTENT, { fromN });
+    const r = await reply(p1, RECAP_SHARE_INTENT, { sessionId });
     expect(r.type === "reject" && r.code).toBe("forbidden");
     for (const c of [dm, p1, p2]) c.close();
   }, 30_000);

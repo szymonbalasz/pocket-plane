@@ -5,13 +5,18 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { best, GATE_TIMEOUT, logResults } from "@shared/bench-kit";
 import { RECAP_ACK_MAX_BYTES, RECAP_QUERY_INTENT } from "@shared/session-recap/schemas";
+import { dayOf } from "@shared/session-timeline/days";
 import { fixedClock } from "../../commands/context";
 import { lootEntry } from "../../db/schema";
-import { SessionCache } from "../stats/cache";
+import { sessionsOf } from "../sessions";
+import type { SessionPlay } from "../sessions/play";
 import type { StatsRead } from "../stats/compute";
+import { SessionsRead } from "../stats/sessions-read";
 import { history, type StatsSetup, statsSetup } from "../stats/testing";
-import { recapBody, recapFor, recapHeader } from "./compose";
+import { recapBody, recapFor, recapOfSession, sharedOf } from "./compose";
 
+/** A stored session of the history (`stats/testing.ts`). */
+const MID = "b-s-50";
 const GATE_MS = 50;
 const LOOT_PER_SESSION = 12;
 
@@ -67,29 +72,29 @@ describe("RECAP §12 bench gate (100 sessions)", () => {
         viewer: { role, features: [] },
         campaignId: t.h.campaignId,
       });
-      const sessions = new SessionCache().sessions(t.s.db, t.h.campaignId);
-      const mid = sessions[50] as (typeof sessions)[number];
-      const newest = sessions.at(-1) as (typeof sessions)[number];
       const ms: Record<string, number> = {};
       const size: Record<string, number> = {};
       for (const role of ["dm", "player"] as const) {
         const r = read(role);
-        for (const [name, s] of [
-          ["mid", mid],
-          ["newest", newest],
-        ] as const) {
-          ms[`${role} ${name} ms`] = await best(() => recapBody(r, sessions, s), GATE_MS);
-        }
-        const body = recapBody(r, sessions, mid);
+        // As a query: the stored sessions, the one asked for, its header, share and body.
+        const read1 = (sessionId?: string) => {
+          const sessions = new SessionsRead(sessionsOf(t.s).sources, r, dayOf(t.clock.iso()));
+          const s = sessions.resolve({ sessionId }) as SessionPlay;
+          const of = recapOfSession(sessions, s);
+          return { of, shared: sharedOf(sessions, s), body: recapBody(sessions, of) };
+        };
+        ms[`${role} mid ms`] = await best(() => read1(MID), GATE_MS);
+        ms[`${role} newest ms`] = await best(() => read1(), GATE_MS);
+        const { of, shared, body } = read1(MID);
         expect(body.fights.length).toBeGreaterThan(0);
         expect(body.loot.rows.length).toBe(LOOT_PER_SESSION);
-        const ack = recapFor(role, recapHeader({ s: mid, span: mid }), body, null);
+        const ack = recapFor(role, of.header, body, shared);
         size[`${role} ack B`] = Buffer.byteLength(JSON.stringify({ recap: ack }));
       }
       // A memo hit through the command (the fan-out's 5 other clients, FR-RECAP-29).
       t.clock.advance(1000);
-      t.run(RECAP_QUERY_INTENT, { n: mid.fromN });
-      const hit = await best(() => t.run(RECAP_QUERY_INTENT, { n: mid.fromN }), GATE_MS);
+      t.run(RECAP_QUERY_INTENT, { sessionId: MID });
+      const hit = await best(() => t.run(RECAP_QUERY_INTENT, { sessionId: MID }), GATE_MS);
       logResults("RECAP §12 (100 sessions, 12 loot rows each)", {
         ...ms,
         ...size,
