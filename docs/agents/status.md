@@ -2,23 +2,9 @@
 
 Scratch, overwritten as things change. Not history ([orchestrator prompt §4](orchestrator-prompt.md#4-context-management)).
 
-## Now (2026-12-22)
+## Now (2026-12-23)
 
-**State:** [sprint 16](sprint-16.md) is done (DM #489): all eleven tracks are on `main`. Nothing is running. What was left for later is in the [backlog](backlog.md), BL-202 to BL-206. The DM's real campaign runs from `bun run play` in the main checkout: never touch its data folder, its backups or port 4090, and don't build or start servers in the main checkout. Other sessions may merge to `main`: leave their branches and worktrees alone.
-
-| Track | Branch | Agent | State |
-|---|---|---|---|
-| S1 Campaign safety | — | — | **landed** 2026-12-22 (#494) |
-| S2 Docs split | — | — | **landed** 2026-12-22 |
-| S3 Test signal | — | — | **landed** 2026-12-22 (`87d6fae1`, #495) |
-| S4 Dependencies | — | — | **landed** 2026-12-22 (`4551740a`). Held back: Vite 8.4, radix-ui 1.8.2, Playwright 1.65, Biome 2.6 |
-| S5 Map canvas split | — | — | **landed** 2026-12-22, ⌘ for box select on a Mac with it |
-| F1 DM and campaign options | — | — | **landed** 2026-12-22 (#490) |
-| F2 Product updates | — | — | **landed** 2026-12-22 (#490) |
-| F3 Sessions tab | — | — | **landed** 2026-12-22 (#491) |
-| F4 Loot by session | — | — | **landed** 2026-12-22 (#491) |
-| F5 Area spells | — | — | **landed** 2026-12-22 (#492) |
-| F6 In-game calendar | — | — | **landed** 2026-12-22 (#493) |
+**State:** [sprint 16](sprint-16.md) is done, and so are [sessions](../specs/sessions.md) (DM #496, [ADR-0084](../architecture/adr/0084-stored-sessions.md)): all on `main`. Nothing is running. Left for later: the [backlog](backlog.md), BL-202 to BL-207. The first server start with it turns old recaps and play days into sessions (`src/server/features/sessions/upgrade.ts`). The DM's real campaign runs from `bun run play` in the main checkout: never touch its data folder, its backups or port 4090, and don't build or start servers in the main checkout. Other sessions may merge to `main`: fetch before landing.
 
 **Agents:** the new Herdr's `hc` (`hc --skill`), not the old `herdr` CLI. Workers are children of the orchestrator's terminal: `hc run --bg --name <name> --cwd <worktree> claude --permission-mode auto --strict-mcp-config "<brief>"` (test agents add `--mcp-config .mcp.json`, so the real campaign's MCP tools can't reach them). They report with `hc send`.
 
