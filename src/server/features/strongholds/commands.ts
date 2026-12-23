@@ -17,6 +17,7 @@ import {
   STORES_COIN_TYPE,
   ZERO_COINS,
 } from "@shared/party-loot/schemas";
+import type { FacilityDetailInput, StaffDetailInput } from "@shared/strongholds/details";
 import {
   CreateStrongholdIntent,
   DELETED_TEXT,
@@ -62,6 +63,7 @@ import { insertLootEntry, nextEntryTime, partyPot, storesCoinOf } from "../party
 import { nextCreatedAt } from "../reminders/created-at";
 import { deleteReminders, linkedReminders, refreshLinkHidden } from "../reminders/rows";
 import { campaignOf } from "../scenes-map/rows";
+import { deleteDetails, refreshDetails, saveFacilityDetail, saveStaffDetail } from "./details";
 import { flipChanges } from "./flip";
 import { getStronghold, listStrongholds, strongholdCount } from "./rows";
 
@@ -189,7 +191,8 @@ export const updateStronghold = defineCommand({
     const after = writeHold(env, before, set);
     const changes: RecordChange[] = [holdChange(before, after)];
     if (set.name !== undefined || flipped) changes.push(indexChange(before, after));
-    if (flipped) changes.push(...flipChanges(env, after, coinBefore));
+    if (flipped)
+      changes.push(...flipChanges(env, after, coinBefore), ...refreshDetails(env, after));
     emitUpdated(env, { strongholdId, part: "header" }, changes);
   },
 });
@@ -203,11 +206,15 @@ function checkReplaces(list: readonly Facility[], id: string, replacesId: string
   if (!list.some((f) => f.id === replacesId)) throw notFound(FACILITY_GONE);
 }
 
-/** FR-HOLD-13: append (new id) or replace by `id`; a `dmOnly` flip rewrites `linkHidden`. */
+/**
+ * FR-HOLD-13: append (new id) or replace by `id`; a `dmOnly` flip rewrites `linkHidden`. FR-HREP-03:
+ * `detail` is saved with it (absent = unchanged) and the DM-only copies on details follow.
+ */
 export function saveFacilityIn(
   env: CommandEnv,
   strongholdId: string,
   input: FacilityInput,
+  detail?: FacilityDetailInput,
 ): FacilityResult {
   const cid = campaignOf(env.actor);
   const before = loadHold(env, cid, strongholdId);
@@ -219,27 +226,40 @@ export function saveFacilityIn(
   const id = sent ?? env.ctx.ids.next();
   checkReplaces(before.facilities, id, fields.replacesId);
   const next: Facility = { id, ...fields };
-  if (index >= 0 && sameJson(before.facilities[index], next)) return { facilityId: id };
-  const facilities =
-    index < 0
-      ? [...before.facilities, next]
-      : before.facilities.map((f, i) => (i === index ? next : f));
-  const after = writeHold(env, before, { facilities });
-  emitUpdated(env, { strongholdId, part: "facility", facilityId: id }, [
-    holdChange(before, after),
-    ...refreshLinkHidden(env, after),
-  ]);
+  const changes: RecordChange[] = [];
+  let after = before;
+  if (index < 0 || !sameJson(before.facilities[index], next)) {
+    const facilities =
+      index < 0
+        ? [...before.facilities, next]
+        : before.facilities.map((f, i) => (i === index ? next : f));
+    after = writeHold(env, before, { facilities });
+    changes.push(
+      holdChange(before, after),
+      ...refreshLinkHidden(env, after),
+      ...refreshDetails(env, after),
+    );
+  }
+  if (detail) changes.push(...saveFacilityDetail(env, after, id, detail));
+  if (changes.length > 0)
+    emitUpdated(env, { strongholdId, part: "facility", facilityId: id }, changes);
   return { facilityId: id };
 }
 
 export const saveFacility = defineCommand({
   name: HOLD_INTENTS.saveFacility,
   input: SaveFacilityIntent,
-  execute: ({ strongholdId, facility }, env) => saveFacilityIn(env, strongholdId, facility),
+  execute: ({ strongholdId, facility, detail }, env) =>
+    saveFacilityIn(env, strongholdId, facility, detail),
 });
 
 /** FR-HOLD-14: as facilities; "works in" a facility of the same stronghold. */
-export function saveStaffIn(env: CommandEnv, strongholdId: string, input: StaffInput): StaffResult {
+export function saveStaffIn(
+  env: CommandEnv,
+  strongholdId: string,
+  input: StaffInput,
+  detail?: StaffDetailInput,
+): StaffResult {
   const cid = campaignOf(env.actor);
   const before = loadHold(env, cid, strongholdId);
   const { id: sent, ...fields } = input;
@@ -251,18 +271,23 @@ export function saveStaffIn(env: CommandEnv, strongholdId: string, input: StaffI
     throw notFound(FACILITY_GONE);
   const id = sent ?? env.ctx.ids.next();
   const next: Staff = { id, ...fields };
-  if (index >= 0 && sameJson(before.staff[index], next)) return { staffId: id };
-  const staff =
-    index < 0 ? [...before.staff, next] : before.staff.map((m, i) => (i === index ? next : m));
-  const after = writeHold(env, before, { staff });
-  emitUpdated(env, { strongholdId, part: "staff", staffId: id }, [holdChange(before, after)]);
+  const changes: RecordChange[] = [];
+  let after = before;
+  if (index < 0 || !sameJson(before.staff[index], next)) {
+    const staff =
+      index < 0 ? [...before.staff, next] : before.staff.map((m, i) => (i === index ? next : m));
+    after = writeHold(env, before, { staff });
+    changes.push(holdChange(before, after), ...refreshDetails(env, after));
+  }
+  if (detail) changes.push(...saveStaffDetail(env, after, id, detail));
+  if (changes.length > 0) emitUpdated(env, { strongholdId, part: "staff", staffId: id }, changes);
   return { staffId: id };
 }
 
 export const saveStaff = defineCommand({
   name: HOLD_INTENTS.saveStaff,
   input: SaveStaffIntent,
-  execute: ({ strongholdId, staff }, env) => saveStaffIn(env, strongholdId, staff),
+  execute: ({ strongholdId, staff, detail }, env) => saveStaffIn(env, strongholdId, staff, detail),
 });
 
 /** FR-HOLD-15: index clamped; same place → `ack`; `part: "order"` (quiet, review ruling 21). */
@@ -294,7 +319,10 @@ export const removeStaff = defineCommand({
     const before = loadHold(env, cid, strongholdId);
     if (!before.staff.some((m) => m.id === staffId)) throw notFound(STAFF_GONE);
     const after = writeHold(env, before, { staff: before.staff.filter((m) => m.id !== staffId) });
-    emitUpdated(env, { strongholdId, part: "staff", staffId }, [holdChange(before, after)]);
+    emitUpdated(env, { strongholdId, part: "staff", staffId }, [
+      holdChange(before, after),
+      ...refreshDetails(env, after),
+    ]);
   },
 });
 
@@ -322,7 +350,7 @@ export const removeFacility = defineCommand({
       type: FacilityRemoved.type,
       campaignId: cid,
       payload: { strongholdId, facilityId, reminderIds: removed.ids },
-      changes: [holdChange(before, after), ...removed.changes],
+      changes: [holdChange(before, after), ...removed.changes, ...refreshDetails(env, after)],
       quietWhenUnchanged: true,
     });
   },
@@ -400,6 +428,7 @@ export const deleteStronghold = defineCommand({
       changes.push({ type: STORES_COIN_TYPE, id: strongholdId, before: coinBefore, after: null });
     }
 
+    changes.push(...deleteDetails(env, strongholdId));
     env.tx.delete(stronghold).where(eq(stronghold.id, strongholdId)).run();
     env.emit({
       type: StrongholdDeleted.type,

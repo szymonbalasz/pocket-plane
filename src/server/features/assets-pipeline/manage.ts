@@ -30,6 +30,8 @@ import {
   overviewItem,
   prop,
   scene,
+  stronghold,
+  strongholdDetail,
   token,
 } from "../../db/schema";
 import type { Actor, RecordChange } from "../../events/types";
@@ -137,6 +139,14 @@ export function assetUses(tx: Pick<Tx, "select">, assetId: string): AssetUse[] {
     .where(holds(mapNote.imageAssetIds, assetId))
     .orderBy(asc(mapNote.title))
     .all();
+  // FR-HREP-01: a stronghold room's picture, named by its stronghold (the room is a JSON leaf).
+  const rooms = tx
+    .select({ name: stronghold.name })
+    .from(strongholdDetail)
+    .innerJoin(stronghold, eq(strongholdDetail.strongholdId, stronghold.id))
+    .where(eq(strongholdDetail.imageAssetId, assetId))
+    .orderBy(asc(stronghold.name))
+    .all();
   const paused = tx
     .select({ id: campaign.id })
     .from(campaign)
@@ -169,6 +179,7 @@ export function assetUses(tx: Pick<Tx, "select">, assetId: string): AssetUse[] {
     ...of("handout", names(handouts)),
     ...of("compendium entry", names(entries)),
     ...of("map note", names(mapNotes)),
+    ...of("stronghold room", [...new Set(names(rooms))]),
     ...paused.map((): AssetUse => ({ kind: "pause card", name: null })),
     ...of("alert sound", alerts),
   ];

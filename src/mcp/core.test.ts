@@ -230,6 +230,9 @@ describe("FR-AGENT-19 plan_check frame", () => {
     notes: async () => [],
     sessions: async () => [],
     handouts: async () => [],
+    strongholds: async () => [],
+    reminders: async () => [],
+    partyItems: async () => [],
     imported: async (id) => (id === "imp-goblin" ? ({ id, name: "Goblin" } as never) : null),
   };
   // A stand-in write tool (slice 2's creature tools register the real ones).
@@ -374,6 +377,11 @@ describe("FR-AGENT-01 list-tools", () => {
       "session_relink",
       "session_save",
       "session_write",
+      "stronghold_put_reminder",
+      "stronghold_put_room",
+      "stronghold_put_staff",
+      "stronghold_save",
+      "stronghold_stores",
     ];
     expect(tools.map((t) => t.name).sort()).toEqual([
       "asset_upload",
@@ -417,6 +425,13 @@ describe("FR-AGENT-01 list-tools", () => {
       "session_save",
       "session_write",
       "sessions_list",
+      "stronghold_get",
+      "stronghold_put_reminder",
+      "stronghold_put_room",
+      "stronghold_put_staff",
+      "stronghold_save",
+      "stronghold_stores",
+      "strongholds_list",
     ]);
     for (const t of tools) {
       expect(t.annotations?.readOnlyHint).toBe(!writes.includes(t.name));

@@ -1,6 +1,9 @@
-// Staff tab (FR-HOLD-27): rows in the DM's order: name, role, wage ("2 gp"), "works in ‹facility›",
+// Staff tab (FR-HOLD-27): rows in the DM's order: name, role, wage ("2 gp a day"), "works in ‹facility›",
 // notes (muted); DM eye-off on DM-only rows. DM: Add staff, Edit (Dialog: FR-HOLD-05's fields,
-// Works in Select), Move up / down, Remove (inline confirm).
+// Works in Select), Move up / down, Remove (inline confirm). FR-HREP-02: a name with more to read
+// opens the staff card; the editor adds About and the DM-only creature link.
+import { ENTITY_TYPE, type EntityRecord } from "@shared/entities/schemas";
+import { STAFF_ABOUT_MAX } from "@shared/strongholds/details";
 import {
   HOLD_INTENTS,
   HOLD_NAME_MAX,
@@ -31,6 +34,20 @@ import {
 } from "../../components/ui/overlays";
 import { Input, Label } from "../../components/ui/primitives";
 import { Tip } from "../../components/ui/tip";
+import { useRecords } from "../../sync/store";
+import type { LookupRow } from "../combat-tracker/lookup";
+import { CreatureLookup } from "../combat-tracker/parts";
+import { Textarea } from "../party-board/controls";
+import { StaffCard } from "./DetailCards";
+import {
+  blockedLine,
+  keepTyped,
+  STAFF_FIELDS,
+  type StaffDetailDraft,
+  staffDetail,
+  staffDetailDraft,
+  staffDetailErrors,
+} from "./detail-logic";
 import {
   CHANGED_ELSEWHERE,
   isDmOnly,
@@ -45,8 +62,58 @@ import {
 } from "./logic";
 import type { HoldParts } from "./StrongholdWindow";
 import { useHoldIntent, useLive } from "./send";
+import { useCard } from "./use-card";
+import { useDetailDraft } from "./use-detail-draft";
 
 const NONE = "__none";
+
+/** FR-HREP-02 (DM): an optional custom creature; no creature is ever needed. */
+function CreatureField({
+  creatureId,
+  disabled,
+  onChange,
+}: {
+  creatureId: string | null;
+  disabled: boolean;
+  onChange(id: string | null): void;
+}) {
+  const entities = useRecords<EntityRecord>(ENTITY_TYPE);
+  const rows: LookupRow[] = entities
+    .filter((e) => e.kind === "monster" && e.companionOf === null)
+    .map((e) => ({ id: e.id, name: e.name, cr: null, xp: null, badge: "Creature" }));
+  const chosen = entities.find((e) => e.id === creatureId);
+  return (
+    <div className="flex flex-col gap-1">
+      <Label className="text-xs">Creature (optional, DM only)</Label>
+      {creatureId !== null ? (
+        <div className="flex items-center gap-2 text-sm">
+          <span data-testid="hold-staff-form-creature" data-record-id={creatureId}>
+            {chosen?.name ?? "Unknown creature"}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 px-2"
+            data-testid="hold-staff-form-creature-remove"
+            disabled={disabled}
+            onClick={() => onChange(null)}
+          >
+            Unlink
+          </Button>
+        </div>
+      ) : (
+        <CreatureLookup
+          rows={rows}
+          disabled={disabled}
+          testId="hold-staff-form-creature-input"
+          placeholder="Link a creature…"
+          onPick={onChange}
+        />
+      )}
+    </div>
+  );
+}
 
 function StaffEditor({
   parts,
@@ -73,10 +140,20 @@ function StaffEditor({
     }
   }, [open, editing?.id]);
   const id = editing?.id;
+  const detail = useDetailDraft<StaffDetailDraft>({
+    open,
+    id,
+    known: editing === null || parts.details.state === "ready",
+    now: staffDetailDraft(id === undefined ? undefined : staffDetail(parts.details, id)),
+  });
+  const detailErrors = detail.draft ? staffDetailErrors(detail.draft) : {};
   const current = id ? parts.hold.staff.find((m) => m.id === id) : undefined;
   const gone = editing !== null && current === undefined;
-  const changed = current !== undefined && !sameDraft(staffDraft(current), base);
+  const changed =
+    current !== undefined && (!sameDraft(staffDraft(current), base) || detail.changedElsewhere);
   const errors = staffErrors(draft, id);
+  const invalid = Object.keys(errors).length > 0 || Object.keys(detailErrors).length > 0;
+  const dirty = !sameDraft(draft, base) || detail.dirty;
   const set = <K extends keyof StaffDraft>(k: K, v: StaffDraft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
   const f = (n: string) => `${uid}-${n}`;
@@ -85,12 +162,13 @@ function StaffEditor({
     const r = await intent.send(HOLD_INTENTS.saveStaff, {
       strongholdId: parts.hold.id,
       staff: staffPayload(draft, id),
+      ...(detail.draft && detail.dirty ? { detail: detail.draft } : {}),
     });
     if (r) onOpenChange(false);
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm" data-testid="hold-staff-form">
+      <DialogContent className="max-w-sm" data-testid="hold-staff-form" {...keepTyped(dirty)}>
         <DialogTitle>{editing ? `Edit ${editing.name}` : "Add staff"}</DialogTitle>
         {gone && (
           <p role="alert" className="text-sm text-destructive" data-testid="hold-staff-form-gone">
@@ -105,62 +183,100 @@ function StaffEditor({
             void save();
           }}
         >
-          {(
-            [
-              ["name", "Name", HOLD_NAME_MAX],
-              ["role", "Role", STAFF_ROLE_MAX],
-              ["wage", "Wage (gp)", 6],
-              ["notes", "Notes", STAFF_NOTES_MAX],
-            ] as const
-          ).map(([k, label, max]) => (
-            <div key={k} className="flex flex-col gap-1">
-              <Label htmlFor={f(k)} className="text-xs">
-                {label}
+          <div className="flex max-h-[55vh] flex-col gap-2 overflow-y-auto pr-1">
+            {(
+              [
+                ["name", "Name", HOLD_NAME_MAX],
+                ["role", "Role", STAFF_ROLE_MAX],
+                ["wage", "Wage (gp a day)", 6],
+                ["notes", "Notes", STAFF_NOTES_MAX],
+              ] as const
+            ).map(([k, label, max]) => (
+              <div key={k} className="flex flex-col gap-1">
+                <Label htmlFor={f(k)} className="text-xs">
+                  {label}
+                </Label>
+                <Input
+                  id={f(k)}
+                  data-testid={tid(k)}
+                  inputMode={k === "wage" ? "numeric" : undefined}
+                  maxLength={max}
+                  value={draft[k]}
+                  onChange={(e) => set(k, e.target.value)}
+                />
+                {errors[k] && (k !== "name" || draft.name !== "") && (
+                  <p className="text-xs text-destructive">{errors[k]}</p>
+                )}
+              </div>
+            ))}
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={f("works")} className="text-xs">
+                Works in
               </Label>
-              <Input
-                id={f(k)}
-                data-testid={tid(k)}
-                inputMode={k === "wage" ? "numeric" : undefined}
-                maxLength={max}
-                value={draft[k]}
-                onChange={(e) => set(k, e.target.value)}
+              <Select
+                value={draft.facilityId ?? NONE}
+                onValueChange={(v) => set("facilityId", v === NONE ? null : v)}
+              >
+                <SelectTrigger id={f("works")} data-testid={tid("facilityId")} className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Nowhere in particular</SelectItem>
+                  {parts.hold.facilities.map((x) => (
+                    <SelectItem key={x.id} value={x.id}>
+                      {x.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={f("about")} className="text-xs">
+                About
+              </Label>
+              <Textarea
+                id={f("about")}
+                data-testid={tid("about")}
+                rows={4}
+                disabled={!detail.draft}
+                value={detail.draft?.about ?? ""}
+                maxLength={STAFF_ABOUT_MAX}
+                onChange={(e) => detail.set({ about: e.target.value })}
               />
-              {errors[k] && (k !== "name" || draft.name !== "") && (
-                <p className="text-xs text-destructive">{errors[k]}</p>
+              {detailErrors.about && (
+                <p className="text-xs text-destructive">{detailErrors.about}</p>
+              )}
+              {!detail.draft && (
+                <p className="text-xs text-muted-foreground">
+                  {parts.details.state === "error" ? (
+                    <>
+                      Couldn't load this.{" "}
+                      <button type="button" className="underline" onClick={parts.details.retry}>
+                        Retry
+                      </button>
+                    </>
+                  ) : (
+                    "Loading…"
+                  )}
+                </p>
               )}
             </div>
-          ))}
-          <div className="flex flex-col gap-1">
-            <Label htmlFor={f("works")} className="text-xs">
-              Works in
-            </Label>
-            <Select
-              value={draft.facilityId ?? NONE}
-              onValueChange={(v) => set("facilityId", v === NONE ? null : v)}
-            >
-              <SelectTrigger id={f("works")} data-testid={tid("facilityId")} className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>Nowhere in particular</SelectItem>
-                {parts.hold.facilities.map((x) => (
-                  <SelectItem key={x.id} value={x.id}>
-                    {x.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-2">
-            <Switch
-              id={f("dm")}
-              data-testid={tid("dmOnly")}
-              checked={draft.dmOnly}
-              onCheckedChange={(v) => set("dmOnly", v)}
+            <CreatureField
+              creatureId={detail.draft?.creatureId ?? null}
+              disabled={!detail.draft}
+              onChange={(creatureId) => detail.set({ creatureId })}
             />
-            <Label htmlFor={f("dm")} className="text-sm">
-              DM only
-            </Label>
+            <div className="flex items-center gap-2">
+              <Switch
+                id={f("dm")}
+                data-testid={tid("dmOnly")}
+                checked={draft.dmOnly}
+                onCheckedChange={(v) => set("dmOnly", v)}
+              />
+              <Label htmlFor={f("dm")} className="text-sm">
+                DM only
+              </Label>
+            </div>
           </div>
           {intent.error && (
             <p
@@ -171,6 +287,11 @@ function StaffEditor({
               {intent.error}
             </p>
           )}
+          {invalid && dirty && (
+            <p className="text-xs text-destructive" data-testid="hold-staff-form-blocked">
+              {blockedLine({ ...errors, ...detailErrors }, STAFF_FIELDS)}
+            </p>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
@@ -178,13 +299,7 @@ function StaffEditor({
             <Button
               type="submit"
               data-testid="hold-staff-form-save"
-              disabled={
-                !live ||
-                intent.busy ||
-                gone ||
-                Object.keys(errors).length > 0 ||
-                (editing !== null && sameDraft(draft, base))
-              }
+              disabled={!live || intent.busy || gone || invalid || (editing !== null && !dirty)}
             >
               Save
             </Button>
@@ -202,6 +317,7 @@ function StaffRow({
   works,
   parts,
   onEdit,
+  onOpen,
 }: {
   m: StaffView;
   index: number;
@@ -209,6 +325,8 @@ function StaffRow({
   works: string | undefined;
   parts: HoldParts;
   onEdit(m: StaffView): void;
+  /** Opens the staff card (FR-HREP-02). */
+  onOpen(m: StaffView): void;
 }) {
   const live = useLive();
   const intent = useHoldIntent();
@@ -232,9 +350,23 @@ function StaffRow({
       <div className="min-w-0 flex-1 text-sm">
         <div className="flex flex-wrap items-center gap-x-1.5">
           {dmOnly && <EyeOffIcon className="size-3.5 text-muted-foreground" aria-label="DM only" />}
-          <span className="font-medium [overflow-wrap:anywhere]">{m.name}</span>
+          <span className="font-medium [overflow-wrap:anywhere]" data-testid="hold-staff-name">
+            {staffDetail(parts.details, m.id) ? (
+              <button
+                type="button"
+                data-testid="hold-staff-open"
+                data-record-id={m.id}
+                className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                onClick={() => onOpen(m)}
+              >
+                {m.name}
+              </button>
+            ) : (
+              m.name
+            )}
+          </span>
           {m.role && <span className="[overflow-wrap:anywhere]">{m.role}</span>}
-          {m.wage !== null && <span data-testid="hold-staff-wage">{m.wage} gp</span>}
+          {m.wage !== null && <span data-testid="hold-staff-wage">{m.wage} gp a day</span>}
         </div>
         {works && <p className="text-xs [overflow-wrap:anywhere]">works in {works}</p>}
         {m.notes && (
@@ -341,9 +473,30 @@ export function StaffTab({ parts }: { parts: HoldParts }) {
   const { staff, facilities } = parts.hold;
   const names = new Map(facilities.map((f) => [f.id, f.name]));
   const [editing, setEditing] = useState<{ m: StaffView | null } | null>(null);
+  const cards = useCard(
+    (id) => staff.some((m) => m.id === id) && staffDetail(parts.details, id) !== undefined,
+    parts.details.state === "ready",
+  );
+  const card = staff.find((m) => m.id === cards.cardId);
+  const cardDetail = card && staffDetail(parts.details, card.id);
+  const cardWorks = card?.facilityId ? names.get(card.facilityId) : undefined;
   return (
-    <div className="flex flex-col gap-1.5">
-      {staff.length === 0 ? (
+    <div ref={cards.root} className="flex flex-col gap-1.5">
+      {card && cardDetail ? (
+        <StaffCard
+          id={card.id}
+          name={card.name}
+          lines={[
+            ...(card.role ? [card.role] : []),
+            ...(card.wage === null ? [] : [`${card.wage} gp a day`]),
+            ...(cardWorks ? [`works in ${cardWorks}`] : []),
+            ...(card.notes ? [card.notes] : []),
+          ]}
+          detail={cardDetail}
+          onBack={cards.close}
+          onEdit={parts.dm ? () => setEditing({ m: card }) : undefined}
+        />
+      ) : staff.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="hold-staff-empty">
           No staff yet
         </p>
@@ -358,6 +511,7 @@ export function StaffTab({ parts }: { parts: HoldParts }) {
               works={m.facilityId !== null ? names.get(m.facilityId) : undefined}
               parts={parts}
               onEdit={(x) => setEditing({ m: x })}
+              onOpen={(x) => cards.open(x.id)}
             />
           ))}
         </ul>
@@ -369,6 +523,7 @@ export function StaffTab({ parts }: { parts: HoldParts }) {
             variant="outline"
             className="h-7 self-start"
             data-testid="hold-staff-add"
+            hidden={cardDetail !== undefined}
             disabled={!live}
             onClick={() => setEditing({ m: null })}
           >

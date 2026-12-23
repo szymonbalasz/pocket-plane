@@ -19,7 +19,7 @@ import { storesKey } from "../party-loot/logic";
 import type { HoldParts } from "./StrongholdWindow";
 import { useLive } from "./send";
 
-export function StoresTab({ parts }: { parts: HoldParts }) {
+export function StoresTab({ parts }: { parts: Pick<HoldParts, "hold" | "dm"> }) {
   const id = parts.hold.id;
   const you = useSync((s) => s.store.you);
   const live = useLive();

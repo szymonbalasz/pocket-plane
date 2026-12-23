@@ -78,6 +78,7 @@ import h4RulesE2e from "./h4-rules-e2e";
 import h4StoresE2e from "./h4-stores-e2e";
 import holdStoresE2e from "./hold-stores-e2e";
 import holdUiE2e from "./hold-ui-e2e";
+import hrepE2e from "./hrep-e2e";
 import imageManageE2e from "./image-manage-e2e";
 import imageSearch from "./image-search";
 import initChipsEffect from "./init-chips-effect";
@@ -170,6 +171,7 @@ import statsE2e from "./stats-e2e";
 import statsPast from "./stats-past";
 import statsSessionsE2e from "./stats-sessions-e2e";
 import statsWindowE2e from "./stats-window-e2e";
+import strongholdReports from "./stronghold-reports";
 import syncProbe from "./sync-probe";
 import t2AwardsE2e from "./t2-awards-e2e";
 import t2PetHiddenE2e from "./t2-pet-hidden-e2e";
@@ -498,4 +500,7 @@ export const bundles: readonly Bundle[] = [
   sessionsManaged,
   statsSessionsE2e,
   sessionsOldShape,
+  // Stronghold reports (build/stronghold-details)
+  strongholdReports,
+  hrepE2e,
 ];

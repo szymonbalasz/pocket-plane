@@ -1,0 +1,165 @@
+// Room and staff details (HREP §6.1): record `stronghold-detail`, lazy `"ids"`, one per facility or
+// staff member (id = theirs), beside the unchanged `stronghold` record (its 48 KB bound). No row =
+// the defaults. Also morale: what the rooms' bonuses add to other rooms' income.
+import { z } from "zod";
+import { cleanMultiline } from "../reminders/text";
+import type { FacilityState } from "./schemas";
+
+export const STRONGHOLD_DETAIL_TYPE = "stronghold-detail";
+
+/** FR-HREP-01, -02 bounds. */
+export const ROOM_DESCRIPTION_MAX = 600;
+export const ROOM_RULES_MAX = 2_000;
+export const ROOM_REQUIREMENTS_MAX = 400;
+export const ROOM_STAFFING_MAX = 300;
+export const INCOME_TIMES_MAX = 999;
+export const INCOME_DAYS_MAX = 999;
+export const INCOME_DAYS_DEFAULT = 30;
+export const BONUS_MAX = 200;
+export const STAFF_ABOUT_MAX = 2_000;
+
+const Id = z.string().min(1).max(64);
+/** 1 to `max`, with a message a DM or an agent can act on. */
+const whole = (max: number) => {
+  const message = `A whole number, 1 to ${max}`;
+  return z.int(message).min(1, message).max(max, message);
+};
+/** The room a bonus is for isn't one of this stronghold's. */
+export const BONUS_ROOM_GONE = "The room this bonus is for isn't in this stronghold";
+
+/** FR-HREP-05: `facilityId` null = every room with income. */
+export const IncomeBonus = z.strictObject({
+  percent: whole(BONUS_MAX),
+  facilityId: Id.nullable(),
+});
+export type IncomeBonus = z.infer<typeof IncomeBonus>;
+
+/** A room's details: the full replacement (absent on `hold.saveFacility` = unchanged). */
+export const FacilityDetailInput = z.strictObject({
+  description: cleanMultiline(0, ROOM_DESCRIPTION_MAX, "Description").default(""),
+  rules: cleanMultiline(0, ROOM_RULES_MAX, "Rules").default(""),
+  requirements: cleanMultiline(0, ROOM_REQUIREMENTS_MAX, "Requirements").default(""),
+  staffing: cleanMultiline(0, ROOM_STAFFING_MAX, "Staffing").default(""),
+  imageAssetId: Id.nullable().default(null),
+  incomeTimes: whole(INCOME_TIMES_MAX).default(1),
+  incomeDays: whole(INCOME_DAYS_MAX).default(INCOME_DAYS_DEFAULT),
+  bonus: IncomeBonus.nullable().default(null),
+});
+export type FacilityDetailInput = z.output<typeof FacilityDetailInput>;
+
+export const StaffDetailInput = z.strictObject({
+  about: cleanMultiline(0, STAFF_ABOUT_MAX, "About").default(""),
+  creatureId: Id.nullable().default(null),
+});
+export type StaffDetailInput = z.output<typeof StaffDetailInput>;
+
+/** The details of a room or staff member without a row. */
+export const NO_FACILITY_DETAIL: FacilityDetailInput = FacilityDetailInput.parse({});
+export const NO_STAFF_DETAIL: StaffDetailInput = StaffDetailInput.parse({});
+
+const head = { id: z.string(), campaignId: z.string(), strongholdId: z.string() };
+const facilityFields = {
+  kind: z.literal("facility"),
+  description: z.string(),
+  rules: z.string(),
+  requirements: z.string(),
+  staffing: z.string(),
+  imageAssetId: z.string().nullable(),
+  incomeTimes: z.int(),
+  incomeDays: z.int(),
+  bonus: IncomeBonus.nullable(),
+};
+const staffFields = { kind: z.literal("staff"), about: z.string() };
+
+/**
+ * The DM's record. `hidden` = the stronghold or the row itself is DM only, `bonusHidden` = the
+ * bonus is for a DM-only room: copies the server rewrites with every flip (FR-HREP-35, -37).
+ */
+export const FacilityDetail = z.strictObject({
+  ...head,
+  ...facilityFields,
+  hidden: z.boolean(),
+  bonusHidden: z.boolean(),
+});
+export type FacilityDetail = z.infer<typeof FacilityDetail>;
+export const StaffDetail = z.strictObject({
+  ...head,
+  ...staffFields,
+  creatureId: z.string().nullable(),
+  hidden: z.boolean(),
+});
+export type StaffDetail = z.infer<typeof StaffDetail>;
+export const StrongholdDetailRecord = z.discriminatedUnion("kind", [FacilityDetail, StaffDetail]);
+export type StrongholdDetailRecord = z.infer<typeof StrongholdDetailRecord>;
+
+export const PlayerFacilityDetail = z.strictObject({ ...head, ...facilityFields });
+export type PlayerFacilityDetail = z.infer<typeof PlayerFacilityDetail>;
+export const PlayerStaffDetail = z.strictObject({ ...head, ...staffFields });
+export type PlayerStaffDetail = z.infer<typeof PlayerStaffDetail>;
+export type PlayerDetailRecord = PlayerFacilityDetail | PlayerStaffDetail;
+
+export type FacilityDetailView = FacilityDetail | PlayerFacilityDetail;
+export type StaffDetailView = StaffDetail | PlayerStaffDetail;
+export type StrongholdDetailView = FacilityDetailView | StaffDetailView;
+
+/**
+ * DM full; a player hidden with the stronghold or the row, and when nothing but a secret is left
+ * (a bonus for a DM-only room, a creature link): an empty record would tell there is one.
+ */
+export function detailVisibility(
+  r: StrongholdDetailRecord,
+  v: { role: "dm" | "player" },
+): "full" | "redacted" | "hidden" {
+  if (v.role === "dm") return "full";
+  if (r.hidden) return "hidden";
+  const seen: Record<string, unknown> = { ...redactDetail(r) };
+  const none = r.kind === "staff" ? { about: NO_STAFF_DETAIL.about } : NO_FACILITY_DETAIL;
+  return Object.entries(none).some(([k, v]) => seen[k] !== v) ? "redacted" : "hidden";
+}
+
+/** A player's copy: no flags, no creature link, no bonus for a room they can't see. */
+export function redactDetail(r: StrongholdDetailRecord): PlayerDetailRecord {
+  if (r.kind === "staff") {
+    const { hidden: _h, creatureId: _c, ...rest } = r;
+    return rest;
+  }
+  const { hidden: _h, bonusHidden, ...rest } = r;
+  return bonusHidden ? { ...rest, bonus: null } : rest;
+}
+
+// ---- Morale (FR-HREP-05, -06) ----
+
+interface Room {
+  id: string;
+  name: string;
+  state: FacilityState;
+  dmOnly?: boolean;
+}
+
+export interface BonusSource {
+  facilityId: string;
+  name: string;
+  percent: number;
+}
+
+/**
+ * The bonuses that count now: from rooms that are built and not DM only (for the DM too, so no sum
+ * tells of a hidden room), in the rooms' order. `target` null = morale, for every room with income;
+ * an ID = that room's own extra.
+ */
+export function bonusSources(
+  rooms: readonly Room[],
+  details: readonly StrongholdDetailView[],
+  target: string | null,
+): BonusSource[] {
+  return rooms.flatMap((f) => {
+    if (f.state !== "built" || f.dmOnly === true) return [];
+    const d = details.find((x) => x.id === f.id);
+    if (d?.kind !== "facility" || !d.bonus || d.bonus.facilityId !== target) return [];
+    return [{ facilityId: f.id, name: f.name, percent: d.bonus.percent }];
+  });
+}
+
+/** Bonuses add up: 10 % + 10 % = 20 %. */
+export const bonusSum = (sources: readonly BonusSource[]): number =>
+  sources.reduce((n, s) => n + s.percent, 0);

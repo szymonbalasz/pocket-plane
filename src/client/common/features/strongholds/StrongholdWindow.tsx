@@ -8,6 +8,12 @@
 // (FR-HOLD-31); a hidden tab knows it is out of view (FR-TLINE-04). Disconnected → last view, every action disabled (FR-HOLD-34).
 import { REMINDER_TYPE, type ReminderView } from "@shared/reminders/schemas";
 import {
+  bonusSources,
+  bonusSum,
+  STRONGHOLD_DETAIL_TYPE,
+  type StrongholdDetailView,
+} from "@shared/strongholds/details";
+import {
   DEFENDERS_MAX,
   HOLD_INTENTS,
   STRONGHOLD_INDEX_TYPE,
@@ -36,9 +42,11 @@ import { TabChosen } from "../party-board/in-view";
 import { useOpenPartyTab } from "../party-board/open-tab";
 import type { WindowProps } from "../play-shell/registry";
 import type { ReminderDraft } from "../reminders/logic";
+import { type HoldDetails, moraleTip } from "./detail-logic";
 import { DeleteDialog, RenameDialog } from "./dialogs";
 import { FacilitiesTab } from "./FacilitiesTab";
 import { HoldReminderEditor, HoldReminders, prefillDraft } from "./HoldReminders";
+import { useKeptRows } from "./kept";
 import {
   HOLD_GONE,
   HOLD_PARTY_TAB,
@@ -58,6 +66,22 @@ import { useHoldIntent, useLive } from "./send";
 export interface HoldParts {
   hold: StrongholdView;
   dm: boolean;
+  /** FR-HREP-01, -02: the rooms' and staff's details, loaded with the window. */
+  details: HoldDetails;
+}
+
+/** FR-HREP-06: what the rooms add to every room's income, beside the totals; the same for all. */
+function MoraleChip({ parts }: { parts: HoldParts }) {
+  const from = bonusSources(parts.hold.facilities, parts.details.rows, null);
+  const sum = bonusSum(from);
+  if (sum === 0) return null;
+  return (
+    <Tooltip content={moraleTip(from)}>
+      <Badge variant="outline" className="shrink-0" data-testid="hold-morale" data-value={sum}>
+        Morale +{sum} %
+      </Badge>
+    </Tooltip>
+  );
 }
 
 function DefendersChip({ parts }: { parts: HoldParts }) {
@@ -240,14 +264,21 @@ function useVisited(tab: HoldTab): ReadonlySet<HoldTab> {
 }
 
 function Loaded({
-  parts,
+  parts: given,
   all,
   reminders,
 }: {
-  parts: HoldParts;
+  parts: Omit<HoldParts, "details">;
   all: readonly StrongholdView[];
   reminders: readonly ReminderView[];
 }) {
+  // A room or staff member added later joins the ids; no row = no details.
+  const loaded = useLazyRecords<StrongholdDetailView>(
+    STRONGHOLD_DETAIL_TYPE,
+    [...given.hold.facilities, ...given.hold.staff].map((r) => r.id),
+  );
+  const rows = useKeptRows(loaded, given.dm);
+  const parts: HoldParts = { ...given, details: { ...loaded, rows } };
   const sel = useHoldSelection();
   const openTab = useOpenPartyTab();
   const tabs = visibleTabs({ role: parts.dm ? "dm" : "player" }, parts.hold);
@@ -331,9 +362,12 @@ function Loaded({
           </TabsContent>
         ))}
       </Tabs>
-      <p className="text-xs text-muted-foreground" data-testid="hold-totals">
-        {totalsLine(parts.hold)}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+        <p className="text-xs text-muted-foreground" data-testid="hold-totals">
+          {totalsLine(parts.hold)}
+        </p>
+        <MoraleChip parts={parts} />
+      </div>
       {remDraft && <HoldReminderEditor draft={remDraft} onDone={() => setRemDraft(null)} />}
     </div>
   );
@@ -345,8 +379,9 @@ export function StrongholdWindow(_: WindowProps) {
   const index = useRecords<StrongholdIndexRecord>(STRONGHOLD_INDEX_TYPE);
   const holds = useLazyRecords<StrongholdView>(STRONGHOLD_TYPE);
   const reminders = useLazyRecords<ReminderView>(REMINDER_TYPE);
+  const all = useKeptRows(holds, dm);
   const row = strongholdId ? index.find((r) => r.id === strongholdId) : undefined;
-  const hold = row ? holds.rows.find((r) => r.id === row.id) : undefined;
+  const hold = row ? all.find((r) => r.id === row.id) : undefined;
   let body: React.ReactNode;
   if (!row) {
     body = (
@@ -355,7 +390,7 @@ export function StrongholdWindow(_: WindowProps) {
       </p>
     );
   } else if (hold) {
-    body = <Loaded parts={{ hold, dm }} all={holds.rows} reminders={reminders.rows} />;
+    body = <Loaded parts={{ hold, dm }} all={all} reminders={reminders.rows} />;
   } else if (holds.state === "error") {
     body = (
       <div className="flex flex-col items-start gap-2 text-sm">

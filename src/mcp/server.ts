@@ -23,6 +23,7 @@ import "./tools/assets";
 import "./tools/scenes";
 import "./tools/sessions";
 import "./tools/handouts";
+import "./tools/strongholds";
 
 export const SERVER_NAME = "pocket-plane";
 export const SERVER_VERSION = "0.1.0";

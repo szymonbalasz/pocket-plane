@@ -251,3 +251,4 @@ Spec shorthand: SYNC = live-sync, CAMP = campaign-management, FIX = fixtures-ada
 | 224 | Sessions in stats and recap (build/sessions-stats) | [224-sessions-in-stats-and-recap](224-sessions-in-stats-and-recap.md) |
 | 225 | Session tools, MCP (build/sessions-mcp) | [225-sessions-mcp](225-sessions-mcp.md) |
 | 226 | Handout tools, MCP (build/mcp-handouts) | [226-handouts-mcp](226-handouts-mcp.md) |
+| 227 | Stronghold details, morale and MCP tools (build/stronghold-details) | [227-stronghold-details](227-stronghold-details.md) |

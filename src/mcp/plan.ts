@@ -20,11 +20,18 @@ import {
 } from "@shared/entities/schemas";
 import type { SheetRowList } from "@shared/events/character-sheet";
 import { NOTE_TYPE, NoteRecord } from "@shared/linked-notes/schemas";
-import { HANDOUT_TYPE, HandoutRecord } from "@shared/party-board/schemas";
+import {
+  HANDOUT_TYPE,
+  HandoutRecord,
+  PARTY_ITEM_TYPE,
+  PartyItemRecord,
+} from "@shared/party-board/schemas";
 import { LOOT_ENTRY_TYPE, LootEntryRecord } from "@shared/party-loot/schemas";
 import type { Issue } from "@shared/protocol/codes";
+import { REMINDER_TYPE, ReminderRecord } from "@shared/reminders/schemas";
 import { SCENE_TYPE, SceneRecord } from "@shared/scenes-map/schemas";
 import { SESSION_TYPE, SessionView } from "@shared/sessions/schemas";
+import { STRONGHOLD_TYPE, StrongholdRecord } from "@shared/strongholds/schemas";
 import { z } from "zod";
 import type { Caller, WsSession } from "./client";
 import { defineTool, type ToolDef } from "./tools/registry";
@@ -74,6 +81,10 @@ export interface PlanWorld {
   sessions(): Promise<SessionView[]>;
   /** Every handout, without its text (a lazy type: `sync.load`, cached). */
   handouts(): Promise<HandoutRecord[]>;
+  /** Every stronghold, reminder and party or Stores item (lazy types: `sync.load`, cached). */
+  strongholds(): Promise<StrongholdRecord[]>;
+  reminders(): Promise<ReminderRecord[]>;
+  partyItems(): Promise<PartyItemRecord[]>;
   /** An imported definition by id (`sync.load`, cached); null = none. */
   imported(id: string): Promise<ImportedEntityRecord | null>;
 }
@@ -198,6 +209,9 @@ export function worldOf(s: WsSession): PlanWorld {
   let sessions: SessionView[] | undefined;
   let notes: NoteRecord[] | undefined;
   let handouts: HandoutRecord[] | undefined;
+  let strongholds: StrongholdRecord[] | undefined;
+  let reminders: ReminderRecord[] | undefined;
+  let partyItems: PartyItemRecord[] | undefined;
   return {
     campaign: s.campaign,
     players: s.records("player", PlayerRecord),
@@ -223,6 +237,18 @@ export function worldOf(s: WsSession): PlanWorld {
     async handouts() {
       handouts ??= await s.load(HANDOUT_TYPE, HandoutRecord);
       return handouts;
+    },
+    async strongholds() {
+      strongholds ??= await s.load(STRONGHOLD_TYPE, StrongholdRecord);
+      return strongholds;
+    },
+    async reminders() {
+      reminders ??= await s.load(REMINDER_TYPE, ReminderRecord);
+      return reminders;
+    },
+    async partyItems() {
+      partyItems ??= await s.load(PARTY_ITEM_TYPE, PartyItemRecord);
+      return partyItems;
     },
     async imported(id) {
       if (!cache.has(id)) {

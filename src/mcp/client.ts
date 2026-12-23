@@ -9,8 +9,10 @@ import {
   WS_PATH,
 } from "@shared/protocol/frames";
 import { LoadResult, SYNC_LOAD } from "@shared/protocol/lazy";
+import { REM_INTENTS } from "@shared/reminders/schemas";
 import { RECAP_QUERY_INTENT } from "@shared/session-recap/schemas";
 import { SESSIONS_INTENTS } from "@shared/sessions/schemas";
+import { HOLD_INTENTS } from "@shared/strongholds/schemas";
 import { z } from "zod";
 import {
   AgentError,
@@ -73,6 +75,15 @@ export const ALLOWED_INTENTS = [
   "party.createHandout",
   "party.updateHandout",
   "party.shareHandout",
+  // stronghold-reports §6.6 (FR-HREP-38 – -40): strongholds, their reminders and Stores. No remove.
+  HOLD_INTENTS.create,
+  HOLD_INTENTS.update,
+  HOLD_INTENTS.saveFacility,
+  HOLD_INTENTS.saveStaff,
+  REM_INTENTS.save,
+  "loot.move",
+  "party.addItem",
+  "party.moveItem",
 ] as const;
 export type AllowedIntent = (typeof ALLOWED_INTENTS)[number];
 
