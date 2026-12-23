@@ -210,7 +210,14 @@ function DefenceRow({
             {s.stats}
           </p>
         )}
-        {s.improvedBy && <p className={line}>Improved by {s.improvedBy}</p>}
+        {s.improvedBy && (
+          <p className={line}>
+            Improved by {s.improvedBy}
+            {"betterHidden" in d &&
+              d.betterHidden &&
+              " (DM only: players see the stats without it)"}
+          </p>
+        )}
         {s.would && (
           <p className={line} data-testid="hold-defence-would">
             With {s.would.room}: {s.would.stats}

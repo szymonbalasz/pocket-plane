@@ -68,7 +68,8 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 | Share / unshare a handout | `handout_share` | `{id, sharedWith: {mode: "none" \| "all" \| "players", playerIds}}`, only when the DM asks (§4.4) |
 | A stronghold: new, or its name, notes, defenders, shown to players | `stronghold_save` | `{id?, name?, notes?, defenders?, dmOnly?, …}`; a new one is DM only (§4.5) |
 | A stronghold's room | `stronghold_put_room` | `{id, room: {id?, name, state, …}}`; what you leave out stays (§4.5) |
-| Its staff | `stronghold_put_staff` | `{id, staff: {id?, name, role?, wage?, count?, about?, facilityId?, …}}` (§4.5) |
+| Its staff | `stronghold_put_staff` | `{id, staff: {id?, name, role?, wage?, count?, fights?, about?, facilityId?, …}}` (§4.5) |
+| What defends it (ballistae, gates, traps) | `stronghold_put_defence` | `{id, defence: {id?, name, count?, stats?, notes?, better?: {facilityId, stats}, dmOnly?}}` (§4.5) |
 | Start or finish building a room, upgrades too | `stronghold_build` | `{id, facilityId, action: "start" \| "finish", pay?: {from: "stores" \| "party", gp}}`; only when the DM asks (§4.5) |
 | A room's benefit the players should remember | `stronghold_put_reminder` | `{id, reminderId?, facilityId?, characterId?, text, rolls?}` (§4.5) |
 | Gold or items in or out of its Stores | `stronghold_stores` | `{id, from, to, coins \| item, text?}` (§4.5) |
@@ -172,11 +173,13 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 - **Upgrade:** the new room is `planned` with `replacesId` = the old one's id. `stronghold_build` starts it (the old one works on) and finishes it: the old one is replaced, its staff and bonuses move along. Setting `state` by hand does none of that.
 - **Paying for a room:** leave `pay` out when it is already paid. With it the gold moves and players read "‹Room›: building" in the loot log; not possible for a DM-only room, nor from the party pot for a DM-only stronghold.
 - **A group in one row:** `count: 10` on a staff row ("Guards ×10"); `wage` is each one's. Don't count people twice who have a row of their own.
+- **Defences:** weapons, gates and traps are `stronghold_put_defence` rows (≤ 8 kinds, `count` for how many), stats as one line: "+6 to hit, 120/480 ft, 3d10 piercing". A room that improves them goes in `better`: its stats count by themselves once the room is built. Don't make up stats: ask the DM. People aren't defences: `fights: true` on their staff row.
+- **Money questions** ("can they afford it?"): `money` in `stronghold_get` is an average 30 days, before the steward's share.
 - Staff need no creature. Link one with `creatureId` only if the DM has it already. `notes` and `about` are read by players: secrets go in the DM's own notes, or make the person `dmOnly`.
 - Players see changes at once, unless the stronghold, room or person is `dmOnly`. Showing a hidden one: only when the DM asks.
 - **Stores moves aren't repeatable:** each `stronghold_stores` call moves the gold again. After an error, read `stronghold_get` before trying once more.
 - A new room's id is needed for its staff, reminders and upgrades, so those are a second plan.
-- Removing a room, person, reminder or item, and deleting a stronghold: the DM does that in the app.
+- Removing a room, person, defence, reminder or item, and deleting a stronghold: the DM does that in the app.
 
 ## 5. The plan flow
 
