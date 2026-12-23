@@ -8,6 +8,7 @@ import {
   type GameLogEntryView,
   type RollPayloadItem,
 } from "@shared/dice-roll-log/schemas";
+import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { applyEvent, emptyStore, type RecordStore } from "@shared/protocol/store";
 import { StarIcon } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -95,6 +96,7 @@ function render(
         store: s ?? store(entries),
         notLiveSince: null,
         everLive: true,
+        lazy: lazyAfterSnapshot(1),
         connection: { onEvent: () => () => {}, sendIntent: () => Promise.resolve({}) },
       }) as unknown as SyncState,
   );

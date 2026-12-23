@@ -6,6 +6,7 @@ import { DICE_LOOK_TYPE, STYLE_LOOK } from "@shared/dice-extras/looks";
 import { lineText } from "@shared/dice-roll-log/kind-types";
 import { formatEntry } from "@shared/dice-roll-log/line";
 import { GAME_LOG_ENTRY_TYPE, type GameLogEntryView } from "@shared/dice-roll-log/schemas";
+import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore, type RecordStore } from "@shared/protocol/store";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createStore } from "zustand";
@@ -95,6 +96,7 @@ function renderWith(
         store: store(entries, role),
         notLiveSince: null,
         everLive: true,
+        lazy: lazyAfterSnapshot(1),
         connection: { onEvent: () => () => {}, sendIntent: () => Promise.resolve({}) },
       }) as unknown as SyncState,
   );
