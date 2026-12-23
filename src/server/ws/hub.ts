@@ -130,6 +130,7 @@ export class Hub implements HubApi {
   private nextConn = 1;
   private readonly timers: Timers;
   private readonly heartbeat: TimerHandle;
+  private readonly minute: TimerHandle;
   private readonly maxBuffered: number;
   private readonly unsubscribe: () => void;
   /** Read access for signal `audience` hooks (ADR-0033). */
@@ -147,6 +148,7 @@ export class Hub implements HubApi {
       () => this.checkSilence(),
       opts.heartbeatCheckMs ?? 1_000,
     );
+    this.minute = this.timers.setInterval(() => this.runMinuteJobs(), 60_000);
     this.unsubscribe = s.bus.subscribe("broadcaster", (e) => this.broadcast(e));
     this.signalRead = {
       db: s.db,
@@ -286,6 +288,7 @@ export class Hub implements HubApi {
   shutdown(): undefined {
     this.disconnect(() => true, CloseCode.shutdown);
     this.timers.clearInterval(this.heartbeat);
+    this.timers.clearInterval(this.minute);
     this.unsubscribe();
   }
 
@@ -294,6 +297,17 @@ export class Hub implements HubApi {
   }
 
   // ---------- internals ----------
+
+  /** The features' jobs (`r.everyMinute`): by the clock's date, so a sleeping computer skips none. */
+  private runMinuteJobs(): void {
+    for (const job of this.s.minuteJobs) {
+      try {
+        job.fn();
+      } catch (err) {
+        this.s.log.error(`minute job "${job.name}" failed`, err);
+      }
+    }
+  }
 
   private hello(
     c: Connection,

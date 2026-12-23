@@ -43,22 +43,25 @@ export function startOfDay(day: string): string {
   return new Date(y, m - 1, d).toISOString();
 }
 
+/** A stretch's play day; `players` = who has a public line in it, none = undefined. */
+export function dayStretch(bounds: SessionBounds, players: StretchPlayers | undefined): DayStretch {
+  const playerFrom = players?.firstAt ?? null;
+  let first: { fromN: number; from: string } | null = null;
+  for (const [key, span] of bounds.spans)
+    if (key.startsWith("1|") && (first === null || span.fromN < first.fromN)) first = span;
+  const publicFrom = first?.from ?? null;
+  return {
+    bounds,
+    day: playDay({ from: bounds.from, publicFrom, playerFrom }, dayOf),
+    byPlayer: playerFrom !== null,
+    public: publicFrom !== null,
+  };
+}
+
 /** The campaign's stretches with their play days, oldest first. */
 export function dayStretches(src: SessionSources, db: Read, campaignId: string): DayStretch[] {
   const players = src.players(db, campaignId);
-  return src.stretches(db, campaignId).map((bounds) => {
-    const playerFrom = players.get(bounds.fromN)?.firstAt ?? null;
-    let first: { fromN: number; from: string } | null = null;
-    for (const [key, span] of bounds.spans)
-      if (key.startsWith("1|") && (first === null || span.fromN < first.fromN)) first = span;
-    const publicFrom = first?.from ?? null;
-    return {
-      bounds,
-      day: playDay({ from: bounds.from, publicFrom, playerFrom }, dayOf),
-      byPlayer: playerFrom !== null,
-      public: publicFrom !== null,
-    };
-  });
+  return src.stretches(db, campaignId).map((b) => dayStretch(b, players.get(b.fromN)));
 }
 
 export const sessionRows = (db: Read, campaignId: string): SessionRow[] =>
@@ -125,9 +128,13 @@ export function buildSessions(
   const rows = sessionRows(db, campaignId);
   if (rows.length === 0) return [];
   const stretches = dayStretches(src, db, campaignId);
-  const newest = stretches.at(-1);
   const publicDays = new Set(stretches.flatMap((s) => (s.public ? [s.day] : [])));
   const features = src.features(campaignId);
+  // The newest stretch *this role* sees is open until it sees another: a hidden roll that begins one
+  // must not change a player's record.
+  const newestOf = (role: "dm" | "player") =>
+    stretches.findLast((s) => visibleSpan(s.bounds, role, features) !== null);
+  const newest = { dm: newestOf("dm"), player: newestOf("player") };
   const linked = linkedDays(db, campaignId);
   const loot = movedLoot(db, campaignId);
   const fights = new Set(movedFights(db, campaignId).values());
@@ -146,7 +153,7 @@ export function buildSessions(
     const play = (role: "dm" | "player") =>
       mine.flatMap((s) => {
         const span = visibleSpan(s.bounds, role, features);
-        return span ? [{ fromN: span.fromN, toN: s === newest ? null : span.toN }] : [];
+        return span ? [{ fromN: span.fromN, toN: s === newest[role] ? null : span.toN }] : [];
       });
     const moved = loot.get(r.id);
     const upcoming = isUpcoming({

@@ -67,7 +67,9 @@ describe("FR-SESS-03 FR-SESS-04 play", () => {
     t.to("2026-12-09");
     t.roll(t.dm); // 4, in no session
     expect(t.view(id).play).toEqual([{ fromN: 2, toN: 3 }]);
-    // Players' ranges end at the last line they see.
+    // Players' stay open until a line they see begins another, then end at the last one they saw.
+    expect(t.view(id, t.p1V).play).toEqual([{ fromN: 2, toN: null }]);
+    t.roll(t.dm, { public: true });
     expect(t.view(id, t.p1V).play).toEqual([{ fromN: 2, toN: 2 }]);
   });
 
@@ -90,8 +92,14 @@ describe("FR-SESS-03 FR-SESS-04 play", () => {
       { op: "upsert", id, data: { play: [{ fromN: 1, toN: null }] } },
     ]);
     expect(t.sent(t.dmV, () => t.roll(t.p2Actor))).toEqual([]);
+    // The DM's hidden roll begins one: the DM's record closes, no player's does.
     t.to("2026-12-09");
-    expect(t.sent(t.p1V, () => t.roll(t.dm))).toMatchObject([
+    expect(t.sent(t.dmV, () => t.roll(t.dm))).toMatchObject([
+      { op: "upsert", id, data: { play: [{ fromN: 1, toN: 2 }] } },
+    ]);
+    expect(t.view(id, t.p1V).play).toEqual([{ fromN: 1, toN: null }]);
+    expect(t.sent(t.p1V, () => t.roll(t.dm))).toEqual([]);
+    expect(t.sent(t.p1V, () => t.roll(t.dm, { public: true }))).toMatchObject([
       { op: "upsert", id, data: { play: [{ fromN: 1, toN: 2 }] } },
     ]);
   });
