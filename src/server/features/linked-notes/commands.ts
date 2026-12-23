@@ -1,5 +1,5 @@
 // linked-notes commands (NOTES §6, §9): `notes.create` / `rename` / `setCategory` (N8) / `delete` /
-// `restore`, and the recap date's `setPlayedOn` (FR-TLINE-13; `writeRecap`: `recap.ts`), for
+// `restore` (`writeRecap`: `recap.ts`), for
 // the DM and every player (FR-NOTES-01), each checked against the actor's campaign: another
 // campaign's note is `not_found`. Not logged (FR-NOTES-24). The rename's link rewrite
 // (FR-NOTES-11) is N6's; bodies and `note_change` are N2's. `notes.seedBody` is fixtures-only.
@@ -13,7 +13,6 @@ import {
   NOTE_BIN_MAX,
   NOTE_BODY_MAX_BYTES,
   NOTE_BODY_TOO_BIG,
-  NOTE_DATE_SESSION_ONLY,
   NOTE_IS_RECAP,
   NOTE_LIMIT_MESSAGE,
   NOTE_LIVE_MAX,
@@ -26,7 +25,6 @@ import {
   RestoreNoteIntent,
   type RestoreNoteResult,
   SetNoteCategoryIntent,
-  SetNotePlayedOnIntent,
 } from "@shared/linked-notes/schemas";
 import { restoredTitle, titleFold } from "@shared/linked-notes/titles";
 import { fold } from "@shared/search/match";
@@ -47,7 +45,6 @@ export const NOTES_INTENTS = {
   setCategory: "notes.setCategory",
   delete: "notes.delete",
   restore: "notes.restore",
-  setPlayedOn: "notes.setPlayedOn",
   writeRecap: "notes.writeRecap",
 } as const;
 
@@ -104,7 +101,7 @@ export const freeTitle = (env: CommandEnv, cid: string, name: string, exceptId?:
 export function insertNote(
   env: CommandEnv,
   cid: string,
-  n: { title: string; category: NoteCategory; playedOn: string | null },
+  n: { title: string; category: NoteCategory },
 ): string {
   if (noteCount(env.tx, cid, false) >= NOTE_LIVE_MAX) throw conflict(NOTE_LIMIT_MESSAGE);
   const id = env.ctx.ids.next();
@@ -131,7 +128,6 @@ export function insertNote(
       bodyFold: "",
       bodyVersion: 0,
       version: 0,
-      playedOn: n.playedOn,
     })
     .run();
   emitChanged(env, cid, "created", null, id);
@@ -155,7 +151,7 @@ export const createNote = defineCommand({
       if (ifMissing) return { noteId: clash.id, created: false };
       throw conflict(NOTE_TITLE_CLASH);
     }
-    return { noteId: insertNote(env, cid, { title, category, playedOn: null }), created: true };
+    return { noteId: insertNote(env, cid, { title, category }), created: true };
   },
 });
 
@@ -232,45 +228,6 @@ export const setNoteCategory = (sessions: RecapSessions) =>
       emitChanged(env, cid, "categorized", before, noteId);
     },
   });
-
-/** Writes a live note's date; moves "who · when" as a category does (FR-TLINE-13). */
-export function datePlayed(
-  env: CommandEnv,
-  cid: string,
-  before: NoteRow,
-  playedOn: string | null,
-): void {
-  const by = byOf(env);
-  env.tx
-    .update(note)
-    .set({
-      playedOn,
-      updatedAt: env.ctx.clock.iso(),
-      updatedByRole: by.role,
-      updatedByPlayerId: by.playerId,
-    })
-    .where(eq(note.id, before.id))
-    .run();
-  emitChanged(env, cid, "dated", before, before.id);
-}
-
-/**
- * FR-TLINE-13: a live Session note's date, set or cleared by anyone at the table; not logged.
- * Another category → `invalid`; binned → `not_found`; the same date → ack, no write.
- */
-export const setNotePlayedOn = defineCommand({
-  name: NOTES_INTENTS.setPlayedOn,
-  input: SetNotePlayedOnIntent,
-  roles: TABLE,
-  execute({ noteId, playedOn }, env): void {
-    const cid = campaignOf(env);
-    const before = loadNote(env, cid, noteId);
-    if (before.deletedAt !== null) throw notFound(NOTE_NOT_FOUND);
-    if (before.category !== "session") throw invalid(NOTE_DATE_SESSION_ONLY);
-    if (before.playedOn === playedOn) return;
-    datePlayed(env, cid, before, playedOn);
-  },
-});
 
 /** A live note to the Recycle bin, or `conflict` when that is full. */
 export function binNote(env: CommandEnv, cid: string, before: NoteRow): void {

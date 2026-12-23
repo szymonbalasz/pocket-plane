@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { formatEntry } from "@shared/dice-roll-log/line";
 import { copyText } from "@shared/dice-roll-log/row";
 import { GAME_LOG_ENTRY_TYPE, type GameLogEntryView } from "@shared/dice-roll-log/schemas";
+import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore, type RecordStore } from "@shared/protocol/store";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createStore } from "zustand";
@@ -114,6 +115,7 @@ function render(
         store,
         notLiveSince: null,
         everLive: true,
+        lazy: lazyAfterSnapshot(1),
         connection: { onEvent: () => () => {}, sendIntent: () => Promise.resolve({}) },
       }) as unknown as SyncState,
   );

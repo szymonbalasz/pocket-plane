@@ -9,6 +9,7 @@ import {
   REVEAL_GUARDED,
   type RollPayloadItem,
 } from "@shared/dice-roll-log/schemas";
+import { lazyAfterSnapshot } from "@shared/protocol/lazy";
 import { emptyStore, type RecordStore } from "@shared/protocol/store";
 import { SparklesIcon } from "lucide-react";
 import type { ReactElement } from "react";
@@ -317,6 +318,7 @@ function render(el: ReactElement, entries: GameLogEntryView[], role: "dm" | "pla
         store,
         notLiveSince: null,
         everLive: true,
+        lazy: lazyAfterSnapshot(1),
         connection: { onEvent: () => () => {}, sendIntent: () => Promise.resolve({}) },
       }) as unknown as SyncState,
   );

@@ -114,7 +114,6 @@ describe("linked-notes commands (N1)", () => {
       updatedBy: { role: "player", playerId: t.p1.id },
       deletedAt: null,
       deletedBy: null,
-      playedOn: null,
     });
     expect(events.at(-1)?.event.changes[0]?.before).toBeNull();
     expect(events.at(-1)?.event.payload).toEqual({ noteId, change: "created" });
@@ -130,7 +129,7 @@ describe("linked-notes commands (N1)", () => {
 
     const restored = run(restoreNote, { noteId }, p1) as { title: string };
     expect(restored.title).toBe("Burnt ledger (copy)");
-    expect(lastAfter()).toMatchObject({ deletedAt: null, deletedBy: null, playedOn: null });
+    expect(lastAfter()).toMatchObject({ deletedAt: null, deletedBy: null });
     expect(events.map((e) => e.event.payload)).toEqual([
       { noteId, change: "created" },
       { noteId, change: "renamed" },

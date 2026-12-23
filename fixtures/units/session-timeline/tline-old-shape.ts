@@ -1,6 +1,6 @@
-import { defineFixture, type Refs, step } from "@server/features/fixtures-adapters/fixture-types";
-import { createNote, NOTES_INTENTS, seedNoteBody } from "@server/features/linked-notes/commands";
-import { SEED_OLD_SHAPE } from "@server/features/sessions/upgrade";
+import { defineFixture, step } from "@server/features/fixtures-adapters/fixture-types";
+import { createNote, seedNoteBody } from "@server/features/linked-notes/commands";
+import { seedOldShape } from "@server/features/sessions/upgrade";
 import { NOTE_TYPE } from "@shared/linked-notes/schemas";
 import { recapTitle } from "@shared/session-timeline/days";
 import { TLINE, TLINE_AGO } from "./tline";
@@ -15,15 +15,13 @@ const KEY = "tline-old-shape";
 export default defineFixture({
   key: KEY,
   kind: "setup",
-  requires: ["tline-last-close", "tline-first-job"],
+  requires: ["tline-last-close", "tline-first-job", "tline-ledger-old"],
   ownerSpec: "sessions",
   agoMinutes: TLINE_AGO.last.open,
   steps: [
-    {
-      command: NOTES_INTENTS.writeRecap,
-      input: (r: Refs) => ({ playedOn: r.day() }),
+    step(createNote, (r) => ({ title: recapTitle(r.day()), category: "session" as const }), {
       as: "player-1",
-    },
+    }),
     step(seedNoteBody, (r) => ({ noteId: r.id(KEY, NOTE_TYPE), body: TLINE.oldRecap }), {
       as: "player-1",
     }),
@@ -32,6 +30,6 @@ export default defineFixture({
       noteId: r.id(KEY, NOTE_TYPE, 1),
       body: `See [[${recapTitle(r.day())}]].`,
     })),
-    { command: SEED_OLD_SHAPE, input: {} },
+    step(seedOldShape, (r) => ({ noteId: r.id(KEY, NOTE_TYPE), playedOn: r.day() })),
   ],
 });
