@@ -4,7 +4,7 @@ import { endCommand, startCommand } from "@server/features/combat-tracker/lifecy
 import { rollCommand } from "@server/features/dice-roll-log/commands";
 import { createEntity } from "@server/features/entities/commands";
 import { defineFixture, type Refs, step } from "@server/features/fixtures-adapters/fixture-types";
-import { createNote, seedNoteBody, setNotePlayedOn } from "@server/features/linked-notes/commands";
+import { createNote, seedNoteBody } from "@server/features/linked-notes/commands";
 import { addItem } from "@server/features/party-board/commands";
 import { lootAdd } from "@server/features/party-loot/commands";
 import { COMBATANT_TYPE, ENCOUNTER_TYPE } from "@shared/combat-tracker/schemas";
@@ -34,8 +34,7 @@ const hp = (
   }));
 
 /**
- * TLINE §13, 7 days ago: the session with the recap note "The burnt ledger" (by player-1, dated that
- * day). One fight, its name the DM's only: Thorn kills Cutpurse (kills 1), Cutpurse 2 downs Mira
+ * TLINE §13, 7 days ago: the session of the Session note "The burnt ledger" (by player-1). One fight, its name the DM's only: Thorn kills Cutpurse (kills 1), Cutpurse 2 downs Mira
  * (down 1), Thorn heals her; Cutpurse 2 still stands. A hidden DM nat 20. Loot: "Duke's strongbox"
  * 420 gp, "Potion of healing" ×1 (merges: ×3).
  */
@@ -76,9 +75,6 @@ export default defineFixture({
     step(lootAdd, { text: TLINE.strongbox, gp: 420 }),
     step(addItem, { name: TLINE.potion, qty: 1, notes: "" }),
     step(createNote, { title: TLINE.ledger, category: "session" }, { as: "player-1" }),
-    step(setNotePlayedOn, (r) => ({ noteId: r.id(KEY, NOTE_TYPE), playedOn: r.day() }), {
-      as: "player-1",
-    }),
     step(seedNoteBody, (r) => ({ noteId: r.id(KEY, NOTE_TYPE), body: TLINE.ledgerBody }), {
       as: "player-1",
     }),

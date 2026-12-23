@@ -118,7 +118,6 @@ describe("linked-notes over WS (N1)", () => {
         "deletedAt",
         "deletedBy",
         "id",
-        "playedOn",
         "title",
         "updatedAt",
         "updatedBy",
@@ -149,7 +148,6 @@ describe("linked-notes over WS (N1)", () => {
         title: "Session 4",
         deletedAt: null,
         deletedBy: null,
-        playedOn: null,
       });
     }
     const clash = await answer(p2, p2.intent(N.create, { title: "session-4", category: "other" }));

@@ -1,11 +1,10 @@
 // TLINE §13 leak check over real sockets on the `sessions` bundle (DM, player-1, player-2): raw
 // player frames and acks hold no row, time or day of the prep night and nothing of the hidden
-// stronghold's Crown; a recap note's date and the two note
-// commands reach everyone. After a reconnect and a hard restart too.
+// stronghold's Crown; a recap reaches everyone. After a reconnect and a hard restart too.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { loadBundle } from "@fixtures/index";
 import { TLINE, TLINE_AGO } from "@fixtures/units/session-timeline/tline";
-import { NOTE_TYPE, type NoteRecord, type WriteRecapResult } from "@shared/linked-notes/schemas";
+import { NOTE_TYPE, type WriteRecapResult } from "@shared/linked-notes/schemas";
 import { PARTY_ITEM_TYPE } from "@shared/party-board/schemas";
 import type { Credential } from "@shared/protocol/frames";
 import { recordsOf } from "@shared/protocol/store";
@@ -163,21 +162,28 @@ describe("the sessions bundle over real sockets", () => {
     dm.close();
   });
 
-  test("FR-TLINE-12 FR-TLINE-13 a recap note and its date reach everyone within a second; players' frames stay clean", async () => {
+  test("FR-SESS-15 a recap reaches everyone within a second, without a date; the old date intent is unknown", async () => {
     const [dm, p1, p2] = [await h.live(DM), await h.live(as(0)), await h.live(as(1))];
-    for (const c of [dm, p1, p2]) await lazy(c, NOTE_TYPE);
-    const day = dayOf(ago(TLINE_AGO.last.open));
-    const made = await result<WriteRecapResult>(p1, NOTES_INTENTS.writeRecap, { playedOn: day });
+    const all = [dm, p1, p2];
+    for (const c of all) for (const type of [NOTE_TYPE, SESSION_TYPE]) await lazy(c, type);
+    const last = (c: TestClient) =>
+      (Object.values(c.store.records[SESSION_TYPE] ?? {}) as SessionView[]).find(
+        (x) => x.name === TLINE.lastSession,
+      );
+    const sessionId = last(p1)?.id;
+    const made = await result<WriteRecapResult>(p1, NOTES_INTENTS.writeRecap, { sessionId });
     expect(made.created).toBe(true);
-    const playedOn = (c: TestClient) =>
-      (c.store.records[NOTE_TYPE]?.[made.noteId] as NoteRecord | undefined)?.playedOn;
-    await until(() => [dm, p1, p2].every((c) => playedOn(c) === day));
-    expect(await result<WriteRecapResult>(p2, NOTES_INTENTS.writeRecap, { playedOn: day })).toEqual(
-      { noteId: made.noteId, created: false },
-    );
-    await result(p2, NOTES_INTENTS.setPlayedOn, { noteId: made.noteId, playedOn: null });
-    await until(() => [dm, p1, p2].every((c) => playedOn(c) === null));
+    await until(() => all.every((c) => last(c)?.recapNoteId === made.noteId));
+    await until(() => all.every((c) => c.store.records[NOTE_TYPE]?.[made.noteId] !== undefined));
+    expect(await result<WriteRecapResult>(p2, NOTES_INTENTS.writeRecap, { sessionId })).toEqual({
+      noteId: made.noteId,
+      created: false,
+    });
+    // A page from before stored sessions.
+    const old = result(p2, "notes.setPlayedOn", { noteId: made.noteId, playedOn: null });
+    expect(await old.catch(String)).toContain("unknown_intent");
+    for (const c of all) expect(c.raw()).not.toContain("playedOn");
     for (const c of [p1, p2]) expect(leaks(c)).toEqual([]);
-    for (const c of [dm, p1, p2]) c.close();
+    for (const c of all) c.close();
   });
 });

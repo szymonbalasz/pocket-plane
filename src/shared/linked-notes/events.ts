@@ -3,18 +3,11 @@
 import { z } from "zod";
 import { defineEvent } from "../events/types";
 
-export const NOTE_CHANGES = [
-  "created",
-  "renamed",
-  "categorized",
-  "dated",
-  "deleted",
-  "restored",
-] as const;
+export const NOTE_CHANGES = ["created", "renamed", "categorized", "deleted", "restored"] as const;
 
 /**
- * `notes.create` / `rename` / `setCategory` / `delete` / `restore`, `notes.setPlayedOn` (`dated`) and
- * `notes.writeRecap` (`created`, or `dated` when it adopts a note): changes = the `note` record
+ * `notes.create` / `rename` / `setCategory` / `delete` / `restore` and `notes.writeRecap`
+ * (`created`): changes = the `note` record
  * (before null on a create). Registered by the feature (`r.event`), not in the shared event list.
  */
 export const NoteChanged = defineEvent({

@@ -25,7 +25,7 @@ function old() {
   unmake();
   const dated = (title: string, playedOn: string, body = "") => {
     const id = t.sessionNote(title, body);
-    t.run(NOTES_INTENTS.setPlayedOn, { noteId: id, playedOn });
+    t.s.db.update(note).set({ playedOn }).where(eq(note.id, id)).run();
     return id;
   };
   const played = (day: string, ...who: (typeof t.p1Actor)[]) => {
