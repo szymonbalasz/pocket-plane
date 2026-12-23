@@ -33,3 +33,4 @@ From [sessions](../specs/sessions.md#8-data-model) ([ADR-0084](../architecture/a
 - **Derived (never stored):** play days, stretches, which session loot belongs to, upcoming.
 - **Server memory:** stats' boundary cache keeps each stretch's first public line by a player and up to two player IDs; the sessions feature keeps the records clients were last sent. Both are rebuilt freely.
 - **Snapshot size** (CON-44): 0 B (both lazy).
+- **Measured** (sessions §12; 200 log lines per session, 2026-12-23): a `session` ≈ 255 B, so a load is 10 KB at 40 sessions and 52 KB at 200. All records built: 0.2 ms / 1.2 ms. The detection check on a line: 0.04 ms. A rename: 0.6 ms / 2.7 ms.
