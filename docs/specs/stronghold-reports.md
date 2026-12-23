@@ -45,10 +45,10 @@ phase: post-mvp
 
 | ID | Requirement |
 |---|---|
-| FR-HREP-01 | **Room details**, all optional: `description` ≤ 600, `rules` ≤ 2,000, `requirements` ≤ 400, `staffing` ≤ 300 (plain text), one image, `incomeTimes` 1–999 (default 1), `bonus` (FR-HREP-05). The room's `effect` (≤ 600) stays as the short text in the list. |
+| FR-HREP-01 | **Room details**, all optional: `description` ≤ 600, `rules` ≤ 2,000, `requirements` ≤ 400, `staffing` ≤ 300 (plain text), one image, `incomeTimes` 1–999 (default 1), `incomeDays` 1–999 (default 30: one roll is worth 30 days), `bonus` (FR-HREP-05). The room's `effect` (≤ 600) stays as the short text in the list. |
 | FR-HREP-02 | **Staff details**, optional: `about` ≤ 2,000, seen by whoever sees the staff member; `creatureId`, a custom creature of the campaign, **DM only**: a button opens its stat block. No creature is ever needed or made. A deleted creature empties the link. |
 | FR-HREP-03 | Details are saved with their room or staff member in one transaction (`hold.saveFacility` / `hold.saveStaff` gain `detail?`; absent = unchanged) and deleted with it. |
-| FR-HREP-04 | **Income** reads "1d4 × 90 gp". The multiplier is a field, not dice notation: [FR-DICE-01](dice-roll-log.md#6-functional-requirements) stays. The room's Income button ([FR-HOLD-33](strongholds.md#6-functional-requirements)) still only rolls; its label adds "× 90 gp". |
+| FR-HREP-04 | **Income** reads "1d4 × 90 gp every 30 days". The multiplier is a field, not dice notation: [FR-DICE-01](dice-roll-log.md#6-functional-requirements) stays. The room's Income button ([FR-HOLD-33](strongholds.md#6-functional-requirements)) still only rolls; its label adds "× 90 gp". |
 | FR-HREP-05 | **Bonus** `{percent 1–200, facilityId \| null}`: null = every room with income, itself included; else that room only. It counts while the giving room is **built and not DM only**, for the DM too, so no sum can tell of a hidden room. Bonuses add up: 10 % + 10 % = 20 %. |
 | FR-HREP-06 | **Morale** = the sum of the bonuses for every room, shown in the header as "Morale +20 %", the giving rooms in its tooltip; none → not shown. Everyone sees the same number. A room with a bonus of its own reads "Income +50 %" in its row. |
 | FR-HREP-07 | **Upkeep and wages are gp a day** (they had no unit before). Labels and totals say so: "Upkeep 6 gp a day · Wages 5 gp a day". Stored numbers aren't changed; the product update tells the DM to check them. |
@@ -61,7 +61,7 @@ phase: post-mvp
 | FR-HREP-09 | The dialog shows cost, days, requirements and staffing, "Stores: 2,000 → 500 gp" and the tick **Pay from the Stores** (on). Below zero it warns but allows, as every coin move ([#150](../decisions-log.md)). Requirements are text: the DM judges them. A DM-only room can't be paid from the Stores (the tick is off, with the reason): the entry would name it. |
 | FR-HREP-10 | `hold.startWork`: the room becomes `building` with 0 days done; paid → one ledger entry Stores → Outside, "‹Room›: building". Only a `planned` room; one that replaces another needs that one `built`, else `conflict` "Build ‹Room› first". One successor in work per room → `conflict`. |
 | FR-HREP-11 | While building, the row reads "5 of 12 days". **Finish now** (`hold.finishWork`, asks once) ends it at once. A room without build days waits for Finish now; 0 days is done at the start. |
-| FR-HREP-12 | **Finished:** the room is `built`, and the room it replaces becomes `replaced` in the same transaction. Until then the old one keeps its income, upkeep and bonus. Its staff move to the new room. |
+| FR-HREP-12 | **Finished:** the room is `built`, and the room it replaces becomes `replaced` in the same transaction. Until then the old one keeps its income, upkeep and bonus. Its staff, and any bonus aimed at it, move to the new room. |
 | FR-HREP-13 | The editor may still set any state by hand, as today; that pays nothing and replaces nothing. |
 
 ### 6.3 Days passing
@@ -80,17 +80,17 @@ phase: post-mvp
 
 | ID | Requirement |
 |---|---|
-| FR-HREP-21 | **Report settings** per stronghold (DM only): every N days (1–999, or none; starts at none), **steward** (a staff member), steward's share 0–50 % of the profit, who rolls the income (a character), and up to 10 **fixed costs** (label ≤ 60; whole gp or dice, e.g. `1d100+50`). |
+| FR-HREP-21 | **Report settings** per stronghold (DM only): every N days (1–999, or none; starts at none), **steward** (a staff member), steward's share 0–50 % of the profit, who rolls the income (a character), and up to 10 **fixed costs** (label ≤ 60; whole gp or dice, e.g. `1d100+50`; every so many days, 30 by default), and the **days counted so far**, so a stronghold can start in the middle of a period. |
 | FR-HREP-22 | Every N days a **draft** is made, DM only. A jump over several due days makes one draft each, at most 12, else `invalid` "That is more than 12 reports. Pass fewer days or untick Strongholds too". |
 | FR-HREP-23 | **Make report…**: now, for the days since the last one, or for a number typed in (1–999; every built room then counts for all of them). It restarts the counter. |
-| FR-HREP-24 | **Lines of a draft:** one per room with income, per room with upkeep, per staff member with a wage, per fixed cost. Room lines go by the days the room stood in the period, so an upgrade halfway counts both rooms for their part. **DM-only rooms and staff get no line**; the draft tells the DM "2 DM-only rows are left out". |
-| FR-HREP-25 | **An income line** = roll × multiplier × (100 % + bonuses) × days stood ÷ days of the period, rounded down once, shown in full: "3 × 90 = 270, +20 % = 324 gp". Bonuses are those on the day the draft is made. |
+| FR-HREP-24 | **Lines of a draft:** one per room with income, per room with upkeep, per staff member with a wage, per fixed cost. Room lines go by the days the room stood in the period, so an upgrade halfway counts both rooms for their part; wages and fixed costs go by the days of the period. **DM-only rooms and staff get no line**; the draft tells the DM "2 DM-only rows are left out". |
+| FR-HREP-25 | **An income line** = roll × multiplier × (100 % + bonuses) × days stood in the period ÷ the room's `incomeDays`, rounded down once. So a 10-day report pays a third of a 30-day roll. Shown in full: "3 × 90 = 270, +20 % = 324 gp". Bonuses are those on the day the draft is made. |
 | FR-HREP-26 | **Ask for rolls** (DM): the chosen character's player gets one notification, "Greystone Keep: 2 income rolls", that opens the report. They see the income lines only, each with a **Roll** button (own dice, tray and physical dice as usual). |
-| FR-HREP-27 | `hold.rollIncome`: that player or the DM, once per line (`conflict` after). One public log line with the sum of FR-HREP-25. No reroll and no gem, as a roll request's answer. The DM can type a number instead, or clear a line so it can be rolled again. **The app never rolls income by itself.** |
+| FR-HREP-27 | `hold.rollIncome`: that player or the DM, once per line (`conflict` after). One public log line with the sum of FR-HREP-25. For a DM-only stronghold rolls can't be asked for (`conflict` "Show the stronghold first"), and the DM's own roll there is DM only. No reroll and no gem, as a roll request's answer. The DM can type a number instead, or clear a line so it can be rolled again. **The app never rolls income by itself.** |
 | FR-HREP-28 | Dice in a fixed cost: the DM rolls (DM-only log line) or types the number. |
-| FR-HREP-29 | **Profit** = income − costs. **Share** = the steward's percent of a profit above 0, rounded down; its label is the steward's name, "Steward" without one. **Net** = profit − share. Building costs of the period are listed, "already paid", and counted in none of them. |
-| FR-HREP-30 | **Work** is filled in: what finished, what is in work and how far. **Text** (≤ 4,000) is the DM's, or an agent's over MCP: staffing, incidents, the steward's voice. |
-| FR-HREP-31 | Until approval the DM changes any amount or label, adds and removes lines, and may **Discard** (asks once). Later room edits don't change a draft. A stale edit (`rev`) → `conflict` "This report changed. Open it again". |
+| FR-HREP-29 | **Profit** = income − costs. **Share** = the steward's percent of a profit above 0, rounded down; its label is the steward's name, or "Steward" without one or while that staff member is DM only. **Net** = profit − share. Building costs of the period are listed, "already paid", and counted in none of them. |
+| FR-HREP-30 | **Work** is filled in: what finished, what is in work and how far, DM-only rooms left out. **Text** (≤ 4,000) is the DM's, or an agent's over MCP: staffing, incidents, the steward's voice. |
+| FR-HREP-31 | Until approval the DM changes any amount or label, adds and removes lines, and may **Discard** (asks once). Later room edits don't change a draft, but one: **hiding a room or staff member takes their lines, work and name out** of every report not yet approved, in the same transaction. A stale edit (`rev`) → `conflict` "This report changed. Open it again". |
 | FR-HREP-32 | **Approve** is off while an income or cost line has no number. In one transaction: income Outside → Stores, costs with the share Stores → Outside (one entry each, none for 0), the report is locked and players may read it. A loss may leave the Stores below zero; the confirm says so. |
 | FR-HREP-33 | An approved report never changes, whatever happens to its rooms or staff: it holds finished text. A mistake is put right with an ordinary coin move. |
 | FR-HREP-34 | At most 120 reports a stronghold. At the limit no draft is made and the Reports tab says so; the DM can delete old ones. Deleting a report moves no gold. |
@@ -101,7 +101,7 @@ phase: post-mvp
 |---|---|
 | FR-HREP-35 | Details follow their room or staff member, reports their stronghold: hidden with it, by a server-written `hidden` copy, rewritten in the same transaction as every flip (as reminders' `linkHidden`). |
 | FR-HREP-36 | A player gets a report's income lines once rolls are asked for, all of it once approved, before that nothing: no frame, count or number gap. Report settings, `creatureId` and the left-out count never reach players. |
-| FR-HREP-37 | A `bonus` for a DM-only room goes to players as if there were none. |
+| FR-HREP-37 | A `bonus` for a DM-only room goes to players as if there were none. A room's image ID reaches a player only inside details they may see; that ID is the permission to load it ([FR-ASSET-11, -12](assets-pipeline.md#6-functional-requirements)). |
 
 ### 6.6 MCP
 
@@ -112,12 +112,13 @@ Over the client's own intents ([ADR-0072](../architecture/adr/0072-agent-mcp-ser
 | FR-HREP-38 | `strongholds_list`, `stronghold_get {id}` | Names, states, morale, Stores gold; or everything: rooms, staff, details, Stores, settings, report headers |
 | FR-HREP-39 | `stronghold_save {id?, …}` | New, or edit: name, notes, defenders, shown or DM only, report settings |
 | | `stronghold_put_room`, `stronghold_put_staff` | Add, or change by ID: only the given fields change |
+| | `stronghold_put_reminder {id, facilityId?, …}` | A room's benefit as a [reminder](reminders.md) for the party or a character: add, or change by ID |
 | FR-HREP-40 | `stronghold_build {id, facilityId, action: start \| finish, pay?}` | FR-HREP-10, -11 |
 | | `stronghold_stores {id, coins? \| item?, from, to}` | Gold and items in or out; one end is always these Stores |
 | FR-HREP-41 | `stronghold_report_get`, `stronghold_report_write` | Read; make, change lines and text, ask for rolls |
 | | `stronghold_report_approve {id, name}` | FR-HREP-32; `name` must match the stronghold's. Only when the DM asks |
 | FR-HREP-42 | `calendar_get`, `calendar_pass_days {days, reason?, strongholds?}`, `calendar_put_event` | Date, months and events; days on, or back below 0; an event |
-| FR-HREP-43 | — | **No tool** removes a room, staff member, stronghold, report or event, rolls income, or sets up the months: the DM does that in the app |
+| FR-HREP-43 | — | **No tool** removes a room, staff member, reminder, stronghold, report or event, rolls income, or sets up the months: the DM does that in the app |
 
 ## 7. UI/UX notes
 
@@ -153,13 +154,13 @@ New tables only; the `stronghold` record keeps its shape and its 48 KB bound ([p
 | | campaignId, strongholdId, kind | text | `facility` \| `staff` |
 | | description, rules, requirements, staffing / about | text | FR-HREP-01, -02 |
 | | imageAssetId, creatureId | text \| null | |
-| | incomeTimes, bonus | integer, JSON leaf | |
+| | incomeTimes, incomeDays, bonus | integer ×2, JSON leaf | |
 | | daysDone | integer \| null | Work so far |
 | | hidden | boolean | FR-HREP-35 |
 | **Stronghold plan** | id | text | The stronghold's ID |
 | | reportEvery, sharePercent | integer | 0 = none |
 | | stewardId, rollerId | text \| null | Staff member, character |
-| | costs | JSON leaf | `[{id, label, gp \| dice}]`, ≤ 10 |
+| | costs | JSON leaf | `[{id, label, gp \| dice, everyDays}]`, ≤ 10 |
 | | sinceReport, ahead | integer | Days counted; FR-HREP-15 |
 | | stood | JSON leaf | Days each room stood since the last report |
 | **Stronghold report** | id, campaignId, strongholdId, number | text, integer | Number 1, 2, 3 … per stronghold |
@@ -198,7 +199,7 @@ No REST. DM only, but for `hold.rollIncome`.
 | `StrongholdDaysPassed` | stronghold, details, plan, drafts | Players: shown rooms only |
 | `StrongholdPlanSaved` | plan | DM only |
 | `StrongholdReportSaved`, `…Deleted` | report | FR-HREP-36 |
-| `StrongholdIncomeRolled` | report, log entry | The log line: everyone who sees the stronghold |
+| `StrongholdIncomeRolled` | report, log entry | The log line: public, or DM only for a DM-only stronghold |
 | `StrongholdReportApproved` | report, loot entries, `stores-coin` | As the Stores ([FR-LOOT-32](party-loot.md#6-functional-requirements)) |
 
 - Every event is `quietWhenUnchanged` ([FR-HOLD-09](strongholds.md#6-functional-requirements)).
@@ -227,7 +228,8 @@ No REST. DM only, but for `hold.rollIncome`.
 Estimates; slices 1 and 3 measure them (CON-44).
 
 - **Snapshot:** 0 B. The `stronghold` record is unchanged, so ≤ 48 KB per edit and the ≤ 380 KB load hold.
-- **Details:** ≈ 1.5 KB a room, loaded when a stronghold opens: ≈ 15 KB for 10 rooms, ≤ 100 KB at 24 rooms with full texts.
+- **Details:** ≈ 1.5 KB a room, loaded when a stronghold opens: ≈ 15 KB for 10 rooms, ≤ 190 KB at 24 rooms and 40 staff with full texts.
+- **Show / hide:** showing sends no details or reports; clients load them when they open a tab. Hiding sends deletes only, ≈ 100 B each: ≤ 19 KB at the caps, on top of [FR-HOLD-12](strongholds.md#6-functional-requirements)'s frame.
 - **Reports:** headers ≈ 250 B each, ≤ 240 KB at every cap. A body ≈ 3 KB, ≤ 20 KB at the caps.
 - **Passing days:** one frame with the changed rooms, ≈ 5 KB for a real stronghold.
 
@@ -237,9 +239,9 @@ Estimates; slices 1 and 3 measure them (CON-44).
 
 | Level | What |
 |---|---|
-| Unit | `FR-HREP-05 bonuses` add up, stop while not built. `FR-HREP-14 days`: a jump over a finish and two reports = the same days one by one. `FR-HREP-15 back and on again`. `FR-HREP-24 days stood`, upgrade halfway. `FR-HREP-25 rounding`. `FR-HREP-29 loss`: no share |
+| Unit | `FR-HREP-05 bonuses` add up, stop while not built. `FR-HREP-14 days`: a jump over a finish and two reports = the same days one by one. `FR-HREP-15 back and on again`. `FR-HREP-24 days stood`, upgrade halfway. `FR-HREP-25 income`: rounding, 10 and 60 days on a 30-day roll. `FR-HREP-12 bonus follows an upgrade`. `FR-HREP-29 loss`: no share |
 | Integration | `FR-HREP-10 start`: payment, order of upgrades, a DM-only room with `pay` → `invalid`. `FR-HREP-12 finish replaces`. `FR-HREP-18 rest` with the calendar off, on, not set up. `FR-HREP-22 twelve`. `FR-HREP-27 once`, by the wrong player → `forbidden`. `FR-HREP-32 approve`: conservation ([FR-LOOT-39](party-loot.md#6-functional-requirements)), crash before and after commit. `upgrade:check` |
-| **Leak check** | Raw frames, acks and loads of a player: no vault, nor its +50 % in any sum, no draft, no settings, no `creatureId`; none after show → hide |
+| **Leak check** | Raw frames, acks and loads of a player: no vault, nor its +50 % in any sum, no draft, no settings, no `creatureId`, no image ID of a hidden room; none after show → hide. `FR-HREP-31 hidden after the draft`: a room, a staff member and the steward hidden between draft and approval are in no player frame |
 | MCP | `FR-HREP-38 – -43`: each tool, its checker, the allow-list ([FR-AGENT-14](agent-api.md#6-functional-requirements) unchanged) |
 | E2E | `stronghold-reports.e2e.ts`: pass 5 days → draft → player rolls → approve → Stores for both |
 
@@ -260,7 +262,7 @@ Estimates; slices 1 and 3 measure them (CON-44).
 
 | On | What we need | Status |
 |---|---|---|
-| [strongholds](strongholds.md) | **Amends** FR-HOLD-04 ("no rule links state and replaces"), -13, -14, -17, -19, -24, -31, -33; §4, §16 and OQ-HOLD-03 reversed | complete, built |
+| [strongholds](strongholds.md) | **Amends** FR-HOLD-04 ("no rule links state and replaces"), -13, -14, -17, -19, -20 (two notices), -24, -25, -27, -31, -33; §4, §16 and OQ-HOLD-03 reversed | complete, built |
 | [calendar](calendar.md) | **Amends** FR-CAL-06, -07, -08; §4 reversed for strongholds and long rests | complete, built, not yet used at the table |
 | [party-board](party-board.md), [character-sheet-full](character-sheet-full.md) | **Amends** FR-PARTY-79, FR-CHARX-121 (`passDay`) | complete, built |
 | [notifications](notifications.md) | One more kind: income rolls asked for | complete, built |
