@@ -49,9 +49,8 @@ import { cn } from "../../lib/utils";
 import { useHasType, useRecords, useSync } from "../../sync/store";
 import { CompendiumNameLinks, LinkedName } from "../compendium/name-links";
 import { timeOf } from "../notifications/parts";
-import { useInView } from "../party-board/in-view";
-import { type SessionLabel, useSessionLabels } from "../session-timeline/labels";
-import { SessionLabelText } from "../session-timeline/SessionLabelText";
+import { type SessionLabel, useSessionLabels } from "../sessions/labels";
+import { SessionLabelText } from "../sessions/SessionLabelText";
 import { useOpenStronghold } from "../strongholds/memory";
 import {
   bySession,
@@ -559,7 +558,7 @@ function SessionHeading({ label }: { label: SessionLabel }) {
       <h4
         data-slot="section-label"
         data-testid="loot-session"
-        data-day={label.key}
+        data-record-id={label.key}
         // The headings' colour: Gilt gives a section label's muted text its gold.
         className="text-base font-semibold text-foreground [:root[data-theme=gilt]_&]:text-muted-foreground"
       >
@@ -792,7 +791,7 @@ export function LootLog() {
   const wallets = useRecords<WalletRecord>(WALLET_TYPE);
   const chars = useCharacters();
   const stores = useStores();
-  const labels = useSessionLabels({ inView: useInView() });
+  const labels = useSessionLabels();
   const names = useMemo(() => new Map(chars.map((c) => [c.id, c.name])), [chars]);
   const holdNames = useMemo(() => new Map(stores.map((s) => [s.id, s.name])), [stores]);
   const [editing, setEditing] = useState<string | null>(null);
@@ -834,9 +833,9 @@ export function LootLog() {
       />
     );
   // FR-TLINE-20: one flat list, headings between the rows, so a row being edited keeps its typing
-  // when its session changes ("Since last session" → today). No session list → no headings.
+  // when its session changes (the DM moves it, a new session). No session list → no headings.
   const log = labels.ready
-    ? bySession(sorted, (e) => labels.at(e.createdAt)).flatMap((g) => [
+    ? bySession(sorted, (e) => labels.ofLoot(e)).flatMap((g) => [
         <SessionHeading key={`session-${g.label.key}`} label={g.label} />,
         ...g.entries.map(row),
       ])
