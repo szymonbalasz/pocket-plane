@@ -266,15 +266,16 @@ export default function NotePane({
             {heading}
             {head}
           </div>
-          <div className="flex flex-wrap items-center gap-1 px-3 py-1">{actions}</div>
+          <div className="flex flex-wrap items-center gap-1 px-3 py-2">{actions}</div>
         </>
       ) : (
         headSlot && createPortal(head, headSlot)
       )}
       {bannerSlot === undefined ? alertBox : bannerSlot && createPortal(alertBox, bannerSlot)}
-      {/* r1: the editor keeps about three lines; the Linked from box gives way first. */}
+      {/* r1: the editor keeps about three lines; the Linked from box gives way first. In the window
+          it lines up with the heading and that box, with a gap between the two. */}
       <div
-        className={fit === "window" ? "min-h-[4.75rem] flex-1" : ""}
+        className={fit === "window" ? "mx-3 mb-2 min-h-[4.75rem] flex-1" : ""}
         data-testid="notes-editor-box"
       >
         <NoteEditor

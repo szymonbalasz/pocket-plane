@@ -829,9 +829,17 @@ test("N8 FR-NOTES-25 FR-NOTES-26 FR-NOTES-27 FR-NOTES-28 FR-NOTES-30 categories:
       "lining-nums",
     );
 
+  // The text box lines up with the Linked from box, with a gap between them.
+  const editorBox = dmWin.getByTestId("notes-editor-box");
+  const text = await editorBox.boundingBox();
+  const linked = await dmWin.getByTestId("notes-backlinks").boundingBox();
+  if (!text || !linked) throw new Error("no text box or Linked from box");
+  expect(Math.abs(text.x - linked.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(text.width - linked.width)).toBeLessThanOrEqual(1);
+  expect(linked.y - (text.y + text.height)).toBeGreaterThanOrEqual(7);
+
   // r1: down to the window's minimum the editor keeps ~3 lines; the box gives way first
   // (title + one row), and grows back to four rows when there is room.
-  const editorBox = dmWin.getByTestId("notes-editor-box");
   await resizeTo(dm, dmWin, 320, 280);
   expect((await editorBox.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(66);
   const small = (await box(dmWin).boundingBox())?.height ?? 0;
