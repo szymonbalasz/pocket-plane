@@ -39,6 +39,7 @@ import type { RecordChange } from "../../events/types";
 import { requireAsset } from "../assets-pipeline/commands";
 import { notify } from "../notifications/helpers";
 import { insertItemEntry } from "../party-loot/item-entries";
+import { nextEntryTime } from "../party-loot/rows";
 import {
   requireStores,
   storesCoinChanges,
@@ -287,9 +288,10 @@ export const addItem = defineCommand({
     const end: HolderEnd = holder ?? PARTY;
     if (end.kind === "stores") requireStores(env, cid, end.strongholdId);
     const stores = storesCoinsBefore(env, cid, storesIds(end));
-    const times = timesOnArrival(env, end, dmOnly === true);
+    const at = nextEntryTime(env, cid);
+    const times = timesOnArrival(env, end, dmOnly === true, at);
     const { change, after } = putToHolder(env, cid, end, item, times, dmOnly === true);
-    const entry = insertItemEntry(env, cid, WORLD, end, after.name, item.qty, dmOnly === true);
+    const entry = insertItemEntry(env, cid, WORLD, end, after.name, item.qty, dmOnly === true, at);
     env.emit({
       type: PartyItemAdded.type,
       campaignId: cid,
