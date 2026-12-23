@@ -226,7 +226,7 @@ export const SP1_COMMANDS: readonly PaletteCommand[] = [
     run(ctx) {
       // The Session tab, as a click on it; its Show button sends (FR-SHELL-94).
       const you = ctx.store.you;
-      statsViews().set(you ? viewKey(you) : null, { tab: "session", sessionFromN: null });
+      statsViews().set(you ? viewKey(you) : null, { tab: "session", session: null });
       ctx.shell.openWindow(STATS_WINDOW_KIND);
     },
   },

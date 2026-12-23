@@ -5,7 +5,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { loadBundle } from "@fixtures/index";
 import type { Credential } from "@shared/protocol/frames";
-import { dayLabel } from "@shared/stats/rules";
 import {
   DmLuckResult,
   PlayerFightResult,
@@ -99,12 +98,10 @@ describe("FR-FIX-29 session-sim-12 stats views", () => {
     expect(anchored.today.rows.some((r) => r.rolls > 0)).toBe(true);
     // Campaign totals unchanged.
     expect(anchored.campaign.rows).toEqual(fixed.campaign.rows);
-    // Fixture fights read the load day ("Fight 3 · Thu 22 Oct"), never "Thu 1 Jan".
+    // Fixture fights name the fixture's stored session (FR-SESS-20).
     const labels = (f: typeof fixed.fights) => f.map((x) => x.label);
     expect(labels(anchored.fights).length).toBeGreaterThan(0);
-    for (const l of labels(anchored.fights)) {
-      expect(l).toContain(dayLabel("2026-10-22T19:40:00.000Z"));
-    }
-    for (const l of labels(fixed.fights)) expect(l).toContain(dayLabel(FIXTURE_INSTANT));
+    for (const l of [...labels(anchored.fights), ...labels(fixed.fights)])
+      expect(l).toMatch(/^Fight \d+ · Session 1$/);
   }, 60_000);
 });

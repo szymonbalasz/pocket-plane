@@ -80,7 +80,7 @@ test("FR-SHELL-94 awards open the window (DM): a closed window opens (by feature
   const view = {
     tab: "session" as const,
     fightKey: "enc-1",
-    sessionFromN: 7,
+    session: { sessionId: "s7" },
     highlightsOpen: null,
     luckScope: null,
   };
@@ -103,7 +103,7 @@ test("FR-STATS-34 summary opens Stats (DM): a closed window opens (by feature), 
   const view = {
     tab: "fight" as const,
     fightKey: "enc-9",
-    sessionFromN: null,
+    session: null,
     highlightsOpen: true,
     luckScope: null,
   };

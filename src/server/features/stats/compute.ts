@@ -3,11 +3,10 @@
 // then the pure formulas of `@shared/stats/rules`. Reads only, through the owners' read helpers.
 
 import { tableSessions } from "@shared/session-timeline/table-sessions";
+import { notPlayedYet } from "@shared/sessions/schemas";
 import { campaignAwards, campaignRecords, campaignRows } from "@shared/stats/campaign";
 import {
-  dayLabel,
   fightRows,
-  neutralFightLabel,
   rollsForParty,
   type SessionBounds,
   type StatsCharacter,
@@ -25,15 +24,18 @@ import {
   trophyCase,
 } from "@shared/stats/rules-b";
 import {
+  type Award,
   DM_ONLY_SESSIONS_MAX,
   FIGHTS_MAX,
   type FightSummary,
   SESSIONS_MAX,
   type SessionAwards,
   type SessionRow,
+  type StatsAwardsPayload,
 } from "@shared/stats/schemas";
+import type { SessionRef } from "@shared/stats/session-ref";
 import { and, eq, sql } from "drizzle-orm";
-import { forbidden, notFound } from "../../commands/errors";
+import { forbidden, invalid, notFound } from "../../commands/errors";
 import type { Tx } from "../../db/client";
 import { entity } from "../../db/schema";
 import {
@@ -57,7 +59,9 @@ import {
   rollFacts,
   type StatsViewer,
 } from "../dice-roll-log/stats-read";
+import type { SessionPlay } from "../sessions/play";
 import type { Partials } from "./partials";
+import type { SessionsRead } from "./sessions-read";
 
 type Read = Pick<Tx, "select" | "all">;
 
@@ -158,31 +162,40 @@ export function rolledUnseen(
 export interface Fights {
   /** The viewer's fights, oldest `startedAt` first. */
   listed: FightRow[];
-  label: Map<string, string>;
+  /** The fight itself: the DM's encounter name; a player's "Fight 2 · Session 37". "" = not listed. */
+  name(id: string): string;
+  /** With the session it began in, for everyone: "Old Crypt · Session 37" (FR-SESS-20). */
+  where(id: string): string;
 }
+
+/** Room left of a session's name in a fight label. */
+const FIGHT_NAME_MAX = 64;
 
 /**
  * FR-STATS-15: the DM lists every started / ended encounter under its name; a player only those
- * with a counted public fact, as "Fight N · Tue 20 Oct" (N by `startedAt` among them, OQ-STATS-19).
+ * with a counted public fact, as "Fight N" (N by `startedAt` among them, OQ-STATS-19). Its session
+ * (none → its date) is worked out when a label is asked for.
  */
-export function fightsFor(r: StatsRead): Fights {
+export function fightsFor(r: StatsRead, sessions: SessionsRead): Fights {
+  const dm = r.viewer.role === "dm";
   const all = fightsOf(r.db, r.campaignId);
-  if (r.viewer.role === "dm") {
-    return { listed: all, label: new Map(all.map((f) => [f.id, f.name])) };
-  }
-  const withFact = publicFactEncounters(r.db, r.campaignId);
-  const listed = all.filter((f) => withFact.has(f.id));
-  return {
-    listed,
-    label: new Map(listed.map((f, i) => [f.id, neutralFightLabel(i + 1, f.startedAt)])),
+  const withFact = dm ? null : publicFactEncounters(r.db, r.campaignId);
+  const listed = withFact ? all.filter((f) => withFact.has(f.id)) : all;
+  const index = new Map(listed.map((f, i) => [f.id, { f, n: i + 1 }]));
+  const where = (id: string) => {
+    const x = index.get(id);
+    if (!x) return "";
+    const name = dm ? x.f.name.slice(0, FIGHT_NAME_MAX) : `Fight ${x.n}`;
+    return `${name} · ${sessions.whenOf(x.f)}`;
   };
+  return { listed, where, name: dm ? (id) => index.get(id)?.f.name ?? "" : where };
 }
 
 const summaries = (f: Fights): FightSummary[] =>
   [...f.listed]
     .reverse()
     .slice(0, FIGHTS_MAX)
-    .map((x) => ({ key: x.id, label: f.label.get(x.id) ?? "", status: x.status }));
+    .map((x) => ({ key: x.id, label: f.where(x.id), status: x.status }));
 
 /** FR-STATS-52: a player's label for the started fight before it has a public fact. */
 export const THIS_FIGHT_LABEL = "This fight";
@@ -234,8 +247,8 @@ export function fightRolls(
  * default (and the started fight by id) is the started one even before a public fact, labelled
  * "This fight", and it heads the picker's list then (SB1 walkthrough). Sprint 8: + `highlights` per role (FR-STATS-31).
  */
-export function fightStats(r: StatsRead, encounterId: string | undefined) {
-  const f = fightsFor(r);
+export function fightStats(r: StatsRead, sessions: SessionsRead, encounterId: string | undefined) {
+  const f = fightsFor(r, sessions);
   const started =
     r.viewer.role === "dm"
       ? undefined
@@ -274,7 +287,7 @@ export function fightStats(r: StatsRead, encounterId: string | undefined) {
   return {
     fight: {
       key: pick.id,
-      label: f.label.get(pick.id) ?? THIS_FIGHT_LABEL,
+      label: f.where(pick.id) || THIS_FIGHT_LABEL,
       round: pick.round,
       status: pick.status,
       rows: fightRows(r.viewer.role, facts, combatants),
@@ -355,102 +368,147 @@ export function characters(db: Read, campaignId: string): Map<string, StatsChara
   return new Map(rows.map((c) => [c.id, c]));
 }
 
-/** The session holding `n` (absent: the newest) that the viewer can list; else null / `not_found`. */
-export function pickSession(
-  r: StatsRead,
-  sessions: readonly SessionBounds[],
-  n: number | undefined,
-) {
-  const list = listable(r, sessions);
-  if (n === undefined) return list.at(-1) ?? null;
-  const s = sessionOf(sessions, n);
-  const hit = s ? list.find((x) => x.s === s) : undefined;
-  if (!hit) throw notFound("Session not found");
-  return hit;
+// ---------- one session's numbers (SESS §6.1) ----------
+
+/**
+ * What counts for a session: its stretches, plus all of the fights moved in and none of those moved out
+ * (FR-SESS-13). A `SessionPlay` is one.
+ */
+export interface PlayScope {
+  stretches: readonly { fromN: number; toN: number }[];
+  fightsIn: ReadonlySet<string>;
+  fightsOut: ReadonlySet<string>;
 }
 
-/** `stats.query {scope: "session"}`: one session's 9 awards for the viewer (FR-STATS-12). */
+/** One stretch alone (a derived session, FR-STATS-13). */
+export const stretchScope = (s: { fromN: number; toN: number }): PlayScope => ({
+  stretches: [s],
+  fightsIn: new Set(),
+  fightsOut: new Set(),
+});
+
+/** Every counted fact of the session, seen by the viewer or not, in log order. */
+export function scopeFacts(r: StatsRead, p: PlayScope): CombatFact[] {
+  const lines = p.stretches
+    .flatMap(({ fromN, toN }) => combatFacts(r.db, { campaignId: r.campaignId, fromN, toN }))
+    .filter((f) => !p.fightsIn.has(f.encounterId) && !p.fightsOut.has(f.encounterId));
+  if (p.fightsIn.size === 0) return lines;
+  const moved = [...p.fightsIn].flatMap((encounterId) => combatFacts(r.db, { encounterId }));
+  return [...lines, ...moved].sort((a, b) => a.n - b.n);
+}
+
+type ScopedRoll = Pick<RollFact, "rollId" | "n" | "encounterId" | "category" | "actorId">;
+
+/**
+ * The session's rolls, each once: those `read` finds in its stretches but not in a fight moved out,
+ * and those of the fights moved in (FR-STATS-32's rule, wherever their lines are), in log order.
+ */
+function scopeRolls<X extends ScopedRoll>(
+  r: StatsRead,
+  p: PlayScope,
+  read: (fromN: number, toN: number) => X[],
+): X[] {
+  const out = new Map<string, X>();
+  const add = (x: X) => {
+    if (!out.has(x.rollId)) out.set(x.rollId, x);
+  };
+  if (p.fightsIn.size === 0 && p.fightsOut.size === 0) {
+    for (const s of p.stretches) for (const x of read(s.fromN, s.toN)) add(x);
+    return [...out.values()];
+  }
+  const moved = fightsOf(r.db, r.campaignId).flatMap((fight) => {
+    const into = p.fightsIn.has(fight.id);
+    if (!into && !p.fightsOut.has(fight.id)) return [];
+    const scope = fightScope(r, fight);
+    return scope ? [{ fight, scope, into }] : [];
+  });
+  const holds = (m: (typeof moved)[number], x: X) =>
+    m.scope.fromN <= x.n && x.n <= m.scope.toN && inFight(x, m.fight, m.scope);
+  const gone = moved.filter((m) => !m.into);
+  for (const s of p.stretches)
+    for (const x of read(s.fromN, s.toN)) if (!gone.some((m) => holds(m, x))) add(x);
+  for (const m of moved)
+    if (m.into) for (const x of read(m.scope.fromN, m.scope.toN)) if (holds(m, x)) add(x);
+  return [...out.values()].sort((a, b) => a.n - b.n);
+}
+
+export interface ScopeNumbers {
+  /** Every counted fact, seen or not: a fight's part is filtered from it (recap). */
+  all: CombatFact[];
+  /** The viewer's. */
+  facts: CombatFact[];
+  rolls: RollFact[];
+  unseen: Set<UnseenKind>;
+}
+
+/**
+ * A session's counted facts and rolls for the viewer, and BL-121's `unseen`: the kinds of party line
+ * or roll in it the DM counts and they don't see.
+ */
+export function scopeNumbers(
+  r: StatsRead,
+  p: PlayScope,
+  chars: ReadonlyMap<string, StatsCharacter>,
+): ScopeNumbers {
+  const all = scopeFacts(r, p);
+  const { facts, unseen } = seenFacts(r.viewer, all, chars);
+  const rolls = scopeRolls(r, p, rollReader(r));
+  if (r.viewer.role !== "dm") {
+    const hidden = scopeRolls(r, p, (fromN, toN) => hiddenPartyRolls(r, chars, fromN, toN));
+    if (rolledUnseen(hidden, rolls)) unseen.add("rolled");
+  }
+  return { all, facts, rolls, unseen };
+}
+
+/** FR-STATS-12: the awards of a session's numbers, as the Session tab, the recap and Campaign count them. */
+export const awardsOf = (
+  r: StatsRead,
+  x: ScopeNumbers,
+  chars: ReadonlyMap<string, StatsCharacter>,
+  fightLabel: (encounterId: string) => string,
+): Award[] =>
+  sessionAwards({
+    role: r.viewer.role,
+    facts: x.facts,
+    rolls: x.rolls,
+    characters: chars,
+    fightLabel,
+    unseen: x.unseen,
+  });
+
+/** `stats.query {scope: "session"}`: one session's awards for the viewer (FR-STATS-12). */
 export function sessionStats(
   r: StatsRead,
-  sessions: readonly SessionBounds[],
-  n: number | undefined,
+  sessions: SessionsRead,
+  ref: SessionRef = {},
 ): { session: SessionAwards | null } {
-  const hit = pickSession(r, sessions, n);
-  if (!hit) return { session: null };
-  const { s, span } = hit;
+  const s = sessions.resolve(ref);
+  if (!s) return { session: null };
   const chars = characters(r.db, r.campaignId);
-  const rolls = rollFacts(r.db, r.viewer, r.campaignId, s.fromN, s.toN);
-  const { facts, unseen } = sessionSeenFacts(r, s, chars, rolls);
-  const labels = fightsFor(r).label;
-  const awards = sessionAwards({
-    role: r.viewer.role,
-    facts,
-    rolls,
-    characters: chars,
-    fightLabel: (id) => labels.get(id) ?? "",
-    unseen,
-  });
+  const x = scopeNumbers(r, s, chars);
   return {
     session: {
-      fromN: s.fromN,
-      toN: s.toN,
-      from: span.from,
-      to: span.to,
-      fights: new Set(facts.map((f) => f.encounterId)).size,
-      awards,
+      sessionId: s.id,
+      played: sessions.hasPlay(s),
+      awards: awardsOf(r, x, chars, fightsFor(r, sessions).where),
     },
   };
 }
 
-/** A session's counted facts the viewer sees (by line `n`, FR-STATS-13). */
-export const sessionFactsOf = (r: StatsRead, s: SessionBounds): CombatFact[] =>
-  visibleFacts(
-    r.viewer,
-    combatFacts(r.db, { campaignId: r.campaignId, fromN: s.fromN, toN: s.toN }),
-  );
+/** FR-NOTE-48's payload: the session and its date. */
+export const awardsPayload = (s: SessionPlay): StatsAwardsPayload => ({
+  sessionId: s.id,
+  day: s.date,
+});
 
 /**
- * `sessionFactsOf` + BL-121's `unseen` for the session's awards: the facts' kinds (`seenFacts`)
- * and, for players, `rolled` when the DM counts a party roll in it they don't see (`rolls`: the
- * viewer's counted rolls of the session, when the caller holds them).
+ * SESS §9: the session a DM shares or shows awards of. An upcoming one has nothing to show and players
+ * must not learn of it.
  */
-export function sessionSeenFacts(
-  r: StatsRead,
-  s: SessionBounds,
-  chars: ReadonlyMap<string, StatsCharacter>,
-  rolls?: readonly { rollId: string }[],
-): { facts: CombatFact[]; unseen: Set<UnseenKind> } {
-  const seen = seenFacts(
-    r.viewer,
-    combatFacts(r.db, { campaignId: r.campaignId, fromN: s.fromN, toN: s.toN }),
-    chars,
-  );
-  if (r.viewer.role === "dm") return seen;
-  const hidden = hiddenPartyRolls(r, chars, s.fromN, s.toN);
-  const counted = () => rolls ?? rollFacts(r.db, r.viewer, r.campaignId, s.fromN, s.toN);
-  if (hidden.length > 0 && rolledUnseen(hidden, counted())) seen.unseen.add("rolled");
-  return seen;
-}
-
-/**
- * FR-STATS-78 (RECAP's read seam): the fights with a counted fact the viewer sees inside session
- * `s` (the rule `sessionsStats` counts by), oldest `startedAt` first, among the viewer's fights
- * (`fightsFor`). A caller holding the session's facts and `fightsFor` passes them (one read each).
- */
-export function sessionFights(
-  r: StatsRead,
-  s: SessionBounds,
-  facts: readonly CombatFact[] = sessionFactsOf(r, s),
-  fights: Fights = fightsFor(r),
-): FightRow[] {
-  const ids = new Set(facts.map((f) => f.encounterId));
-  return fights.listed.filter((f) => ids.has(f.id));
-}
-
-/** FR-NOTE-48's payload: the key, the times players see (else the DM's) and a date label. */
-export function awardsPayload(s: SessionBounds, features: readonly string[]) {
-  const span = visibleSpan(s, "player", features) ?? s;
-  return { fromN: s.fromN, toN: s.toN, from: span.from, to: span.to, label: dayLabel(span.from) };
+export function shareable(sessions: SessionsRead, sessionId: string): SessionPlay {
+  const s = sessions.resolve({ sessionId }) as SessionPlay;
+  if (sessions.isUpcoming(s.id)) throw invalid(notPlayedYet(s.name));
+  return s;
 }
 
 // ---------- luck and trophies (sprint 8, FR-STATS-37–46) ----------
@@ -460,32 +518,40 @@ export function awardsPayload(s: SessionBounds, features: readonly string[]) {
  * an owned creature now (a pet entity, an owned token, an owned combatant by its line's encounter
  * and name): integrator ruling (SB0 gate pick 6), such rolls count nowhere.
  */
-export function luckRolls(r: StatsRead, fromN?: number, toN?: number): RollFact[] {
-  const rolls = rollFacts(r.db, r.viewer, r.campaignId, fromN, toN);
-  const o = ownedActors(r.db, r.campaignId);
-  for (const x of rolls) {
-    if (x.actorId === null) continue;
-    if (x.actorKind === "token") x.owned = o.tokens.has(x.actorId);
-    else if (x.actorKind === "entity") {
-      x.owned =
-        o.entities.has(x.actorId) ||
-        (x.encounterId !== null &&
-          o.combatants.has(ownedCombatantKey(x.encounterId, x.actorId, x.actorName))) ||
-        o.named.has(`${x.actorId}|${x.actorName}`);
+export const luckRolls = (r: StatsRead, fromN?: number, toN?: number): RollFact[] =>
+  rollReader(r)(fromN, toN);
+
+/** `luckRolls` for several ranges: the owned creatures are read once. */
+function rollReader(r: StatsRead): (fromN?: number, toN?: number) => RollFact[] {
+  let owned: ReturnType<typeof ownedActors> | null = null;
+  return (fromN, toN) => {
+    const rolls = rollFacts(r.db, r.viewer, r.campaignId, fromN, toN);
+    owned ??= ownedActors(r.db, r.campaignId);
+    const o = owned;
+    for (const x of rolls) {
+      if (x.actorId === null) continue;
+      if (x.actorKind === "token") x.owned = o.tokens.has(x.actorId);
+      else if (x.actorKind === "entity") {
+        x.owned =
+          o.entities.has(x.actorId) ||
+          (x.encounterId !== null &&
+            o.combatants.has(ownedCombatantKey(x.encounterId, x.actorId, x.actorName))) ||
+          o.named.has(`${x.actorId}|${x.actorName}`);
+      }
     }
-  }
-  return rolls;
+    return rolls;
+  };
 }
 
 /**
- * `stats.query {scope: "luck"}` (FR-STATS-40): one session the viewer can list (`n` inside it;
- * absent = the newest) read now, or the campaign from the session partials (FR-STATS-46).
+ * `stats.query {scope: "luck"}` (FR-STATS-40): one session (absent: the newest with play)
+ * read now, or the campaign from the session partials (FR-STATS-46).
  */
 export function luckStats(
   r: StatsRead,
-  sessions: readonly SessionBounds[],
+  sessions: SessionsRead,
   partials: Partials,
-  input: { n?: number; campaign?: true },
+  input: { sessionId?: string | undefined; campaign?: true | undefined },
 ) {
   const chars = characters(r.db, r.campaignId);
   if (input.campaign) {
@@ -494,14 +560,14 @@ export function luckStats(
       return { luck: { scope: "campaign" as const, pending: true as const, rows: [] } };
     return { luck: { scope: "campaign" as const, rows: luckRows(all.luck, chars, r.viewer.role) } };
   }
-  const hit = pickSession(r, sessions, input.n);
-  if (!hit) return { luck: { scope: "session" as const, rows: [] } };
+  const s = sessions.resolve({ sessionId: input.sessionId });
+  if (!s) return { luck: { scope: "session" as const, rows: [] } };
   const tallies = new Map<string, LuckTally>();
-  addLuck(tallies, luckRolls(r, hit.s.fromN, hit.s.toN), chars, r.viewer.role);
+  addLuck(tallies, scopeRolls(r, s, rollReader(r)), chars, r.viewer.role);
   return {
     luck: {
       scope: "session" as const,
-      fromN: hit.s.fromN,
+      sessionId: s.id,
       rows: luckRows(tallies, chars, r.viewer.role),
     },
   };
@@ -513,6 +579,7 @@ export function luckStats(
  */
 export function trophiesStats(
   r: StatsRead,
+  sessions: SessionsRead,
   partials: Partials,
   characterId: string,
   playerId: string | null,
@@ -525,14 +592,13 @@ export function trophiesStats(
   }
   const all = partials.campaign(r, chars);
   if (all.pending) return { trophies: { characterId, pending: true as const } };
-  const labels = fightsFor(r).label;
   return {
     trophies: {
       characterId,
       ...trophyCase(
         all.trophies.get(characterId),
         all.luck.get(characterId),
-        (id) => labels.get(id) ?? "",
+        fightsFor(r, sessions).where,
         all.unseen,
       ),
     },
@@ -541,38 +607,24 @@ export function trophiesStats(
 
 // ---------- campaign (sprint 10 T3, FR-STATS-81–87) ----------
 
-/** FR-STATS-83: a record's fight: the DM's name + day; a player's neutral label (holds the day). */
-function fightWhen(r: StatsRead, fights: Fights): (encounterId: string) => string {
-  const startedAt = new Map(fights.listed.map((f) => [f.id, f.startedAt]));
-  return (id) => {
-    const label = fights.label.get(id) ?? "";
-    const at = startedAt.get(id);
-    if (r.viewer.role !== "dm" || !at) return label;
-    return `${label.slice(0, 64)} · ${dayLabel(at)}`;
-  };
-}
-
 /**
- * `stats.query {scope: "campaign"}` (FR-STATS-81–84): the header (sessions the viewer lists,
- * fights with a counted fact they see, monsters slain), the party's lifetime table, the records
- * and the session awards won, all from the session partials (FR-STATS-46, ADR-0062).
+ * `stats.query {scope: "campaign"}` (FR-STATS-81–84): the header (sessions with play the viewer sees,
+ * FR-SESS-29; fights with a counted fact they see; monsters slain), the party's lifetime table and the
+ * records from the stretch partials (FR-STATS-46, ADR-0062), and the awards won, per session.
  */
-export function campaignStats(
-  r: StatsRead,
-  sessions: readonly SessionBounds[],
-  partials: Partials,
-) {
+export function campaignStats(r: StatsRead, sessions: SessionsRead, partials: Partials) {
   const chars = characters(r.db, r.campaignId);
   const all = partials.campaign(r, chars);
-  if (all.pending) return { campaign: { pending: true as const } };
+  const wins = all.pending ? null : partials.wins(r, sessions, chars);
+  if (all.pending || wins === null) return { campaign: { pending: true as const } };
   return {
     campaign: {
-      sessions: listable(r, sessions).length,
+      sessions: sessions.list.filter((s) => sessions.hasPlay(s)).length,
       fights: all.fights.size,
       slain: all.slain,
       rows: campaignRows(all.trophies, all.luck, chars),
-      records: campaignRecords(all.trophies, chars, fightWhen(r, fightsFor(r)), all.unseen),
-      awards: campaignAwards(all.wins, chars),
+      records: campaignRecords(all.trophies, chars, fightsFor(r, sessions).where, all.unseen),
+      awards: campaignAwards(wins, chars),
     },
   };
 }

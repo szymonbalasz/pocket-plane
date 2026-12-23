@@ -17,9 +17,12 @@ import { recapMemory } from "./index";
 export function recapSetup() {
   const t = statsSetup();
   /** One `recap.query` as `actor` (default the DM), past the rate window. */
-  const recap = <R extends DmRecap | PlayerRecap = DmRecap>(actor: Actor = t.h.dm, n?: number) => {
+  const recap = <R extends DmRecap | PlayerRecap = DmRecap>(
+    actor: Actor = t.h.dm,
+    sessionId?: string,
+  ) => {
     t.clock.advance(1000);
-    return t.run<DmRecapResult>(RECAP_QUERY_INTENT, n === undefined ? {} : { n }, actor)
+    return t.run<DmRecapResult>(RECAP_QUERY_INTENT, sessionId ? { sessionId } : {}, actor)
       .recap as R | null;
   };
   const share = (input: RecapShareInput, actor: Actor = t.h.dm) =>

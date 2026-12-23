@@ -1,5 +1,7 @@
 // Test support for stats: combat-tracker's ambush (Mira, Thorn; Goblin, Goblin 2 visible; Wolf,
 // Elite hidden) started, with helpers to apply, roll and query as the DM or a player.
+import { dayOf } from "@shared/session-timeline/days";
+import { type SaveSessionResult, SESSIONS_INTENTS } from "@shared/sessions/schemas";
 import {
   type DmFightResult,
   type DmLuckResult,
@@ -11,13 +13,24 @@ import {
   type TrophiesResult,
 } from "@shared/stats/schemas";
 import { fixedClock } from "../../commands/context";
-import { combatant, encounter, gameLogEntry, hpChange, roll } from "../../db/schema";
+import {
+  combatant,
+  encounter,
+  gameLogEntry,
+  hpChange,
+  roll,
+  session as storedSession,
+} from "../../db/schema";
 import type { Actor } from "../../events/types";
+import { campaignFeatures } from "../campaign-management/features";
 import { applyHp, undoCommand } from "../combat-tracker/hp";
 import { startCommand } from "../combat-tracker/lifecycle";
 import { combatSetup } from "../combat-tracker/testing";
 import { ROLL } from "../dice-roll-log/commands";
+import { sessionsOf } from "../sessions";
+import type { StatsRead } from "./compute";
 import { statsMemory } from "./index";
+import { SessionsRead } from "./sessions-read";
 
 export function statsSetup() {
   const t = combatSetup();
@@ -68,11 +81,34 @@ export function statsSetup() {
       { scope: "fight", ...(encounterId ? { encounterId } : {}) },
       actor,
     );
-  const session = (actor: Actor = t.h.dm, n?: number) =>
-    fresh<SessionResult>({ scope: "session", ...(n !== undefined ? { n } : {}) }, actor);
+  /** The stored session on the clock's day, made when there is none ("Session 1", "Session 2", …). */
+  const keepSession = (): string => {
+    const date = dayOf(clock.iso());
+    const rows = t.s.db.select().from(storedSession).all();
+    const held = rows.find((r) => r.campaignId === t.h.campaignId && r.date === date);
+    if (held) return held.id;
+    const name = `Session ${rows.length + 1}`;
+    return t.run<SaveSessionResult>(SESSIONS_INTENTS.save, { name, date }).sessionId;
+  };
+  /** The next day, with a session of its own. */
+  const nextDay = () => {
+    clock.advance(24 * 3600_000);
+    return keepSession();
+  };
+  const sessionId = keepSession();
+  const read = (role: "dm" | "player" = "dm"): StatsRead => ({
+    db: t.s.db,
+    campaignId: t.h.campaignId,
+    viewer: { role, features: campaignFeatures(t.s.db, t.h.campaignId) },
+  });
+  /** The stored sessions as a role sees them now. */
+  const stored = (role: "dm" | "player" = "dm") =>
+    new SessionsRead(sessionsOf(t.s).sources, read(role), dayOf(clock.iso()));
+  const session = (actor: Actor = t.h.dm, id?: string) =>
+    fresh<SessionResult>({ scope: "session", ...(id ? { sessionId: id } : {}) }, actor);
   const sessions = (actor: Actor = t.h.dm) => fresh<SessionsResult>({ scope: "sessions" }, actor);
-  /** Sprint 8: luck of a session (`n` inside it; absent = the newest) or the campaign. */
-  const luck = (actor: Actor = t.h.dm, o: { n?: number; campaign?: true } = {}) =>
+  /** Sprint 8: luck of a session (absent = the newest with play) or the campaign. */
+  const luck = (actor: Actor = t.h.dm, o: { sessionId?: string; campaign?: true } = {}) =>
     fresh<DmLuckResult>({ scope: "luck", ...o }, actor).luck;
   const trophies = (characterId: string, actor: Actor = t.h.dm) =>
     fresh<TrophiesResult>({ scope: "trophies", characterId }, actor).trophies;
@@ -86,6 +122,11 @@ export function statsSetup() {
     undo,
     roll,
     query,
+    sessionId,
+    keepSession,
+    nextDay,
+    read,
+    stored,
     fight,
     session,
     sessions,
@@ -150,8 +191,19 @@ export function history(t: StatsSetup) {
     { id: t.miraId, name: "Mira" },
     { id: t.thornId, name: "Thorn" },
   ];
+  const stored: Rows<typeof storedSession> = [];
   for (let s = 0; s < BENCH_SESSIONS; s++) {
     let ms = t0 + s * 24 * 3600_000;
+    // Each evening is a stored session (SESS §6.1).
+    stored.push({
+      id: `b-s-${s}`,
+      campaignId: cid,
+      name: `Evening ${s + 1}`,
+      nameFold: `evening ${s + 1}`,
+      date: dayOf(iso(ms)),
+      createdAt: iso(ms),
+      updatedAt: iso(ms),
+    });
     const at = () => {
       ms += 10_000;
       return iso(ms);
@@ -280,6 +332,7 @@ export function history(t: StatsSetup) {
     }
     for (let o = 0; o < OTHER; o++) line("roll", true, null, []);
   }
+  insertAll(t, storedSession, stored);
   insertAll(t, encounter, encs);
   insertAll(t, combatant, cbs);
   insertAll(t, gameLogEntry, entries);

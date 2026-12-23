@@ -18,10 +18,10 @@ test("FR-RECAP-28 palette: 'Session recap' found by its keywords on both clients
     }
     const you = ctx.store.you;
     if (!you) throw new Error("no viewer");
-    recapViews().set(viewKey(you), { fromN: 7 });
+    recapViews().set(viewKey(you), { session: { sessionId: "s7" } });
     await COMMANDS.find((c) => c.id === "recap.open")?.run(ctx);
     expect(ctx.calls).toEqual([`open:${RECAP_WINDOW_KIND}`]);
-    expect(recapViews().get(viewKey(you))).toEqual({ fromN: null });
+    expect(recapViews().get(viewKey(you))).toEqual({ session: null });
     expect(ctx.windows.find((w) => w.kind === RECAP_WINDOW_KIND)?.state).toBe("open");
   }
 });

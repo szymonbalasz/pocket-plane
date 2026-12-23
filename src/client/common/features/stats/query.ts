@@ -5,7 +5,9 @@
 
 import type { EventFrame } from "@shared/protocol/frames";
 import { STATS_QUERY_INTENT, type StatsQueryInput } from "@shared/stats/schemas";
+import { DAY_IN_NO_SESSION } from "@shared/stats/session-ref";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useEventFrame, useSync } from "../../sync/store";
 import { useWindowShown } from "../play-shell/ShellWindow";
 import { PENDING_RETRY_MS } from "./logic";
@@ -79,4 +81,22 @@ export function useStatsQuery<R>(
 
   const retry = useCallback(() => q.current?.retry(), []);
   return { state, retry };
+}
+
+/**
+ * `not_found` for a picked fight / session (gone or hidden): back to the default. A notification's day
+ * that is in no session any more says so (SESS §9).
+ */
+export function useDropMissing<R>(
+  state: Pick<QueryState<unknown, R>, "status" | "error">,
+  picked: boolean,
+  drop: () => void,
+) {
+  const missing = state.status === "error" && state.error?.code === "not_found" && picked;
+  const noSession = missing && state.error?.message === DAY_IN_NO_SESSION;
+  useEffect(() => {
+    if (!missing) return;
+    if (noSession) toast(DAY_IN_NO_SESSION);
+    drop();
+  }, [missing, noSession, drop]);
 }
