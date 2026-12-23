@@ -59,6 +59,7 @@ From the DM's project review ([#489](decisions-log.md)). **Approved to build on 
 | 4 | **Loot by session** | Recaps, the Loot tab and the Inventory tab say which session loot was awarded in. Today the Loot tab shows a clock time and Inventory shows no date | Loot handed out before the evening's first roll counts for the session before ([FR-RECAP-14](specs/session-recap.md#6-functional-requirements)); which session a stack from several sessions shows |
 | 5 | **Area spells against monsters** | Target the creatures inside an area template, roll their saves together, fill in full or half damage | Players in the area: in the first version or not; spells that do nothing on a save; creatures that save and also resist |
 | 6 | In-game calendar | Carried over from the list below | Not discussed in this review |
+| 7 | **Sessions the DM manages** | A name and a date, detected or made by hand; upcoming, merge, move, delete; names instead of dates; MCP tools ([sessions](specs/sessions.md)) | Asked for and built on 2026-12-23 (#496) |
 
 **From the same review, approved with the list above**
 - **Campaign safety (first of all):** a restore command (a leftover `-wal` file can undo a restore without an error); daily and weekly backups beside the newest 10; crashes and browser errors written to a log.
