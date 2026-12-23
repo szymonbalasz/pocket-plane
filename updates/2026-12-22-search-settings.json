@@ -1,6 +1,6 @@
 {
   "title": "Find any setting by typing",
-  "text": "Search for an option, like party vision or gems, and jump straight to its switch.",
+  "text": "Press ⌘K (Ctrl+K on Windows) and type an option, like gems or party vision. Pick it, and Settings opens at the right place.",
   "kind": "new",
   "audience": "dm"
 }
