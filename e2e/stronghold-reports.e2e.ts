@@ -249,6 +249,10 @@ test("FR-HREP-46 FR-HREP-47 FR-HREP-48 FR-HREP-49 FR-HREP-50 the money table and
   await form.getByTestId("hold-defence-form-name").fill("Oil cauldron");
   await form.getByTestId("hold-defence-form-count").fill("");
   await expect(form.getByTestId("hold-defence-form-save")).toBeDisabled();
+  await form.getByTestId("hold-defence-form-count").fill("");
+  await form.getByTestId("hold-defence-form-count").pressSequentially("1000");
+  await expect(form).toContainText("A whole number, 1 to 999");
+  await expect(form.getByTestId("hold-defence-form-save")).toBeDisabled();
   await form.getByTestId("hold-defence-form-count").fill("2");
   await dm.screenshot({ path: info.outputPath("dm-defence-form.png"), animations: "disabled" });
   await form.getByTestId("hold-defence-form-save").click();

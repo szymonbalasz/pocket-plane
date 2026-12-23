@@ -54,6 +54,13 @@ export function MoneyTab({ parts }: { parts: HoldParts }) {
   if (details.state !== "ready") return <DetailsPending details={details} />;
   const money = moneyOf(hold, details.rows);
   const planned = hold.facilities.filter((f) => f.state === "planned" || f.state === "building");
+  // The rows a player has: a planned room's sum that differs rests on a DM-only one.
+  const seen = {
+    facilities: hold.facilities.filter((f) => !isDmOnly(f)),
+    staff: hold.staff.filter((m) => !isDmOnly(m)),
+  };
+  const restsOnHidden = (f: (typeof planned)[number]) =>
+    !isDmOnly(f) && moneyWith(seen, details.rows, f.id) !== moneyWith(hold, details.rows, f.id);
   const covered = daysCovered(coin ? coinsOf(coin) : ZERO_COINS, money.costsPerDay);
   const hidden = money.rows.some((r) => r.dmOnly);
   return (
@@ -156,7 +163,9 @@ export function MoneyTab({ parts }: { parts: HoldParts }) {
                   <Name
                     name={f.name}
                     dmOnly={isDmOnly(f)}
-                    sub={f.state === "building" ? "Building" : undefined}
+                    sub={[f.state === "building" && "Building", restsOnHidden(f) && "Incl. DM only"]
+                      .filter(Boolean)
+                      .join(" · ")}
                   />
                   <td className={cell}>{f.cost === null ? "–" : thousands(f.cost)}</td>
                   <td className={cell}>{f.buildDays ?? "–"}</td>

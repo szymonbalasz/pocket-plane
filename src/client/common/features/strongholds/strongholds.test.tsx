@@ -8,6 +8,8 @@ import type { You } from "@shared/protocol/frames";
 import { lazyAfterSnapshot, markLoaded } from "@shared/protocol/lazy";
 import { emptyStore, type RecordMap } from "@shared/protocol/store";
 import { REMINDER_TEXT_MAX } from "@shared/reminders/schemas";
+import { DEFENCES_MAX, type Defence } from "@shared/strongholds/defences";
+import { NO_FACILITY_DETAIL } from "@shared/strongholds/details";
 import {
   FACILITY_EFFECT_MAX,
   indexOf,
@@ -63,6 +65,7 @@ import {
   totalsLine,
   visibleTabs,
 } from "./logic";
+import { MoneyTab } from "./MoneyTab";
 import { createHoldMemory, holdKey, holdMemory, openStronghold } from "./memory";
 import { StrongholdsTab } from "./StrongholdsTab";
 import { StrongholdWindow } from "./StrongholdWindow";
@@ -503,6 +506,57 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
     const closed = tab(redactStronghold({ ...GREY, defendersDmOnly: true }));
     expect(closed).not.toContain("hold-defence-defenders");
     expect(closed).not.toContain("Defenders");
+  });
+
+  test("FR-HREP-46 FR-HREP-48 FR-HREP-50 the DM's tabs mark what rests on DM-only rows, not a hidden stronghold; a full list says so", () => {
+    const more = { stats: "+5", notes: "", count: 1, dmOnly: false, betterHidden: true };
+    const bow = (id: string, facilityId: string) => ({
+      ...more,
+      id,
+      name: id,
+      better: { facilityId, stats: "+7" },
+    });
+    const head = { campaignId: "c", strongholdId: "grey", hidden: true };
+    const dmTab = (Tab: typeof DefenceTab, hold: StrongholdRecord, defences: Defence[]) =>
+      render(
+        <Tab
+          parts={{
+            hold,
+            dm: true,
+            details: {
+              state: "ready",
+              retry() {},
+              rows: [
+                { ...head, id: "grey", kind: "hold", defences },
+                {
+                  ...head,
+                  ...NO_FACILITY_DETAIL,
+                  id: "map",
+                  kind: "facility",
+                  daysDone: null,
+                  bonusHidden: true,
+                  bonus: { percent: 100, facilityId: "vault" },
+                },
+              ],
+            },
+          }}
+        />,
+        { you: DM },
+      );
+    const NOTE = "players see the stats without it";
+    const hidden = { ...GREY, dmOnly: true };
+    expect(dmTab(DefenceTab, hidden, [bow("a", "forge")])).not.toContain(NOTE);
+    expect(dmTab(DefenceTab, GREY, [bow("a", "vault")])).toContain(NOTE);
+    const eight = Array.from({ length: DEFENCES_MAX }, (_, i) => bow(`d${i}`, "forge"));
+    expect(dmTab(DefenceTab, GREY, eight)).toContain("hold-defence-full");
+    expect(dmTab(DefenceTab, GREY, eight.slice(1))).not.toContain("hold-defence-full");
+    // The Map Room's bonus is for the vault, which earns: only the DM's sum has it.
+    const earns = {
+      ...GREY,
+      facilities: GREY.facilities.map((f) => (f.id === "vault" ? { ...f, incomeDice: "2d6" } : f)),
+    };
+    expect(dmTab(MoneyTab, earns, [])).toContain("Incl. DM only");
+    expect(dmTab(MoneyTab, GREY, [])).not.toContain("Incl. DM only");
   });
 });
 
