@@ -77,9 +77,9 @@ function Section({ title, text, testId }: { title?: string; text: string; testId
   );
 }
 
-/** A band across the card, so the text stays in sight; a click shows the whole picture. */
+/** The whole picture (DM, 2026-12-23); a click folds it to a band, so the text comes into sight. */
 function CardImage({ id, name }: { id: string; name: string }) {
-  const [whole, setWhole] = useState(false);
+  const [whole, setWhole] = useState(true);
   const label = whole ? "Show less of the picture" : "Show the whole picture";
   return (
     <Tip content={label}>

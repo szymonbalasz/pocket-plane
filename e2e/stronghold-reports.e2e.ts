@@ -55,9 +55,13 @@ test("FR-HREP-01 FR-HREP-02 FR-HREP-06 FR-HREP-35 cards, morale and staff for th
   await room(pWin, "Herb Beds").getByTestId("hold-facility-open").click();
   await expect(pWin.getByTestId("hold-card-rules")).toContainText("basket of fresh herbs");
   await expect(pWin.getByTestId("hold-card-image").locator("img")).toBeVisible();
-  await pWin.getByTestId("hold-card-image").click();
-  await expect(pWin.getByTestId("hold-card-image")).toHaveAttribute("data-zoom", "whole");
-  await pWin.getByTestId("hold-card-image").click();
+  // The whole picture at first; a click folds it, another opens it again.
+  const picture = pWin.getByTestId("hold-card-image");
+  await expect(picture).toHaveAttribute("data-zoom", "whole");
+  await picture.click();
+  await expect(picture).toHaveAttribute("data-zoom", "band");
+  await picture.click();
+  await expect(picture).toHaveAttribute("data-zoom", "whole");
   await expect(pWin.getByTestId("hold-card-edit")).toHaveCount(0);
   await p1.screenshot({ path: info.outputPath("player-card.png") });
 
