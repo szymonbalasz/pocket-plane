@@ -181,6 +181,7 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 - **Money questions** ("can they afford it?"): `money` in `stronghold_get` is an average 30 days, before the steward's share.
 - **Reports:** made only when the DM asks; the DM counts the days, so ask for how many. Settings first (once), then `stronghold_report_make`: upkeep, wages and income lines are filled in, DM-only rooms and staff left out. A room that stood for part of the time: its line's `days`. Then the `text`, in the steward's voice, for players: no secrets.
 - **Income in a report:** never roll it or make up a number. `askRolls` with the character's id asks their player, and all players see the income lines from then on: only on the DM's word. A number the DM tells you goes in `typed`.
+- After an error of `stronghold_report_write`, `stronghold_report_get` first: a new line sent again is added twice.
 - **Approving** moves the gold and can't be undone. Show the DM the lines and totals of `stronghold_report_get` first; `net` is the total they said yes to. Don't enter a report's gold with `stronghold_stores` as well.
 - Staff need no creature. Link one with `creatureId` only if the DM has it already. `notes` and `about` are read by players: secrets go in the DM's own notes, or make the person `dmOnly`.
 - Players see changes at once, unless the stronghold, room or person is `dmOnly`. Showing a hidden one: only when the DM asks.

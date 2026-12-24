@@ -10,6 +10,7 @@ import {
   REPORT_OPEN,
   REPORT_TEXT_MAX,
   REPORT_UNROLLED,
+  REPORTS_MAX,
   reportTotals,
   SHOW_HOLD_FIRST,
   STRONGHOLD_PLAN_TYPE,
@@ -18,7 +19,7 @@ import {
   type StrongholdReportBody,
   type StrongholdReportRecord,
 } from "@shared/strongholds/reports";
-import { lootEntry, notification } from "../../db/schema";
+import { lootEntry, notification, strongholdReport } from "../../db/schema";
 import type { Viewer } from "../../ws/records";
 import { storesCoinOf } from "../party-loot/rows";
 import { BODIES_SENT, bodiesByIds, listReports, planOf } from "./reports-rows";
@@ -265,17 +266,22 @@ describe("HREP §13 reports", () => {
     const logged = (fn: () => void) => {
       const n = x.t.events.length;
       fn();
-      return x.t.since(n)[0]?.event.changes[0]?.after as { public: boolean };
+      const { changes } = x.t.since(n)[0]?.event ?? { changes: [] };
+      return {
+        public: (changes[0]?.after as { public: boolean } | undefined)?.public,
+        // Everything the event sends a player, the log entry too: its label has a name and a sum.
+        told: [x.t.p1V, x.t.p2V].flatMap((v) => x.t.s.records.filterChanges(changes, v).changes),
+      };
     };
-    expect(logged(() => x.roll(r, "Beds", 1)).public).toBe(false);
+    expect(logged(() => x.roll(r, "Beds", 1))).toEqual({ public: false, told: [] });
     x.setLine(r, "Beds", { roll: null });
     x.ask(r);
-    expect(logged(() => x.roll(r, "Supplies", 7)).public).toBe(false);
+    expect(logged(() => x.roll(r, "Supplies", 7))).toEqual({ public: false, told: [] });
     expect(lineGp(x.line(r, "Supplies"))).toBe(7);
     expect(logged(() => x.roll(r, "Beds", 2)).public).toBe(true);
   });
 
-  test("FR-HREP-29 FR-HREP-32 approval: every line needs a number, the gold moves once, players read it", () => {
+  test("FR-HREP-29 FR-HREP-30 FR-HREP-32 FR-HREP-33 approval: every line needs a number, the gold moves once, players read it", () => {
     const x = keep();
     const r = x.make();
     expect(errorOf(() => x.approve(r))).toEqual({ code: "conflict", message: REPORT_UNROLLED });
@@ -286,6 +292,8 @@ describe("HREP §13 reports", () => {
       code: "conflict",
       message: REPORT_CHANGED,
     });
+    // The app writes no text of its own.
+    expect(x.body(r).text).toBe("");
     x.run("hold.editReport", { reportId: r, text: "A good month." });
     const n = x.t.events.length;
     const gold = () => storesCoinOf(x.t.s.db, x.t.campaignId, x.id)?.gp ?? 0;
@@ -331,6 +339,18 @@ describe("HREP §13 reports", () => {
     x.approve(r);
     expect(storesCoinOf(x.t.s.db, x.t.campaignId, x.id)?.gp).toBe(-(999_999 * 2 + 90));
     expect(x.header(r).share).toBe(0);
+    // Nothing for the income of 0.
+    expect(
+      x.t.s.db
+        .select()
+        .from(lootEntry)
+        .all()
+        .map((e) => [e.toKind, e.gp]),
+    ).toEqual([
+      ["world", 999_999],
+      ["world", 999_999],
+      ["world", 90],
+    ]);
     const [held, outside] = coinConservation(x.t.s.db, x.t.campaignId);
     expect(held).toEqual(outside);
   });
@@ -374,6 +394,27 @@ describe("HREP §13 reports", () => {
     expect(x.seen(x.t.p1V)).toEqual({ rows: [], bodies: [], plans: [] });
     x.run("hold.update", { strongholdId: x.id, dmOnly: false });
     expect(x.seen(x.t.p1V).rows.map((r) => r.id)).toEqual([done]);
+  });
+
+  test("FR-HREP-34 at most 120 reports; a deleted one makes room and moves no gold", () => {
+    const x = keep();
+    const first = x.make();
+    x.setLine(first, "Beds", { typed: 500 });
+    x.setLine(first, "Supplies", { typed: 0 });
+    x.approve(first);
+    const row = x.t.s.db.select().from(strongholdReport).all()[0];
+    if (!row) throw new Error("no report");
+    for (let i = 2; i <= REPORTS_MAX; i++)
+      x.t.s.db
+        .insert(strongholdReport)
+        .values({ ...row, id: `r${i}`, number: i })
+        .run();
+    expect(codeOf(() => x.make())).toBe("conflict");
+    const gold = () => storesCoinOf(x.t.s.db, x.t.campaignId, x.id)?.gp;
+    const before = gold();
+    x.run("hold.deleteReport", { reportId: first });
+    expect(gold()).toBe(before);
+    expect(x.header(x.make()).number).toBe(REPORTS_MAX + 1);
   });
 
   test("FR-HOLD-19 deleting the stronghold takes its settings and reports along", () => {

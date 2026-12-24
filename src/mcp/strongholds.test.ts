@@ -398,6 +398,7 @@ describe("stronghold tools", () => {
     expect(checked.would[0]).toBe('stronghold_report_make: "Greystone Keep": a draft for 30 days');
     expect(checked.issues.map((i: { call: number }) => i.call)).toEqual([1, 2, 3, 3]);
 
+    const from = p1.frames.length;
     const made = (await call("stronghold_report_make", { id, days: 15, when: "Days 31–45" })).json
       .report;
     expect(made).toMatchObject({ number: 2, state: "draft", steward: "Brenna", roller: "Mira" });
@@ -410,16 +411,30 @@ describe("stronghold tools", () => {
 
     const line = (label: string) => made.lines.find((l: { label: string }) => l.label === label);
     const write = (more: object) => call("stronghold_report_write", { id, reportId, ...more });
-    // A wrong id changes nothing, also not what came before it.
+    // Whatever is wrong is found before the first change, so a retry adds no line twice.
     const n = eventCount();
-    expect((await write({ text: "No", removeLines: ["x"] })).json.code).toBe("not_found");
+    const bribe = { kind: "cost", label: "Bribe", typed: 5 };
+    const typedAll = unrolled.map((l: { id: string }) => ({ id: l.id, typed: 1 }));
+    for (const [wrong, code] of [
+      [{ text: "No", removeLines: ["x"] }, "not_found"],
+      [{ lines: [bribe, { id: "x", typed: 1 }] }, "not_found"],
+      [{ lines: [bribe, { kind: "cost", label: "No number" }] }, "invalid"],
+      [{ lines: [bribe], askRolls: "x" }, "invalid"],
+      [{ lines: [bribe, ...typedAll], askRolls: settings.rollerId }, "conflict"],
+    ] as const) {
+      expect([wrong, (await write(wrong)).json.code]).toEqual([wrong, code]);
+      const input = { id, reportId, ...wrong };
+      expect((await plan({ tool: "stronghold_report_write", input })).issues).toHaveLength(1);
+    }
     expect(eventCount()).toBe(n);
+    // Not a word of the draft has reached the player.
+    await loadable(STRONGHOLD_REPORT_TYPE);
+    const drafted = JSON.stringify(p1.frames.slice(from));
+    for (const secret of [reportId, "Repairs", "Days 31–45", HOLD_SECRET_COST])
+      expect([secret, drafted.includes(secret)]).toEqual([secret, false]);
     const wrote = await write({
       text: "Cold, but dry.",
-      lines: [
-        { id: line(HOLD_SECRET_COST).id, typed: 60 },
-        { kind: "cost", label: "Bribe", typed: 5 },
-      ],
+      lines: [{ id: line(HOLD_SECRET_COST).id, typed: 60 }, bribe],
       removeLines: [line("Repairs").id],
       askRolls: settings.rollerId,
     });
@@ -432,7 +447,16 @@ describe("stronghold tools", () => {
     expect(rolling).toContain(earns);
     for (const secret of [HOLD_SECRET_COST, "Bribe", "Cold, but dry"])
       expect([secret, rolling.includes(secret)]).toEqual([secret, false]);
-    expect(p1.raw()).not.toContain(HOLD_SECRET_COST);
+    const asked = JSON.stringify(p1.frames.slice(from));
+    expect(asked).toContain(reportId);
+    for (const secret of [
+      HOLD_SECRET_COST,
+      "Bribe",
+      "Repairs",
+      "Cold, but dry",
+      'sharePercent":20',
+    ])
+      expect([secret, asked.includes(secret)]).toEqual([secret, false]);
 
     const approve = (more: object = {}) =>
       call("stronghold_report_approve", { id, reportId, name: "Greystone Keep", net: 0, ...more });

@@ -98,6 +98,21 @@ function setup() {
 
 const range = (n: number, p = "h") => Array.from({ length: n }, (_, i) => `${p}${i}`);
 
+test("FR-SYNC-35 retry asks again for a loaded id whose row is gone, never for one that is there", async () => {
+  const { conn, snapshot, loads, ack } = setup();
+  snapshot();
+  const p = conn.load("t", ["here", "gone"]);
+  ack(loads().at(-1) as Load, [{ id: "here" }]);
+  await p;
+  expect(lazyStatus(conn.snapshot.lazy, "t", ["gone"])).toBe("ready");
+  expect(conn.load("t", ["here", "gone"])).toBeNull();
+  const r = conn.retryLoad("t", ["here", "gone"]);
+  expect(loads().at(-1)?.payload).toEqual({ type: "t", ids: ["gone"] });
+  ack(loads().at(-1) as Load, [{ id: "gone" }]);
+  await r;
+  expect(conn.retryLoad("t", ["here", "gone"])).toBeNull();
+});
+
 test("FR-SYNC-35 useLazyRecords: chunks of 50, no reload of loaded ids, whole-type covers ids, reject → error + retry", async () => {
   const { conn, snapshot, loads, ack, reject } = setup();
   expect(conn.load("t", ["a"])).toBeNull(); // not live yet

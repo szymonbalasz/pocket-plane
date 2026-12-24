@@ -9,6 +9,7 @@ import {
   lineSum,
   MakeReportIntent,
   NO_PLAN,
+  NO_ROLLS,
   PlanInput,
   REPORT_CHANGED,
   REPORT_GONE,
@@ -16,6 +17,7 @@ import {
   REPORT_LOCKED,
   REPORT_OPEN,
   REPORT_UNROLLED,
+  type ReportLine,
   ReportLineInput,
   ReportResult,
   reportTotals,
@@ -27,7 +29,7 @@ import {
   StrongholdReportBody,
   StrongholdReportRecord,
 } from "@shared/strongholds/reports";
-import type { StrongholdRecord } from "@shared/strongholds/schemas";
+import { limitMessage, type StrongholdRecord } from "@shared/strongholds/schemas";
 import { z } from "zod";
 import type { WsSession } from "../client";
 import { AgentError } from "../errors";
@@ -88,7 +90,7 @@ export async function reportsIn(s: WsSession, hold: StrongholdRecord) {
   };
 }
 
-async function reportView(s: WsSession, holdId: string, reportId?: string) {
+async function loadReport(s: WsSession, holdId: string, reportId?: string) {
   const all = await reportsOf(s, holdId);
   const head = reportId === undefined ? all[0] : all.find((r) => r.id === reportId);
   if (!head)
@@ -98,6 +100,11 @@ async function reportView(s: WsSession, holdId: string, reportId?: string) {
     );
   const [body] = await s.load(STRONGHOLD_REPORT_BODY_TYPE, StrongholdReportBody, [head.id]);
   if (!body) throw new AgentError("not_found", REPORT_GONE);
+  return { head, body };
+}
+
+async function reportView(s: WsSession, holdId: string, reportId?: string) {
+  const { head, body } = await loadReport(s, holdId, reportId);
   const { open, ...totals } = reportTotals(body.lines, body.sharePercent);
   return {
     reportId: head.id,
@@ -148,7 +155,6 @@ async function planHold(ctx: PlanContext, id: string) {
 async function planReport(ctx: PlanContext, id: string, reportId: string) {
   const head = (await ctx.world.reports()).find((r) => r.id === reportId && r.strongholdId === id);
   if (!head) ctx.issue(["reportId"], NO_REPORT(reportId));
-  else if (head.state === "approved") ctx.issue(["reportId"], REPORT_LOCKED);
   const body = head && (await ctx.world.reportBody(reportId));
   return head && body ? { head, body } : null;
 }
@@ -243,6 +249,71 @@ const WriteInput = z
     { message: "Give something to change" },
   );
 
+type LineChanges = Pick<z.output<typeof WriteInput>, "lines" | "removeLines">;
+
+/** The stored lines as they will be; added ones have their number already. */
+const linesAfter = (stored: readonly ReportLine[], { lines, removeLines }: LineChanges) =>
+  stored
+    .filter((l) => !removeLines?.includes(l.id))
+    .map((l) =>
+      (lines ?? [])
+        .filter((x) => x.id === l.id)
+        .reduce<ReportLine>((a, x) => ({ ...a, ...x, id: a.id }), l),
+    );
+const leftToRoll = (lines: readonly ReportLine[]) =>
+  lines.filter((l) => l.kind === "income" && lineGp(l) === null).length;
+
+/**
+ * What the server would refuse, all of it before the first intent: a call that fails halfway and is
+ * made again would add its new lines twice.
+ */
+function writeProblems(
+  at: {
+    hold: StrongholdRecord;
+    head: StrongholdReportRecord;
+    body: StrongholdReportBody;
+    characters: readonly EntityRecord[];
+  },
+  { lines, removeLines, askRolls }: LineChanges & { askRolls?: string | undefined },
+) {
+  const out: {
+    path: (string | number)[];
+    code: "invalid" | "not_found" | "conflict";
+    message: string;
+  }[] = [];
+  const add = (code: (typeof out)[number]["code"], path: (string | number)[], message: string) =>
+    out.push({ code, path, message });
+  if (at.head.state === "approved") add("conflict", ["reportId"], REPORT_LOCKED);
+  const byId = new Map(at.body.lines.map((l) => [l.id, l]));
+  lines?.forEach((l, i) => {
+    if (l.id === undefined) {
+      if (!l.kind || l.label === undefined || l.typed == null)
+        add("invalid", ["lines", i], "A new line needs a kind, a label and a number");
+      return;
+    }
+    const stored = byId.get(l.id);
+    if (!stored) add("not_found", ["lines", i, "id"], NO_LINE(l.id));
+    else if (l.typed === null && stored.dice === null && stored.times === 0)
+      add("invalid", ["lines", i, "typed"], "This line needs a number");
+  });
+  removeLines?.forEach((l, i) => {
+    if (!byId.has(l) || removeLines.indexOf(l) !== i)
+      add("not_found", ["removeLines", i], NO_LINE(l));
+  });
+  // Lines are added before any is removed.
+  const added = lines?.filter((l) => l.id === undefined).length ?? 0;
+  if (at.body.lines.length + added > REPORT_LINES_MAX)
+    add("conflict", ["lines"], limitMessage("Line", REPORT_LINES_MAX));
+  if (askRolls === undefined) return out;
+  const who = at.characters.find((e) => e.id === askRolls);
+  if (who?.kind !== "character" || !who.ownerPlayerId)
+    add("invalid", ["askRolls"], "askRolls is a character with a player: see characters_list");
+  if (at.hold.dmOnly) add("conflict", ["askRolls"], SHOW_HOLD_FIRST);
+  if (leftToRoll(linesAfter(at.body.lines, { lines, removeLines })) === 0)
+    add("conflict", ["askRolls"], NO_ROLLS);
+  return out;
+}
+
 const reportWrite = defineTool({
   name: "stronghold_report_write",
   description:
@@ -251,16 +322,20 @@ const reportWrite = defineTool({
     "instead of the sum, null = the sum again, roll: null = roll it again}), without `id` add one " +
     "({kind: income | cost, label, typed}). `removeLines`: line ids. `askRolls`: a character's id; " +
     "their player is told to roll the income and all players see the income lines from then on: " +
-    "only when the DM asks. You never roll or make up a roll; `typed` holds what the DM gave you.",
+    "only when the DM asks. You never roll or make up a roll; `typed` holds what the DM gave you. " +
+    "Everything is checked before the first change; after an error read the report again before " +
+    "you retry, or a line may be added twice.",
   input: WriteInput,
   write: true,
   run: ({ caller }, { id, reportId, lines, removeLines, askRolls, ...edit }) =>
     caller.ws({ write: true }, async (s) => {
-      // Everything is looked up first, so a wrong id changes nothing.
-      const now = await reportView(s, id, reportId);
-      const has = new Set(now.lines.map((l) => l.id));
-      for (const l of [...(lines ?? []).flatMap((x) => x.id ?? []), ...(removeLines ?? [])])
-        if (!has.has(l)) throw new AgentError("not_found", NO_LINE(l));
+      const hold = await holdOf(s, id);
+      const { head, body } = await loadReport(s, id, reportId);
+      const [problem] = writeProblems(
+        { hold, head, body, characters: s.records(ENTITY_TYPE, EntitySchema) },
+        { lines, removeLines, askRolls },
+      );
+      if (problem) throw new AgentError(problem.code, problem.message);
       const set = pick(edit, Object.keys(editShape));
       if (set) await s.intent("hold.editReport", { reportId, ...set });
       for (const line of lines ?? []) await s.intent("hold.saveReportLine", { reportId, line });
@@ -274,24 +349,20 @@ const reportWrite = defineTool({
     if (!hold) return "stronghold_report_write: nothing (no such stronghold)";
     const found = await planReport(ctx, id, reportId);
     if (!found) return `stronghold_report_write: "${hold.name}": nothing (no such report)`;
-    const has = new Set(found.body.lines.map((l) => l.id));
-    lines?.forEach((l, i) => {
-      if (l.id !== undefined && !has.has(l.id)) ctx.issue(["lines", i, "id"], NO_LINE(l.id));
-      if (l.id === undefined && (!l.kind || l.label === undefined || l.typed == null))
-        ctx.issue(["lines", i], "A new line needs a kind, a label and a number");
-    });
-    removeLines?.forEach((l, i) => {
-      if (!has.has(l)) ctx.issue(["removeLines", i], NO_LINE(l));
-    });
-    if (askRolls && hold.dmOnly) ctx.issue(["askRolls"], SHOW_HOLD_FIRST);
+    for (const p of writeProblems(
+      { hold, ...found, characters: ctx.world.entities },
+      { lines, removeLines, askRolls },
+    ))
+      ctx.issue(p.path, p.message);
+    const roller = ctx.world.entities.find((e) => e.id === askRolls)?.name ?? askRolls;
     const parts = [
       changed(edit),
       lines?.length ? `${lines.length} lines changed or added` : "",
       removeLines?.length ? `${removeLines.length} lines removed` : "",
       askRolls
-        ? `asks ${await planRoller(ctx, askRolls, ["askRolls"])}'s player: "${incomeRollsText(
+        ? `asks ${roller}'s player: "${incomeRollsText(
             hold.name,
-            found.body.lines.filter((l) => l.kind === "income" && lineGp(l) === null).length,
+            leftToRoll(linesAfter(found.body.lines, { lines, removeLines })),
           )}"; players see the income lines`
         : "",
     ].filter(Boolean);
@@ -328,7 +399,8 @@ const reportApprove = defineTool({
     const found = await planReport(ctx, id, reportId);
     if (!found) return `stronghold_report_approve: "${hold.name}": nothing (no such report)`;
     const sum = reportTotals(found.body.lines, found.body.sharePercent);
-    if (sum.open > 0) ctx.issue(["reportId"], REPORT_UNROLLED);
+    if (found.head.state === "approved") ctx.issue(["reportId"], REPORT_LOCKED);
+    else if (sum.open > 0) ctx.issue(["reportId"], REPORT_UNROLLED);
     else if (sum.net !== net) ctx.issue(["net"], REPORT_CHANGED);
     return (
       `stronghold_report_approve: "${hold.name}": report ${found.head.number}: ` +

@@ -11,7 +11,7 @@ import { and, eq } from "drizzle-orm";
 import { armCrashHook } from "../../commands/crash";
 import { closeDb, type Db } from "../../db/client";
 import { stateDigest } from "../../db/digest";
-import { campaign, entity, partyItem, reminder, stronghold } from "../../db/schema";
+import { campaign, entity, lootEntry, partyItem, reminder, stronghold } from "../../db/schema";
 import { silentLogger } from "../../log";
 import { createServices } from "../../services";
 import { createTestServices, DM_ACTOR } from "../../testing/services";
@@ -182,6 +182,10 @@ test("FR-HREP-32 crash: a report's gold and its lock commit together or not at a
     (b, committed) => {
       const gp = storesCoinOf(b.db, cid(b), holdId(b))?.gp;
       expect([report(b)?.state, gp]).toEqual(committed ? ["approved", 220] : ["draft", 120]);
+      // One entry: the costs of 0 write none.
+      const lines = b.db.select().from(lootEntry).all();
+      const own = lines.filter((e) => e.text.startsWith("Report 1"));
+      expect(own.map((e) => [e.text, e.gp])).toEqual(committed ? [["Report 1: income", 100]] : []);
       const [held, outside] = coinConservation(b.db, cid(b));
       expect(held).toEqual(outside);
     },

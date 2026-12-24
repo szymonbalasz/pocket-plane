@@ -561,11 +561,20 @@ function ReadReport({
 function ReportBody({ parts, report }: { parts: HoldParts; report: ReportView }) {
   const loaded = useLazyRecords<ReportBodyView>(STRONGHOLD_REPORT_BODY_TYPE, [report.id]);
   const body = useKeptRows(loaded, parts.dm).find((r) => r.id === report.id);
+  // An older report hidden with its stronghold isn't sent again when that is shown: ask once.
+  const { state, retry } = loaded;
+  const missing = state === "ready" && !body;
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (!missing || asked) return;
+    setAsked(true);
+    retry();
+  }, [missing, asked, retry]);
   if (!body)
-    return loaded.state === "error" ? (
+    return state === "error" || (missing && asked) ? (
       <div className="flex items-center gap-2">
         <p className="text-destructive">Couldn't load this report.</p>
-        <Button size="sm" variant="outline" data-testid="hold-report-retry" onClick={loaded.retry}>
+        <Button size="sm" variant="outline" data-testid="hold-report-retry" onClick={retry}>
           Retry
         </Button>
       </div>
