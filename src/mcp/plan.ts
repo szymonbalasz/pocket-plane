@@ -37,6 +37,12 @@ import {
   STRONGHOLD_DETAIL_TYPE,
   StrongholdDetailRecord,
 } from "@shared/strongholds/details";
+import {
+  STRONGHOLD_REPORT_BODY_TYPE,
+  STRONGHOLD_REPORT_TYPE,
+  StrongholdReportBody,
+  StrongholdReportRecord,
+} from "@shared/strongholds/reports";
 import { STRONGHOLD_TYPE, StrongholdRecord } from "@shared/strongholds/schemas";
 import { z } from "zod";
 import type { Caller, WsSession } from "./client";
@@ -91,6 +97,9 @@ export interface PlanWorld {
   strongholds(): Promise<StrongholdRecord[]>;
   /** What defends one stronghold. */
   defences(strongholdId: string): Promise<readonly DefenceView[]>;
+  /** Every stronghold report's header (cached), and what is in one. */
+  reports(): Promise<StrongholdReportRecord[]>;
+  reportBody(id: string): Promise<StrongholdReportBody | null>;
   reminders(): Promise<ReminderRecord[]>;
   partyItems(): Promise<PartyItemRecord[]>;
   /** An imported definition by id (`sync.load`, cached); null = none. */
@@ -218,6 +227,7 @@ export function worldOf(s: WsSession): PlanWorld {
   let notes: NoteRecord[] | undefined;
   let handouts: HandoutRecord[] | undefined;
   let strongholds: StrongholdRecord[] | undefined;
+  let reports: StrongholdReportRecord[] | undefined;
   let reminders: ReminderRecord[] | undefined;
   let partyItems: PartyItemRecord[] | undefined;
   return {
@@ -252,6 +262,14 @@ export function worldOf(s: WsSession): PlanWorld {
     },
     async defences(id) {
       return defencesOf(await s.load(STRONGHOLD_DETAIL_TYPE, StrongholdDetailRecord, [id]), id);
+    },
+    async reports() {
+      reports ??= await s.load(STRONGHOLD_REPORT_TYPE, StrongholdReportRecord);
+      return reports;
+    },
+    async reportBody(id) {
+      const rows = await s.load(STRONGHOLD_REPORT_BODY_TYPE, StrongholdReportBody, [id]);
+      return rows[0] ?? null;
     },
     async reminders() {
       reminders ??= await s.load(REMINDER_TYPE, ReminderRecord);

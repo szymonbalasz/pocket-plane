@@ -202,6 +202,8 @@ N/A: no entity, table, field, record type or event. In memory only: the "auth re
 | `stronghold_save`, `stronghold_put_room`, `stronghold_put_staff`, `stronghold_put_reminder` | [FR-HREP-39](stronghold-reports.md#66-mcp) | `hold.create`, `update`, `saveFacility`, `saveStaff`; `rem.save` | players: what is not DM only |
 | `stronghold_put_defence` | [FR-HREP-51](stronghold-reports.md#67-money-and-defence) | `hold.saveDefence` | as Add defence and Edit in the app |
 | `stronghold_build` | [FR-HREP-40](stronghold-reports.md#66-mcp) | `hold.startWork`, `hold.finishWork` | as Build… and Finish now in the app |
+| `stronghold_report_get` | [FR-HREP-41](stronghold-reports.md#66-mcp) | `sync.load` `stronghold-report`, `stronghold-report-body` | DM view, drafts incl. |
+| `stronghold_report_settings`, `stronghold_report_make`, `stronghold_report_write`, `stronghold_report_approve` | [FR-HREP-41](stronghold-reports.md#66-mcp) | `hold.savePlan`; `makeReport`; `editReport`, `saveReportLine`, `removeReportLine`, `askRolls`; `approveReport` | settings and drafts: DM only; once rolls are asked for the income lines; approved: all of it |
 | `stronghold_stores` | [FR-HREP-40](stronghold-reports.md#66-mcp) | `loot.move`, `party.addItem`, `party.moveItem` | as the same moves in the app |
 
 **No route / intent for:** per-field `type` / `hpFormula` / `tokenShape` (→ `PUT`, OQ-AGENT-03); per-field homebrew edit or `If-Match` (→ GET + `PUT`, OQ-AGENT-04); validate-only (→ `plan_check`, OQ-AGENT-07); entity links (ADR-0011 open → notes text).

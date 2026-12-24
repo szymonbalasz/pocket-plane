@@ -8,14 +8,7 @@ import {
   PARTY_ITEM_TYPE,
   PartyItemRecord,
 } from "@shared/party-board/schemas";
-import {
-  COINS,
-  hasCoins,
-  MoveCoin,
-  MoveText,
-  STORES_COIN_TYPE,
-  StoresCoinRecord,
-} from "@shared/party-loot/schemas";
+import { COINS, hasCoins, MoveCoin, MoveText } from "@shared/party-loot/schemas";
 import { MAX_LOAD_IDS } from "@shared/protocol/lazy";
 import {
   REMINDER_SOURCE_MAX,
@@ -35,7 +28,6 @@ import {
   bonusSources,
   bonusSum,
   countOf,
-  daysDoneOf,
   defencesOf,
   FacilityDetailInput,
   NO_FACILITY_DETAIL,
@@ -62,49 +54,28 @@ import {
   UpdateStrongholdIntent,
 } from "@shared/strongholds/schemas";
 import { z } from "zod";
-import type { AllowedIntent, WsSession } from "../client";
+import type { WsSession } from "../client";
 import { AgentError } from "../errors";
 import type { PlanContext } from "../plan";
 import { defineTool, registerTools } from "./registry";
+import {
+  answer,
+  changed,
+  coinsIn,
+  holdOf,
+  Id,
+  NO_HOLD,
+  NO_ROOM,
+  NO_STAFF,
+  patchOf,
+  pick,
+} from "./shared-holds";
+import { reportsIn } from "./stronghold-reports";
 
-const Id = z.string().min(1).max(64);
-
-const NO_HOLD = (id: string) => `No stronghold ${id}: find ids with strongholds_list`;
-const NO_ROOM = (id: string) => `No room ${id} in this stronghold: see stronghold_get`;
-const NO_STAFF = (id: string) => `No staff member ${id} in this stronghold: see stronghold_get`;
 const NO_DEFENCE = (id: string) => `No defence ${id} in this stronghold: see stronghold_get`;
 const NO_REMINDER = (id: string) => `No reminder ${id} on this stronghold: see stronghold_get`;
 
-/** Every field of a full-replacement input made optional, without its default: absent = as stored. */
-type Patch<S extends z.ZodRawShape> = {
-  [K in keyof S]: z.ZodOptional<S[K] extends z.ZodDefault<infer I> ? I : S[K]>;
-};
-const patchOf = <S extends z.ZodRawShape>(shape: S): Patch<S> =>
-  Object.fromEntries(
-    Object.entries(shape).map(([k, f]) => [
-      k,
-      ((f instanceof z.ZodDefault ? f.unwrap() : f) as z.ZodType).optional(),
-    ]),
-  ) as unknown as Patch<S>;
-
-/** The given fields of `keys` only; undefined when there are none. */
-function pick(from: Record<string, unknown>, keys: readonly string[]) {
-  const given = keys.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]);
-  return given.length > 0 ? Object.fromEntries(given) : undefined;
-}
-const changed = (from: object) =>
-  Object.entries(from)
-    .filter(([k, v]) => k !== "id" && v !== undefined)
-    .map(([k]) => k)
-    .join(", ");
-
 // ---- reads ----
-
-async function holdOf(s: WsSession, id: string): Promise<StrongholdRecord> {
-  const hold = (await s.load(STRONGHOLD_TYPE, StrongholdRecord)).find((h) => h.id === id);
-  if (!hold) throw new AgentError("not_found", NO_HOLD(id));
-  return hold;
-}
 
 /** `sync.load` takes 50 ids; a full stronghold has 64 rooms and staff. */
 async function detailsFor(s: WsSession, ids: readonly string[]) {
@@ -116,11 +87,6 @@ async function detailsFor(s: WsSession, ids: readonly string[]) {
   return out;
 }
 
-const coinsIn = (s: WsSession, id: string) => {
-  const row = s.records(STORES_COIN_TYPE, StoresCoinRecord).find((r) => r.strongholdId === id);
-  return Object.fromEntries(COINS.map((k) => [k, row?.[k] ?? 0]));
-};
-
 function moraleOf(hold: StrongholdRecord, details: readonly StrongholdDetailRecord[]) {
   const from = bonusSources(hold.facilities, details, null);
   return { percent: bonusSum(from), from: from.map((x) => ({ room: x.name, percent: x.percent })) };
@@ -131,8 +97,7 @@ function roomView(hold: StrongholdRecord, details: readonly StrongholdDetailReco
   if (!room) throw new AgentError("not_found", NO_ROOM(id));
   const d = details.find((x) => x.id === id);
   const own = d?.kind === "facility" ? pick(d, Object.keys(NO_FACILITY_DETAIL)) : undefined;
-  const daysDone = daysDoneOf(room, d?.kind === "facility" ? d : undefined);
-  return { ...room, ...NO_FACILITY_DETAIL, ...own, daysDone };
+  return { ...room, ...NO_FACILITY_DETAIL, ...own };
 }
 
 function staffView(hold: StrongholdRecord, details: readonly StrongholdDetailRecord[], id: string) {
@@ -222,8 +187,8 @@ const strongholdGet = defineTool({
   description:
     "One stronghold whole: its header and notes, every room and staff member with their details, " +
     "morale, `money` (30 days: average income, upkeep and wages, what is left), `defences` " +
-    "(`statsNow` = the stats in force), what its Stores hold (coins, items) and the reminders " +
-    "linked to it.",
+    "(`statsNow` = the stats in force), what its Stores hold (coins, items), the reminders " +
+    "linked to it, and its `reports`: the settings and one row for each (stronghold_report_get).",
   input: z.strictObject({ id: Id }),
   write: false,
   run: ({ caller }, { id }) =>
@@ -245,6 +210,7 @@ const strongholdGet = defineTool({
           defences: defenceViews(hold, details),
           stores: { coins: coinsIn(s, id), items: await storesItems(s, id) },
           reminders: reminders.filter((r) => r.strongholdId === id).map(reminderView),
+          reports: await reportsIn(s, hold),
         },
       };
     }),
@@ -333,16 +299,6 @@ const strongholdSave = defineTool({
     return `stronghold_save: "${hold.name}": ${changed(patch)}${flip}`;
   },
 });
-
-function answer<S extends z.ZodType>(
-  schema: S,
-  value: unknown,
-  intent: AllowedIntent,
-): z.output<S> {
-  const r = schema.safeParse(value);
-  if (!r.success) throw new AgentError("internal", `Unexpected ${intent} answer.`);
-  return r.data;
-}
 
 const facilityKeys = Object.keys(FacilityInput.shape);
 const facilityDetailKeys = Object.keys(FacilityDetailInput.shape);

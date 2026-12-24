@@ -12,6 +12,7 @@ import { lootReceivedView } from "@ui/features/party-loot/note-view";
 import { productUpdatesView } from "@ui/features/product-updates/note-view";
 import { sessionRecapView } from "@ui/features/session-recap/note-view";
 import { statsAwardsView, statsFightSummaryView } from "@ui/features/stats/note-view";
+import { holdIncomeView } from "@ui/features/strongholds/note-view";
 import { playerDamageCardView } from "./features/combat-tracker/card-view";
 
 const views: RegisteredView[] = [
@@ -27,6 +28,7 @@ const views: RegisteredView[] = [
   { ...statsFightSummaryView, toastClass: "info" }, // stats-fight-summary (stats, FR-NOTE-68)
   { ...sessionRecapView, toastClass: "info" }, // session-recap (session-recap, FR-RECAP-23)
   { ...productUpdatesView, toastClass: "info" }, // product-updates (product-updates, FR-UPD-18)
+  { ...holdIncomeView, toastClass: "info" }, // hold-income (strongholds, FR-HREP-26)
 ];
 
 export const playerNotificationViews = createNotificationViews(views);

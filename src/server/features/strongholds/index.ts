@@ -15,10 +15,12 @@ import {
 } from "./commands";
 import { removeDefence, saveDefence } from "./defences";
 import {
+  approvedReportByName,
   saveDaysDoneByName,
   saveDefenceByName,
   saveFacilityByName,
   saveFacilityDetailByName,
+  savePlanByName,
   saveReminderByName,
   saveStaffByName,
   saveStaffDetailByName,
@@ -80,6 +82,8 @@ export const strongholds: Feature = {
     r.command(saveStaffDetailByName);
     r.command(saveDaysDoneByName);
     r.command(saveDefenceByName);
+    r.command(savePlanByName);
+    r.command(approvedReportByName);
     r.command(saveReminderByName);
   },
 };

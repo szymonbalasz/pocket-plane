@@ -1,4 +1,4 @@
-// Money tab (HREP §6.7, FR-HREP-46, -47), both clients: a table of what each built room earns on
+// Money tab (HREP §6.7, FR-HREP-46, -47), both clients: the reports (`Reports.tsx`), then a table of what each built room earns on
 // average and costs in 30 days, the wages, the sum; how long the Stores last; what each planned room
 // would change. Only sums of what the viewer holds (`money.ts`): nothing is stored or rolled here.
 import {
@@ -14,6 +14,7 @@ import { cn } from "../../lib/utils";
 import { useRecords } from "../../sync/store";
 import { DetailsPending } from "./DetailsPending";
 import { headLabel, isDmOnly, signedGp, thousands } from "./logic";
+import { Reports } from "./Reports";
 import type { HoldParts } from "./StrongholdWindow";
 
 const cell = "py-1 pl-3 text-right align-top whitespace-nowrap tabular-nums";
@@ -45,7 +46,17 @@ function Name({ name, dmOnly, sub }: { name: string; dmOnly: boolean; sub?: Reac
   );
 }
 
+/** The reports stand on top (HREP §7); they don't wait for the details. */
 export function MoneyTab({ parts }: { parts: HoldParts }) {
+  return (
+    <div className="flex flex-col gap-4 pb-2 text-sm">
+      <Reports key={parts.hold.id} parts={parts} />
+      <MoneyTable parts={parts} />
+    </div>
+  );
+}
+
+function MoneyTable({ parts }: { parts: HoldParts }) {
   const { hold, details } = parts;
   const coin = useRecords<StoresCoinRecord>(STORES_COIN_TYPE).find(
     (r) => r.strongholdId === hold.id,
@@ -64,7 +75,7 @@ export function MoneyTab({ parts }: { parts: HoldParts }) {
   const covered = daysCovered(coin ? coinsOf(coin) : ZERO_COINS, money.costsPerDay);
   const hidden = money.rows.some((r) => r.dmOnly);
   return (
-    <div className="flex flex-col gap-4 pb-2 text-sm" data-testid="hold-money">
+    <div className="flex flex-col gap-4" data-testid="hold-money">
       {money.rows.length === 0 ? (
         <p className="text-muted-foreground" data-testid="hold-money-empty">
           Nothing earns or costs anything yet

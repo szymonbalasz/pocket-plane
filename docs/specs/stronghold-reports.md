@@ -113,7 +113,7 @@ Over the client's own intents ([ADR-0072](../architecture/adr/0072-agent-mcp-ser
 | | `stronghold_report_get {id, reportId?}` | One report whole, the newest without `reportId`; `stronghold_get` lists them all, and the settings |
 | | `stronghold_report_make {id, days?, when?}` | FR-HREP-23 |
 | | `stronghold_report_write {id, reportId, days?, when?, text?, sharePercent?, lines?, removeLines?, askRolls?}` | Change it; `askRolls` names the character |
-| | `stronghold_report_approve {id, name}` | FR-HREP-32; `name` must match the stronghold's. Only when the DM asks |
+| | `stronghold_report_approve {id, reportId, name, net}` | FR-HREP-32; `name` must match the stronghold's, `net` the total the DM saw. Only when the DM asks |
 | FR-HREP-42 | — | *Dropped with §6.3: no calendar tools* |
 | FR-HREP-43 | — | **No tool** removes a room, staff member, reminder, stronghold or report, or rolls income or costs: the DM does that in the app |
 
@@ -200,7 +200,7 @@ No REST. DM only, but for `hold.rollIncome`.
 | `hold.finishWork {strongholdId, facilityId}` | `building`, else `conflict` | — |
 | `hold.saveDefence {strongholdId, defence}` | FR-HREP-48; the room is in this stronghold, else `not_found` | `{defenceId}` |
 | `hold.removeDefence {strongholdId, defenceId}` | — | — |
-| `hold.savePlan {strongholdId, plan}` | FR-HREP-21; steward and character are of this stronghold and campaign, else `not_found` | — |
+| `hold.savePlan {strongholdId, plan}` | FR-HREP-21; a steward of this stronghold, else `not_found`; a character with a player, else `invalid` | — |
 | `hold.makeReport {strongholdId, days, when?}` | FR-HREP-23 | `{reportId}` |
 | `hold.editReport {reportId, days?, when?, text?, sharePercent?}` | Open, else `conflict` | — |
 | `hold.saveReportLine {reportId, line}` | Open; without `id` a new line, else the given fields; ≤ 120 | `{lineId}` |

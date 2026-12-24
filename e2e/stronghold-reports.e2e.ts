@@ -274,6 +274,124 @@ test("FR-HREP-46 FR-HREP-47 FR-HREP-48 FR-HREP-49 FR-HREP-50 the money table and
   expect(await p1.content()).not.toContain("HOLD-SECRET");
 });
 
+test("FR-HREP-21 FR-HREP-26 FR-HREP-27 FR-HREP-31 FR-HREP-32 FR-HREP-36 a report: made, rolled by a player, approved", async ({
+  browser,
+}, info) => {
+  const { page: dm, win: dmWin } = await open(browser);
+  const { page: p1, win: pWin } = await open(browser, "Player 1");
+  const { win: otherWin } = await open(browser, "Player 2");
+  const tab = (win: Locator, value: string) =>
+    win.locator(`[data-testid="hold-tab"][data-value="${value}"]`).click();
+  const line = (win: Locator, name: string) =>
+    win.getByTestId("hold-report-line").filter({ hasText: name });
+  for (const win of [dmWin, otherWin]) await tab(win, "money");
+
+  // The first report is there for everyone who opens the tab.
+  await expect(otherWin.getByTestId("hold-report-text")).toContainText("A quiet month");
+  await expect(otherWin.getByTestId("hold-plan-open")).toHaveCount(0);
+
+  // Settings: another share.
+  await dmWin.getByTestId("hold-plan-open").click();
+  const settings = dm.getByTestId("hold-plan-form");
+  await expect(settings.getByTestId("hold-plan-steward")).toHaveText("Brenna");
+  await expect(settings.getByTestId("hold-plan-cost-amount").nth(1)).toHaveValue("1d100+50");
+  await settings.getByTestId("hold-plan-share").fill("60");
+  await expect(settings.getByTestId("hold-plan-save")).toBeDisabled();
+  await settings.getByTestId("hold-plan-share").fill("20");
+  await dm.screenshot({ path: info.outputPath("dm-settings.png"), animations: "disabled" });
+  await settings.getByTestId("hold-plan-save").click();
+  await expect(settings).toHaveCount(0);
+
+  // A draft: the DM's alone.
+  await dmWin.getByTestId("hold-report-make").click();
+  await dm.getByTestId("hold-report-make-when").fill("Days 31–60");
+  await dm.getByTestId("hold-report-make-save").click();
+  const draft = dmWin.locator('[data-testid="hold-report"][data-value="draft"]');
+  await expect(draft.getByTestId("hold-report-title")).toHaveText(
+    "Report 2 · 30 days · Days 31–60",
+  );
+  await expect(draft.getByTestId("hold-report-left-out")).toBeVisible();
+  await expect(draft.getByTestId("hold-report-approve")).toBeDisabled();
+  await dm.screenshot({ path: info.outputPath("dm-draft.png") });
+  await expect(otherWin.getByTestId("hold-report")).toHaveCount(1);
+
+  // The forge stood for 15 days only.
+  await line(draft, "Forge Hall").first().getByTestId("hold-report-line-edit").click();
+  const form = dm.getByTestId("hold-report-line-form");
+  await form.getByTestId("hold-report-line-form-days").fill("15");
+  await form.getByTestId("hold-report-line-form-save").click();
+  await expect(form).toHaveCount(0);
+  const sum = line(draft, "Forge Hall").first().getByTestId("hold-report-sum");
+  await expect(sum).toHaveText(/^2d6 × 20, \+\d+ %, 15 of 30 days$/);
+  const percent = Number(/\+(\d+) %/.exec((await sum.textContent()) ?? "")?.[1]);
+
+  await draft.getByTestId("hold-report-ask").click();
+  await dm.getByTestId("hold-report-ask-send").click();
+  await expect(otherWin.getByTestId("hold-report-waiting")).toHaveText("Waiting for Mira's rolls");
+  await expect(otherWin.getByTestId("hold-report-roll")).toHaveCount(0);
+
+  // The asked player comes in through the notification.
+  await p1.getByTestId("hold-note-open").first().click();
+  const mine = pWin.locator('[data-testid="hold-report"][data-value="rolling"]');
+  await expect(mine.getByTestId("hold-report-line")).toHaveCount(1);
+  await p1.screenshot({ path: info.outputPath("player-rolling.png") });
+
+  // The DM is typing while the roll comes in.
+  const rolling = dmWin.locator('[data-testid="hold-report"][data-value="rolling"]');
+  await rolling.getByTestId("hold-report-text-edit").fill("Cold, but dry.");
+  await mine.getByTestId("hold-report-roll").click();
+  await expect(mine.getByTestId("hold-report-roll")).toHaveCount(0);
+  await expect(mine.getByTestId("hold-report-waiting")).toContainText("Everything is rolled");
+  const rolled = Number(await line(mine, "Forge Hall").getAttribute("data-value"));
+  const dice = Number(
+    /^(\d+) ×/.exec(
+      (await line(mine, "Forge Hall").getByTestId("hold-report-sum").textContent()) ?? "",
+    )?.[1],
+  );
+  expect(rolled).toBe(Math.floor((dice * 20 * (100 + percent)) / 200));
+  await expect(line(rolling, "Forge Hall").first()).toHaveAttribute("data-value", String(rolled));
+  await expect(rolling.getByTestId("hold-report-text-edit")).toHaveValue("Cold, but dry.");
+  await rolling.getByTestId("hold-report-text-save").click();
+
+  // The extra cost is the DM's roll, and nothing of it reaches a player before the approval.
+  await line(rolling, "HOLD-SECRET-COST").getByTestId("hold-report-roll").click();
+  await expect(rolling.getByTestId("hold-report-open")).toHaveCount(0);
+  expect(await p1.content()).not.toContain("HOLD-SECRET");
+  expect(await p1.content()).not.toContain("Cold, but dry.");
+  await line(rolling, "HOLD-SECRET-COST").getByTestId("hold-report-line-edit").click();
+  await form.getByTestId("hold-report-line-form-label").fill("Raw materials");
+  await form.getByTestId("hold-report-line-form-typed").fill("60");
+  await form.getByTestId("hold-report-line-form-save").click();
+  await expect(line(rolling, "Raw materials")).toHaveAttribute("data-value", "60");
+  await dm.screenshot({ path: info.outputPath("dm-rolled.png") });
+
+  // Upkeep 240, wages 390, repairs 100, materials 60. A gift makes up for the loss, so the Stores
+  // keep what the next test counts on.
+  await rolling.getByTestId("hold-report-line-add").click();
+  await form.getByTestId("hold-report-line-form-kind").click();
+  await dm
+    .locator('[data-testid="hold-report-line-form-kind-option"][data-value="Income"]')
+    .click();
+  await form.getByTestId("hold-report-line-form-label").fill("A gift");
+  await form.getByTestId("hold-report-line-form-typed").fill(String(790 - rolled));
+  await form.getByTestId("hold-report-line-form-save").click();
+  await expect(rolling.getByTestId("hold-report-net")).toHaveText("0 gp");
+  await rolling.getByTestId("hold-report-approve").click();
+  await expect(dm.getByTestId("hold-report-approve-summary")).toContainText(
+    "790 gp go into the Stores, 790 gp come out of them (0). That leaves 120 gp there.",
+  );
+  await dm.screenshot({ path: info.outputPath("dm-approve.png"), animations: "disabled" });
+  await dm.getByTestId("hold-report-approve-confirm").click();
+  for (const win of [dmWin, pWin, otherWin]) {
+    await expect(win.getByTestId("hold-report")).toHaveCount(2);
+    await expect(win.getByTestId("hold-report-text")).toHaveText("Cold, but dry.");
+    await expect(win.getByTestId("hold-report-net")).toHaveText("0 gp");
+  }
+  await p1.screenshot({ path: info.outputPath("player-report.png") });
+  await tab(pWin, "stores");
+  await expect(pWin.getByTestId("loot-stores-coin")).toContainText("120");
+});
+
 test("FR-HREP-08 FR-HREP-10 FR-HREP-12 the DM upgrades a room from the Stores; the player follows it live", async ({
   browser,
 }, info) => {
@@ -312,7 +430,7 @@ test("FR-HREP-08 FR-HREP-10 FR-HREP-12 the DM upgrades a room from the Stores; t
   for (const win of [dmWin, pWin]) {
     await expect(state(win, "Forge Hall")).toHaveText("Built");
     await expect(room(win, "Great Forge").getByTestId("hold-facility-figures")).toContainText(
-      "0 of 15 days",
+      "Takes 15 days",
     );
     await expect(room(win, "Forge Hall").getByTestId("hold-facility-replaces")).toHaveText(
       "Upgrade: Great Forge",
