@@ -17,6 +17,7 @@ const EXPECTED: Record<string, string> = {
   "charx-approved": "info",
   "mod-trigger": "info",
   "handout-shared": "info",
+  "hold-income": "info",
   "cbt-summon-concentration": "card",
   "stats-awards": "info",
   "roll-request": "card",

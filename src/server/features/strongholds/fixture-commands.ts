@@ -9,6 +9,7 @@ import {
 } from "@shared/reminders/schemas";
 import { DefenceInput } from "@shared/strongholds/defences";
 import { FacilityDetailInput, StaffDetailInput } from "@shared/strongholds/details";
+import { PlanInput, reportTotals } from "@shared/strongholds/reports";
 import { FACILITY_GONE, FacilityInput, STAFF_GONE, StaffInput } from "@shared/strongholds/schemas";
 import { z } from "zod";
 import { type CommandEnv, defineCommand } from "../../commands/commands";
@@ -18,6 +19,8 @@ import { campaignOf } from "../scenes-map/rows";
 import { emitUpdated, loadHold, saveFacilityIn, saveStaffIn } from "./commands";
 import { saveDefenceIn } from "./defences";
 import { putDaysDone } from "./details";
+import { approveReport, editReport, makeReport, savePlan, saveReportLine } from "./reports";
+import { bodiesByIds } from "./reports-rows";
 import { getStronghold } from "./rows";
 
 const Id = z.string().min(1).max(64);
@@ -122,6 +125,39 @@ export const saveDefenceByName = defineCommand({
       stats: betterWith.stats,
     };
     return saveDefenceIn(env, strongholdId, better ? { ...defence, better } : defence);
+  },
+});
+
+/** `hold.savePlan` with the steward by name. */
+export const savePlanByName = defineCommand({
+  name: "hold.savePlanByName",
+  input: z.strictObject({ strongholdId: Id, steward: z.string().min(1), plan: PlanInput }),
+  execute({ strongholdId, steward, plan }, env) {
+    const hold = getStronghold(env.tx, campaignOf(env.actor), strongholdId);
+    const member = hold?.staff.find((m) => m.name === steward);
+    if (!member) throw notFound(STAFF_GONE);
+    savePlan.execute({ strongholdId, plan: { ...plan, stewardId: member.id } }, env);
+  },
+});
+
+/** A 30-day report made, its lines typed by label, and approved. */
+export const approvedReportByName = defineCommand({
+  name: "hold.approvedReportByName",
+  input: z.strictObject({
+    strongholdId: Id,
+    when: z.string(),
+    text: z.string().min(1),
+    typed: z.record(z.string(), z.int().min(0)),
+  }),
+  execute({ strongholdId, when, text, typed }, env) {
+    const { reportId } = makeReport.execute({ strongholdId, days: 30, when }, env);
+    const body = () => bodiesByIds(env.tx, [reportId])[0];
+    for (const l of body()?.lines ?? [])
+      if (typed[l.label] !== undefined)
+        saveReportLine.execute({ reportId, line: { id: l.id, typed: typed[l.label] } }, env);
+    editReport.execute({ reportId, text }, env);
+    const { net } = reportTotals(body()?.lines ?? [], body()?.sharePercent ?? 0);
+    approveReport.execute({ reportId, net }, env);
   },
 });
 

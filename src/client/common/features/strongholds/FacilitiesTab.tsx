@@ -4,7 +4,7 @@
 // DM eye-off on DM-only rows. DM: Add facility, row menu Edit, Move up / down, Remove… (FR-HOLD-17's
 // confirm names the reminders it removes).
 import type { ReminderView } from "@shared/reminders/schemas";
-import { bonusSources, bonusSum, daysDoneOf, hasCard } from "@shared/strongholds/details";
+import { bonusSources, bonusSum, hasCard } from "@shared/strongholds/details";
 import { HOLD_INTENTS } from "@shared/strongholds/schemas";
 import { CastleIcon, EllipsisIcon, EyeOffIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
@@ -101,7 +101,7 @@ function roomLines(parts: HoldParts, f: FacilityView, names: Map<string, string>
   const d = roomDetail(details, f.id);
   const own = bonusSum(bonusSources(hold.facilities, details.rows, f.id));
   return [
-    figuresLine(f, daysDoneOf(f, d)),
+    figuresLine(f, f.state === "building"),
     // While the details load, the multiplier and the days aren't known.
     f.incomeDice !== null && details.state === "ready" ? incomeLine(f.incomeDice, d, own) : "",
     bonusLine(d, f.state, names, isDmOnly(f)) ?? "",

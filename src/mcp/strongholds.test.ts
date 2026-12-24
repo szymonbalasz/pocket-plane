@@ -14,6 +14,7 @@ import {
   HOLD_SECRET_ABOUT,
   HOLD_SECRET_RULES,
 } from "@fixtures/units/strongholds/hold-greystone-details";
+import { HOLD_SECRET_COST } from "@fixtures/units/strongholds/hold-greystone-reports";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { closeDb, type Db, openFileDb } from "@server/db/client";
@@ -21,6 +22,11 @@ import { asset, campaign, entity, eventLog, player, strongholdDetail } from "@se
 import { startTestServer, type TestClient, type TestServer } from "@server/testing/harness";
 import { TEST_SECRET } from "@server/testing/services";
 import { STRONGHOLD_DETAIL_TYPE } from "@shared/strongholds/details";
+import {
+  STRONGHOLD_PLAN_TYPE,
+  STRONGHOLD_REPORT_BODY_TYPE,
+  STRONGHOLD_REPORT_TYPE,
+} from "@shared/strongholds/reports";
 import { STRONGHOLD_TYPE } from "@shared/strongholds/schemas";
 import { and, eq } from "drizzle-orm";
 import { Caller } from "./client";
@@ -124,8 +130,8 @@ describe("stronghold tools", () => {
     });
     const hold = await get();
     expect(hold.rooms).toHaveLength(7);
-    expect(named(hold.rooms, "Herb Beds")).toMatchObject({ state: "building", daysDone: 10 });
-    expect(named(hold.rooms, "Forge Hall").daysDone).toBeNull();
+    expect(named(hold.rooms, "Herb Beds")).toMatchObject({ state: "building", buildDays: 20 });
+    expect(JSON.stringify(hold.rooms)).not.toContain("daysDone");
     expect(named(hold.staff, "Porters")).toMatchObject({ count: 10, wage: 1 });
     expect(named(hold.rooms, "Forge Hall")).toMatchObject({
       incomeDice: "2d6",
@@ -354,7 +360,7 @@ describe("stronghold tools", () => {
     const before = (await get()).stores.coins.gp;
     const started = await call("stronghold_build", build({ action: "start", pay }));
     expect(started.json).toMatchObject({
-      room: { state: "building", daysDone: 0 },
+      room: { state: "building" },
       stores: { coins: { gp: before - 900 } },
     });
     // Asked twice, it is refused: nothing is paid again.
@@ -366,10 +372,130 @@ describe("stronghold tools", () => {
       "invalid",
     );
     const done = await call("stronghold_build", build({ action: "finish" }));
-    expect(done.json.room).toMatchObject({ state: "built", daysDone: null });
+    expect(done.json.room).toMatchObject({ state: "built" });
     const hold = await get();
     expect(named(hold.rooms, "Forge Hall").state).toBe("replaced");
     expect(named(hold.staff, "Brenna").facilityId).toBe(forge);
+  });
+
+  test("FR-HREP-41 FR-HREP-43 reports: settings, make, write, ask, approve; none rolls or deletes", async () => {
+    const id = holdId;
+    const { settings, list } = (await get()).reports;
+    expect(settings).toMatchObject({ steward: "Brenna", roller: "Mira", sharePercent: 10 });
+    expect(list).toMatchObject([{ number: 1, state: "approved", income: 730, costs: 730 }]);
+    // One field of the settings; the rest stays, and players have none of it.
+    const less = await call("stronghold_report_settings", { id, sharePercent: 20 });
+    expect(less.json.settings).toMatchObject({ sharePercent: 20, steward: "Brenna" });
+    expect(less.json.settings.costs).toHaveLength(2);
+    expect(await loadable(STRONGHOLD_PLAN_TYPE)).toEqual([]);
+
+    const checked = await plan(
+      { tool: "stronghold_report_make", input: { id } },
+      { tool: "stronghold_report_make", input: { id } },
+      { tool: "stronghold_report_write", input: { id, reportId: list[0].reportId, text: "x" } },
+      { tool: "stronghold_report_settings", input: { id, stewardId: "x", rollerId: "y" } },
+    );
+    expect(checked.would[0]).toBe('stronghold_report_make: "Greystone Keep": a draft for 30 days');
+    expect(checked.issues.map((i: { call: number }) => i.call)).toEqual([1, 2, 3, 3]);
+
+    const from = p1.frames.length;
+    const made = (await call("stronghold_report_make", { id, days: 15, when: "Days 31–45" })).json
+      .report;
+    expect(made).toMatchObject({ number: 2, state: "draft", steward: "Brenna", roller: "Mira" });
+    const unrolled = made.lines.filter((l: { gp: number | null }) => l.gp === null);
+    expect(made.totals.linesWithoutNumber).toBe(unrolled.length);
+    const reportId = made.reportId;
+    expect((await call("stronghold_report_make", { id })).json.code).toBe("conflict");
+    expect((await call("stronghold_report_get", { id })).json.report).toEqual(made);
+    expect(await loadable(STRONGHOLD_REPORT_BODY_TYPE, [reportId])).toEqual([]);
+
+    const line = (label: string) => made.lines.find((l: { label: string }) => l.label === label);
+    const write = (more: object) => call("stronghold_report_write", { id, reportId, ...more });
+    // Whatever is wrong is found before the first change, so a retry adds no line twice.
+    const n = eventCount();
+    const bribe = { kind: "cost", label: "Bribe", typed: 5 };
+    const typedAll = unrolled.map((l: { id: string }) => ({ id: l.id, typed: 1 }));
+    for (const [wrong, code] of [
+      [{ text: "No", removeLines: ["x"] }, "not_found"],
+      [{ lines: [bribe, { id: "x", typed: 1 }] }, "not_found"],
+      [{ lines: [bribe, { kind: "cost", label: "No number" }] }, "invalid"],
+      [{ lines: [bribe], askRolls: "x" }, "invalid"],
+      [{ lines: [bribe, ...typedAll], askRolls: settings.rollerId }, "conflict"],
+    ] as const) {
+      expect([wrong, (await write(wrong)).json.code]).toEqual([wrong, code]);
+      const input = { id, reportId, ...wrong };
+      expect((await plan({ tool: "stronghold_report_write", input })).issues).toHaveLength(1);
+    }
+    expect(eventCount()).toBe(n);
+    // Not a word of the draft has reached the player.
+    await loadable(STRONGHOLD_REPORT_TYPE);
+    const drafted = JSON.stringify(p1.frames.slice(from));
+    for (const secret of [reportId, "Repairs", "Days 31–45", HOLD_SECRET_COST])
+      expect([secret, drafted.includes(secret)]).toEqual([secret, false]);
+    const wrote = await write({
+      text: "Cold, but dry.",
+      lines: [{ id: line(HOLD_SECRET_COST).id, typed: 60 }, bribe],
+      removeLines: [line("Repairs").id],
+      askRolls: settings.rollerId,
+    });
+    expect(wrote.json.report).toMatchObject({ state: "rolling", text: "Cold, but dry." });
+    const rolling = JSON.stringify([
+      await loadable(STRONGHOLD_REPORT_BODY_TYPE, [reportId]),
+      await loadable(STRONGHOLD_REPORT_TYPE),
+    ]);
+    const earns = unrolled.find((l: { kind: string }) => l.kind === "income").label;
+    expect(rolling).toContain(earns);
+    for (const secret of [HOLD_SECRET_COST, "Bribe", "Cold, but dry"])
+      expect([secret, rolling.includes(secret)]).toEqual([secret, false]);
+    const asked = JSON.stringify(p1.frames.slice(from));
+    expect(asked).toContain(reportId);
+    for (const secret of [
+      HOLD_SECRET_COST,
+      "Bribe",
+      "Repairs",
+      "Cold, but dry",
+      'sharePercent":20',
+    ])
+      expect([secret, asked.includes(secret)]).toEqual([secret, false]);
+
+    const approve = (more: object = {}) =>
+      call("stronghold_report_approve", { id, reportId, name: "Greystone Keep", net: 0, ...more });
+    expect((await approve()).json.code).toBe("conflict");
+    // Whatever the tests before this one added: every income line typed, 20 gp more than the costs.
+    const income = unrolled.filter((l: { kind: string }) => l.kind === "income");
+    const { costs } = wrote.json.report.totals;
+    const done = (
+      await write({
+        lines: income.map((l: { id: string }, i: number) => ({
+          id: l.id,
+          typed: i === 0 ? costs + 20 : 0,
+        })),
+      })
+    ).json.report;
+    // A fifth of the profit is Brenna's.
+    expect(done.totals).toEqual({
+      income: costs + 20,
+      costs,
+      share: 4,
+      net: 16,
+      linesWithoutNumber: 0,
+    });
+    for (const wrong of [{ name: "Greystone" }, { net: 17 }])
+      expect((await approve({ net: 16, ...wrong })).json.code).toBe("conflict");
+    const gold = (await get()).stores.coins.gp;
+    const approved = await approve({ net: 16 });
+    expect(approved.json).toMatchObject({
+      report: { state: "approved" },
+      stores: { coins: { gp: gold + 16 } },
+    });
+    expect((await approve({ net: 16 })).json.code).toBe("conflict");
+    expect((await write({ text: "Later" })).json.code).toBe("conflict");
+    expect(JSON.stringify(await loadable(STRONGHOLD_REPORT_BODY_TYPE, [reportId]))).toContain(
+      "Cold, but dry.",
+    );
+    expect(TOOLS.map((t) => t.name).filter((t) => /roll|discard|report_delete/.test(t))).toEqual(
+      [],
+    );
   });
 
   test("FR-HREP-38 plan_check writes nothing and names each problem", async () => {

@@ -140,6 +140,8 @@ export interface RollControlOptions {
    * and Alt+click rolls at once (FR-DICEX-98). Absent = plain: click rolls, Alt stages.
    */
   purpose?: RollPurpose;
+  /** The server keeps this roll DM only whatever the switch says: the switch isn't offered. */
+  hiddenOnly?: boolean;
   /**
    * FR-DICE-98: each expression's damage type, parallel to `expressions` (null = untyped, and
    * for the to-hit); the tray's die groups start with them (FR-DICEX-101 a).
@@ -241,7 +243,9 @@ export function useRollControl(
   const settings = useRecords<GameLogSettingsRecord>(GAME_LOG_SETTINGS_TYPE)[0];
   const preset = settings ? categoryPublic(settings, options.category) : false;
   const [override, setOverride] = useState<{ category: RollCategory; value: boolean } | null>(null);
-  const pub = publicState(preset, options.category, override);
+  const pub = options.hiddenOnly
+    ? { value: false, overridden: false }
+    : publicState(preset, options.category, override);
   const [physical] = usePhysicalDice();
   const [manual, setManual] = useState<RollControl["manual"]>(null);
   const [error, setError] = useState<string | null>(null);

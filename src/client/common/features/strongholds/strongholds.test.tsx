@@ -411,7 +411,7 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
       "false",
       "true",
     ]);
-    expect(html).toContain("Cost 500 gp · 0 of 20 days");
+    expect(html).toContain("Cost 500 gp · Takes 20 days");
     expect(html).toContain("Cost 1 000 gp · 30 days");
     expect(html).toContain("Income 2d6");
     expect(html).toContain("Order: Craft: arrows");
@@ -567,10 +567,9 @@ describe("Pure rules (FR-HOLD-17, -19, -25, -26, -27, -29, -31, -32, -33)", () =
       "Cost 1 000 gp · 1 day · Upkeep 5 gp a day",
     );
     expect(figuresLine({ cost: null, buildDays: null, upkeep: null })).toBe("");
-    // FR-HREP-11: while building; more days than it takes (the days were lowered) read as all.
+    // FR-HREP-11: while building; nothing counts the days.
     const works = { cost: null, buildDays: 12, upkeep: null };
-    expect(figuresLine(works, 5)).toBe("5 of 12 days");
-    expect(figuresLine(works, 20)).toBe("12 of 12 days");
+    expect(figuresLine(works, true)).toBe("Takes 12 days");
     expect(replacedBy(GREY.facilities).get("bath")).toBe("Steam Rooms");
     // Several rooms for one place: whatever the order, the one in work, then the one that took it.
     const next = (id: string, state: FacilityView["state"]) =>

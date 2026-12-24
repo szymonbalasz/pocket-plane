@@ -1,0 +1,6 @@
+{
+  "title": "Stronghold reports",
+  "text": "The Money tab of a stronghold now shows its reports: what it earned and what it cost. When the DM asks you, you roll the income there.",
+  "kind": "new",
+  "audience": "all"
+}

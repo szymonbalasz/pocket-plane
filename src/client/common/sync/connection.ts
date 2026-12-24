@@ -387,13 +387,20 @@ export class SyncConnection {
     return Promise.all(idChunks(want).map((chunk) => this.sendLoad(type, chunk))).then(() => {});
   }
 
-  /** Clears the failed mark of `type` / `ids` and loads them again (FR-SYNC-35 retry). */
+  /**
+   * Clears the failed mark of `type` / `ids` and loads them again (FR-SYNC-35 retry). Ids that were
+   * loaded but have no row (deleted since, e.g. hidden and shown again) are asked for again too.
+   */
   retryLoad(type: string, ids?: readonly string[]): Promise<void> | null {
     const { lazy } = this.snap;
     const failed = ids === undefined ? unmark(lazy.failed, type) : unmark(lazy.failed, type, ids);
     // A failed whole-type load also covers the ids; retrying ids clears it too.
     const cleared = ids === undefined ? failed : unmark(failed, type);
-    if (cleared !== lazy.failed) this.set({ lazy: { ...lazy, failed: cleared } });
+    const rows = this.snap.store.records[type] ?? {};
+    const absent = ids?.filter((id) => rows[id] === undefined) ?? [];
+    const loaded = absent.length === 0 ? lazy.loaded : unmark(lazy.loaded, type, absent);
+    if (cleared !== lazy.failed || loaded !== lazy.loaded)
+      this.set({ lazy: { ...lazy, failed: cleared, loaded } });
     return this.load(type, ids);
   }
 

@@ -206,6 +206,7 @@ import holdGreystone from "./strongholds/hold-greystone";
 import holdGreystoneDefences from "./strongholds/hold-greystone-defences";
 import holdGreystoneDetails from "./strongholds/hold-greystone-details";
 import holdGreystoneReminders from "./strongholds/hold-greystone-reminders";
+import holdGreystoneReports from "./strongholds/hold-greystone-reports";
 import holdGreystoneStores from "./strongholds/hold-greystone-stores";
 import holdGreystoneUpgrade from "./strongholds/hold-greystone-upgrade";
 import holdTowerMove from "./strongholds/hold-tower-move";
@@ -494,4 +495,5 @@ export const units: readonly Fixture[] = [
   holdGreystoneDetails,
   holdGreystoneUpgrade,
   holdGreystoneDefences,
+  holdGreystoneReports,
 ];

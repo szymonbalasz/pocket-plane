@@ -12,6 +12,7 @@ import { lootReceivedKind } from "../party-loot/kind";
 import { productUpdatesKind } from "../product-updates/kind";
 import { sessionRecapKind } from "../session-recap/kind";
 import { statsAwardsKind, statsFightSummaryKind } from "../stats/kind";
+import { holdIncomeKind } from "../strongholds/kind";
 import type { RegisteredKindDef } from "./kind";
 import { testKind } from "./test-kind";
 
@@ -30,4 +31,5 @@ export const notificationKinds: readonly RegisteredKindDef[] = [
   { ...statsFightSummaryKind, toastClass: "info" }, // stats-fight-summary (stats, FR-NOTE-68)
   { ...sessionRecapKind, toastClass: "info" }, // session-recap (session-recap, FR-RECAP-23)
   { ...productUpdatesKind, toastClass: "info" }, // product-updates (product-updates, FR-UPD-16)
+  { ...holdIncomeKind, toastClass: "info" }, // hold-income (strongholds, FR-HREP-26)
 ];

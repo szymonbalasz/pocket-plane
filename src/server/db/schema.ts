@@ -64,6 +64,7 @@ import type { MapVariant, TokenTrail } from "@shared/scenes-map/schemas";
 import type { FxRecord } from "@shared/spell-fx/fx";
 import type { Defence } from "@shared/strongholds/defences";
 import type { IncomeBonus } from "@shared/strongholds/details";
+import type { PlanCost, ReportLine } from "@shared/strongholds/reports";
 import type { Facility, Staff } from "@shared/strongholds/schemas";
 import type { TokenForm } from "@shared/token-forms/schemas";
 import { MIRROR_MODES } from "@shared/token-mirrors/schemas";
@@ -2145,6 +2146,51 @@ export const strongholdDetail = sqliteTable(
   ],
 );
 
+/** HREP §8: a stronghold's report settings (DM only); no row = none. `id` = the stronghold's. */
+export const strongholdPlan = sqliteTable("stronghold_plan", {
+  id: text("id")
+    .primaryKey()
+    .references((): AnySQLiteColumn => stronghold.id),
+  campaignId: text("campaign_id")
+    .notNull()
+    .references((): AnySQLiteColumn => campaign.id),
+  stewardId: text("steward_id"),
+  sharePercent: integer("share_percent").notNull(),
+  rollerId: text("roller_id"),
+  costs: text("costs", { mode: "json" }).$type<PlanCost[]>().notNull(),
+});
+
+/** HREP §8: a stronghold's reports. The totals are written at approval. */
+export const strongholdReport = sqliteTable(
+  "stronghold_report",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references((): AnySQLiteColumn => campaign.id),
+    strongholdId: text("stronghold_id")
+      .notNull()
+      .references((): AnySQLiteColumn => stronghold.id),
+    number: integer("number").notNull(),
+    state: text("state", { enum: ["draft", "rolling", "approved"] }).notNull(),
+    days: integer("days").notNull(),
+    when: text("when_text").notNull(),
+    rollerId: text("roller_id"),
+    sharePercent: integer("share_percent").notNull(),
+    stewardId: text("steward_id"),
+    /** The name at that time; "" = nobody named. */
+    steward: text("steward").notNull(),
+    lines: text("lines", { mode: "json" }).$type<ReportLine[]>().notNull(),
+    text: text("text").notNull(),
+    income: integer("income"),
+    costs: integer("costs"),
+    share: integer("share"),
+    /** A copy of the stronghold's `dmOnly` (FR-HREP-35). */
+    hidden: integer("hidden", { mode: "boolean" }).notNull(),
+  },
+  (t) => [uniqueIndex("stronghold_report_number").on(t.strongholdId, t.number)],
+);
+
 /**
  * Note (linked-notes, record type `note`, NOTES §8.1, data model §154): one shared note of a
  * campaign. `deletedAt` set = in the Recycle bin (FR-NOTES-04). Live-title uniqueness on
@@ -2410,6 +2456,8 @@ export const schema = {
   reminder,
   stronghold,
   strongholdDetail,
+  strongholdPlan,
+  strongholdReport,
   overview,
   overviewItem,
   note,

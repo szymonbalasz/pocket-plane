@@ -40,6 +40,7 @@ import { SyncContext } from "../../sync/store";
 import { colorHex } from "../campaign-management/colors";
 import { INITIATIVE_KIND } from "../combat-tracker/window";
 import { focusLogEntry } from "../dice-roll-log/focus";
+import { heldLabel } from "../dice-roll-log/logic";
 import { RollerName, rollerColorKey, useColorKeyOf } from "../dice-roll-log/name-color";
 import { pcScreenBoxes, pcTokenIds } from "../notifications/pc-boxes";
 import { SHOWN_STACK_ID as NOTE_STACK_ID, useMapSettled } from "../notifications/ToastRuntime";
@@ -520,7 +521,10 @@ function Row({ row, e, g }: { row: PopupRow; e: GameLogEntryView | undefined; g:
       <Medallion name={row.actor} colour={key ? colorHex(key) : null} size="sm" />
       <RollerName entryId={row.entryId} name={row.actor} />
       <span className="min-w-0 flex-1 truncate text-muted-foreground">
-        {row.items.map(popupItemLabel).join(" · ")}
+        {row.items
+          .map(popupItemLabel)
+          .map((l) => (landed ? l : heldLabel(l)))
+          .join(" · ")}
       </span>
       {landed ? (
         row.items.map((i) => (

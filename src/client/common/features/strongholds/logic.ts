@@ -89,14 +89,14 @@ export const thousands = (n: number) => n.toLocaleString("en-US").replace(/,/g, 
 /** FR-HOLD-25, FR-HREP-07: "Cost 500 gp · 20 days · Upkeep 5 gp a day", empty parts left out. */
 export function figuresLine(
   f: Pick<FacilityView, "cost" | "buildDays" | "upkeep">,
-  /** FR-HREP-11: days of work done, while building: "5 of 12 days". */
-  daysDone: number | null = null,
+  /** FR-HREP-11: "Takes 12 days"; nothing counts them. */
+  building = false,
 ): string {
   const parts: string[] = [];
   if (f.cost !== null) parts.push(`Cost ${thousands(f.cost)} gp`);
   if (f.buildDays !== null) {
-    const done = daysDone === null ? "" : `${Math.min(daysDone, f.buildDays)} of `;
-    parts.push(`${done}${f.buildDays} ${f.buildDays === 1 ? "day" : "days"}`);
+    const days = `${f.buildDays} ${f.buildDays === 1 ? "day" : "days"}`;
+    parts.push(building ? `Takes ${days}` : days);
   }
   if (f.upkeep !== null) parts.push(`Upkeep ${thousands(f.upkeep)} gp a day`);
   return parts.join(" · ");

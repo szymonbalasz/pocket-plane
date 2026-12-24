@@ -72,6 +72,10 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 | What defends it (ballistae, gates, traps) | `stronghold_put_defence` | `{id, defence: {id?, name, count?, stats?, notes?, better?: {facilityId, stats}, dmOnly?}}` (§4.5) |
 | Start or finish building a room, upgrades too | `stronghold_build` | `{id, facilityId, action: "start" \| "finish", pay?: {from: "stores" \| "party", gp}}`; only when the DM asks (§4.5) |
 | A room's benefit the players should remember | `stronghold_put_reminder` | `{id, reminderId?, facilityId?, characterId?, text, rolls?}` (§4.5) |
+| What each of its reports starts from (steward, share, who rolls, costs that come back) | `stronghold_report_settings` | `{id, stewardId?, sharePercent?, rollerId?, costs?: [{label, gp? \| dice?, everyDays?}]}` (§4.5) |
+| Read a report | `stronghold_report_get` | `{id, reportId?}`; the newest without `reportId` |
+| A report: make, change, ask for rolls | `stronghold_report_make`, `stronghold_report_write` | `{id, days?, when?}`; `{id, reportId, text?, lines?, removeLines?, askRolls?, …}` (§4.5) |
+| Approve a report (DM asked) | `stronghold_report_approve` | `{id, reportId, name, net}`; the gold moves (§4.5) |
 | Gold or items in or out of its Stores | `stronghold_stores` | `{id, from, to, coins \| item, text?}` (§4.5) |
 | A scene's map variants (Day, Night, Roofs off) | `scene_variants_put` | `{sceneId, variants: [{id?, name, assetId}]}`: the whole list (§4.2) |
 | Switch the shown map variant | `scene_show_variant` | `{sceneId, variantId \| name}` |
@@ -175,6 +179,10 @@ Turn what the DM gives you (a paste, a page's text, a stat-block image, "an orc 
 - **A group in one row:** `count: 10` on a staff row ("Guards ×10"); `wage` is each one's. Don't count people twice who have a row of their own.
 - **Defences:** weapons, gates and traps are `stronghold_put_defence` rows (≤ 8 kinds, `count` for how many), stats as one line: "+6 to hit, 120/480 ft, 3d10 piercing". A room that improves them goes in `better`: its stats count by themselves once the room is built. Don't make up stats: ask the DM. People aren't defences: `fights: true` on their staff row.
 - **Money questions** ("can they afford it?"): `money` in `stronghold_get` is an average 30 days, before the steward's share.
+- **Reports:** made only when the DM asks; the DM counts the days, so ask for how many. Settings first (once), then `stronghold_report_make`: upkeep, wages and income lines are filled in, DM-only rooms and staff left out. A room that stood for part of the time: its line's `days`. Then the `text`, in the steward's voice, for players: no secrets.
+- **Income in a report:** never roll it or make up a number. `askRolls` with the character's id asks their player, and all players see the income lines from then on: only on the DM's word. A number the DM tells you goes in `typed`.
+- After an error of `stronghold_report_write`, `stronghold_report_get` first: a new line sent again is added twice.
+- **Approving** moves the gold and can't be undone. Show the DM the lines and totals of `stronghold_report_get` first; `net` is the total they said yes to. Don't enter a report's gold with `stronghold_stores` as well.
 - Staff need no creature. Link one with `creatureId` only if the DM has it already. `notes` and `about` are read by players: secrets go in the DM's own notes, or make the person `dmOnly`.
 - Players see changes at once, unless the stronghold, room or person is `dmOnly`. Showing a hidden one: only when the DM asks.
 - **Stores moves aren't repeatable:** each `stronghold_stores` call moves the gold again. After an error, read `stronghold_get` before trying once more.

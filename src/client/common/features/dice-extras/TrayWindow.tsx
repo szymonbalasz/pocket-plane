@@ -1288,7 +1288,7 @@ export function TrayWindow() {
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            {control.isDm && request && (
+            {control.isDm && request && !control.options.hiddenOnly && (
               <Tooltip content={control.publicValue ? "Public" : "Hidden"}>
                 <Button
                   type="button"
