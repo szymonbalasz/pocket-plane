@@ -2,7 +2,7 @@
 // (`stronghold-report`, lazy `"all"`) and what is in it (`stronghold-report-body`, lazy `"ids"`),
 // the one sum behind every amount, and what a player receives. Nothing here counts days.
 import { z } from "zod";
-import { ManualEntry } from "../dice-roll-log/schemas";
+import { LABEL_MAX, ManualEntry } from "../dice-roll-log/schemas";
 import { RollMode } from "../events/dice-roll-log";
 import { CanonicalNotation } from "../reminders/schemas";
 import { cleanLine, cleanMultiline } from "../reminders/text";
@@ -20,8 +20,8 @@ export const REPORT_DAYS_MAX = 999;
 export const REPORT_DAYS_DEFAULT = 30;
 export const REPORT_WHEN_MAX = 60;
 export const REPORT_LABEL_MAX = 60;
-/** A drafted line's label: a room's name and ", upkeep". */
-const LINE_LABEL_MAX = REPORT_LABEL_MAX + 10;
+/** A drafted line's label: a room's name and ", upkeep"; a person's, " ×999" and ", wages". */
+const LINE_LABEL_MAX = REPORT_LABEL_MAX + 15;
 export const REPORT_TEXT_MAX = 4_000;
 export const REPORT_GP_MAX = 999_999;
 export const SHARE_MAX = 50;
@@ -115,7 +115,8 @@ export function lineSum(l: Omit<PlayerReportLine, "id" | "kind" | "label">): str
   }
   const extra = [
     ...(l.percent > 0 ? [`+${l.percent} %`] : []),
-    ...(l.days === l.period ? [] : [`${l.days} of ${l.period} days`]),
+    ...(l.days < l.period ? [`${l.days} of ${l.period} days`] : []),
+    ...(l.days > l.period ? [`${l.days} days instead of ${l.period}`] : []),
   ];
   const by = l.times === 1 ? "" : ` × ${l.times}`;
   const head =
@@ -214,7 +215,7 @@ export function draftLines(
       const heads = countOf(details, m.id);
       return line({
         kind: "cost",
-        label: heads > 1 ? `${m.name} ×${heads}` : m.name,
+        label: `${m.name}${heads > 1 ? ` ×${heads}` : ""}, wages`,
         ...from("staff", m.id),
         times: m.wage * heads,
       });
@@ -324,6 +325,8 @@ export const RollIncomeIntent = z.strictObject({
   lineId: Id,
   mode: RollMode.optional(),
   manual: ManualEntry.optional(),
+  /** The DM's Hidden / Public switch; without effect on a roll that stays the DM's. */
+  public: z.boolean().optional(),
 });
 export const ApproveReportIntent = z.strictObject({ reportId: Id, net: z.int() });
 export const DeleteReportIntent = z.strictObject({ reportId: Id });
@@ -339,4 +342,10 @@ export type ReportRollResult = z.infer<typeof ReportRollResult>;
 export const HOLD_INCOME_KIND = "hold-income";
 export const HoldIncomePayload = z.strictObject({ strongholdId: z.string(), reportId: z.string() });
 export const incomeRollsText = (hold: string, n: number) =>
-  `${hold}: ${n} income ${n === 1 ? "roll" : "rolls"}`;
+  `${hold}: ${n} income ${n === 1 ? "roll" : "rolls"} for you to make`;
+
+/** The log's label of a line's roll, "Herb Beds income: 324 gp", the name cut to fit. */
+export const rollLabel = (l: Pick<ReportLine, "kind" | "label">, gp: number) => {
+  const tail = `${l.kind === "income" ? " income" : ""}: ${gp} gp`;
+  return `${l.label.slice(0, LABEL_MAX - tail.length).trimEnd()}${tail}`;
+};

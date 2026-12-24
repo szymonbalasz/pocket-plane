@@ -25,13 +25,15 @@ import { Input, Label } from "../../components/ui/primitives";
 import { Tip } from "../../components/ui/tip";
 import { useCharacters } from "../party-loot/LootLog";
 import { keepTyped } from "./detail-logic";
-import { isDmOnly, sameDraft } from "./logic";
+import { ConfirmDialog } from "./dialogs";
+import { CHANGED_ELSEWHERE, isDmOnly, sameDraft } from "./logic";
 import {
   type CostDraft,
   type LineDraft,
   lineDraft,
   lineErrors,
   linePayload,
+  mergePlanDraft,
   newCost,
   ownLine,
   type PlanDraft,
@@ -158,6 +160,7 @@ export function LineDialog({
   const [base] = useState(() => lineDraft(line));
   const [first] = useState(line);
   const [draft, setDraft] = useState<LineDraft>(base);
+  const [removing, setRemoving] = useState(false);
   const set = (patch: Partial<LineDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const errors = lineErrors(draft, first);
   const dirty = !sameDraft(draft, base);
@@ -244,9 +247,12 @@ export function LineDialog({
                 variant="outline"
                 data-testid="hold-report-line-form-remove"
                 disabled={!live || intent.busy}
-                onClick={() => void send(HOLD_INTENTS.removeReportLine, { lineId: line.id })}
+                onClick={() => {
+                  intent.setError(null);
+                  setRemoving(true);
+                }}
               >
-                <Trash2Icon className="size-3.5" /> Remove line
+                <Trash2Icon className="size-3.5" /> Remove line…
               </Button>
             </div>
           )}
@@ -263,6 +269,23 @@ export function LineDialog({
             </Button>
           </DialogFooter>
         </form>
+        {line && (
+          <ConfirmDialog
+            open={removing}
+            onOpenChange={setRemoving}
+            title={`Remove ${line.label}?`}
+            summary={
+              own
+                ? "It is gone from this report."
+                : "It is gone from this report, with its roll. Only a new draft works it out again."
+            }
+            action="Remove"
+            testId="hold-report-line-remove"
+            busy={intent.busy}
+            error={intent.error}
+            onConfirm={() => void send(HOLD_INTENTS.removeReportLine, { lineId: line.id })}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -337,20 +360,24 @@ export function PlanDialog({
   const uid = useId();
   const chars = useCharacters().filter((c) => c.ownerPlayerId);
   const [base] = useState(() => planDraft(plan));
-  const [draft, setDraft] = useState<PlanDraft>(base);
+  const [typed, setTyped] = useState<PlanDraft>(base);
+  const now = planDraft(plan);
+  const draft = mergePlanDraft(base, typed, now);
   const [added, setAdded] = useState(0);
-  const set = (patch: Partial<PlanDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const set = (patch: Partial<PlanDraft>) => setTyped((d) => ({ ...d, ...patch }));
   const setCost = (key: string, patch: Partial<CostDraft>) =>
-    setDraft((d) => ({
-      ...d,
-      costs: d.costs.map((c) => (c.key === key ? { ...c, ...patch } : c)),
-    }));
+    set({ costs: draft.costs.map((c) => (c.key === key ? { ...c, ...patch } : c)) });
+  // The costs are saved as one list, so a change here and one elsewhere can't both stay.
+  const lost =
+    !sameDraft(typed.costs, base.costs) &&
+    !sameDraft(now.costs, base.costs) &&
+    !sameDraft(now.costs, typed.costs);
   // Someone who left since is nobody: saved as such.
   const steward = parts.hold.staff.find((m) => m.id === draft.stewardId);
   const roller = chars.find((c) => c.id === draft.rollerId);
   const clean = { ...draft, stewardId: steward?.id ?? null, rollerId: roller?.id ?? null };
   const errors = planErrors(clean);
-  const dirty = !sameDraft(draft, base);
+  const dirty = !sameDraft(typed, base);
   const bad = errors.share !== undefined || Object.keys(errors.costs).length > 0;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -465,6 +492,11 @@ export function PlanDialog({
             >
               <PlusIcon className="size-3.5" /> Add cost
             </Button>
+            {lost && (
+              <p className="text-xs text-muted-foreground" data-testid="hold-plan-changed">
+                {CHANGED_ELSEWHERE}. Saving keeps the costs as they are here.
+              </p>
+            )}
           </fieldset>
           <Failed>{intent.error}</Failed>
           <DialogFooter>

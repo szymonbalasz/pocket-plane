@@ -60,10 +60,10 @@ function seed(shown = true) {
   };
   const setLine = (rid: string, label: string, set: object) =>
     run("hold.saveReportLine", { reportId: rid, line: { id: line(rid, label).id, ...set } });
-  const roll = (rid: string, label: string, total: number, actor: Actor = t.dm) =>
+  const roll = (rid: string, label: string, total: number, actor: Actor = t.dm, more = {}) =>
     run(
       "hold.rollIncome",
-      { reportId: rid, lineId: line(rid, label).id, manual: { diceTotal: total } },
+      { reportId: rid, lineId: line(rid, label).id, manual: { diceTotal: total }, ...more },
       actor,
     );
   const ask = (rid: string, characterId = t.miraId) =>
@@ -155,7 +155,7 @@ describe("HREP §13 reports", () => {
     expect(x.body(r).lines.map((l) => [l.label, l.days, lineGp(l)])).toEqual([
       ["Beds", 30, null],
       ["Beds, upkeep", 30, 30],
-      ["Cook", 30, 60],
+      ["Cook, wages", 30, 60],
       ["Repairs", 30, 100],
       ["Supplies", 30, null],
     ]);
@@ -180,7 +180,7 @@ describe("HREP §13 reports", () => {
     expect(codeOf(() => add({ kind: "cost", label: "Bribe" }))).toBe("invalid");
     expect(codeOf(() => add({ id: lineId, typed: null }))).toBe("invalid");
     expect(codeOf(() => add({ id: "nope", typed: 1 }))).toBe("not_found");
-    x.setLine(r, "Cook", { typed: 1, label: "The cook" });
+    x.setLine(r, "Cook, wages", { typed: 1, label: "The cook" });
     expect(lineGp(x.line(r, "The cook"))).toBe(1);
     x.setLine(r, "The cook", { typed: null });
     expect(lineGp(x.line(r, "The cook"))).toBe(60);
@@ -213,7 +213,7 @@ describe("HREP §13 reports", () => {
     expect(notes()).toMatchObject([
       {
         audiencePlayerId: x.t.p1.id,
-        text: "Greystone Keep: 1 income roll",
+        text: "Greystone Keep: 1 income roll for you to make",
         payload: { strongholdId: x.id, reportId: r },
       },
     ]);
@@ -278,7 +278,15 @@ describe("HREP §13 reports", () => {
     x.ask(r);
     expect(logged(() => x.roll(r, "Supplies", 7))).toEqual({ public: false, told: [] });
     expect(lineGp(x.line(r, "Supplies"))).toBe(7);
-    expect(logged(() => x.roll(r, "Beds", 2)).public).toBe(true);
+    x.setLine(r, "Supplies", { roll: null });
+    // Once players see the line, the DM's roll follows the switch, as any roll.
+    for (const shown of [true, false]) {
+      const roll = logged(() => x.roll(r, "Beds", 2, x.t.dm, { public: shown }));
+      expect(roll.public).toBe(shown);
+      expect(JSON.stringify(roll.told).includes("Beds income: 180 gp")).toBe(shown);
+      x.setLine(r, "Beds", { roll: null });
+    }
+    expect(logged(() => x.roll(r, "Supplies", 7, x.t.dm, { public: true })).told).toEqual([]);
   });
 
   test("FR-HREP-29 FR-HREP-30 FR-HREP-32 FR-HREP-33 approval: every line needs a number, the gold moves once, players read it", () => {
@@ -306,7 +314,7 @@ describe("HREP §13 reports", () => {
     const entries = x.t.s.db.select().from(lootEntry).all();
     expect(entries.map((e) => [e.text, e.gp, e.fromKind, e.toKind])).toEqual([
       ["Report 1: income", 360, "world", "stores"],
-      ["Report 1: costs", 215, "stores", "world"],
+      ["Report 1: costs and share", 215, "stores", "world"],
     ]);
     // One event, and with it the whole report for everyone who sees the stronghold.
     expect(x.t.since(n)).toHaveLength(1);
@@ -317,7 +325,7 @@ describe("HREP §13 reports", () => {
     // Locked, whatever happens later; deleting it moves no gold.
     for (const fn of [
       () => x.approve(r),
-      () => x.setLine(r, "Cook", { typed: 1 }),
+      () => x.setLine(r, "Cook, wages", { typed: 1 }),
       () => x.run("hold.editReport", { reportId: r, text: "" }),
       () => x.ask(r),
       () => x.roll(r, "Beds", 1),
@@ -325,7 +333,7 @@ describe("HREP §13 reports", () => {
       expect(codeOf(fn)).toBe("conflict");
     x.staff({ id: x.cook, name: "Cook", wage: 2, dmOnly: true });
     expect(x.body(r).steward).toBe("Cook");
-    expect(x.body(r).lines.map((l) => l.label)).toContain("Cook");
+    expect(x.body(r).lines.map((l) => l.label)).toContain("Cook, wages");
     x.run("hold.deleteReport", { reportId: r });
     expect(gold()).toBe(145);
   });
@@ -362,7 +370,12 @@ describe("HREP §13 reports", () => {
     x.ask(r);
     const n = x.t.events.length;
     x.room({ id: x.beds, name: "Beds", incomeDice: "1d4", upkeep: 1, dmOnly: true });
-    expect(x.body(r).lines.map((l) => l.label)).toEqual(["Mill", "Cook", "Repairs", "Supplies"]);
+    expect(x.body(r).lines.map((l) => l.label)).toEqual([
+      "Mill",
+      "Cook, wages",
+      "Repairs",
+      "Supplies",
+    ]);
     const told = x.sent(n, x.t.p1V);
     expect(told.map((c) => c.type)).toEqual([STRONGHOLD_REPORT_BODY_TYPE]);
     expect(JSON.stringify(told)).not.toContain("Beds");

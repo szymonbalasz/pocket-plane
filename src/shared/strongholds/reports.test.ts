@@ -33,7 +33,7 @@ test("FR-HREP-25 amount: times, bonuses and days, rounded down once; a typed num
     [{}, 270, "3 × 90 = 270"],
     [{ percent: 20 }, 324, "3 × 90 = 270, +20 %"],
     [{ days: 10 }, 90, "3 × 90 = 270, 10 of 30 days"],
-    [{ days: 60 }, 540, "3 × 90 = 270, 60 of 30 days"],
+    [{ days: 60 }, 540, "3 × 90 = 270, 60 days instead of 30"],
     // 7 × 46 = 322, × 1.15 = 370.3, × 10 / 30 = 123.43
     [{ roll: 7, times: 46, percent: 15, days: 10 }, 123, "7 × 46 = 322, +15 %, 10 of 30 days"],
     [{ days: 0 }, 0, "3 × 90 = 270, 0 of 30 days"],
@@ -134,8 +134,8 @@ test("FR-HREP-24 a draft's lines: built rooms, every head, extra costs; nothing 
     ["cost", "Forge, upkeep", null, 5, 0, 1, 30, 150],
     ["cost", "Beds, upkeep", null, 1, 0, 1, 30, 30],
     ["cost", "Baths, upkeep", null, 2, 0, 1, 30, 60],
-    ["cost", "Steward", null, 3, 0, 1, 30, 90],
-    ["cost", "Porters ×10", null, 10, 0, 1, 30, 300],
+    ["cost", "Steward, wages", null, 3, 0, 1, 30, 90],
+    ["cost", "Porters ×10, wages", null, 10, 0, 1, 30, 300],
     ["cost", "Repairs", null, 100, 0, 30, 30, 100],
     ["cost", "Raw materials", "1d100+50", 1, 0, 15, 30, null],
   ]);

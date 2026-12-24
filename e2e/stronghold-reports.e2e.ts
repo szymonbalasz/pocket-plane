@@ -336,6 +336,19 @@ test("FR-HREP-21 FR-HREP-26 FR-HREP-27 FR-HREP-31 FR-HREP-32 FR-HREP-36 a report
   await expect(mine.getByTestId("hold-report-line")).toHaveCount(1);
   await p1.screenshot({ path: info.outputPath("player-rolling.png") });
 
+  // A line goes only after a question.
+  await dmWin.getByTestId("hold-report-line-add").click();
+  await form.getByTestId("hold-report-line-form-label").fill("Bribe");
+  await form.getByTestId("hold-report-line-form-typed").fill("1 000");
+  await form.getByTestId("hold-report-line-form-save").click();
+  await expect(line(dmWin, "Bribe")).toHaveAttribute("data-value", "1000");
+  await line(dmWin, "Bribe").getByTestId("hold-report-line-edit").click();
+  await form.getByTestId("hold-report-line-form-remove").click();
+  await expect(line(dmWin, "Bribe")).toHaveCount(1);
+  await dm.getByTestId("hold-report-line-remove-confirm").click();
+  await expect(form).toHaveCount(0);
+  await expect(line(dmWin, "Bribe")).toHaveCount(0);
+
   // The DM is typing while the roll comes in.
   const rolling = dmWin.locator('[data-testid="hold-report"][data-value="rolling"]');
   await rolling.getByTestId("hold-report-text-edit").fill("Cold, but dry.");
@@ -351,7 +364,13 @@ test("FR-HREP-21 FR-HREP-26 FR-HREP-27 FR-HREP-31 FR-HREP-32 FR-HREP-36 a report
   expect(rolled).toBe(Math.floor((dice * 20 * (100 + percent)) / 200));
   await expect(line(rolling, "Forge Hall").first()).toHaveAttribute("data-value", String(rolled));
   await expect(rolling.getByTestId("hold-report-text-edit")).toHaveValue("Cold, but dry.");
+  // Text not saved yet is still there after another tab; a disabled button says why.
+  await tab(dmWin, "stores");
+  await tab(dmWin, "money");
+  await expect(rolling.getByTestId("hold-report-text-edit")).toHaveValue("Cold, but dry.");
   await rolling.getByTestId("hold-report-text-save").click();
+  await rolling.getByTestId("hold-report-approve").locator("..").hover();
+  await expect(dm.getByRole("tooltip")).toContainText("Some lines have no number yet");
 
   // The extra cost is the DM's roll, and nothing of it reaches a player before the approval.
   await line(rolling, "HOLD-SECRET-COST").getByTestId("hold-report-roll").click();

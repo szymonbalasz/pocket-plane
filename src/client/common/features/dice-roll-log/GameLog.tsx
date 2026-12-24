@@ -126,6 +126,7 @@ import {
   actorSelection,
   copiedRows,
   createStickToBottom,
+  heldLabel,
   heldSegments,
   keepPinned,
   modeFromKeys,
@@ -498,7 +499,7 @@ function Entry({
           <span className="text-muted-foreground"> · </span>
         </>
       )}
-      <span className="text-muted-foreground">{row.text}</span>
+      <span className="text-muted-foreground">{landed ? row.text : heldLabel(row.text)}</span>
     </span>
   );
   const rowEl = (

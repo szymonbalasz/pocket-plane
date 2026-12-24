@@ -15,6 +15,7 @@ import {
   formEntries,
   formSlots,
   type GroupInput,
+  heldLabel,
   keepPinned,
   manualNatural,
   manualSlots,
@@ -566,4 +567,10 @@ describe("FR-DICE-21 stick to the bottom", () => {
     stop();
     expect(disconnected).toBe(true);
   });
+});
+
+test("FR-DICE-40 a label that names what the roll earned holds the sum back till the landing", () => {
+  expect(heldLabel("Herb Beds income: 324 gp")).toBe("Herb Beds income: …");
+  expect(heldLabel("Repairs: 87 gp (adv)")).toBe("Repairs: … (adv)");
+  expect(heldLabel("Pay 5 gp: a test")).toBe("Pay 5 gp: a test");
 });

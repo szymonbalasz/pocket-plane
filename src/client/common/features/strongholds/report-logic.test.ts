@@ -1,13 +1,14 @@
 // Report forms and texts (HREP §6.4, §7): what a line's and the settings' form send, what is wrong
 // with them, and what Approve says before the gold moves.
 import { describe, expect, test } from "bun:test";
-import { NO_PLAN, ReportLineInput, reportTotals } from "@shared/strongholds/reports";
+import { NO_PLAN, ReportLineInput, reportTotals, rollLabel } from "@shared/strongholds/reports";
 import {
   approveBody,
   leftOut,
   lineDraft,
   lineErrors,
   linePayload,
+  mergePlanDraft,
   newCost,
   planDraft,
   planErrors,
@@ -15,6 +16,7 @@ import {
   type ReportLineView,
   reportTitle,
   shareLabel,
+  unlanded,
 } from "./report-logic";
 
 const LINE: ReportLineView = {
@@ -54,6 +56,7 @@ describe("reports in the Money tab", () => {
       typed: null,
     });
     expect(lineErrors({ ...d, typed: "" }, LINE)).toEqual({});
+    expect(linePayload({ ...d, typed: "999 999" }, LINE)).toEqual({ id: "l1", typed: 999_999 });
     expect(
       Object.keys(lineErrors({ ...d, typed: "1e3", days: "-1", label: " " }, LINE)).sort(),
     ).toEqual(["days", "label", "typed"]);
@@ -96,9 +99,36 @@ describe("reports in the Money tab", () => {
     });
     expect(bad.share).toBeDefined();
     expect(bad.costs[0]).toBe("Give this cost a name");
-    expect(bad.costs[1]).toContain("1d100+50");
+    expect(bad.costs[1]).toBe("Write dice as 1d6 or 1d100+50");
     expect(bad.costs[2]).toContain("1 to 999");
     expect(bad.costs[3]).toContain("Give gp");
+    const much = { ...newCost("a"), label: "Ore", amount: "1 000 000" };
+    expect(planErrors({ ...d, costs: [much] }).costs[0]).toBe("At most 999 999 gp");
+  });
+
+  test("FR-HREP-21 settings changed elsewhere stay, but for the field typed here", () => {
+    const base = planDraft({ ...NO_PLAN, sharePercent: 12 });
+    const now = planDraft({
+      ...NO_PLAN,
+      sharePercent: 15,
+      costs: [{ label: "Ore", gp: 5, dice: null, everyDays: 30 }],
+    });
+    expect(mergePlanDraft(base, base, now)).toEqual(now);
+    const typed = { ...base, rollerId: "mira" };
+    expect(mergePlanDraft(base, typed, now)).toEqual({ ...now, rollerId: "mira" });
+    expect(mergePlanDraft(base, { ...base, share: "20" }, now).share).toBe("20");
+  });
+
+  test("FR-HREP-27 a line has no number until this client's dice have stopped", () => {
+    const rolled: ReportLineView = { ...LINE, roll: 3 };
+    const mill: ReportLineView = { ...LINE, id: "l2", label: "Mill", roll: 4 };
+    const body = { lines: [rolled, mill] };
+    expect(unlanded(body, new Set())).toBe(body);
+    const held = new Set([rollLabel(rolled, 66)]);
+    expect(unlanded(body, held).lines.map((l) => [l.roll, l.landing])).toEqual([
+      [null, true],
+      [4, undefined],
+    ]);
   });
 
   test("FR-HREP-32 the confirm says what moves, what is left and who reads it", () => {

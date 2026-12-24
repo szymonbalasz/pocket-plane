@@ -58,11 +58,11 @@ From [stronghold-reports](../specs/stronghold-reports.md#64-reports) FR-HREP-21 
 | `hold.makeReport {strongholdId, days = 30, when?}` (DM) → `{reportId}` | A second open one → `conflict` | FR-HREP-23, -24 |
 | `hold.editReport`, `hold.saveReportLine` → `{lineId}`, `hold.removeReportLine` (DM) | Only the given fields; approved → `conflict`. `typed: null` = the sum again, `roll: null` = roll again | FR-HREP-31 |
 | `hold.askRolls {reportId, characterId}` (DM) | → `rolling`, one notification. Hidden stronghold or nothing to roll → `conflict` | FR-HREP-26 |
-| `hold.rollIncome {reportId, lineId, mode?, manual?}` (DM, the asked player) → `{rollId, entryId}` | Once per line, else `conflict`; another player → `forbidden`; a player never a cost. Log entry public, but DM only for a draft, a cost or a hidden stronghold | FR-HREP-27, -28 |
+| `hold.rollIncome {reportId, lineId, mode?, manual?, public?}` (DM, the asked player) → `{rollId, entryId}` | Once per line, else `conflict`; another player → `forbidden`; a player never a cost. Log entry: a player's public, the DM's by `public` or the category's setting; DM only for a draft, a cost or a hidden stronghold | FR-HREP-27, -28 |
 | `hold.approveReport {reportId, net}` (DM) | Another total, or a line without a number → `conflict`. Loot entries Outside → Stores and Stores → Outside, `stores-coin`, the totals, all in one transaction | FR-HREP-32 |
 | `hold.deleteReport {reportId}` (DM) | Discard or delete; moves no gold | FR-HREP-31, -34 |
 | Events | `StrongholdPlanSaved`, `StrongholdReportSaved`, `StrongholdIncomeRolled`, `StrongholdReportApproved`, `StrongholdReportDeleted`. `StrongholdUpdated`, `FacilityRemoved`, `StrongholdDeleted` may carry report changes: hidden copies, and lines of rows that turned DM only | FR-HREP-31, -35 |
-| Kind `hold-income` (`notifications/kinds.ts`) | One player, info, no action; payload `{strongholdId, reportId}`; text "Greystone Keep: 2 income rolls" | FR-HREP-26 |
+| Kind `hold-income` (`notifications/kinds.ts`) | One player, info, no action; payload `{strongholdId, reportId}`; text "Greystone Keep: 2 income rolls for you to make" | FR-HREP-26 |
 
 - **Sizes:** a body at its caps 31 KB. Showing or hiding a stronghold sends every header but only the 4 newest bodies (121 KB at the caps); an older one is loaded when opened.
 - **MCP:** `stronghold_report_settings {id, …}`, `stronghold_report_get {id, reportId?}`, `stronghold_report_make {id, days?, when?}`, `stronghold_report_write {id, reportId, days?, when?, text?, sharePercent?, lines?, removeLines?, askRolls?}`, `stronghold_report_approve {id, reportId, name, net}`. None rolls, discards or deletes. `PlanWorld.reports()`, `reportBody(id)`.

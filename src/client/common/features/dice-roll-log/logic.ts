@@ -80,6 +80,10 @@ export function optionsDirty(o: {
 /** A held line's placeholder for every number (FR-DICE-40, OQ-DICE-30 A). */
 export const HELD_TEXT = "…";
 
+const GP_SUM = /: \d+ gp\b/;
+/** A label that carries what the roll earned ("Herb Beds income: 324 gp") keeps it till then too. */
+export const heldLabel = (text: string) => text.replace(GP_SUM, `: ${HELD_TEXT}`);
+
 /** A line segment as drawn; `blank` = a die chip drawn without its number (held). */
 export type ShownSegment = LineSegment & { blank?: true };
 
@@ -98,7 +102,7 @@ export function heldSegments(segments: readonly LineSegment[]): ShownSegment[] {
     if (s.die) out.push({ ...s, text: HELD_TEXT, blank: true });
     else if (s.style === "total" || s.numeric) out.push({ ...s, text: HELD_TEXT });
     else if (MODE_MARK.test(s.text)) out.push({ ...s, text: ` (${HELD_TEXT})` });
-    else if (!NATURAL_MARK.test(s.text)) out.push(s);
+    else if (!NATURAL_MARK.test(s.text)) out.push({ ...s, text: heldLabel(s.text) });
   }
   return out;
 }

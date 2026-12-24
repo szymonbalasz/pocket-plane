@@ -40,6 +40,7 @@ import {
   type ReportRollResult,
   RollIncomeIntent,
   reportTotals,
+  rollLabel,
   SavePlanIntent,
   SaveReportLineIntent,
   SHOW_HOLD_FIRST,
@@ -264,18 +265,12 @@ export const askRolls = defineCommand({
   },
 });
 
-/** "Herb Beds income: 324 gp", the name cut to fit the log's label. */
-const rollLabel = (l: ReportLine, gp: number) => {
-  const tail = `${l.kind === "income" ? " income" : ""}: ${gp} gp`;
-  return `${l.label.slice(0, LABEL_MAX - tail.length).trimEnd()}${tail}`;
-};
-
 /** FR-HREP-27, -28: once per line, by the player who was asked or by the DM. */
 export const rollIncome = defineCommand({
   name: HOLD_INTENTS.rollIncome,
   input: RollIncomeIntent,
   roles: ["dm", "player"],
-  execute({ reportId, lineId, mode, manual }, env): ReportRollResult {
+  execute({ reportId, lineId, mode, manual, public: shown }, env): ReportRollResult {
     const before = loadReport(env, reportId);
     const player = env.actor.role === "player";
     const roller =
@@ -313,7 +308,8 @@ export const rollIncome = defineCommand({
       actorName: actor.name,
       payload: [{ ...dice.rollPayloadItem(roll), label }],
       rollIds: [roll.id],
-      ...(secret ? { forcePrivate: true } : { audience: { public: true } }),
+      // Otherwise as any roll: a player's is public, the DM's follows the switch.
+      ...(secret ? { forcePrivate: true } : { public: shown }),
     });
     const lines = before.lines.map((l) => (l.id === line.id ? rolled : l));
     env.emit({
@@ -353,7 +349,11 @@ export const approveReport = defineCommand({
       );
     const entries = [
       ...move(sum.income, "income", true),
-      ...move(sum.costs + sum.share, "costs", false),
+      ...move(
+        sum.costs + sum.share,
+        [...(sum.costs > 0 ? ["costs"] : []), ...(sum.share > 0 ? ["share"] : [])].join(" and "),
+        false,
+      ),
     ];
     const { income, costs, share } = sum;
     const changes = write(env, before, { state: "approved", income, costs, share });

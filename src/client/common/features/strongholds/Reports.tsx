@@ -2,6 +2,7 @@
 // open report with its lines, text, Ask for rolls, Discard and Approve…, then the approved ones.
 // Players: the income to roll once it is asked for, and approved reports. Every amount is the shared
 // sum; nothing is counted, rolled or moved here without a click.
+import { GAME_LOG_ENTRY_TYPE, type GameLogEntryView } from "@shared/dice-roll-log/schemas";
 import { coinsOf, STORES_COIN_TYPE, type StoresCoinRecord } from "@shared/party-loot/schemas";
 import {
   lineGp,
@@ -13,6 +14,7 @@ import {
   REPORT_TEXT_MAX,
   REPORT_WHEN_MAX,
   type ReportBodyView,
+  type ReportTotals,
   type ReportView,
   reportTotals,
   SHARE_MAX,
@@ -30,7 +32,7 @@ import {
   PlusIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "../../components/ui/overlays";
 import { Badge, Input, Label, Skeleton } from "../../components/ui/primitives";
@@ -38,6 +40,7 @@ import { Tip } from "../../components/ui/tip";
 import { cn } from "../../lib/utils";
 import { useLazyRecords, useRecords, useSync } from "../../sync/store";
 import { toastIntentError } from "../combat-tracker/store";
+import { useHolding } from "../dice-extras/landing";
 import { RollButton, useRollControl } from "../dice-roll-log/roll-control";
 import { Textarea } from "../party-board/controls";
 import { useCharacters } from "../party-loot/LootLog";
@@ -53,6 +56,7 @@ import {
   type ReportLineView,
   reportTitle,
   shareLabel,
+  unlanded,
 } from "./report-logic";
 import type { HoldParts } from "./StrongholdWindow";
 import { useHoldIntent, useLive } from "./send";
@@ -60,7 +64,16 @@ import { useHoldIntent, useLive } from "./send";
 const amount = "shrink-0 text-right tabular-nums whitespace-nowrap";
 
 /** FR-HREP-26 – -28: one line's own dice, tray and physical dice as usual. */
-function LineRoll({ reportId, line }: { reportId: string; line: ReportLineView }) {
+function LineRoll({
+  reportId,
+  line,
+  secret,
+}: {
+  reportId: string;
+  line: ReportLineView;
+  /** Players can't see this roll, whatever the switch says (FR-HREP-27, -28). */
+  secret: boolean;
+}) {
   const live = useLive();
   const connection = useSync((s) => s.connection);
   const dice = line.dice ?? "";
@@ -68,6 +81,7 @@ function LineRoll({ reportId, line }: { reportId: string; line: ReportLineView }
     expressions: [dice],
     category: "other",
     label: line.kind === "income" ? `${line.label} income` : line.label,
+    hiddenOnly: secret,
     onRoll: (r) => {
       connection
         .sendIntent(HOLD_INTENTS.rollIncome, {
@@ -75,6 +89,7 @@ function LineRoll({ reportId, line }: { reportId: string; line: ReportLineView }
           lineId: line.id,
           mode: r.mode,
           ...(r.manual?.[0] ? { manual: r.manual[0] } : {}),
+          ...(r.public === undefined ? {} : { public: r.public }),
         })
         .catch(toastIntentError);
     },
@@ -99,11 +114,13 @@ function LineRow({
   reportId,
   line,
   mayRoll,
+  secret,
   onEdit,
 }: {
   reportId: string;
   line: ReportLineView;
   mayRoll: boolean;
+  secret: boolean;
   onEdit?(): void;
 }) {
   const live = useLive();
@@ -122,8 +139,10 @@ function LineRow({
         </span>
       </div>
       {gp === null ? (
-        mayRoll ? (
-          <LineRoll reportId={reportId} line={line} />
+        line.landing ? (
+          <span className="shrink-0 text-xs text-muted-foreground">Rolling…</span>
+        ) : mayRoll ? (
+          <LineRoll reportId={reportId} line={line} secret={secret || line.kind === "cost"} />
         ) : (
           <span className="shrink-0 text-xs text-muted-foreground">Not rolled yet</span>
         )
@@ -181,10 +200,12 @@ function Totals({ body }: { body: ReportBodyView }) {
 function Lines({
   body,
   mayRoll,
+  secret = false,
   onEdit,
 }: {
   body: ReportBodyView;
   mayRoll: boolean;
+  secret?: boolean;
   onEdit?(line: ReportLineView): void;
 }) {
   return (["income", "cost"] as const).map((kind) => {
@@ -202,6 +223,7 @@ function Lines({
               reportId={body.id}
               line={l}
               mayRoll={mayRoll}
+              secret={secret}
               {...(onEdit ? { onEdit: () => onEdit(l) } : {})}
             />
           ))}
@@ -297,6 +319,9 @@ function HeadDialog({
   );
 }
 
+/** Text typed but not saved, by report: closing the window or changing the tab keeps it. */
+const unsaved = new Map<string, { base: string; text: string }>();
+
 type Asking = "head" | "ask" | "discard" | "approve" | "add" | { line: string } | null;
 
 /** The DM's open report: everything can be changed until Approve. */
@@ -313,8 +338,10 @@ function OpenReport({
   const intent = useHoldIntent();
   const uid = useId();
   const [asking, setAsking] = useState<Asking>(null);
-  const [base, setBase] = useState(body.text);
-  const [text, setText] = useState(body.text);
+  const [base, setBase] = useState(() => unsaved.get(report.id)?.base ?? body.text);
+  const [text, setText] = useState(() => unsaved.get(report.id)?.text ?? body.text);
+  // What Approve was asked with: another total by then is refused, not quietly taken.
+  const [agreed, setAgreed] = useState<ReportTotals | null>(null);
   const coin = useRecords<StoresCoinRecord>(STORES_COIN_TYPE).find(
     (r) => r.strongholdId === parts.hold.id,
   );
@@ -326,6 +353,10 @@ function OpenReport({
       setText(body.text);
     }
   }, [body.text, dirty]);
+  useEffect(() => {
+    if (dirty) unsaved.set(report.id, { base, text });
+    else unsaved.delete(report.id);
+  }, [report.id, dirty, base, text]);
   const sum = reportTotals(body.lines, body.sharePercent);
   const hidden = isDmOnly(parts.hold);
   const toRoll = body.lines.filter((l) => l.kind === "income" && lineGp(l) === null).length;
@@ -346,7 +377,12 @@ function OpenReport({
         : "The gold moves and players can read it";
   return (
     <>
-      <Lines body={body} mayRoll onEdit={(l) => open({ line: l.id })} />
+      <Lines
+        body={body}
+        mayRoll
+        secret={hidden || report.state === "draft"}
+        onEdit={(l) => open({ line: l.id })}
+      />
       <div className="flex flex-wrap items-center gap-1.5">
         <Button
           size="sm"
@@ -412,6 +448,7 @@ function OpenReport({
                 ? "No income is left to roll"
                 : "Asks one player"
           }
+          off={!live || hidden || toRoll === 0}
         >
           <Button
             size="sm"
@@ -423,26 +460,30 @@ function OpenReport({
             Ask for rolls…
           </Button>
         </Tip>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="ml-auto"
-          data-testid="hold-report-discard"
-          disabled={!live}
-          onClick={() => open("discard")}
-        >
-          Discard…
-        </Button>
-        <Tip content={blocked}>
+        <div className="ml-auto flex items-center gap-1.5">
           <Button
             size="sm"
-            data-testid="hold-report-approve"
-            disabled={!live || sum.open > 0 || dirty}
-            onClick={() => open("approve")}
+            variant="ghost"
+            data-testid="hold-report-discard"
+            disabled={!live}
+            onClick={() => open("discard")}
           >
-            Approve…
+            Discard…
           </Button>
-        </Tip>
+          <Tip content={blocked} off={!live || sum.open > 0 || dirty}>
+            <Button
+              size="sm"
+              data-testid="hold-report-approve"
+              disabled={!live || sum.open > 0 || dirty}
+              onClick={() => {
+                setAgreed(sum);
+                open("approve");
+              }}
+            >
+              Approve…
+            </Button>
+          </Tip>
+        </div>
       </div>
       {asking === "head" && <HeadDialog report={report} body={body} onClose={close} />}
       {asking === "add" && <LineDialog reportId={report.id} line={null} onClose={close} />}
@@ -460,21 +501,24 @@ function OpenReport({
         busy={intent.busy}
         error={intent.error}
         onConfirm={async () => {
-          if (await intent.send(HOLD_INTENTS.deleteReport, { reportId: report.id })) close();
+          if (await intent.send(HOLD_INTENTS.deleteReport, { reportId: report.id })) {
+            unsaved.delete(report.id);
+            close();
+          }
         }}
       />
       <ConfirmDialog
         open={asking === "approve"}
         onOpenChange={close}
         title={`Approve report ${report.number}?`}
-        summary={approveBody({ sum, gold: coin ? coinsOf(coin).gp : 0, hidden })}
+        summary={approveBody({ sum: agreed ?? sum, gold: coin ? coinsOf(coin).gp : 0, hidden })}
         action="Approve"
         destructive={false}
         testId="hold-report-approve"
         busy={intent.busy}
         error={intent.error}
         onConfirm={async () => {
-          const sent = { reportId: report.id, net: sum.net };
+          const sent = { reportId: report.id, net: (agreed ?? sum).net };
           if (await intent.send(HOLD_INTENTS.approveReport, sent)) close();
         }}
       />
@@ -558,9 +602,26 @@ function ReadReport({
   );
 }
 
+/** Log labels of rolls whose dice still move on this client (FR-DICE-40). */
+function useHeldLabels(): ReadonlySet<string> {
+  const holding = useHolding();
+  const entries = useRecords<GameLogEntryView>(GAME_LOG_ENTRY_TYPE);
+  return useMemo(() => {
+    if (holding.size === 0) return NO_LABELS;
+    return new Set(
+      entries
+        .filter((e) => holding.has(e.id) && Array.isArray(e.payload))
+        .flatMap((e) => (e.payload as { label?: unknown }[]).map((i) => String(i.label))),
+    );
+  }, [holding, entries]);
+}
+const NO_LABELS: ReadonlySet<string> = new Set();
+
 function ReportBody({ parts, report }: { parts: HoldParts; report: ReportView }) {
   const loaded = useLazyRecords<ReportBodyView>(STRONGHOLD_REPORT_BODY_TYPE, [report.id]);
-  const body = useKeptRows(loaded, parts.dm).find((r) => r.id === report.id);
+  const stored = useKeptRows(loaded, parts.dm).find((r) => r.id === report.id);
+  const held = useHeldLabels();
+  const body = useMemo(() => stored && unlanded(stored, held), [stored, held]);
   // An older report hidden with its stronghold isn't sent again when that is shown: ask once.
   const { state, retry } = loaded;
   const missing = state === "ready" && !body;
@@ -652,9 +713,10 @@ function MakeDialog({ parts, onClose }: { parts: HoldParts; onClose(): void }) {
   const [when, setWhen] = useState("");
   const n = wholeNumber(days);
   const ok = n >= 1 && n <= REPORT_DAYS_MAX;
+  const dirty = when !== "" || days !== String(REPORT_DAYS_DEFAULT);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-sm" data-testid="hold-report-make-form">
+      <DialogContent className="max-w-sm" data-testid="hold-report-make-form" {...keepTyped(dirty)}>
         <DialogTitle>Make report</DialogTitle>
         <form
           className="flex flex-col gap-2"

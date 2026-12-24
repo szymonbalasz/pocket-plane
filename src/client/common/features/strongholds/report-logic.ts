@@ -1,21 +1,39 @@
 // Pure rules of the reports in the Money tab (HREP §6.4, §7): titles, the forms' text ↔ intent
 // payloads, what the confirm says. Amounts come from the shared `lineGp` / `reportTotals`.
 import {
+  lineGp,
   type PlanCost,
   type PlanInput,
   PlanInput as PlanSchema,
   REPORT_DAYS_DEFAULT,
+  REPORT_GP_MAX,
   type ReportBodyView,
   type ReportLine,
   ReportLineInput,
   type ReportState,
   type ReportTotals,
   type ReportView,
+  rollLabel,
 } from "@shared/strongholds/reports";
 import type { StrongholdView } from "@shared/strongholds/schemas";
 import { isDmOnly, signed, signedGp, thousands, wholeNumber } from "./logic";
 
-export type ReportLineView = Omit<ReportLine, "source">;
+/** `landing`: rolled, but this client's dice are still moving: no number until they stop. */
+export type ReportLineView = Omit<ReportLine, "source"> & { landing?: true };
+
+/** The body with the lines whose log label is in `held` as they were before their roll. */
+export function unlanded<B extends Pick<ReportBodyView, "lines">>(
+  body: B,
+  held: ReadonlySet<string>,
+): B {
+  if (held.size === 0) return body;
+  const lines = body.lines.map((l) =>
+    l.roll !== null && held.has(rollLabel(l, lineGp({ ...l, typed: null }) ?? 0))
+      ? { ...l, roll: null, landing: true }
+      : l,
+  );
+  return { ...body, lines };
+}
 
 export const REPORT_STATE_LABELS: Record<ReportState, string> = {
   draft: "Draft, DM only",
@@ -70,6 +88,9 @@ export function approveBody(o: {
 
 // ---- One line ----
 
+/** Gold as people write it: "1 000". */
+const gold = (text: string) => wholeNumber(text.replace(/\s/g, ""));
+
 export interface LineDraft {
   kind: "income" | "cost";
   label: string;
@@ -87,7 +108,7 @@ export const lineDraft = (l: ReportLineView | null): LineDraft => ({
 
 /** Only what changed; a new line whole. */
 export function linePayload(d: LineDraft, l: ReportLineView | null): Record<string, unknown> {
-  const typed = d.typed.trim() === "" ? null : wholeNumber(d.typed);
+  const typed = d.typed.trim() === "" ? null : gold(d.typed);
   if (!l) return { kind: d.kind, label: d.label, typed };
   const base = lineDraft(l);
   return {
@@ -148,12 +169,24 @@ export const planDraft = (p: PlanInput): PlanDraft => ({
   costs: p.costs.map(costDraft),
 });
 
+/** The form while the settings change elsewhere: what wasn't touched here follows them. */
+export function mergePlanDraft(base: PlanDraft, draft: PlanDraft, now: PlanDraft): PlanDraft {
+  const pick = <K extends keyof PlanDraft>(k: K) =>
+    JSON.stringify(draft[k]) === JSON.stringify(base[k]) ? now[k] : draft[k];
+  return {
+    stewardId: pick("stewardId"),
+    share: pick("share"),
+    rollerId: pick("rollerId"),
+    costs: pick("costs"),
+  };
+}
+
 export const planPayload = (d: PlanDraft) => ({
   stewardId: d.stewardId,
   sharePercent: d.share.trim() === "" ? 0 : wholeNumber(d.share),
   rollerId: d.rollerId,
   costs: d.costs.map((c) => {
-    const gp = /^[\d\s]+$/.test(c.amount) ? wholeNumber(c.amount.replace(/\s/g, "")) : null;
+    const gp = /^[\d\s]+$/.test(c.amount) ? gold(c.amount) : null;
     return {
       label: c.label,
       gp,
@@ -176,7 +209,11 @@ export function planErrors(d: PlanDraft): { share?: string; costs: Record<number
           ? "Give this cost a name"
           : key === "everyDays"
             ? "Every how many days? 1 to 999"
-            : "Give gp, such as 100, or dice, such as 1d100+50";
+            : key === "gp"
+              ? `At most ${thousands(REPORT_GP_MAX)} gp`
+              : key === "dice"
+                ? "Write dice as 1d6 or 1d100+50"
+                : "Give gp, such as 100, or dice, such as 1d100+50";
   }
   return out;
 }
