@@ -246,7 +246,7 @@ Slice 1 measured the details, slice 3 measures the reports (CON-44).
 - **Snapshot:** 0 B. The `stronghold` record is unchanged, so ≤ 48 KB per edit and the ≤ 380 KB load hold.
 - **Details:** ≈ 1.5 KB a room, loaded when a stronghold opens: ≈ 15 KB for 10 rooms, ≤ 190 KB at 24 rooms and 40 staff with full texts.
 - **Show / hide:** showing sends each player every detail, loaded or not ([FR-SYNC-34](live-sync.md)): ≈ 15 KB for a real stronghold, 187 KB at the caps with every text and defence full (measured). Hiding sends players deletes only, 6 KB at the caps; the DM gets the changed copies either way. On top of [FR-HOLD-12](strongholds.md#6-functional-requirements)'s frame.
-- **Reports:** headers ≈ 250 B each, ≤ 240 KB at every cap. A body ≈ 3 KB, ≤ 20 KB at the caps.
+- **Reports:** headers ≈ 250 B each, ≤ 240 KB at every cap. A body ≈ 3 KB, 31 KB at the caps (measured). Showing or hiding a stronghold sends every header but only the 4 newest bodies (121 KB at the caps, measured), as the loot window does; an older one is loaded when it is opened.
 
 ## 13. Test plan
 

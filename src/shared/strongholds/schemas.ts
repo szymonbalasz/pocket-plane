@@ -25,6 +25,15 @@ export const HOLD_INTENTS = {
   finishWork: "hold.finishWork",
   saveDefence: "hold.saveDefence",
   removeDefence: "hold.removeDefence",
+  savePlan: "hold.savePlan",
+  makeReport: "hold.makeReport",
+  editReport: "hold.editReport",
+  saveReportLine: "hold.saveReportLine",
+  removeReportLine: "hold.removeReportLine",
+  askRolls: "hold.askRolls",
+  rollIncome: "hold.rollIncome",
+  approveReport: "hold.approveReport",
+  deleteReport: "hold.deleteReport",
 } as const;
 
 /** FR-HOLD-02 caps. */

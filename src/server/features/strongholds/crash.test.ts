@@ -6,6 +6,7 @@ import { loadBundle } from "@fixtures/index";
 import { GREYSTONE } from "@fixtures/units/strongholds/hold-greystone";
 import { STEAM_ROOMS_TEXT } from "@fixtures/units/strongholds/hold-greystone-reminders";
 import { TOWER } from "@fixtures/units/strongholds/hold-tower-secret";
+import { reportTotals } from "@shared/strongholds/reports";
 import { and, eq } from "drizzle-orm";
 import { armCrashHook } from "../../commands/crash";
 import { closeDb, type Db } from "../../db/client";
@@ -15,6 +16,7 @@ import { silentLogger } from "../../log";
 import { createServices } from "../../services";
 import { createTestServices, DM_ACTOR } from "../../testing/services";
 import { partyPot, storesCoinOf } from "../party-loot/rows";
+import { reportsOf } from "./reports-rows";
 import { coinConservation } from "./testing";
 
 afterEach(() => armCrashHook(null));
@@ -43,10 +45,12 @@ async function crashBoth(
   name: string,
   step: (b: Boot) => unknown,
   check: (b: Boot, committed: boolean) => void,
+  prepare?: (b: Boot) => void,
 ) {
   const loaded = await loadBundle("reminders-strongholds", { testMode: true });
   try {
     let b = await boot(loaded.openDb);
+    prepare?.(b);
     const before = stateDigest(b.db.$client).sha256;
     armCrashHook({ point: "before-commit", target: name }, kill);
     expect(() => step(b)).toThrow();
@@ -160,6 +164,37 @@ test("FR-HREP-10 crash: a room's start and its payment commit together or not at
       expect([room(b)?.state, stores(b)]).toEqual(committed ? ["building", 70] : ["planned", 120]);
       const [held, outside] = coinConservation(b.db, cid(b));
       expect(held).toEqual(outside);
+    },
+  );
+}, 120_000);
+
+test("FR-HREP-32 crash: a report's gold and its lock commit together or not at all", async () => {
+  const holdId = (b: Boot) => holdByName(b, GREYSTONE.name)?.id as string;
+  const run = (b: Boot, name: string, input: object) => b.s.commands.run(name, input, dm(b));
+  const report = (b: Boot) => reportsOf(b.db, holdId(b))[0];
+  await crashBoth(
+    "hold.approveReport",
+    (b) => {
+      const r = report(b);
+      const net = reportTotals(r?.lines ?? [], r?.sharePercent ?? 0).net;
+      return run(b, "hold.approveReport", { reportId: r?.id, net });
+    },
+    (b, committed) => {
+      const gp = storesCoinOf(b.db, cid(b), holdId(b))?.gp;
+      expect([report(b)?.state, gp]).toEqual(committed ? ["approved", 220] : ["draft", 120]);
+      const [held, outside] = coinConservation(b.db, cid(b));
+      expect(held).toEqual(outside);
+    },
+    // A draft that earns 100 and costs nothing.
+    (b) => {
+      run(b, "hold.makeReport", { strongholdId: holdId(b) });
+      const r = report(b);
+      for (const l of r?.lines ?? [])
+        run(b, "hold.removeReportLine", { reportId: r?.id, lineId: l.id });
+      run(b, "hold.saveReportLine", {
+        reportId: r?.id,
+        line: { kind: "income", label: "A gift", typed: 100 },
+      });
     },
   );
 }, 120_000);

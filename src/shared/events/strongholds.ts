@@ -59,3 +59,48 @@ export const StrongholdDeleted = defineEvent({
   logged: true,
   undoable: false,
 });
+
+/** `hold.savePlan` (FR-HREP-21): changes = `stronghold-plan`; the DM only. */
+export const StrongholdPlanSaved = defineEvent({
+  type: "StrongholdPlanSaved",
+  payload: z.strictObject({ strongholdId: Id }),
+  logged: true,
+  undoable: false,
+});
+
+const reportPayload = { strongholdId: Id, reportId: Id };
+
+/**
+ * `hold.makeReport` / `editReport` / `saveReportLine` / `removeReportLine` / `askRolls`
+ * (FR-HREP-23 – -31): changes = `stronghold-report` and / or `stronghold-report-body`.
+ */
+export const StrongholdReportSaved = defineEvent({
+  type: "StrongholdReportSaved",
+  payload: z.strictObject(reportPayload),
+  logged: true,
+  undoable: false,
+});
+
+/** `hold.rollIncome` (FR-HREP-27, -28): changes = the log entry, `stronghold-report-body`. */
+export const StrongholdIncomeRolled = defineEvent({
+  type: "StrongholdIncomeRolled",
+  payload: z.strictObject({ ...reportPayload, lineId: Id, entryId: Id }),
+  logged: true,
+  undoable: false,
+});
+
+/** `hold.approveReport` (FR-HREP-32): changes = the report, its loot entries, `stores-coin`. */
+export const StrongholdReportApproved = defineEvent({
+  type: "StrongholdReportApproved",
+  payload: z.strictObject({ ...reportPayload, entryIds: z.array(Id) }),
+  logged: true,
+  undoable: false,
+});
+
+/** `hold.deleteReport` (FR-HREP-31, -34): changes = the report → null. */
+export const StrongholdReportDeleted = defineEvent({
+  type: "StrongholdReportDeleted",
+  payload: z.strictObject(reportPayload),
+  logged: true,
+  undoable: false,
+});

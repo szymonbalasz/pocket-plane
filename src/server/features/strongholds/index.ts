@@ -23,7 +23,25 @@ import {
   saveStaffByName,
   saveStaffDetailByName,
 } from "./fixture-commands";
-import { strongholdDetailType, strongholdIndexType, strongholdType } from "./records";
+import {
+  strongholdDetailType,
+  strongholdIndexType,
+  strongholdPlanType,
+  strongholdReportBodyType,
+  strongholdReportType,
+  strongholdType,
+} from "./records";
+import {
+  approveReport,
+  askRolls,
+  deleteReport,
+  editReport,
+  makeReport,
+  removeReportLine,
+  rollIncome,
+  savePlan,
+  saveReportLine,
+} from "./reports";
 
 export const strongholds: Feature = {
   name: "strongholds",
@@ -31,6 +49,9 @@ export const strongholds: Feature = {
     r.recordType(strongholdType);
     r.recordType(strongholdIndexType);
     r.recordType(strongholdDetailType);
+    r.recordType(strongholdPlanType);
+    r.recordType(strongholdReportType);
+    r.recordType(strongholdReportBodyType);
     r.command(createStronghold, { intent: true });
     r.command(updateStronghold, { intent: true });
     r.command(saveFacility, { intent: true });
@@ -43,6 +64,15 @@ export const strongholds: Feature = {
     r.command(finishWork, { intent: true });
     r.command(saveDefence, { intent: true });
     r.command(removeDefence, { intent: true });
+    r.command(savePlan, { intent: true });
+    r.command(makeReport, { intent: true });
+    r.command(editReport, { intent: true });
+    r.command(saveReportLine, { intent: true });
+    r.command(removeReportLine, { intent: true });
+    r.command(askRolls, { intent: true });
+    r.command(rollIncome, { intent: true });
+    r.command(approveReport, { intent: true });
+    r.command(deleteReport, { intent: true });
     // Internal: fixture loader only. No route, no WS intent.
     r.command(saveFacilityByName);
     r.command(saveStaffByName);

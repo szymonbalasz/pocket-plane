@@ -9,6 +9,17 @@ import {
   StrongholdDetailRecord,
 } from "@shared/strongholds/details";
 import {
+  redactReport,
+  redactReportBody,
+  reportVisibility,
+  STRONGHOLD_PLAN_TYPE,
+  STRONGHOLD_REPORT_BODY_TYPE,
+  STRONGHOLD_REPORT_TYPE,
+  StrongholdPlanRecord,
+  StrongholdReportBody,
+  StrongholdReportRecord,
+} from "@shared/strongholds/reports";
+import {
   redactIndex,
   redactStronghold,
   STRONGHOLD_INDEX_TYPE,
@@ -19,6 +30,7 @@ import {
 } from "@shared/strongholds/schemas";
 import { defineRecordType } from "../../ws/records";
 import { detailsByIds, listDetails } from "./details";
+import { bodiesByIds, listBodies, listPlans, listReports } from "./reports-rows";
 import { listIndex, listStrongholds } from "./rows";
 
 export const strongholdType = defineRecordType<StrongholdRecord>({
@@ -58,4 +70,44 @@ export const strongholdDetailType = defineRecordType<StrongholdDetailRecord>({
   // Unused for an `"ids"` type's loads (byIds answers them); kept total for the registry.
   snapshot: ({ db }, v) => listDetails(db, v.campaignId),
   byIds: ({ db }, _v, ids) => detailsByIds(db, ids),
+});
+
+/** FR-HREP-21: report settings, the DM's alone. */
+export const strongholdPlanType = defineRecordType<StrongholdPlanRecord>({
+  type: STRONGHOLD_PLAN_TYPE,
+  scope: "campaign",
+  lazy: "all",
+  schema: StrongholdPlanRecord,
+  idOf: (r) => r.id,
+  campaignOf: (r) => r.campaignId,
+  visibility: (_r, v) => (v.role === "dm" ? "full" : "hidden"),
+  redact: (r) => r,
+  snapshot: ({ db }, v) => listPlans(db, v.campaignId),
+});
+
+/** FR-HREP-36: the list of reports; players get one from the moment rolls are asked for. */
+export const strongholdReportType = defineRecordType<StrongholdReportRecord>({
+  type: STRONGHOLD_REPORT_TYPE,
+  scope: "campaign",
+  lazy: "all",
+  schema: StrongholdReportRecord,
+  idOf: (r) => r.id,
+  campaignOf: (r) => r.campaignId,
+  visibility: (r, v) => reportVisibility(r, v),
+  redact: (r) => redactReport(r),
+  snapshot: ({ db }, v) => listReports(db, v.campaignId),
+});
+
+export const strongholdReportBodyType = defineRecordType<StrongholdReportBody>({
+  type: STRONGHOLD_REPORT_BODY_TYPE,
+  scope: "campaign",
+  lazy: "ids",
+  schema: StrongholdReportBody,
+  idOf: (r) => r.id,
+  campaignOf: (r) => r.campaignId,
+  visibility: (r, v) => reportVisibility(r, v),
+  redact: (r) => redactReportBody(r),
+  // Unused for an `"ids"` type's loads, as above.
+  snapshot: ({ db }, v) => listBodies(db, v.campaignId),
+  byIds: ({ db }, _v, ids) => bodiesByIds(db, ids),
 });

@@ -65,6 +65,7 @@ import { deleteReminders, linkedReminders, refreshLinkHidden } from "../reminder
 import { campaignOf } from "../scenes-map/rows";
 import { deleteDetails, refreshDetails, saveFacilityDetail, saveStaffDetail } from "./details";
 import { flipChanges } from "./flip";
+import { deleteReports, refreshReports } from "./reports-rows";
 import { getStronghold, listStrongholds, strongholdCount } from "./rows";
 
 const PARTY = { kind: "party" } as const;
@@ -194,7 +195,11 @@ export const updateStronghold = defineCommand({
     const changes: RecordChange[] = [holdChange(before, after)];
     if (set.name !== undefined || flipped) changes.push(indexChange(before, after));
     if (flipped)
-      changes.push(...flipChanges(env, after, coinBefore), ...refreshDetails(env, after));
+      changes.push(
+        ...flipChanges(env, after, coinBefore),
+        ...refreshDetails(env, after),
+        ...refreshReports(env, after),
+      );
     emitUpdated(env, { strongholdId, part: "header" }, changes);
   },
 });
@@ -240,6 +245,7 @@ export function saveFacilityIn(
       holdChange(before, after),
       ...refreshLinkHidden(env, after),
       ...refreshDetails(env, after),
+      ...refreshReports(env, after),
     );
   }
   if (detail) changes.push(...saveFacilityDetail(env, after, id, detail));
@@ -279,7 +285,11 @@ export function saveStaffIn(
     const staff =
       index < 0 ? [...before.staff, next] : before.staff.map((m, i) => (i === index ? next : m));
     after = writeHold(env, before, { staff });
-    changes.push(holdChange(before, after), ...refreshDetails(env, after));
+    changes.push(
+      holdChange(before, after),
+      ...refreshDetails(env, after),
+      ...refreshReports(env, after),
+    );
   }
   if (detail) changes.push(...saveStaffDetail(env, after, id, detail));
   if (changes.length > 0) emitUpdated(env, { strongholdId, part: "staff", staffId: id }, changes);
@@ -324,6 +334,7 @@ export const removeStaff = defineCommand({
     emitUpdated(env, { strongholdId, part: "staff", staffId }, [
       holdChange(before, after),
       ...refreshDetails(env, after),
+      ...refreshReports(env, after),
     ]);
   },
 });
@@ -352,7 +363,12 @@ export const removeFacility = defineCommand({
       type: FacilityRemoved.type,
       campaignId: cid,
       payload: { strongholdId, facilityId, reminderIds: removed.ids },
-      changes: [holdChange(before, after), ...removed.changes, ...refreshDetails(env, after)],
+      changes: [
+        holdChange(before, after),
+        ...removed.changes,
+        ...refreshDetails(env, after),
+        ...refreshReports(env, after),
+      ],
       quietWhenUnchanged: true,
     });
   },
@@ -430,7 +446,7 @@ export const deleteStronghold = defineCommand({
       changes.push({ type: STORES_COIN_TYPE, id: strongholdId, before: coinBefore, after: null });
     }
 
-    changes.push(...deleteDetails(env, strongholdId));
+    changes.push(...deleteDetails(env, strongholdId), ...deleteReports(env, strongholdId));
     env.tx.delete(stronghold).where(eq(stronghold.id, strongholdId)).run();
     env.emit({
       type: StrongholdDeleted.type,
