@@ -22,7 +22,7 @@ async function openGreystone(page: Page): Promise<Locator> {
 async function open(browser: Browser, player?: string) {
   const page = await rolePage(browser);
   await page.setViewportSize({ width: 1600, height: 900 });
-  if (player) await page.goto(e2eEnv().link(player));
+  if (player && player !== "DM") await page.goto(e2eEnv().link(player));
   else await loginDm(page, e2eEnv().secret);
   await live(page);
   return { page, win: await openGreystone(page) };
@@ -364,8 +364,10 @@ test("FR-HREP-21 FR-HREP-26 FR-HREP-27 FR-HREP-31 FR-HREP-32 FR-HREP-36 a report
   expect(rolled).toBe(Math.floor((dice * 20 * (100 + percent)) / 200));
   await expect(line(rolling, "Forge Hall").first()).toHaveAttribute("data-value", String(rolled));
   await expect(rolling.getByTestId("hold-report-text-edit")).toHaveValue("Cold, but dry.");
-  // Text not saved yet is still there after another tab; a disabled button says why.
-  await tab(dmWin, "stores");
+  // Text not saved yet is still there after the window was closed; a disabled button says why.
+  await dmWin.getByTestId("ui-window-close").click();
+  await expect(dmWin).toHaveCount(0);
+  await openGreystone(dm);
   await tab(dmWin, "money");
   await expect(rolling.getByTestId("hold-report-text-edit")).toHaveValue("Cold, but dry.");
   await rolling.getByTestId("hold-report-text-save").click();
@@ -503,4 +505,109 @@ test("FR-HREP-08 FR-HREP-10 FR-HREP-12 the DM upgrades a room from the Stores; t
   await dm.getByTestId("hold-staff-form-save").click();
   await expect(pWin.getByTestId("hold-totals")).toContainText("Wages 15 gp a day");
   await p1.screenshot({ path: info.outputPath("player-staff.png") });
+});
+
+test("FR-HREP-21 FR-HREP-27 FR-HREP-35 the DM's Hidden / Public switch, settings changed in two windows, an old report after hiding the keep", async ({
+  browser,
+}, info) => {
+  const { page: dm, win: dmWin } = await open(browser);
+  const { page: dm2, win: dm2Win } = await open(browser, "DM");
+  const { page: p2, win: pWin } = await open(browser, "Player 2");
+  const money = (win: Locator) =>
+    win.locator('[data-testid="hold-tab"][data-value="money"]').click();
+  for (const win of [dmWin, dm2Win, pWin]) await money(win);
+  const settings = (page: Page) => page.getByTestId("hold-plan-form");
+
+  // A share saved in the other window stays when only a cost's name is changed here.
+  await dmWin.getByTestId("hold-plan-open").click();
+  await dm2Win.getByTestId("hold-plan-open").click();
+  await settings(dm).getByTestId("hold-plan-cost-label").first().fill("Roof repairs");
+  await settings(dm2).getByTestId("hold-plan-share").fill("15");
+  await settings(dm2).getByTestId("hold-plan-save").click();
+  await expect(settings(dm2)).toHaveCount(0);
+  await expect(settings(dm).getByTestId("hold-plan-share")).toHaveValue("15");
+  await expect(settings(dm).getByTestId("hold-plan-cost-label").first()).toHaveValue(
+    "Roof repairs",
+  );
+  await settings(dm).getByTestId("hold-plan-save").click();
+  await expect(settings(dm)).toHaveCount(0);
+  await dm2.close();
+
+  // A click beside the form keeps what is typed.
+  await dmWin.getByTestId("hold-report-make").click();
+  await dm.getByTestId("hold-report-make-when").fill("Days 61–90");
+  await dm.mouse.click(1590, 890);
+  await expect(dm.getByTestId("hold-report-make-when")).toHaveValue("Days 61–90");
+  await dm.getByTestId("hold-report-make-save").click();
+  const openReport = dmWin.locator(
+    '[data-testid="hold-report"]:is([data-value="draft"], [data-value="rolling"])',
+  );
+  await expect(openReport).toHaveCount(1);
+
+  // In a draft the switch isn't offered; once players see the line it decides who reads the roll.
+  const income = openReport.getByRole("region", { name: "Income" });
+  const roll = income.getByTestId("hold-report-roll").first();
+  const eye = dm.getByTestId("dicex-tray-public");
+  await roll.click({ modifiers: ["Alt"] });
+  await expect(dm.getByTestId("dicex-tray-roll")).toBeVisible();
+  await expect(eye).toHaveCount(0);
+  await dm.getByTestId("dicex-tray-clear").click();
+  await openReport.getByTestId("hold-report-ask").click();
+  await dm.getByTestId("hold-report-ask-send").click();
+  await expect(pWin.getByTestId("hold-report-waiting")).toBeVisible();
+  const log = (page: Page) => page.getByTestId("dice-log-entry").last();
+  for (const want of ["hidden", "public"]) {
+    const before = await p2.getByTestId("dice-log-entry").count();
+    await roll.click({ modifiers: ["Alt"] });
+    await expect(eye).toBeVisible();
+    if ((await eye.getAttribute("data-state")) !== want) await eye.click();
+    await expect(eye).toHaveAttribute("data-state", want);
+    await dm.screenshot({ path: info.outputPath(`dm-tray-${want}.png`) });
+    await dm.getByTestId("dicex-tray-roll").click();
+    await expect(income.getByTestId("hold-report-roll")).toHaveCount(0);
+    await expect(log(dm)).toHaveAttribute("data-public", String(want === "public"));
+    await expect(p2.getByTestId("dice-log-entry")).toHaveCount(
+      want === "public" ? before + 1 : before,
+    );
+    if (want === "public") break;
+    await income.getByTestId("hold-report-line-edit").first().click();
+    await dm.getByTestId("hold-report-line-form-clear").click();
+    await expect(income.getByTestId("hold-report-roll")).toHaveCount(1);
+  }
+
+  // Finishes the open report; then two more, so that the first is older than what showing sends.
+  const approve = async () => {
+    const left = openReport.getByTestId("hold-report-roll");
+    for (let n = await left.count(); n > 0; n--) {
+      await left.first().click();
+      await expect(left).toHaveCount(n - 1);
+    }
+    await openReport.getByTestId("hold-report-approve").click();
+    await dm.getByTestId("hold-report-approve-confirm").click();
+    await expect(openReport).toHaveCount(0);
+  };
+  await approve();
+  for (let n = 0; n < 2; n++) {
+    await dmWin.getByTestId("hold-report-make").click();
+    await dm.getByTestId("hold-report-make-save").click();
+    await expect(openReport).toHaveCount(1);
+    await approve();
+  }
+  await expect(pWin.getByTestId("hold-report")).toHaveCount(5);
+  const first = pWin.getByTestId("hold-report").last();
+  await first.getByTestId("hold-report-toggle").click();
+  await expect(first.getByTestId("hold-report-text")).toContainText("A quiet month");
+
+  // Hidden and shown again: the player's first report is loaded once more, not lost.
+  const shownSwitch = dmWin.getByRole("switch", { name: "Shown to players" });
+  await shownSwitch.click();
+  await expect(pWin.getByTestId("hold-report")).toHaveCount(0);
+  await shownSwitch.click();
+  if (!(await pWin.getByTestId("hold-name").isVisible())) await openGreystone(p2);
+  await money(pWin);
+  await expect(pWin.getByTestId("hold-report")).toHaveCount(5);
+  const text = first.getByTestId("hold-report-text");
+  if ((await text.count()) === 0) await first.getByTestId("hold-report-toggle").click();
+  await expect(text).toContainText("A quiet month");
+  await expect(first.getByTestId("hold-report-retry")).toHaveCount(0);
 });
