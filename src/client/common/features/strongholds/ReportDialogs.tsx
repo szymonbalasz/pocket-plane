@@ -408,7 +408,7 @@ export function PlanDialog({
             <legend className="pb-1 text-sm font-medium">Extra costs</legend>
             {draft.costs.map((c, i) => (
               <div key={c.key} className="flex flex-col gap-1" data-testid="hold-plan-cost">
-                <div className="grid grid-cols-[1fr_6rem_4rem_1.75rem] items-end gap-1.5">
+                <div className="grid grid-cols-[1fr_6rem_5.5rem_1.75rem] items-end gap-1.5">
                   <Field
                     id={`${uid}-${c.key}-label`}
                     label="Name"
