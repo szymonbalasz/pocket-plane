@@ -222,7 +222,15 @@ test("FR-HREP-46 FR-HREP-47 FR-HREP-48 FR-HREP-49 FR-HREP-50 the money table and
     win.getByTestId("hold-money-row").filter({ hasText: name });
   for (const win of [dmWin, pWin]) {
     await expect(row(win, "Forge Hall")).toContainText("2d6 × 20 gp");
-    await expect(row(win, "Porters ×10")).toContainText("−300");
+    await expect(row(win, "Porters ×10")).toContainText("300");
+    // What it earns on average, and what a planned room would bring, is for the players to find out.
+    await expect(win.getByTestId("hold-money").locator("thead th")).toHaveText([
+      "What",
+      "Costs",
+      "Room",
+      "Cost",
+      "Days",
+    ]);
     await expect(win.getByTestId("hold-money-day")).toContainText("The Stores pay for");
     await expect(
       win.getByTestId("hold-money-plan").filter({ hasText: "Great Forge" }),
@@ -230,6 +238,11 @@ test("FR-HREP-46 FR-HREP-47 FR-HREP-48 FR-HREP-49 FR-HREP-50 the money table and
   }
   await expect(dmWin.getByTestId("hold-money-total")).toContainText("incl. DM only");
   await expect(pWin.getByTestId("hold-money-total")).not.toContainText("incl. DM only");
+  // Below the reports.
+  for (const win of [dmWin, pWin])
+    await win
+      .getByTestId("hold-money-planned")
+      .evaluate((el) => el.scrollIntoView({ block: "end" }));
   await dm.screenshot({ path: info.outputPath("dm-money.png") });
   await p1.screenshot({ path: info.outputPath("player-money.png") });
 

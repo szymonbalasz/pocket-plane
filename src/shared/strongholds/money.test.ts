@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { ZERO_COINS } from "../party-loot/schemas";
 import { FacilityDetailInput, type StrongholdDetailView } from "./details";
-import { averageRoll, daysCovered, type MoneyHold, moneyOf, moneyWith } from "./money";
+import { averageRoll, daysCovered, type MoneyHold, moneyOf } from "./money";
 
 const room = (id: string, more: Partial<MoneyHold["facilities"][0]> = {}) => ({
   id,
@@ -102,42 +102,6 @@ test("FR-HREP-46 a DM-only room's bonus never counts, as in the reports", () => 
     ["forge", 6, false],
     ["vault", 0, true],
   ]);
-});
-
-test("FR-HREP-47 a planned room: its bonuses, and an upgrade less the rooms it stands for", () => {
-  const hold: MoneyHold = {
-    facilities: [
-      room("smithy", { incomeDice: "1d10", upkeep: 5 }),
-      room("masterworks", {
-        state: "planned",
-        replacesId: "smithy",
-        incomeDice: "1d20",
-        upkeep: 7,
-      }),
-      room("heart", {
-        state: "planned",
-        replacesId: "masterworks",
-        incomeDice: "3d20",
-        upkeep: 10,
-      }),
-      room("feast", { state: "planned", upkeep: 1 }),
-      room("dig", { state: "planned" }),
-      room("beds"),
-    ],
-    staff: [],
-  };
-  const details = [
-    ...["smithy", "masterworks", "heart"].map((id) => about(id, { incomeTimes: 10 })),
-    about("feast", { bonus: { percent: 100, facilityId: null } }),
-    about("beds", { bonus: { percent: 100, facilityId: "smithy" } }),
-  ];
-  const adds = (id: string) => moneyWith(hold, details, id);
-  // The smithy earns 55 × 2 = 110 and costs 150; masterworks 105 × 2 and 210.
-  expect(adds("masterworks")).toBe(210 - 210 - (110 - 150));
-  // The upgrade of the upgrade stands for both: 315 × 2 and 300.
-  expect(adds("heart")).toBe(630 - 300 - (110 - 150));
-  expect(adds("feast")).toBe(55 - 30);
-  expect(adds("dig")).toBe(0);
 });
 
 test("FR-HREP-46 how long the Stores last", () => {

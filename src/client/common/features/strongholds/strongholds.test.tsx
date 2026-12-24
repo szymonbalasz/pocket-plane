@@ -550,13 +550,10 @@ describe("Stronghold window (FR-HOLD-23–34)", () => {
     const eight = Array.from({ length: DEFENCES_MAX }, (_, i) => bow(`d${i}`, "forge"));
     expect(dmTab(DefenceTab, GREY, eight)).toContain("hold-defence-full");
     expect(dmTab(DefenceTab, GREY, eight.slice(1))).not.toContain("hold-defence-full");
-    // The Map Room's bonus is for the vault, which earns: only the DM's sum has it.
-    const earns = {
-      ...GREY,
-      facilities: GREY.facilities.map((f) => (f.id === "vault" ? { ...f, incomeDice: "2d6" } : f)),
-    };
-    expect(dmTab(MoneyTab, earns, [])).toContain("Incl. DM only");
-    expect(dmTab(MoneyTab, GREY, [])).not.toContain("Incl. DM only");
+    // The Money tab gives the costs, never what a room earns or would add (FR-HREP-46, -47).
+    const money = dmTab(MoneyTab, GREY, []);
+    expect(money).toContain("Costs");
+    for (const sum of ["Income", "Left", "Adds in"]) expect(money).not.toContain(sum);
   });
 });
 

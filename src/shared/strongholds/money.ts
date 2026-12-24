@@ -1,5 +1,5 @@
-// The Money tab's sums (HREP §6.7, FR-HREP-46, -47): what a stronghold earns on average and costs
-// in 30 days, over the rows the viewer receives. Nothing is stored and nothing is rolled.
+// The Money tab's sums (HREP §6.7, FR-HREP-46): what a stronghold costs in 30 days, over the rows the
+// viewer receives, and what it earns on average, which only the MCP tools show (the DM's). Nothing is stored and nothing is rolled.
 import { parseExpression, type Term } from "../dice-roll-log/grammar";
 import { COINS, type Coins } from "../party-loot/schemas";
 import {
@@ -121,36 +121,6 @@ export function moneyOf(hold: MoneyHold, details: readonly StrongholdDetailView[
     costs,
     costsPerDay: costs / MONEY_DAYS,
   };
-}
-
-/**
- * FR-HREP-47: what the average 30 days change by once `id` is built: its own income and upkeep, what
- * its bonuses add, less the room it replaces (all of them, for an upgrade of an upgrade).
- */
-export function moneyWith(
-  hold: MoneyHold,
-  details: readonly StrongholdDetailView[],
-  id: string,
-): number {
-  const gone = new Set<string>();
-  for (
-    let next = hold.facilities.find((f) => f.id === id)?.replacesId ?? null;
-    next !== null && next !== id && !gone.has(next);
-    next = hold.facilities.find((f) => f.id === next)?.replacesId ?? null
-  )
-    gone.add(next);
-  const facilities = hold.facilities.map((f): MoneyRoom => {
-    if (f.id === id) return { ...f, state: "built" };
-    return gone.has(f.id) ? { ...f, state: "replaced" } : f;
-  });
-  // A bonus for the room that goes moves to the new one (FR-HREP-12).
-  const moved = details.map((d) =>
-    d.kind === "facility" && d.bonus?.facilityId && gone.has(d.bonus.facilityId)
-      ? { ...d, bonus: { ...d.bonus, facilityId: id } }
-      : d,
-  );
-  const net = (m: Money) => m.income - m.costs;
-  return net(moneyOf({ ...hold, facilities }, moved)) - net(moneyOf(hold, details));
 }
 
 const IN_GP: Record<(typeof COINS)[number], number> = { cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10 };

@@ -1,19 +1,19 @@
-// Money tab (HREP §6.7, FR-HREP-46, -47), both clients: the reports (`Reports.tsx`), then a table of what each built room earns on
-// average and costs in 30 days, the wages, the sum; how long the Stores last; what each planned room
-// would change. Only sums of what the viewer holds (`money.ts`): nothing is stored or rolled here.
+// Money tab (HREP §6.7, FR-HREP-46, -47), both clients: the reports (`Reports.tsx`), then what each
+// built room rolls and costs in 30 days, the wages, the sum of the costs; how long the Stores last;
+// what planned rooms cost. What a room earns on average, and whether one pays off, is for the
+// players to work out: it stands nowhere here. Nothing is stored or rolled.
 import {
   coinsOf,
   STORES_COIN_TYPE,
   type StoresCoinRecord,
   ZERO_COINS,
 } from "@shared/party-loot/schemas";
-import { daysCovered, MONEY_DAYS, moneyOf, moneyWith } from "@shared/strongholds/money";
+import { daysCovered, MONEY_DAYS, moneyOf } from "@shared/strongholds/money";
 import { EyeOffIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { cn } from "../../lib/utils";
 import { useRecords } from "../../sync/store";
 import { DetailsPending } from "./DetailsPending";
-import { headLabel, isDmOnly, signedGp, thousands } from "./logic";
+import { headLabel, isDmOnly, thousands } from "./logic";
 import { Reports } from "./Reports";
 import type { HoldParts } from "./StrongholdWindow";
 
@@ -21,14 +21,6 @@ const cell = "py-1 pl-3 text-right align-top whitespace-nowrap tabular-nums";
 const head = "pb-1 pl-3 text-right text-xs font-medium text-muted-foreground";
 
 const gp = (n: number) => (n === 0 ? "–" : thousands(n));
-
-function Net({ n }: { n: number }) {
-  return (
-    <span className={cn(n < 0 && "text-destructive", n > 0 && "text-positive-foreground")}>
-      {signedGp(n)}
-    </span>
-  );
-}
 
 function Name({ name, dmOnly, sub }: { name: string; dmOnly: boolean; sub?: ReactNode }) {
   return (
@@ -65,13 +57,6 @@ function MoneyTable({ parts }: { parts: HoldParts }) {
   if (details.state !== "ready") return <DetailsPending details={details} />;
   const money = moneyOf(hold, details.rows);
   const planned = hold.facilities.filter((f) => f.state === "planned" || f.state === "building");
-  // The rows a player has: a planned room's sum that differs rests on a DM-only one.
-  const seen = {
-    facilities: hold.facilities.filter((f) => !isDmOnly(f)),
-    staff: hold.staff.filter((m) => !isDmOnly(m)),
-  };
-  const restsOnHidden = (f: (typeof planned)[number]) =>
-    !isDmOnly(f) && moneyWith(seen, details.rows, f.id) !== moneyWith(hold, details.rows, f.id);
   const covered = daysCovered(coin ? coinsOf(coin) : ZERO_COINS, money.costsPerDay);
   const hidden = money.rows.some((r) => r.dmOnly);
   return (
@@ -84,7 +69,7 @@ function MoneyTable({ parts }: { parts: HoldParts }) {
         <section className="flex flex-col gap-1">
           <table className="w-full border-collapse">
             <caption className="pb-1 text-left text-xs text-muted-foreground">
-              An average {MONEY_DAYS} days, in gp
+              {MONEY_DAYS} days, in gp
             </caption>
             <thead>
               <tr>
@@ -92,13 +77,7 @@ function MoneyTable({ parts }: { parts: HoldParts }) {
                   <span className="sr-only">What</span>
                 </th>
                 <th scope="col" className={head}>
-                  Income
-                </th>
-                <th scope="col" className={head}>
                   Costs
-                </th>
-                <th scope="col" className={head}>
-                  Left
                 </th>
               </tr>
             </thead>
@@ -115,11 +94,7 @@ function MoneyTable({ parts }: { parts: HoldParts }) {
                     dmOnly={r.dmOnly}
                     sub={r.kind === "staff" ? "Wages" : r.roll}
                   />
-                  <td className={cell}>{gp(r.income)}</td>
                   <td className={cell}>{gp(r.costs)}</td>
-                  <td className={cell}>
-                    <Net n={r.income - r.costs} />
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -128,11 +103,7 @@ function MoneyTable({ parts }: { parts: HoldParts }) {
                 <th scope="row" className="py-1 text-left">
                   Together{hidden && " (incl. DM only)"}
                 </th>
-                <td className={cell}>{gp(money.income)}</td>
                 <td className={cell}>{gp(money.costs)}</td>
-                <td className={cell}>
-                  <Net n={money.income - money.costs} />
-                </td>
               </tr>
             </tfoot>
           </table>
@@ -158,9 +129,6 @@ function MoneyTable({ parts }: { parts: HoldParts }) {
                 <th scope="col" className={head}>
                   Days
                 </th>
-                <th scope="col" className={head}>
-                  Adds in {MONEY_DAYS} days
-                </th>
               </tr>
             </thead>
             <tbody>
@@ -174,23 +142,14 @@ function MoneyTable({ parts }: { parts: HoldParts }) {
                   <Name
                     name={f.name}
                     dmOnly={isDmOnly(f)}
-                    sub={[f.state === "building" && "Building", restsOnHidden(f) && "Incl. DM only"]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    sub={f.state === "building" && "Building"}
                   />
                   <td className={cell}>{f.cost === null ? "–" : thousands(f.cost)}</td>
                   <td className={cell}>{f.buildDays ?? "–"}</td>
-                  <td className={cell}>
-                    <Net n={moneyWith(hold, details.rows, f.id)} />
-                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="text-xs text-muted-foreground">
-            With what a room adds to the others, and without the one it replaces. New staff's wages
-            aren't in it.
-          </p>
         </section>
       )}
     </div>
