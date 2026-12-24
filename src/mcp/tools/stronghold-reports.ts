@@ -255,11 +255,10 @@ type LineChanges = Pick<z.output<typeof WriteInput>, "lines" | "removeLines">;
 const linesAfter = (stored: readonly ReportLine[], { lines, removeLines }: LineChanges) =>
   stored
     .filter((l) => !removeLines?.includes(l.id))
-    .map((l) =>
-      (lines ?? [])
-        .filter((x) => x.id === l.id)
-        .reduce<ReportLine>((a, x) => ({ ...a, ...x, id: a.id }), l),
-    );
+    .map((l): ReportLine => {
+      const changes = (lines ?? []).filter((x) => x.id === l.id);
+      return Object.assign({ ...l }, ...changes, { id: l.id });
+    });
 const leftToRoll = (lines: readonly ReportLine[]) =>
   lines.filter((l) => l.kind === "income" && lineGp(l) === null).length;
 
