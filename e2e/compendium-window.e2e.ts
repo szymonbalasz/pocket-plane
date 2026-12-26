@@ -84,3 +84,43 @@ test("FR-CMP-18 FR-CMP-19 FR-CMP-20 DM opens Goblin's stat block; player-1 opens
   await expect(dialog).toHaveCount(0);
   await expect(win.getByTestId("cmp-import-status")).toHaveText(/55 entries/);
 });
+
+// Headless Chromium hides scrollbars, so this one runs in a browser that draws them: a scrollbar
+// inside the fixed-height tab row used to cover the tabs and bring a second, vertical one.
+test("FR-CMP-18 the tabs' scrollbar takes no room from the tabs; arrows reach the last one", async ({
+  playwright,
+  baseURL,
+}) => {
+  const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  try {
+    const dm = await (await browser.newContext({ baseURL })).newPage();
+    await loginDm(dm, e2eEnv().secret);
+    await live(dm);
+    const win = await openWindow(dm, "cmp.compendium");
+    const tabs = win.getByTestId("cmp-tab");
+    await expect(tabs).toHaveCount(10);
+    // Nothing between the tabs and the window scrolls up and down, or cuts a tab's height.
+    const cut = await tabs.first().evaluate((tab) => {
+      const box = tab.getBoundingClientRect();
+      const found: string[] = [];
+      for (let el = tab.parentElement; el; el = el.parentElement) {
+        if (el.getAttribute("data-testid") === "cmp-window") break;
+        const top = el.getBoundingClientRect().top + el.clientTop;
+        if (box.bottom > top + el.clientHeight + 0.5 || el.scrollHeight > el.clientHeight + 1)
+          found.push(el.getAttribute("data-testid") ?? el.getAttribute("data-slot") ?? el.tagName);
+      }
+      return found;
+    });
+    expect(cut).toEqual([]);
+    const next = win.getByTestId("cmp-tabs-next");
+    await expect(next).toBeEnabled();
+    // The arrow turns off at the end, maybe between a look and a click: short tries, not one long wait.
+    await expect(async () => {
+      if (await next.isEnabled()) await next.click({ timeout: 500 });
+      await expect(next).toBeDisabled({ timeout: 200 });
+    }).toPass({ timeout: 15_000 });
+    await expect(tabs.last()).toBeInViewport({ ratio: 1 });
+  } finally {
+    await browser.close();
+  }
+});

@@ -43,9 +43,11 @@ import {
 } from "../../components/ui/overlays";
 import { Badge, Input, Label, Skeleton } from "../../components/ui/primitives";
 import { SearchInput } from "../../components/ui/search-input";
+import { TabStrip } from "../../components/ui/tab-strip";
 import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Tip } from "../../components/ui/tip";
 import { cn } from "../../lib/utils";
+import { useTabInView } from "../party-board/tab-in-view";
 import { useOpenWindow } from "../play-shell/ShellContext";
 import { CreditsLink } from "./credits";
 import { useDefinitions } from "./definitions";
@@ -731,6 +733,8 @@ export function CompendiumBody({
   const credits = useMemo(() => eagerApi(api), [api]);
   const shownTab = tabs.includes(tab) ? tab : "all";
   const listing = view.mode === "list";
+  const tabList = useRef<HTMLDivElement>(null);
+  useTabInView(tabList, shownTab);
   // Back returns with the list's scroll kept (CMP §7): saved on leaving, restored on return.
   const scroller = useRef<HTMLDivElement>(null);
   const scrollTop = useRef(0);
@@ -759,17 +763,25 @@ export function CompendiumBody({
           {toolbar}
         </div>
         <Tabs value={shownTab} onValueChange={(v) => setTab(v as CmpTab)} className="px-2 pt-1.5">
-          <TabsList className="w-full justify-start overflow-x-auto">
-            {tabs.map((t) => (
-              <TabsTrigger key={t} value={t} data-testid="cmp-tab" data-value={t}>
-                {TAB_LABEL[t]}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <TabStrip name="cmp-tabs" testId="cmp-tabs">
+            <TabsList ref={tabList} className="w-max min-w-full justify-start">
+              {tabs.map((t) => (
+                <TabsTrigger
+                  key={t}
+                  value={t}
+                  data-testid="cmp-tab"
+                  data-value={t}
+                  className="shrink-0"
+                >
+                  {TAB_LABEL[t]}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </TabStrip>
         </Tabs>
         <div
           ref={scroller}
-          className="mt-1 min-h-0 flex-1 overflow-y-auto"
+          className="mt-1 min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]"
           onClickCapture={(e) => {
             const t = e.target as HTMLElement;
             if (t.closest('[data-testid="cmp-result"], [data-testid="cmp-group-member"]')) leave();
