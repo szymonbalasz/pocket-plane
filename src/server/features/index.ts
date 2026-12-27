@@ -36,6 +36,7 @@ import { stats } from "./stats";
 import { strongholds } from "./strongholds";
 import { tokenForms } from "./token-forms";
 import { tokenMirrors } from "./token-mirrors";
+import { walks } from "./walks";
 
 export const features: readonly Feature[] = [
   campaignManagement,
@@ -89,4 +90,6 @@ export const features: readonly Feature[] = [
   calendar,
   // Sessions (build/sessions, ADR-0084)
   sessions,
+  // Walks (build/token-walk)
+  walks,
 ];

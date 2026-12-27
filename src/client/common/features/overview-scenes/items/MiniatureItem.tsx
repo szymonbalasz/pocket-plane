@@ -9,6 +9,7 @@ import { Circle, Group, Image, Rect, Text } from "react-konva";
 import { useAssetImage } from "../../assets-pipeline/useAssetImage";
 import { containRect, coverCrop, initialsBackdropOf } from "../../scenes-map/shape";
 import { TOKEN_INSET } from "../../scenes-map/token-decor";
+import { WalkPoseGroup } from "../../walks/WalkPoseGroup";
 import { fontStack, MINIATURE_SIDE_DEFAULT, miniatureLayout, nameStyleOf } from "../item-layout";
 import { measureText } from "../label-fonts";
 import { patchedStyleOf, useStylePreview } from "../label-style";
@@ -64,7 +65,7 @@ function Body({ item, side }: { item: ItemViewProps["item"]; side: number }) {
   );
 }
 
-export function MiniatureItem({ item, scale, fontRev }: ItemViewProps) {
+export function MiniatureItem({ item, scale, fontRev, pose }: ItemViewProps) {
   const side = item.w ?? MINIATURE_SIDE_DEFAULT;
   const patch = useStylePreview((s) => (s.preview?.ids.includes(item.id) ? s.preview.patch : null));
   const { kind, style: stored } = item;
@@ -81,7 +82,9 @@ export function MiniatureItem({ item, scale, fontRev }: ItemViewProps) {
   return (
     <>
       <Group opacity={item.hidden ? HIDDEN_OPACITY : 1}>
-        <Body item={item} side={side} />
+        <WalkPoseGroup pose={pose} side={side}>
+          <Body item={item} side={side} />
+        </WalkPoseGroup>
         {name !== "" && (
           <Text
             key={fontRev}

@@ -70,6 +70,7 @@ import type { TokenForm } from "@shared/token-forms/schemas";
 import { MIRROR_MODES } from "@shared/token-mirrors/schemas";
 import type { RequestApplied, RequestOutcome } from "@shared/traps/outcome";
 import type { Trap } from "@shared/traps/trap";
+import type { WalkKind, WalkPoint, WalkState } from "@shared/walks/schemas";
 import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
@@ -1749,6 +1750,29 @@ export const tokenMirror = sqliteTable(
   ],
 );
 
+/**
+ * A walk in progress (WALK §8): members of one overview or battle scene on their way along a path.
+ * Gone when it ends. `scene_id` names either kind, so no FK: the walk ends with its scene.
+ */
+export const walk = sqliteTable(
+  "walk",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references((): AnySQLiteColumn => campaign.id),
+    sceneId: text("scene_id").notNull(),
+    kind: text("kind").$type<WalkKind>().notNull(),
+    memberIds: text("member_ids", { mode: "json" }).$type<string[]>().notNull(),
+    at: text("at", { mode: "json" }).$type<WalkPoint>().notNull(),
+    path: text("path", { mode: "json" }).$type<WalkPoint[]>().notNull(),
+    speed: real("speed").notNull(),
+    side: real("side").notNull(),
+    state: text("state").$type<WalkState>().notNull(),
+  },
+  (t) => [index("walk_campaign").on(t.campaignId)],
+);
+
 /** Kept AoE template (FR-SCN-20–27); ≤ 20 per scene. Ephemeral ones are signals only. */
 export const aoeTemplate = sqliteTable(
   "aoe_template",
@@ -2469,4 +2493,5 @@ export const schema = {
   calendarEvent,
   session,
   sessionDay,
+  walk,
 };

@@ -37,6 +37,7 @@ describe("FR-SCN-02/03 canvas layers", () => {
       ["scn-structure", 26],
       ["fog", 30],
       ["scn-templates", 35],
+      ["walks", 36], // FR-WALK-02, -09
       ["vfx-under", 38],
       ["mirrors", 39],
       ["tokens", 40],
@@ -61,6 +62,7 @@ describe("FR-SCN-02/03 canvas layers", () => {
       ["scn-props", "scn-structure"],
       ["fog"],
       ["scn-templates"],
+      ["walks"],
       ["vfx-under"],
       ["mirrors"],
       ["tokens"],
@@ -89,7 +91,16 @@ describe("FR-SCN-02/03 canvas layers", () => {
       ["map-layer-fog", ["fog"]],
       [
         "map-layer-objects",
-        ["scn-templates", "vfx-under", "mirrors", "tokens", "vfx-over", "scn-props-over", "labels"],
+        [
+          "scn-templates",
+          "walks",
+          "vfx-under",
+          "mirrors",
+          "tokens",
+          "vfx-over",
+          "scn-props-over",
+          "labels",
+        ],
       ],
       [
         "map-layer-top",

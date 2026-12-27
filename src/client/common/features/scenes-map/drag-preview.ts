@@ -141,9 +141,17 @@ export function escapeTarget(dragging: boolean, boxing: boolean): "drag" | "box"
 
 // ---------- receiver (FR-MAP-40) ----------
 
+/** FR-WALK-15: how a walking token's art stands: tilt in degrees, lift as a share of its side. */
+export interface WalkPose {
+  tilt: number;
+  lift: number;
+}
+
 export interface DragPreview {
   x: number;
   y: number;
+  /** Set while it walks (`walks/glide.ts`): a glide, nobody's drag. */
+  pose?: WalkPose;
   /** Receipt time of the last frame (`performance.now()`), for the 3 s timeout. */
   at: number;
 }

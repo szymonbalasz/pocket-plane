@@ -8,6 +8,7 @@ import {
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
+  FootprintsIcon,
   LockIcon,
   Trash2Icon,
   UnlockIcon,
@@ -32,6 +33,7 @@ import { useRecords } from "../../sync/store";
 import { AssetPickerDialog } from "../assets-pipeline/AssetPicker";
 import { useBaseKeyDown } from "../play-shell/hooks";
 import { toastReject, useLive, useMapIntent } from "../scenes-map/intents";
+import { startOverviewWalk } from "../walks/overview-walk";
 import { useAddHidden } from "./add-hidden";
 import {
   askDelete,
@@ -112,6 +114,15 @@ function ItemMenu({ send, live }: { send: ItemSend; live: boolean }) {
       >
         {item && (
           <>
+            {item.kind === "miniature" && (
+              <DropdownMenuItem
+                data-testid="ovw-item-menu-walk"
+                disabled={item.locked === true}
+                onSelect={act(async (t, one) => startOverviewWalk(one, t))}
+              >
+                <FootprintsIcon /> Walk to…
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               data-testid="ovw-item-menu-hide"
               onSelect={act((t, one) => setHidden(send, t, !one.hidden))}

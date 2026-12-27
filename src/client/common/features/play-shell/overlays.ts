@@ -7,6 +7,7 @@ import type { ComponentType } from "react";
 import { MapNotesOverlay } from "../map-notes/MapNotesOverlay";
 import { isPausedFor } from "../pause/logic";
 import { PauseOverlay } from "../pause/PauseOverlay";
+import { WalkBar } from "../walks/WalkBar";
 import { PaletteOverlay } from "./palette/PaletteOverlay";
 import type { ShellClient } from "./registry";
 
@@ -42,6 +43,8 @@ export const OVERLAYS: readonly OverlayEntry[] = [
   // map-notes (MAPN §7): the note form, card, peek, menu and lightbox, both clients; never blocks
   // input. Its panels portal to the body below the dialogs; this entry only mounts them.
   { id: "map-notes", clients: ["dm", "player"], layer: 1, Component: MapNotesOverlay },
+  // walks (FR-WALK-10): Pause, Stop here and the speed of the walks on the map on screen.
+  { id: "walks", clients: ["dm"], layer: 2, Component: WalkBar },
 ];
 
 /** This client's entries, back to front. */

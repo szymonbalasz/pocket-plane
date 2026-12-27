@@ -121,6 +121,8 @@ export interface HubApi {
     from: SignalFrom,
     payloadFor: (v: Viewer) => unknown | null,
   ): void;
+  /** Runs `fn` once after `ms`, on the hub's timers (walks); a shutdown drops it. Returns cancel. */
+  later(fn: () => void, ms: number): () => void;
 }
 
 export class Hub implements HubApi {
@@ -131,6 +133,7 @@ export class Hub implements HubApi {
   private readonly timers: Timers;
   private readonly heartbeat: TimerHandle;
   private readonly minute: TimerHandle;
+  private readonly delayed = new Set<TimerHandle>();
   private readonly maxBuffered: number;
   private readonly unsubscribe: () => void;
   /** Read access for signal `audience` hooks (ADR-0033). */
@@ -289,7 +292,21 @@ export class Hub implements HubApi {
     this.disconnect(() => true, CloseCode.shutdown);
     this.timers.clearInterval(this.heartbeat);
     this.timers.clearInterval(this.minute);
+    for (const t of this.delayed) this.timers.clearTimeout(t);
+    this.delayed.clear();
     this.unsubscribe();
+  }
+
+  later(fn: () => void, ms: number): () => void {
+    const t = this.timers.setTimeout(() => {
+      this.delayed.delete(t);
+      fn();
+    }, ms);
+    this.delayed.add(t);
+    return () => {
+      this.delayed.delete(t);
+      this.timers.clearTimeout(t);
+    };
   }
 
   isOnline(campaignId: string, playerId: string): boolean {

@@ -9,6 +9,7 @@
 import { GROUP_ACTION_MAX, OVW_INTENTS, OVW_SIGNALS } from "@shared/overview-scenes/schemas";
 import { toastReject } from "../scenes-map/intents";
 import { isClick } from "../scenes-map/selection-logic";
+import { leaveOnDrag } from "../walks/use-walk-glides";
 import { openItemMenu, withinGroupCap } from "./item-actions";
 import {
   clampDelta,
@@ -186,6 +187,7 @@ export const selectPointer: OverviewPointerHandlers = {
       setGesture({ ...g, at: { x: e.x, y: e.y } });
     } else if (g.kind === "move" && !g.sending) {
       if (!g.moved && isClick(e.screen.x - g.screen.x, e.screen.y - g.screen.y)) return;
+      if (!g.moved) leaveOnDrag(g.ids, e.intent);
       const { items, dx, dy } = dragMoves(g, e);
       setGesture({ ...g, dx, dy, moved: true });
       previewFrames(e, items, dx, dy);

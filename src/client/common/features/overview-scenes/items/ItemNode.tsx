@@ -56,7 +56,7 @@ export const ItemNode = memo(function ItemNode({
       x={shown.x}
       y={shown.y}
     >
-      <View {...props} item={shown} />
+      <View {...props} item={shown} pose={remote?.pose} />
     </Group>
   );
 });

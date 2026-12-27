@@ -13,6 +13,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Stage } from "react-konva";
 import { SyncContext, useSendSignal } from "../../sync/store";
 import { FogBlindChip } from "../fog-of-war/BlindChip";
+import { useWalkGlides } from "../walks/use-walk-glides";
 import {
   CanvasContext,
   type CanvasContextValue,
@@ -172,7 +173,7 @@ export function MapCanvas(props: MapCanvasProps) {
     { client, myPlayerId, onTokenClick, onTokenDoubleClick },
     stores,
     now,
-    { move, sendSignal, longPress, lastOwn, resizeRefit },
+    { move, sendSignal, sendIntent, longPress, lastOwn, resizeRefit },
   );
 
   useMapSignals(
@@ -181,6 +182,13 @@ export function MapCanvas(props: MapCanvasProps) {
     camera,
     drawnTokens,
     now,
+  );
+
+  // After `useShownTokens`, whose frame handler drops the previews of what changed.
+  useWalkGlides(
+    { kind: "map", sceneId: scene.id, grid },
+    previews,
+    (id) => now.dragRef.current?.tokenId === id,
   );
 
   const signalsLive = signalsOn && live;

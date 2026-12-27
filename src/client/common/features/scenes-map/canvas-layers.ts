@@ -15,6 +15,7 @@ import { ScnTemplatesLayer } from "../scene-tools/layers/TemplatesLayer";
 import { VFX_LAYER_SWITCH, VfxOverLayer, VfxUnderLayer, vfxContextMenu } from "../spell-fx/layers";
 import { MirrorsLayer } from "../token-mirrors/MirrorsLayer";
 import { mirrorContextMenu } from "../token-mirrors/mirror-store";
+import { MapWalksLayer } from "../walks/map-walk";
 import { guardLayers } from "./LayerGuard";
 import { LAYER_ORDER, type LayerDef, orderLayers } from "./layers";
 import { GridLayer } from "./layers/GridLayer";
@@ -125,6 +126,8 @@ const registered = orderLayers<object>([
     component: MapNotesLayer,
     contextMenu: mapNotesContextMenu,
   },
+  // walks (FR-WALK-02, -09): the DM's paths and the pick's, under the tokens.
+  { id: "walks", order: 36, layer: "objects", component: MapWalksLayer, clients: ["dm"] },
 ]);
 
 /** Each layer in its own error boundary: one that throws shows "The map stopped" (#489). */

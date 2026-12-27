@@ -205,3 +205,4 @@ Every fact links its source. Protocol side (record types, intents, events): [pro
 | 170 | In-game calendar (build/calendar) | [170-calendar](170-calendar.md) |
 | 171 | Sessions (build/sessions) | [171-sessions](171-sessions.md) |
 | 172 | Stronghold details (build/stronghold-details) | [172-stronghold-details](172-stronghold-details.md) |
+| 173 | Walks (build/token-walk) | [173-walks](173-walks.md) |

@@ -27,6 +27,7 @@ import * as strongholds from "./strongholds";
 import * as tokenForms from "./token-forms";
 import * as tokenMirrors from "./token-mirrors";
 import { type DomainEventDef, isDomainEventDef } from "./types";
+import * as walks from "./walks";
 
 export type { DomainEventDef } from "./types";
 export { defineEvent } from "./types";
@@ -76,6 +77,8 @@ export const domainEvents: readonly DomainEventDef[] = [
   ...Object.values<unknown>(mapNotes).filter(isDomainEventDef),
   // in-game calendar (build/calendar).
   ...Object.values<unknown>(calendar).filter(isDomainEventDef),
+  // walks (build/token-walk).
+  ...Object.values<unknown>(walks).filter(isDomainEventDef),
 ];
 
 /** `cause.name` of presence changes (not a domain event, CON-07). */
