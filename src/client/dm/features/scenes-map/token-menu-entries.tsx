@@ -36,12 +36,14 @@ import { useDefinitions } from "@ui/features/compendium/definitions";
 import { toastReject, useMapIntent } from "@ui/features/scenes-map/intents";
 import { actedOnIds } from "@ui/features/scenes-map/selection-logic";
 import { startMirrorPick, startTeleport } from "@ui/features/scenes-map/teleport-tool";
+import { startMapWalk } from "@ui/features/walks/map-walk";
 import { useRecords } from "@ui/sync/store";
 import {
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
   FlipHorizontal2Icon,
+  FootprintsIcon,
   HeartPulseIcon,
   ImageIcon,
   PencilIcon,
@@ -335,6 +337,22 @@ export const scenesMapTokenMenu: readonly TokenMenuEntry[] = [
         >
           {dead ? <HeartPulseIcon /> : <SkullIcon />} {dead ? "Mark alive" : "Mark dead"}
           {tokensSuffix(acted.length)}
+        </DropdownMenuItem>
+      );
+    },
+  },
+  {
+    id: "walk.start",
+    order: 46.5,
+    Item: function WalkItem({ token }: TokenMenuItemProps) {
+      const acted = useActed(token);
+      return (
+        <DropdownMenuItem
+          data-testid="map-token-menu-walk"
+          data-count={acted.length}
+          onSelect={() => startMapWalk(token, acted)}
+        >
+          <FootprintsIcon /> Walk{tokensSuffix(acted.length)} to…
         </DropdownMenuItem>
       );
     },

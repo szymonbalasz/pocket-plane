@@ -47,6 +47,8 @@ import { deferredMove } from "../scenes-map/right-press";
 import { isClick } from "../scenes-map/selection-logic";
 import { useCanvasColors } from "../scenes-map/theme";
 import { useMapFit, useMapTool } from "../scenes-map/tool-store";
+import { OverviewWalksLayer } from "../walks/overview-walk";
+import { useWalkGlides } from "../walks/use-walk-glides";
 import { keyItems, stepItems } from "./item-keys";
 import { fontsIn, itemBands, type OverviewItemView } from "./item-layout";
 import { ItemNode } from "./items/ItemNode";
@@ -308,6 +310,10 @@ export function OverviewCanvas(props: OverviewCanvasProps) {
     receiveItemDrag(d.data, view, performance.now());
   });
   useEventFrame((f) => clearPreviews(itemPreviews, itemIdsOf(f.changes)));
+  useWalkGlides({ kind: "overview", sceneId: overviewId }, itemPreviews, (id) => {
+    const g = useOverviewEditor.getState().gesture;
+    return g?.kind === "move" && g.moved && g.ids.includes(id);
+  });
   const prevStore = useRef(store);
   useEffect(() => {
     if (isSnapshotStore(prevStore.current, store)) clearPreviews(itemPreviews);
@@ -655,6 +661,7 @@ export function OverviewCanvas(props: OverviewCanvasProps) {
                     {band(bands.miniature, "ovw-band-miniature")}
                   </Layer>
                   <Layer name="ovw-layer-top">
+                    {client === "dm" && <OverviewWalksLayer />}
                     {client === "dm" && <SelectionLayer />}
                     {/* map-notes (FR-MAPN-18): pins above every item, under every tool. */}
                     <OverviewNotesLayer />

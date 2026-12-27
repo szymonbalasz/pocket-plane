@@ -185,7 +185,7 @@ describe("FR-MAP-108 turn mark", () => {
     expect(attr(r, "id")).toBe("t-mira");
     // (`hidden` is an HTML boolean in markup: its value is checked on the props below.)
     // The body (initials backdrop + text) and the plain outline all come after it.
-    expect(list.slice(ring + 1).map(([e]) => e)).toEqual(["Circle", "Text", "Circle"]);
+    expect(list.slice(ring + 1).map(([e]) => e)).toEqual(["Group", "Circle", "Text", "Circle"]);
     // Exactly one node per ringed token (FR-MAP-111).
     expect(list.filter(([, a]) => attr(a, "name") === "cbt-token-turn")).toHaveLength(1);
   });
@@ -209,7 +209,8 @@ describe("FR-MAP-108 turn mark", () => {
       expect(list[ring + 1]?.[0]).toBe("Group");
       expect(attr(list[ring + 1]?.[1] ?? "", "x")).toBe(String(offset));
       expect(attr(list[ring + 1]?.[1] ?? "", "y")).toBe(String(offset));
-      expect(attr(list[ring + 2]?.[1] ?? "", "radius")).toBe(String((side / 2) * TOKEN_INSET));
+      // (Between them the waddle's group, FR-WALK-15.)
+      expect(attr(list[ring + 3]?.[1] ?? "", "radius")).toBe(String((side / 2) * TOKEN_INSET));
     }
   });
 

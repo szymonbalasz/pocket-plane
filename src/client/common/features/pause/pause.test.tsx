@@ -166,6 +166,7 @@ describe("registration (FR-SHELL-128, -129, -135)", () => {
     // map-notes' panels (MAPN §7) never block input either.
     expect(overlaysFor("dm", OVERLAYS).map((o) => [o.id, o.blocksInput])).toEqual([
       ["map-notes", undefined],
+      ["walks", undefined],
       ["palette", undefined],
     ]);
     expect(blockingOverlay(overlaysFor("player"), storeOf())?.id).toBe("pause");

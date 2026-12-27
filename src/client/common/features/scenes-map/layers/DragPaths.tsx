@@ -152,6 +152,8 @@ export function DragPaths({ tokens }: { tokens: readonly TokenView[] }) {
   // Remote previews as "id@col,row": re-renders only when a previewed cell changes (FR-MAP-52).
   const remoteKey = useStore(previews, (s) =>
     Object.entries(s.previews)
+      // A walk's glide is no drag (FR-WALK-14).
+      .filter(([, p]) => !p.pose)
       .map(([id, p]) => {
         const c = dropCell(grid, p.x, p.y);
         return `${id}@${c.col},${c.row}`;

@@ -21,6 +21,7 @@ import { retryAssetImage, useAssetImage } from "../../assets-pipeline/useAssetIm
 import { glyphRect, tokenArtOf } from "../../entities/art";
 import { CREATURE_ART } from "../../entities/creature-art";
 import { withoutDmOnly } from "../../scene-tools/layer-switches";
+import { WalkPoseGroup } from "../../walks/WalkPoseGroup";
 import { useCanvas } from "../canvas-context";
 import { decorateToken, type MergedDecoration } from "../decorations";
 import { CROSS_OPACITY, crossGeometry } from "../label";
@@ -609,9 +610,11 @@ export function TokenNode({ t }: { t: TokenView }) {
         />
       )}
       <ArtBox {...artBoxProps}>
-        <TokenBody t={t} side={art.side} image={video ?? img.image} />
-        {deco.cross && <TokenCrossMark t={t} side={art.side} cross={deco.cross} />}
-        <TokenOutline t={t} side={art.side} state={ring} />
+        <WalkPoseGroup pose={preview?.pose} side={art.side}>
+          <TokenBody t={t} side={art.side} image={video ?? img.image} />
+          {deco.cross && <TokenCrossMark t={t} side={art.side} cross={deco.cross} />}
+          <TokenOutline t={t} side={art.side} state={ring} />
+        </WalkPoseGroup>
       </ArtBox>
       {deco.bar && <TokenBarMark t={t} side={side} bar={deco.bar} />}
       {deco.icons.length > 0 && <TokenIconRow t={t} side={side} icons={deco.icons} />}

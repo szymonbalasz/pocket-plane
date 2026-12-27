@@ -3,6 +3,7 @@
 import { cellToPx, dropCell, footprint } from "@shared/scenes-map/geometry";
 import { MAP_SIGNALS, type TokenView } from "@shared/scenes-map/schemas";
 import { type RefObject, useMemo } from "react";
+import { leaveOnDrag } from "../walks/use-walk-glides";
 import type { TokenHandlers } from "./canvas-context";
 import type { CanvasNow } from "./canvas-now";
 import { clearPreviews, type PreviewStore, TokenDrag } from "./drag-preview";
@@ -23,6 +24,7 @@ export function useTokenHandlers(
   does: {
     move(t: TokenView, col: number, row: number): Promise<unknown>;
     sendSignal(name: string, data: unknown): boolean;
+    sendIntent(name: string, input: unknown): Promise<unknown>;
     longPress: LongPress;
     /** The own token a player last pressed (FR-MAP-124). */
     lastOwn: RefObject<string | null>;
@@ -31,13 +33,14 @@ export function useTokenHandlers(
 ): TokenHandlers {
   const { client, myPlayerId, onTokenClick, onTokenDoubleClick } = who;
   const { pointers, previews, probe } = stores;
-  const { move, sendSignal, longPress, lastOwn, resizeRefit } = does;
+  const { move, sendSignal, sendIntent, longPress, lastOwn, resizeRefit } = does;
   return useMemo<TokenHandlers>(
     () => ({
       dragStart(t, node) {
         // A drag is no long-press (FR-NOTES-29).
         longPress.cancel();
         lastOwn.current = t.id;
+        leaveOnDrag([t.id], sendIntent);
         const n = footprint(t.size);
         pointers.setState({
           drag: {
@@ -112,6 +115,7 @@ export function useTokenHandlers(
       onTokenDoubleClick,
       move,
       sendSignal,
+      sendIntent,
       longPress,
       lastOwn,
       resizeRefit,

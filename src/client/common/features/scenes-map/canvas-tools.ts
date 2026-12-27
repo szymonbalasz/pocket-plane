@@ -8,6 +8,7 @@ import { mapNoteTool } from "../map-notes/tool";
 import { aoeTool } from "../scene-tools/aoe-tool";
 import { propsTool } from "../scene-tools/PropsTool";
 import { structureToolDef } from "../scene-tools/structure-tool";
+import { mapWalkTool } from "../walks/map-walk";
 import { teleportTool } from "./teleport-tool";
 import { type CanvasToolDef, orderTools } from "./tools";
 
@@ -18,4 +19,5 @@ export const canvasTools: readonly CanvasToolDef[] = orderTools([
   fogTool, // fog-of-war: Fog (DM; shapes × Reveal / Fog / Explored / Darkness, all, Undo; FR-FOG-17)
   teleportTool, // scenes-map: Teleport's cell pick (DM, off the rail; FR-MAP-121)
   mapNoteTool, // map-notes: Note (both clients; FR-MAPN-01)
+  mapWalkTool, // walks: Walk to…'s pick (DM, off the rail; FR-WALK-01)
 ]);

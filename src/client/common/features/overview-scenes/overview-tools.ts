@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { overviewNoteTool } from "../map-notes/tool";
 import type { CanvasClient } from "../scenes-map/layers";
+import { overviewWalkTool } from "../walks/overview-walk";
 import { AddImagePanel } from "./AddImagePanel";
 import { AddMiniaturePanel } from "./AddMiniaturePanel";
 import { AddPartyPanel } from "./AddPartyPanel";
@@ -86,6 +87,8 @@ export interface OverviewToolDef {
   icon: (props: { className?: string }) => unknown;
   clients: readonly CanvasClient[];
   order: number;
+  /** No rail button; another control (a menu entry) picks the tool. */
+  offRail?: boolean;
   /** The rail's hover hint per client. */
   hint?: Partial<Record<CanvasClient, string>>;
   /** A left-drag pans the stage (else only with Space or the middle button). */
@@ -222,12 +225,14 @@ export const overviewTools: readonly OverviewToolDef[] = orderOverviewTools([
   addMiniatureTool,
   overviewNoteTool, // map-notes: Note (both clients; FR-MAPN-01, OQ-MAPN-07)
   pingTool,
+  overviewWalkTool, // walks: Walk to…'s pick (DM, off the rail; FR-WALK-01)
 ]);
 
+/** The tools on a client's rail. */
 export const overviewToolsFor = (client: CanvasClient) =>
-  overviewTools.filter((t) => t.clients.includes(client));
+  overviewTools.filter((t) => t.clients.includes(client) && !t.offRail);
 
-/** The active tool for a client: `id` if it has it, else Select. */
+/** The active tool for a client: `id` if it has it, on the rail or off it, else Select. */
 export function activeOverviewTool(id: string, client: CanvasClient): OverviewToolDef {
-  return overviewToolsFor(client).find((t) => t.id === id) ?? selectTool;
+  return overviewTools.find((t) => t.id === id && t.clients.includes(client)) ?? selectTool;
 }

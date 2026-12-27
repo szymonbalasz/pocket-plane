@@ -205,6 +205,8 @@ export function stageHandlers(input: StageHandlerInput, now: CanvasNow, presses:
     const skip = skipTokenMenu.current;
     skipTokenMenu.current = false;
     if (skip) return;
+    // macOS: a Ctrl-click is a left press for the tool (a walk's stop, FR-WALK-02), then this event.
+    if (drawingRef.current && e.evt.ctrlKey && e.evt.button === 0) return;
     const node = tokenNodeOf(e.target);
     if (!node || !input.onTokenMenu || !liveRef.current || !tokenHasMenu(node.id())) return;
     const t = tokens.find((x) => x.id === node.id());
