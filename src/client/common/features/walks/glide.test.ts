@@ -44,6 +44,7 @@ describe("WalkGlides", () => {
     const t = setup();
     t.leg(40);
     t.glides.landed("a", { x: 140, y: 0 }, 64, 1);
+    t.glides.flush();
     expect(t.at()).toMatchObject({ x: 100, y: 0 });
     let x = 100;
     for (let i = 0; i < 3; i++) {
@@ -56,6 +57,7 @@ describe("WalkGlides", () => {
       }
       t.leg(40);
       t.glides.landed("a", { x: 180 + 40 * i, y: 0 }, 64, 1);
+      t.glides.flush();
     }
     t.run(1000);
     expect(t.at()).toBeUndefined();
@@ -66,6 +68,7 @@ describe("WalkGlides", () => {
     const t = setup();
     t.leg(40, 2000);
     t.glides.landed("a", { x: 40, y: 0 }, 20, 1);
+    t.glides.flush();
     let most = 0;
     for (let n = 0; n < 100; n++) {
       t.run(16);
@@ -76,6 +79,7 @@ describe("WalkGlides", () => {
     const still = setup({ waddles: false });
     still.leg(40);
     still.glides.landed("a", { x: 40, y: 0 }, 20, 1);
+    still.glides.flush();
     still.run(100);
     expect(still.at()?.pose).toEqual({ tilt: 0, lift: 0 });
     expect(still.at()?.x).toBeGreaterThan(0);
@@ -85,20 +89,37 @@ describe("WalkGlides", () => {
   test("a move without a leg snaps; another change of the record doesn't end a glide", () => {
     const t = setup();
     t.glides.landed("a", { x: 40, y: 0 }, 64, 1);
+    t.glides.flush();
     expect(t.at()).toBeUndefined();
     t.leg(40);
     t.glides.landed("a", { x: 80, y: 0 }, 64, 1);
+    t.glides.flush();
     t.run(100);
     t.glides.landed("a", { x: 80, y: 0 }, 64, 1);
+    t.glides.flush();
     expect(t.at()).toBeDefined();
     t.glides.landed("a", { x: 500, y: 0 }, 64, 1);
+    t.glides.flush();
     expect(t.at()).toBeUndefined();
+  });
+
+  test("FR-WALK-14 a group sets off together: nobody shows at the leg's end first", () => {
+    const t = setup();
+    t.glides.expect({ sceneId: "s", ids: ["a", "b"], dx: 40, dy: 0, ms: 400 });
+    t.glides.landed("a", { x: 40, y: 0 }, 64, 1);
+    t.glides.landed("b", { x: 240, y: 0 }, 64, 1);
+    t.glides.flush();
+    expect(t.store.getState().previews).toMatchObject({ a: { x: 0 }, b: { x: 200 } });
+    t.run(200);
+    const { a, b } = t.store.getState().previews;
+    expect((b?.x ?? 0) - (a?.x ?? 0)).toBeCloseTo(200, 6);
   });
 
   test("FR-WALK-12 this client's own drag ends the glide", () => {
     const t = setup();
     t.leg(40);
     t.glides.landed("a", { x: 40, y: 0 }, 64, 1);
+    t.glides.flush();
     t.held.add("a");
     t.run(32);
     expect(t.at()).toBeUndefined();

@@ -12,18 +12,21 @@ export function SpeedSlider({
   value,
   onCommit,
   testId,
+  named = true,
 }: {
   value: number;
   onCommit(speed: number): void;
   testId: string;
+  /** False in the tight walk bar: the slider's own name and "1×" say it. */
+  named?: boolean;
 }) {
   const [at, setAt] = useState(value);
   useEffect(() => setAt(value), [value]);
   return (
     <div className="flex items-center gap-2 text-xs" data-testid={testId} data-speed={value}>
-      <span className="text-muted-foreground">Speed</span>
+      {named && <span className="text-muted-foreground">Speed</span>}
       <Slider
-        className="w-20"
+        className={named ? "w-20" : "w-16"}
         aria-label="Walking speed"
         min={WALK_SPEED.min}
         max={WALK_SPEED.max}

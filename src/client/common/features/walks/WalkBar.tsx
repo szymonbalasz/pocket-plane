@@ -42,10 +42,10 @@ function WalkRow({ walk }: { walk: WalkRecord }) {
       data-testid="walk-row"
       data-record-id={walk.id}
       data-state={walk.state}
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
     >
       <FootprintsIcon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="max-w-32 truncate" data-testid="walk-row-label">
+      <span className="max-w-24 truncate" data-testid="walk-row-label">
         {label}
       </span>
       <Button
@@ -68,6 +68,7 @@ function WalkRow({ walk }: { walk: WalkRecord }) {
       </Button>
       <SpeedSlider
         testId="walk-speed"
+        named={false}
         value={walk.speed}
         onCommit={(speed) => {
           remember(speed);

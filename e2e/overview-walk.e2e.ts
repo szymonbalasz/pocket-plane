@@ -92,3 +92,47 @@ test("FR-WALK-01 FR-WALK-02 FR-WALK-10 a miniature walks over a stop, waddling, 
   expect(await at(p1)).toEqual(stopped);
   expect(stopped?.x).toBeLessThan(start.x);
 });
+
+test("FR-WALK-04 two selected ones walk together and keep their places", async ({ browser }) => {
+  const { secret, link, recordId } = e2eEnv();
+  const ids = [5, 6].map((i) => recordId("ovw-sword-coast", "overview-item", i)) as [
+    string,
+    string,
+  ];
+  const dm = await rolePage(browser);
+  await dm.setViewportSize({ width: 1440, height: 900 });
+  await loginDm(dm, secret);
+  const p1 = await rolePage(browser);
+  await p1.goto(link("Player 1"));
+  await live(dm);
+  await live(p1);
+  await expect.poll(() => drawn(p1, "ovw-item", ids[1])).not.toBeNull();
+  const nodeOf = async (id: string) => {
+    const n = (await konvaNodes(dm, "ovw-item", id))[0];
+    if (!n) throw new Error(`${id} not on the overview`);
+    return n;
+  };
+  const gap = async (page: Page) => {
+    const [a, b] = await Promise.all(ids.map((id) => drawn(page, "ovw-item", id)));
+    return { x: Math.round((b?.x ?? 0) - (a?.x ?? 0)), y: Math.round((b?.y ?? 0) - (a?.y ?? 0)) };
+  };
+  const before = await gap(dm);
+  const [a, b] = [await nodeOf(ids[0]), await nodeOf(ids[1])];
+  const from = await drawn(dm, "ovw-item", ids[0]);
+  await dm.mouse.click(a.x, a.y);
+  await dm.keyboard.down("Shift");
+  await dm.mouse.click(b.x, b.y);
+  await dm.keyboard.up("Shift");
+  await dm.mouse.click(a.x, a.y, { button: "right" });
+  await dm.getByTestId("ovw-item-menu-walk").click();
+  await expect(dm.getByTestId("walk-pick-panel")).toContainText("Mira and Thorn");
+  await dm.mouse.click(a.x - 60, a.y - 60);
+  await expect(dm.getByTestId("walk-row-label")).toHaveText("Mira and Thorn");
+  await dm.waitForTimeout(700);
+  await dm.screenshot({ path: test.info().outputPath("group-dm.png") });
+  await expect(dm.getByTestId("walk-bar")).toHaveCount(0, { timeout: 20_000 });
+  await dm.waitForTimeout(900);
+  expect(await gap(dm)).toEqual(before);
+  expect(await gap(p1)).toEqual(before);
+  expect((await drawn(p1, "ovw-item", ids[0]))?.x).toBeLessThan(from?.x ?? 0);
+});

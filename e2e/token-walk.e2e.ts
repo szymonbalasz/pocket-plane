@@ -91,3 +91,44 @@ test("FR-WALK-01 FR-WALK-06 FR-WALK-12 a token walks its path on both screens; a
   await p1.mouse.click(seenOwn.x, seenOwn.y, { button: "right" });
   await expect(p1.getByTestId("map-token-menu-walk")).toHaveCount(0);
 });
+
+test("FR-WALK-04 two selected tokens walk together and keep their places", async ({ browser }) => {
+  const { secret, link } = e2eEnv();
+  const dm = await rolePage(browser);
+  await dm.setViewportSize({ width: 1440, height: 900 });
+  await loginDm(dm, secret);
+  const p1 = await rolePage(browser);
+  await p1.goto(link("Player 1"));
+  await live(dm);
+  await live(p1);
+  const idOf = async (name: string) =>
+    (await konvaNodes(dm, "map-token-label")).find((l) => l.text === name)?.id ?? null;
+  await expect.poll(() => idOf("Thorn")).not.toBeNull();
+  const ids = [(await idOf("Mira")) as string, (await idOf("Thorn")) as string] as const;
+  await expect.poll(() => tokenNode(p1, ids[1])).not.toBeNull();
+  const places = async (page: Page) => {
+    const all = await Promise.all(ids.map((id) => drawn(page, "map-token", id)));
+    return all.map((d) => ({ x: Math.round(d?.x ?? -1), y: Math.round(d?.y ?? -1) }));
+  };
+  const before = await places(dm);
+  const [mira, thorn] = [await tokenNode(dm, ids[0]), await tokenNode(dm, ids[1])];
+  if (!mira || !thorn) throw new Error("Tokens not on the DM's map");
+  await dm.mouse.click(mira.x, mira.y);
+  await dm.keyboard.down("Shift");
+  await dm.mouse.click(thorn.x, thorn.y);
+  await dm.keyboard.up("Shift");
+  await dm.mouse.click(mira.x, mira.y, { button: "right" });
+  await expect(dm.getByTestId("map-token-menu-walk")).toHaveAttribute("data-count", "2");
+  await dm.getByTestId("map-token-menu-walk").click();
+  await expect(dm.getByTestId("walk-pick-panel")).toContainText("Mira and Thorn");
+  const col = (before[0]?.x ?? 0) / 70;
+  const row = (before[0]?.y ?? 0) / 70;
+  const to = await mapPoint(dm, col + 2, row + 1);
+  await dm.mouse.click(to.x, to.y);
+  await expect(dm.getByTestId("walk-row-label")).toHaveText("Mira and Thorn");
+  await dm.waitForTimeout(500);
+  await dm.screenshot({ path: test.info().outputPath("group-dm.png") });
+  const after = before.map((p) => ({ x: p.x + 140, y: p.y + 70 }));
+  await expect.poll(() => places(dm), { timeout: 15_000 }).toEqual(after);
+  await expect.poll(() => places(p1), { timeout: 15_000 }).toEqual(after);
+});

@@ -17,8 +17,9 @@ import {
   type WalkLeg,
   type WalkRecord,
 } from "@shared/walks/schemas";
+import { eq } from "drizzle-orm";
 import { closeDb, type Db } from "../../db/client";
-import { overview, player } from "../../db/schema";
+import { overview, player, scene, token, walk } from "../../db/schema";
 import {
   startTestServer,
   TEST_SECRET,
@@ -378,6 +379,107 @@ describe("walks on a battle scene", () => {
     expect(await send([{ x: 900, y: 1 }])).toBe("invalid");
   });
 
+  const startGroup = (names: string[], path: { x: number; y: number }[]) =>
+    ok<{ walkId: string }>(t.dm, W.start, {
+      kind: "map",
+      sceneId: tok(names[0] as string).sceneId,
+      memberIds: names.map((n) => tok(n).id),
+      path,
+      speed: 1,
+    });
+  const upserts = (c: TestClient, id: string, from: number) =>
+    c.frames
+      .slice(from)
+      .flatMap((f) => (f.type === "event" ? f.changes : []))
+      .filter((x) => x.type === TOKEN_TYPE && x.id === id && x.op !== "delete").length;
+
+  test("FR-WALK-04 FR-WALK-06 neighbours walk in formation, onto each other's cells and diagonally", async () => {
+    const a = tok("Goblin Sneak");
+    const b = tok("Goblin Sneak 2");
+    expect([b.col - a.col, b.row - a.row]).toEqual([1, 0]);
+    // The lead's first step lands on the other's cell.
+    await startGroup(
+      ["Goblin Sneak", "Goblin Sneak 2"],
+      [
+        { x: a.col + 2, y: a.row },
+        { x: a.col, y: a.row - 2 },
+      ],
+    );
+    const seen = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      await t.advance(150);
+      const [x, y] = [tok("Goblin Sneak"), tok("Goblin Sneak 2")];
+      expect([y.col - x.col, y.row - x.row]).toEqual([1, 0]);
+      seen.add(`${x.col - a.col},${x.row - a.row}`);
+    }
+    expect([...seen]).toEqual(["1,0", "2,0", "1,-1", "0,-2"]);
+    expect(walksOf(t.dm)).toHaveLength(0);
+  });
+
+  test("FR-WALK-08 FR-WALK-09 a token in the fog: no leg, no walk, no path, not even its ID", async () => {
+    const g = tok("Goblin");
+    expect(tok("Goblin", t.p1)).toBeUndefined();
+    const [raw, legs, dmLegs] = [t.p1.raw().length, legsOf(t.p1).length, legsOf(t.dm).length];
+    const { walkId } = await start("Goblin", [{ x: g.col + 2, y: g.row }]);
+    await t.advance(3000);
+    expect(tok("Goblin").col).toBe(g.col + 2);
+    expect(legsOf(t.dm).length).toBe(dmLegs + 2);
+    expect(legsOf(t.p1).length).toBe(legs);
+    const sent = t.p1.raw().slice(raw);
+    for (const secret of [g.id, walkId, '"path"', "walk"]) expect(sent).not.toContain(secret);
+  });
+
+  test("FR-WALK-08 out of a player's sight: a leg only where they see both ends of it", async () => {
+    // Beside Mira first, who sees 30 ft.
+    const m = tok("Mira");
+    const id = tok("Goblin Sneak").id;
+    await ok(t.dm, MAP_INTENTS.moveToken, { tokenId: id, col: m.col + 1, row: m.row });
+    await barrier(t.p1);
+    const g = tok("Goblin Sneak");
+    expect(tok("Goblin Sneak", t.p1)).toBeDefined();
+    const from = t.p1.frames.length;
+    const [mine, all] = [legsOf(t.p1).length, legsOf(t.dm).length];
+    await start("Goblin Sneak", [{ x: 13, y: g.row }]);
+    await t.advance(10_000);
+    expect(tok("Goblin Sneak").col).toBe(13);
+    expect(tok("Goblin Sneak", t.p1)).toBeUndefined();
+    const seen = legsOf(t.p1).length - mine;
+    expect(seen).toBeGreaterThan(0);
+    expect(seen).toBeLessThan(legsOf(t.dm).length - all);
+    expect(seen).toBe(upserts(t.p1, g.id, from));
+  });
+
+  test("FR-WALK-12 one deleted on the way: the other walks on", async () => {
+    const o = tok("Cave Ogre");
+    const w = tok("Wolf");
+    await startGroup(["Cave Ogre", "Wolf"], [{ x: o.col, y: o.row - 4 }]);
+    await t.advance(600);
+    await ok(t.dm, MAP_INTENTS.deleteToken, { tokenId: w.id });
+    await barrier(t.dm);
+    expect(walksOf(t.dm)[0]?.memberIds).toEqual([o.id]);
+    await t.advance(5000);
+    expect(tok("Cave Ogre").row).toBe(o.row - 4);
+    expect(walksOf(t.dm)).toHaveLength(0);
+  });
+
+  test("FR-WALK-05 a leg one of them can't make moves nobody, and the walk ends there", async () => {
+    const a = tok("Goblin 2");
+    const b = tok("Goblin Lurker");
+    await startGroup(["Goblin 2", "Goblin Lurker"], [{ x: a.col + 2, y: a.row }]);
+    await t.advance(100);
+    const [a1, b1] = [tok("Goblin 2"), tok("Goblin Lurker")];
+    expect(b1.col).toBe(b.col + 1);
+    // The map shrinks under them: the lead still fits, the other doesn't.
+    const width = (mapWidth: number) =>
+      t.db.update(scene).set({ mapWidth }).where(eq(scene.id, a.sceneId)).run();
+    width((b1.col + 1) * 70);
+    await t.advance(3000);
+    expect(tok("Goblin 2")).toMatchObject({ col: a1.col, row: a1.row });
+    expect(tok("Goblin Lurker")).toMatchObject({ col: b1.col, row: b1.row });
+    expect(walksOf(t.dm)).toHaveLength(0);
+    width(1400);
+  });
+
   test("FR-WALK-08 a token a player can't see has no legs for them", async () => {
     const m = tok("Mira");
     await ok(t.dm, MAP_INTENTS.setTokenHidden, { tokenId: m.id, hidden: true });
@@ -387,5 +489,37 @@ describe("walks on a battle scene", () => {
     await t.advance(3000);
     expect(tok("Mira").col).toBe(m.col + 2);
     expect(legsOf(t.p1).length).toBe(n);
+  });
+
+  test("FR-WALK-12 a walk on a scene not shown goes on, and ends with its scene", async () => {
+    const town = t.db.select().from(scene).where(eq(scene.name, "Town")).get();
+    if (!town) throw new Error("no Town");
+    const mira = () =>
+      t.db
+        .select()
+        .from(token)
+        .where(eq(token.sceneId, town.id))
+        .all()
+        .find((x) => x.name === "Mira");
+    const m = mira();
+    if (!m) throw new Error("Mira isn't in Town");
+    await ok(t.dm, W.start, {
+      kind: "map",
+      sceneId: town.id,
+      memberIds: [m.id],
+      path: [{ x: m.col + 6, y: m.row }],
+      speed: 1,
+    });
+    await t.advance(600);
+    expect(mira()?.col).toBe(m.col + 2);
+    expect(t.db.select().from(walk).all()).toHaveLength(1);
+    t.h.s.commands.run(
+      "map.deleteScene",
+      { id: town.id },
+      { actor: { role: "dm", playerId: null, campaignId: town.campaignId } },
+    );
+    await t.advance(2000);
+    expect(t.db.select().from(walk).all()).toHaveLength(0);
+    expect(walksOf(t.dm)).toHaveLength(0);
   });
 });

@@ -96,11 +96,18 @@ export class WalkGlides {
       phase: g?.phase ?? phaseOf(id),
       amp: g?.amp ?? 0,
     });
-    if (this.handle === null) {
-      this.last = now;
-      this.draw(now);
-      this.loop();
-    }
+  }
+
+  /**
+   * After a frame's members have landed: draws every glide at once, so nobody of a group shows at
+   * the end of the leg for a moment.
+   */
+  flush(): void {
+    if (this.glides.size === 0) return;
+    const now = this.env.now();
+    if (this.handle === null) this.last = now;
+    this.draw(now);
+    if (this.handle === null) this.loop();
   }
 
   drop(id: string): void {

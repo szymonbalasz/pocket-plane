@@ -77,6 +77,7 @@ export function useWalkGlides(
         glides.landed(c.id, cellToPx(grid, t.col, t.row), footprint(t.size) * cell, cell);
       }
     }
+    glides.flush();
   });
 
   const all = useRecords<WalkRecord>(WALK_TYPE);
