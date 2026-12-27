@@ -72,6 +72,10 @@ export const mapWalkTool: CanvasToolDef = {
   pointer: {
     down(e) {
       if (useWalkPick.getState().sceneId !== e.scene.id) return endPick();
+      // Their own cell is no way to go, as Teleport's; coming back to it over a stop is.
+      const [lead] = walkers;
+      const here = e.cell.col === lead?.col && e.cell.row === lead.row;
+      if (here && useWalkPick.getState().stops.length === 0) return;
       if (pressPick(mapTarget(walkers, e), e.ctrl || e.shift, e.intent)) endPick();
     },
     move(e) {

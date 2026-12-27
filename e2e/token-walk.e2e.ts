@@ -41,7 +41,12 @@ test("FR-WALK-01 FR-WALK-06 FR-WALK-12 a token walks its path on both screens; a
   };
 
   await openPick();
-  const target = await mapPoint(dm, 2, 2);
+  // Its own cell keeps picking.
+  const own = await tokenNode(dm, mira);
+  if (!own) throw new Error("Mira not on the DM's map");
+  await dm.mouse.click(own.x, own.y);
+  await expect(dm.getByTestId("walk-pick-panel")).toBeVisible();
+  const target = await mapPoint(dm, 4, 4);
   await dm.keyboard.down("Shift");
   await dm.mouse.click(target.x, target.y);
   await dm.keyboard.up("Shift");
@@ -59,7 +64,7 @@ test("FR-WALK-01 FR-WALK-06 FR-WALK-12 a token walks its path on both screens; a
     dm.screenshot({ path: test.info().outputPath("walking-dm.png") }),
     p1.screenshot({ path: test.info().outputPath("walking-player.png") }),
   ]);
-  const there = { x: 2 * 70, y: 2 * 70 };
+  const there = { x: 4 * 70, y: 4 * 70 };
   await expect.poll(() => at(dm), { timeout: 15_000 }).toEqual(there);
   await expect.poll(() => at(p1), { timeout: 15_000 }).toEqual(there);
   await expect(dm.getByTestId("walk-bar")).toHaveCount(0);
@@ -81,8 +86,8 @@ test("FR-WALK-01 FR-WALK-06 FR-WALK-12 a token walks its path on both screens; a
   await expect.poll(() => at(p1)).toEqual({ x: 3 * 70, y: 5 * 70 });
 
   // Players get no token menu, so no Walk to….
-  const own = await tokenNode(p1, mira);
-  if (!own) throw new Error("Mira not on the player's map");
-  await p1.mouse.click(own.x, own.y, { button: "right" });
+  const seenOwn = await tokenNode(p1, mira);
+  if (!seenOwn) throw new Error("Mira not on the player's map");
+  await p1.mouse.click(seenOwn.x, seenOwn.y, { button: "right" });
   await expect(p1.getByTestId("map-token-menu-walk")).toHaveCount(0);
 });
