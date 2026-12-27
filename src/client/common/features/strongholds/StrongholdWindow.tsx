@@ -23,7 +23,7 @@ import {
   type StrongholdView,
 } from "@shared/strongholds/schemas";
 import { EllipsisIcon, EyeOffIcon, ListIcon, ShieldIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger, Switch } from "../../components/ui/controls";
 import {
@@ -35,11 +35,13 @@ import {
 import { Tooltip } from "../../components/ui/overlays";
 import { Badge, Input, Label, Skeleton } from "../../components/ui/primitives";
 import { ScrollArea } from "../../components/ui/scroll-area";
+import { TabStrip } from "../../components/ui/tab-strip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Tip } from "../../components/ui/tip";
 import { useLazyRecords, useRecords, useSync } from "../../sync/store";
 import { TabChosen } from "../party-board/in-view";
 import { useOpenPartyTab } from "../party-board/open-tab";
+import { useTabInView } from "../party-board/tab-in-view";
 import type { WindowProps } from "../play-shell/registry";
 import type { ReminderDraft } from "../reminders/logic";
 import { DefenceTab } from "./DefenceTab";
@@ -286,6 +288,8 @@ function Loaded({
   const tabs = visibleTabs({ role: parts.dm ? "dm" : "player" }, parts.hold);
   const tab = tabs.includes(sel.tab) ? sel.tab : "facilities";
   const visited = useVisited(tab);
+  const tabList = useRef<HTMLDivElement>(null);
+  useTabInView(tabList, tab);
   // FR-HOLD-29: one REM editor for Add reminder, a facility's Make reminder and a row's Edit.
   const [remDraft, setRemDraft] = useState<ReminderDraft | null>(null);
   const body = (t: HoldTab) => {
@@ -344,19 +348,21 @@ function Loaded({
         onValueChange={(v) => sel.chooseTab(v as HoldTab)}
         className="flex min-h-0 flex-1 flex-col gap-1.5"
       >
-        <TabsList className="w-full max-w-full justify-start overflow-x-auto overflow-y-hidden">
-          {tabs.map((t) => (
-            <TabsTrigger
-              key={t}
-              value={t}
-              data-testid="hold-tab"
-              data-value={t}
-              className="shrink-0"
-            >
-              {HOLD_TAB_LABELS[t]}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <TabStrip name="hold-tabs" testId="hold-tabs">
+          <TabsList ref={tabList} className="w-max min-w-full justify-start">
+            {tabs.map((t) => (
+              <TabsTrigger
+                key={t}
+                value={t}
+                data-testid="hold-tab"
+                data-value={t}
+                className="shrink-0"
+              >
+                {HOLD_TAB_LABELS[t]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </TabStrip>
         {tabs.map((t) => (
           <TabsContent key={t} value={t} forceMount hidden={tab !== t} className="min-h-0 flex-1">
             <ScrollArea className="h-full">

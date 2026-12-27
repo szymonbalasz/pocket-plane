@@ -288,3 +288,41 @@ test("FR-HOLD-29 FR-REM-18 FR-HOLD-17 Make reminder opens REM's editor prefilled
   await dm.context().close();
   await p1.context().close();
 });
+
+// Headless Chromium hides scrollbars, so this one runs in a browser that draws them: in a narrow
+// window the tab row's own scrollbar used to cover the lower half of the tabs.
+test("FR-HOLD-23 a narrow Stronghold window keeps its tabs at full height; arrows reach the last one", async ({
+  playwright,
+  baseURL,
+}) => {
+  const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  try {
+    const dm = await (await browser.newContext({ baseURL })).newPage();
+    await loginDm(dm, e2eEnv().secret);
+    await live(dm);
+    const board = await strongholdsTab(dm);
+    await row(board, "Greystone Keep").getByTestId("hold-row-open").click();
+    const win = shellWindow(dm, "hold.stronghold");
+    // The min width (340), as for the Party Manager above.
+    await dm.addStyleTag({
+      content:
+        '[data-testid="ui-window"][data-record-id="hold.stronghold:main"]{width:340px!important}',
+    });
+    const next = win.getByTestId("hold-tabs-next");
+    await expect(next).toBeEnabled();
+    const heights = await win.getByTestId("hold-tabs").evaluate((strip) => ({
+      seen: strip.clientHeight,
+      tabs: strip.firstElementChild?.getBoundingClientRect().height ?? 0,
+    }));
+    expect(heights.tabs).toBeGreaterThan(0);
+    expect(heights.seen).toBeGreaterThanOrEqual(heights.tabs);
+    // The arrow turns off at the end, maybe between a look and a click: short tries.
+    await expect(async () => {
+      if (await next.isEnabled()) await next.click({ timeout: 500 });
+      await expect(next).toBeDisabled({ timeout: 200 });
+    }).toPass({ timeout: 15_000 });
+    await expect(win.getByTestId("hold-tab").last()).toBeInViewport({ ratio: 1 });
+  } finally {
+    await browser.close();
+  }
+});
